@@ -174,9 +174,7 @@ module. The interpreter keeps WebAssembly GC objects in Chasm's own
 [collected heap](./docs/gc.md), while compiled modules allocate them as
 ordinary JVM objects, so some limits behave differently there. Compiling
 modules ahead of time, and the contract the compiled classes keep, are
-described in [Ahead-of-time compilation](./docs/aot.md). Moving from
-`chasm-aot` or `chasm-jit`? See
-[Migrating compiled modules to 3.0](./CHANGELOG.md#migrating-compiled-modules-to-30).
+described in [Ahead-of-time compilation](./docs/aot.md).
 
 ### Loading DEX from files
 
