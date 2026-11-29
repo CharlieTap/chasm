@@ -8,7 +8,7 @@ internal fun interpreterEngine(
     trapSources: TrapSources,
 ): InterpreterEngine {
 
-    val heap = storeRuntime.liveStore().heap
+    val heap = storeRuntime.store.heap
     val binding = EngineBinding()
     val heldReferences = HeldReferenceTable(binding)
     val codec = InterpreterReferenceCodec(binding, storeRuntime, heldReferences, heap)

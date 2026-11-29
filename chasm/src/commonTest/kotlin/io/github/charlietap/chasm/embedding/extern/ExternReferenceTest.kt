@@ -1,7 +1,6 @@
 package io.github.charlietap.chasm.embedding.extern
 
 import io.github.charlietap.chasm.embedding.collect
-import io.github.charlietap.chasm.embedding.dropStore
 import io.github.charlietap.chasm.embedding.fixture.interpreterStore
 import io.github.charlietap.chasm.embedding.global
 import io.github.charlietap.chasm.embedding.global.readGlobalReference
@@ -24,7 +23,6 @@ import io.github.charlietap.chasm.type.TableType
 import io.github.charlietap.chasm.type.ValueType
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertSame
@@ -124,20 +122,6 @@ class ExternReferenceTest {
 
         assertEquals(globalWord, runtime.globals.single().value)
         assertEquals("replacement", readGlobalReference(global))
-    }
-
-    @Test
-    fun `store drop invalidates guest held externs and leaves host objects alone`() {
-
-        val store = interpreterStore()
-        val hostValue = HostValue("Saria")
-        val global = externGlobal(store, hostValue)
-
-        dropStore(store)
-
-        assertFailsWith<IllegalStateException> { readGlobalReference(global) }
-        assertFailsWith<IllegalStateException> { externTable(store, 1u) }
-        assertEquals("Saria", hostValue.name)
     }
 
     private fun externGlobal(

@@ -8,7 +8,6 @@ import io.github.charlietap.chasm.embedding.compiled.unsafeBorrowBytes
 import io.github.charlietap.chasm.embedding.compiled.unsafeBorrowElements
 import io.github.charlietap.chasm.embedding.compiled.unsafeBorrowReferences
 import io.github.charlietap.chasm.embedding.dropInstance
-import io.github.charlietap.chasm.embedding.dropStore
 import io.github.charlietap.chasm.embedding.dsl.FunctionTypeBuilder
 import io.github.charlietap.chasm.embedding.error.ExecutionError
 import io.github.charlietap.chasm.embedding.error.InvocationError
@@ -178,8 +177,6 @@ class ObjectCallsTest {
         writeStructField(foreign, 0, 6)
 
         assertEquals(6L, readStructField(foreign, 0))
-
-        dropStore(foreignStore)
     }
 
     @Test
@@ -596,20 +593,17 @@ class ObjectCallsTest {
     }
 
     @Test
-    fun callsOnDroppedStoresAndInstancesAreRejected() {
+    fun calls_on_a_dropped_instance_are_rejected() {
 
-        val dropped = store(module)
-        val instance = instantiate(dropped)
+        val owner = store(module)
+        val instance = instantiate(owner)
         val prepared = prepareFunction(instance, "x").expect("x")
         val point = point(instance)
 
         dropInstance(instance)
         val deinstantiated = prepared.invokeUnboxed(LongArray(prepared.slots), arrayOf(point))
-        dropStore(dropped)
-        val storeDropped = prepared.invokeUnboxed(LongArray(prepared.slots), arrayOf(point))
 
         assertIs<ExecutionError.Rejected>(assertIs<ChasmResult.Error<InvocationError>>(deinstantiated).error)
-        assertIs<ExecutionError.Rejected>(assertIs<ChasmResult.Error<InvocationError>>(storeDropped).error)
     }
 
     @Test

@@ -1,6 +1,5 @@
 package io.github.charlietap.chasm.embedding.internal
 
-import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.fold
 import io.github.charlietap.chasm.InternalChasmApi
 import io.github.charlietap.chasm.config.RuntimeConfig
@@ -15,11 +14,9 @@ import io.github.charlietap.chasm.embedding.error.InstantiationError
 import io.github.charlietap.chasm.embedding.error.Trap
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.chasm.embedding.shapes.Import
-import io.github.charlietap.chasm.embedding.shapes.Importable
 import io.github.charlietap.chasm.embedding.shapes._engine
 import io.github.charlietap.chasm.reference.ExceptionReference
 import io.github.charlietap.chasm.runtime.error.InvocationError
-import io.github.charlietap.chasm.runtime.error.ModuleTrapError
 import io.github.charlietap.chasm.runtime.ext.data
 import io.github.charlietap.chasm.runtime.ext.element
 import io.github.charlietap.chasm.runtime.ext.global
@@ -32,7 +29,6 @@ import io.github.charlietap.chasm.runtime.resource.allocation.HostFunctionAlloca
 import io.github.charlietap.chasm.runtime.resource.allocation.MemoryAllocator
 import io.github.charlietap.chasm.runtime.resource.allocation.TableAllocator
 import io.github.charlietap.chasm.runtime.resource.allocation.TagAllocator
-import io.github.charlietap.chasm.runtime.resource.drop.MemoryInstanceDropper
 import io.github.charlietap.chasm.runtime.store.Fuel
 import io.github.charlietap.chasm.type.FunctionType
 import io.github.charlietap.chasm.type.GlobalType
@@ -52,24 +48,10 @@ data class InstantiatedModule(
 
 @InternalChasmApi
 class StoreRuntime(
-    private val store: RuntimeStore,
+    val store: RuntimeStore,
 ) {
 
-    var dropped: Boolean = false
-        private set
-
     private val diagnostics = TrapSourceRegistry()
-
-    fun liveStore(): RuntimeStore {
-
-        check(!dropped) { InvocationError.StoreDropped.toString() }
-
-        return store
-    }
-
-    internal fun runtime(): RuntimeStore {
-        return store
-    }
 
     fun addFuel(amount: Long) {
 
@@ -105,25 +87,24 @@ class StoreRuntime(
         type: FunctionType,
         function: RawHostFunction,
     ): ExternalValue.Function {
-        return HostFunctionAllocator(liveStore(), type, function)
+        return HostFunctionAllocator(store, type, function)
     }
 
     fun memory(type: MemoryType): ExternalValue.Memory {
 
-        val runtime = liveStore()
-        val limit = runtime.memoryPageLimit
+        val limit = store.memoryPageLimit
         require(limit == null || type.limits.min <= limit.toULong()) {
-            "the memory starts at ${type.limits.min} pages, above the store's limit of ${runtime.config.limits.memory.linearMemory}"
+            "the memory starts at ${type.limits.min} pages, above the store's limit of ${store.config.limits.memory.linearMemory}"
         }
 
-        return ExternalValue.Memory(MemoryAllocator(runtime, type))
+        return ExternalValue.Memory(MemoryAllocator(store, type))
     }
 
     fun global(
         type: GlobalType,
         value: Long,
     ): ExternalValue.Global {
-        return ExternalValue.Global(GlobalAllocator(liveStore(), type, value))
+        return ExternalValue.Global(GlobalAllocator(store, type, value))
     }
 
     fun table(
@@ -131,21 +112,19 @@ class StoreRuntime(
         value: Long,
     ): ExternalValue.Table {
 
-        val runtime = liveStore()
-        val limit = runtime.tableElementLimit
+        val limit = store.tableElementLimit
         require(limit == null || type.limits.min <= limit.toULong()) {
-            "the table starts at ${type.limits.min} elements, above the store's limit of ${runtime.config.limits.memory.tables}"
+            "the table starts at ${type.limits.min} elements, above the store's limit of ${store.config.limits.memory.tables}"
         }
 
-        return ExternalValue.Table(TableAllocator(runtime, type, value))
+        return ExternalValue.Table(TableAllocator(store, type, value))
     }
 
     fun tag(type: TagType): ExternalValue.Tag {
 
-        val runtime = liveStore()
-        val rtt = runtime.heap.registerRuntimeType(type.functionType.definedType())
+        val rtt = store.heap.registerRuntimeType(type.functionType.definedType())
 
-        return ExternalValue.Tag(TagAllocator(runtime, rtt, type))
+        return ExternalValue.Tag(TagAllocator(store, rtt, type))
     }
 
     suspend fun instantiate(
@@ -154,23 +133,22 @@ class StoreRuntime(
         installation: ModuleInstallation,
     ): ChasmResult<InstantiatedModule, InstantiationError> {
 
-        val runtime = liveStore()
         imports.forEach { import ->
             require(import.value._engine() === engine) { "the import ${import.moduleName}.${import.entityName} belongs to a different store" }
         }
 
-        if (runtime.invocationDepth == 0) {
-            runtime.heap.clearPendingException()
+        if (store.invocationDepth == 0) {
+            store.heap.clearPendingException()
         }
 
-        val firstFunctionAddress = runtime.functions.size
+        val firstFunctionAddress = store.functions.size
         val runtimeImports = imports.map { import ->
             RuntimeImport(import.moduleName, import.entityName, installation.external(import.value))
         }
 
-        val config = installation.config(runtime.config)
+        val config = installation.config(store.config)
 
-        return installation.instantiate(config, runtime, runtimeImports).fold(
+        return installation.instantiate(config, store, runtimeImports).fold(
             success = { instance ->
 
                 if (config.stacktraces) {
@@ -207,18 +185,17 @@ class StoreRuntime(
 
     fun dropInstance(instance: ModuleInstance) {
 
-        val runtime = liveStore()
         diagnostics.unregister(instance)
 
         instance.dataAddresses.forEach { address ->
-            runtime.data(address).bytes = ubyteArrayOf()
+            store.data(address).bytes = ubyteArrayOf()
         }
         instance.dataAddresses.clear()
 
         instance.elemAddresses.forEach { address ->
-            val element = runtime.element(address)
+            val element = store.element(address)
             element.elements = longArrayOf()
-            runtime.referenceStorage?.release(element)
+            store.referenceStorage?.release(element)
         }
         instance.elemAddresses.clear()
 
@@ -226,18 +203,18 @@ class StoreRuntime(
         instance.functionAddresses.clear()
 
         instance.globalAddresses.forEach { address ->
-            val global = runtime.global(address)
+            val global = store.global(address)
             global.value = 0L
-            runtime.referenceStorage?.release(global)
+            store.referenceStorage?.release(global)
         }
         instance.globalAddresses.clear()
 
         instance.memAddresses.clear()
 
         instance.tableAddresses.forEach { address ->
-            val table = runtime.table(address)
+            val table = store.table(address)
             table.elements = longArrayOf()
-            runtime.referenceStorage?.release(table)
+            store.referenceStorage?.release(table)
         }
         instance.tableAddresses.clear()
 
@@ -245,45 +222,9 @@ class StoreRuntime(
         instance.deallocated = true
     }
 
-    fun drop() {
-
-        dropped = true
-        diagnostics.clear()
-
-        store.data.forEach { data ->
-            data.bytes = ubyteArrayOf()
-        }
-        store.data.clear()
-
-        store.elements.forEach { element ->
-            element.elements = longArrayOf()
-        }
-        store.elements.clear()
-
-        store.functions.clear()
-
-        store.globals.forEach { global ->
-            global.value = 0L
-        }
-        store.globals.clear()
-
-        store.memories.forEach { memory ->
-            MemoryInstanceDropper(memory)
-        }
-        store.memories.clear()
-
-        store.tables.forEach { table ->
-            table.elements = longArrayOf()
-        }
-        store.tables.clear()
-
-        store.heap.drop()
-        store.referenceStorage = null
-    }
-
     private fun meteredFuel(): Fuel {
 
-        val fuel = liveStore().fuel
+        val fuel = store.fuel
         check(fuel.metered) { "Fuel metering is not enabled for this store" }
 
         return fuel

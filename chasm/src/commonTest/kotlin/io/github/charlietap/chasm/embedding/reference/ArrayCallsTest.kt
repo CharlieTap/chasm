@@ -1,6 +1,5 @@
 package io.github.charlietap.chasm.embedding.reference
 
-import io.github.charlietap.chasm.embedding.dropStore
 import io.github.charlietap.chasm.embedding.fixture.interpreterStore
 import io.github.charlietap.chasm.embedding.fixture.registerArrayType
 import io.github.charlietap.chasm.embedding.internal.HeldArray
@@ -165,18 +164,6 @@ class ArrayCallsTest {
         val elements = LongArray(7)
         readArrayElements(fixture.array, 0, elements, 1, 6)
         assertContentEquals(longArrayOf(0L, 1L, 2L, 3L, 3L, 1L, 2L), elements)
-    }
-
-    @Test
-    fun `writing an array of a dropped store throws illegal state`() {
-
-        val fixture = ArrayFixture(i32Field(), longArrayOf(116L))
-
-        dropStore(fixture.store)
-
-        assertFailsWith<IllegalStateException> {
-            writeArrayElement(fixture.array, 0, 119L)
-        }
     }
 
     private fun i32Field(): FieldType {

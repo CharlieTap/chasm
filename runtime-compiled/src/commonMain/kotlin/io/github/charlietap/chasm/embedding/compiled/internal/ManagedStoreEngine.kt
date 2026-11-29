@@ -17,7 +17,6 @@ import io.github.charlietap.chasm.embedding.shapes.Instance
 import io.github.charlietap.chasm.embedding.shapes.Memory
 import io.github.charlietap.chasm.embedding.shapes.Module
 import io.github.charlietap.chasm.embedding.shapes.PreparedFunction
-import io.github.charlietap.chasm.embedding.shapes.Store
 import io.github.charlietap.chasm.embedding.shapes.Table
 import io.github.charlietap.chasm.embedding.shapes.Tag
 import io.github.charlietap.chasm.embedding.shapes._engine
@@ -42,7 +41,6 @@ import io.github.charlietap.chasm.reference.ExceptionReference
 import io.github.charlietap.chasm.reference.FunctionReference
 import io.github.charlietap.chasm.reference.StructReference
 import io.github.charlietap.chasm.runtime.address.Address
-import io.github.charlietap.chasm.runtime.compiled.gc.ManagedObjects
 import io.github.charlietap.chasm.runtime.compiled.gc.ManagedStore
 import io.github.charlietap.chasm.runtime.compiled.gc.ReferenceGlobal
 import io.github.charlietap.chasm.runtime.compiled.gc.ReferenceTable
@@ -73,18 +71,14 @@ internal class ManagedStoreEngine(
 ) : ManagedEngine,
     ManagedInstances {
 
-    private val runtime = storeRuntime.liveStore()
+    private val runtime = storeRuntime.store
 
     init {
         runtime.referenceStorage = managedStore
         managedStore.engine = this
     }
 
-    private val objects: ManagedObjects
-        get() {
-            requireLiveStore()
-            return managedStore.objects
-        }
+    private val objects = managedStore.objects
 
     private val values = LaneValues()
 
@@ -96,19 +90,10 @@ internal class ManagedStoreEngine(
 
     private val instantiator = instantiator(this)
 
-    override fun dropStore() {
-
-        requireLiveStore()
-
-        storeRuntime.drop()
-        managedStore.drop()
-    }
-
     override fun dropInstance(instance: Instance) {
 
         val managed = managed(instance)
 
-        requireLiveStore()
         check(!managed.module.deallocated) { "the instance has already been dropped" }
 
         storeRuntime.dropInstance(managed.module)
@@ -117,37 +102,24 @@ internal class ManagedStoreEngine(
 
     override fun addFuel(fuel: Long) {
 
-        requireLiveStore()
         require(fuel >= 0) { "negative fuel $fuel" }
 
         storeRuntime.addFuel(fuel)
     }
 
     override fun resetFuel() {
-
-        requireLiveStore()
-
         storeRuntime.resetFuel()
     }
 
     override fun remainingFuel(): Long {
-
-        requireLiveStore()
-
         return storeRuntime.remainingFuel()
     }
 
     override fun interrupt(): Boolean {
-
-        requireLiveStore()
-
         return storeRuntime.interrupt()
     }
 
     override fun collect() {
-
-        requireLiveStore()
-
         Runtime.getRuntime().gc()
     }
 
@@ -155,16 +127,10 @@ internal class ManagedStoreEngine(
         type: FunctionType,
         function: HostFunction,
     ): Function {
-
-        requireLiveStore()
-
         return _function(this, storeRuntime.function(type, ManagedHostFunction(type, function, this, resources)), type)
     }
 
     override fun memory(type: MemoryType): Memory {
-
-        requireLiveStore()
-
         return memoryAt(storeRuntime.memory(type).address)
     }
 
@@ -172,8 +138,6 @@ internal class ManagedStoreEngine(
         type: GlobalType,
         value: ExecutionValue,
     ): Global {
-
-        requireLiveStore()
 
         val reference = type.valueType as? ValueType.Reference
         if (reference == null) {
@@ -195,8 +159,6 @@ internal class ManagedStoreEngine(
         initial: Any?,
     ): Table {
 
-        requireLiveStore()
-
         val table = tableAt(storeRuntime.table(type, NULL_REFERENCE_WORD).address)
         val storage = referenceTable(table)
 
@@ -206,16 +168,12 @@ internal class ManagedStoreEngine(
     }
 
     override fun tag(type: TagType): Tag {
-
-        requireLiveStore()
-
         return _tag(this, storeRuntime.tag(type), type)
     }
 
     override fun functionReference(function: Function): FunctionReference {
 
         require(function._engine() === this) { "the function belongs to a different store" }
-        requireLiveStore()
 
         return managedStore.functions.at((function._payload() as ExternalValue.Function).address.address)
     }
@@ -224,9 +182,6 @@ internal class ManagedStoreEngine(
         module: Module,
         imports: List<Import>,
     ): ChasmResult<Instance, InstantiationError> {
-
-        requireLiveStore()
-
         return when (val result = instantiator.instantiate(module, imports)) {
             is ChasmResult.Success -> {
                 val instance = instanceOf(result.result.instance)
@@ -256,7 +211,6 @@ internal class ManagedStoreEngine(
 
         val managed = managed(instance)
 
-        requireLiveStore()
         check(!managed.module.deallocated) { "the instance has been dropped" }
 
         val cached = managed.exports
@@ -276,8 +230,8 @@ internal class ManagedStoreEngine(
     ): ChasmResult<PreparedFunction, ExecutionError.Rejected> {
 
         val managed = managed(instance)
-        if (storeRuntime.dropped || managed.module.deallocated) {
-            return ChasmResult.Error(ExecutionError.Rejected("the instance or its store has been dropped"))
+        if (managed.module.deallocated) {
+            return ChasmResult.Error(ExecutionError.Rejected("the instance has been dropped"))
         }
 
         val cached = managed.prepared[name]
@@ -965,7 +919,6 @@ internal class ManagedStoreEngine(
     private fun memoryInstance(memory: Memory): MemoryInstance {
 
         require(memory._engine() === this) { "the memory belongs to a different store" }
-        requireLiveStore()
 
         return (memory._payload() as ManagedMemory).instance
     }
@@ -985,7 +938,6 @@ internal class ManagedStoreEngine(
     private fun managedTable(table: Table): ManagedTable {
 
         require(table._engine() === this) { "the table belongs to a different store" }
-        requireLiveStore()
 
         return table._payload() as ManagedTable
     }
@@ -1009,7 +961,6 @@ internal class ManagedStoreEngine(
     private fun managedGlobal(global: Global): ManagedGlobal {
 
         require(global._engine() === this) { "the global belongs to a different store" }
-        requireLiveStore()
 
         return global._payload() as ManagedGlobal
     }
@@ -1019,10 +970,6 @@ internal class ManagedStoreEngine(
         require(tag._engine() === this) { "the tag belongs to a different store" }
 
         return (tag._payload() as ExternalValue.Tag).address
-    }
-
-    private fun requireLiveStore() {
-        check(!storeRuntime.dropped) { RuntimeInvocationError.StoreDropped.toString() }
     }
 
     private companion object {

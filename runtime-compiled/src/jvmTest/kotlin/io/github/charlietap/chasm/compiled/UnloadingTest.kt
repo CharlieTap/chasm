@@ -3,20 +3,24 @@ package io.github.charlietap.chasm.compiled
 import io.github.charlietap.chasm.compiled.code.fixture
 import io.github.charlietap.chasm.compiled.internal.CompiledModulePayload
 import io.github.charlietap.chasm.config.RuntimeConfig
-import io.github.charlietap.chasm.embedding.dropStore
+import io.github.charlietap.chasm.embedding.compiled.internal.ManagedMemory
 import io.github.charlietap.chasm.embedding.error.ExecutionError
 import io.github.charlietap.chasm.embedding.error.TrapReason
 import io.github.charlietap.chasm.embedding.instance
 import io.github.charlietap.chasm.embedding.invoke
+import io.github.charlietap.chasm.embedding.memory
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.chasm.embedding.shapes.Module
 import io.github.charlietap.chasm.embedding.shapes._payload
 import io.github.charlietap.chasm.embedding.shapes.expect
 import io.github.charlietap.chasm.embedding.value.NumberValue.I32
+import io.github.charlietap.chasm.fixture.type.limits
+import io.github.charlietap.chasm.fixture.type.memoryType
 import io.github.charlietap.chasm.jvm.ClassOutput
 import io.github.charlietap.chasm.jvm.CompileConfig
 import io.github.charlietap.chasm.jvm.CompileTarget
 import io.github.charlietap.chasm.jvm.compile
+import io.github.charlietap.chasm.runtime.instance.MemoryInstance
 import kotlinx.coroutines.runBlocking
 import java.lang.ref.WeakReference
 import java.net.URLClassLoader
@@ -25,6 +29,7 @@ import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 
@@ -41,14 +46,14 @@ class UnloadingTest {
             val config = CompileConfig(ENTRY_CLASS, CompileTarget.HOTSPOT, RuntimeConfig(stacktraces = true))
             runBlocking { compile(fixture("declarations"), ClassOutput.jar(jar), config) }.expect("compiles")
 
-            assertCollected(loadInvokeAndDrop(jar))
+            assertCollected(loadInvokeAndForget(jar))
         } finally {
             directory.toFile().deleteRecursively()
         }
     }
 
     @Test
-    fun `a compiled module with GC types is collected once its store and loader are dropped`() {
+    fun `a compiled module with GC types is collected once its store and loader are unreachable`() {
 
         val directory = Files.createTempDirectory("unloading")
         val jar = directory.resolve("managed_objects.jar")
@@ -58,7 +63,7 @@ class UnloadingTest {
             val config = CompileConfig(GC_ENTRY_CLASS, CompileTarget.HOTSPOT, RuntimeConfig())
             runBlocking { compile(fixture("managed_objects"), ClassOutput.jar(jar), config) }.expect("compiles")
 
-            assertCollected(loadAllocateAndDrop(jar))
+            assertCollected(loadAllocateAndForget(jar))
         } finally {
             directory.toFile().deleteRecursively()
         }
@@ -75,7 +80,29 @@ class UnloadingTest {
             val config = CompileConfig(ENTRY_CLASS, CompileTarget.HOTSPOT, RuntimeConfig(stacktraces = true))
             runBlocking { compile(fixture("declarations"), ClassOutput.jar(jar), config) }.expect("compiles")
 
-            assertCollected(loadJarInvokeAndDrop(jar))
+            assertCollected(loadJarInvokeAndForget(jar))
+        } finally {
+            directory.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `a compiled store is collected while its module stays loaded`() {
+
+        val directory = Files.createTempDirectory("unloading")
+        val jar = directory.resolve("declarations.jar")
+
+        try {
+
+            val config = CompileConfig(ENTRY_CLASS, CompileTarget.HOTSPOT, RuntimeConfig(stacktraces = true))
+            runBlocking { compile(fixture("declarations"), ClassOutput.jar(jar), config) }.expect("compiles")
+            val module = module(ClassInput.jar(jar), ENTRY_CLASS).expect("loads")
+
+            val memory = memoryOfForgottenStore(module)
+            awaitCollected(memory)
+
+            assertNull(memory.get(), "the store's memory is still reachable")
+            assertNotNull((module._payload() as CompiledModulePayload).compiled.javaClass.classLoader)
         } finally {
             directory.toFile().deleteRecursively()
         }
@@ -83,17 +110,35 @@ class UnloadingTest {
 
     private fun assertCollected(loaderReference: WeakReference<ClassLoader>) {
 
+        val attempts = awaitCollected(loaderReference)
+
+        assertNull(loaderReference.get(), "the module's class loader is still reachable after $attempts collections")
+    }
+
+    private fun awaitCollected(reference: WeakReference<*>): Int {
+
         var attempts = 0
-        while (loaderReference.get() != null && attempts < GC_ATTEMPTS) {
+        while (reference.get() != null && attempts < GC_ATTEMPTS) {
             System.gc()
             Thread.sleep(GC_PAUSE_MILLIS)
             attempts++
         }
 
-        assertNull(loaderReference.get(), "the module's class loader is still reachable after $attempts collections")
+        return attempts
     }
 
-    private fun loadAllocateAndDrop(jar: Path): WeakReference<ClassLoader> {
+    private fun memoryOfForgottenStore(module: Module): WeakReference<MemoryInstance> {
+
+        val store = store(module)
+        val instance = runBlocking { instance(store, module) }.expect("instantiates")
+        val memory = memory(store, memoryType(limits = limits(min = 1u, max = 1u)))
+
+        assertEquals(listOf(I32(42)), invoke(instance, "active_data").expect("active_data"))
+
+        return WeakReference((memory._payload() as ManagedMemory).instance)
+    }
+
+    private fun loadAllocateAndForget(jar: Path): WeakReference<ClassLoader> {
 
         val loader = URLClassLoader(arrayOf(jar.toUri().toURL()), CompiledModule::class.java.classLoader)
         val compiled = loader.loadClass(GC_ENTRY_CLASS).getField("COMPILED").get(null) as CompiledModule
@@ -107,36 +152,35 @@ class UnloadingTest {
 
         assertEquals(listOf(I32(4)), invoke(instance, "x", listOf(kept)).expect("x"))
 
-        dropStore(store)
         loader.close()
 
         return WeakReference(loader)
     }
 
-    private fun loadInvokeAndDrop(jar: Path): WeakReference<ClassLoader> {
+    private fun loadInvokeAndForget(jar: Path): WeakReference<ClassLoader> {
 
         val loader = URLClassLoader(arrayOf(jar.toUri().toURL()), CompiledModule::class.java.classLoader)
         val compiled = loader.loadClass(ENTRY_CLASS).getField("COMPILED").get(null) as CompiledModule
         val module = module(compiled).expect("loads")
 
         assertSame(loader, compiled.javaClass.classLoader)
-        invokeAndDrop(module)
+        invokeAndForget(module)
         loader.close()
 
         return WeakReference(loader)
     }
 
-    private fun loadJarInvokeAndDrop(jar: Path): WeakReference<ClassLoader> {
+    private fun loadJarInvokeAndForget(jar: Path): WeakReference<ClassLoader> {
 
         val module = module(ClassInput.jar(jar), ENTRY_CLASS).expect("loads")
         val loader = checkNotNull((module._payload() as CompiledModulePayload).compiled.javaClass.classLoader)
 
-        invokeAndDrop(module)
+        invokeAndForget(module)
 
         return WeakReference(loader)
     }
 
-    private fun invokeAndDrop(module: Module) {
+    private fun invokeAndForget(module: Module) {
 
         val store = store(module)
         val instance = runBlocking { instance(store, module) }.expect("instantiates")
@@ -151,8 +195,6 @@ class UnloadingTest {
         assertEquals("declarations", frame.moduleName)
         assertEquals("call_direct", frame.functionName)
         assertEquals(0x123, frame.wasmOffset)
-
-        dropStore(store)
     }
 
     private companion object {

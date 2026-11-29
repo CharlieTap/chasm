@@ -387,6 +387,28 @@ class NativeMappedLinearMemoryHostTest {
         assertEquals(1, releases.value)
     }
 
+    @Test
+    fun `collection never releases a reachable mapping`() {
+
+        val releases = AtomicInt(0)
+        val memory = NativeMappedLinearMemory.create(
+            pages = LinearMemory.Pages(1u),
+            maximumPages = LinearMemory.Pages(1u),
+            operations = observedOperations(releases),
+        )
+        memory.writeI32(0, 42)
+
+        val forgottenReleases = AtomicInt(0)
+        allocateAndForget(forgottenReleases, releaseExplicitly = false)
+        awaitRelease(forgottenReleases)
+
+        assertEquals(1, forgottenReleases.value)
+        assertEquals(0, releases.value)
+        assertEquals(42, memory.readI32(0))
+
+        memory.release()
+    }
+
     private fun memory(
         initialPages: UInt = 1u,
         maximumPages: UInt = 2u,

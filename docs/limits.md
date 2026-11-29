@@ -123,7 +123,7 @@ instead, and the trap reports `TrapReason.MEMORY_GROW_FAILED` or
 
 ## After a limit is hit
 
-A trap ends the call, not the store. The host can drop the store, or release
+A trap ends the call, not the store. The host can discard the store, or release
 references and collect before calling into it again.
 
 ## What limits do not cover

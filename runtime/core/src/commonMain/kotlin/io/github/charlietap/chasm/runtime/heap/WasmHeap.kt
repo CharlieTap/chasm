@@ -1083,24 +1083,6 @@ class WasmHeap internal constructor(
         return managedBytes
     }
 
-    fun drop() {
-        garbageCollectedHeap.drop()
-        scopedRoots = LongArray(0)
-        scopedRootTop = 0
-        retainedRoots = LongArray(0)
-        retainedRootNext = IntArray(0)
-        retainedRootTop = 0
-        retainedRootFreeHead = NO_SLOT
-        externValues = arrayOfNulls(0)
-        externAllocated = BooleanArray(0)
-        externMarks = BooleanArray(0)
-        externNext = IntArray(0)
-        externTop = 0
-        externFreeHead = NO_SLOT
-        nextAutomaticExternThreshold = MINIMUM_EXTERN_COLLECTION_THRESHOLD
-        pendingExceptionReference = 0L
-    }
-
     fun prepareStructAllocation(
         store: Store,
         runtimeType: RTT,

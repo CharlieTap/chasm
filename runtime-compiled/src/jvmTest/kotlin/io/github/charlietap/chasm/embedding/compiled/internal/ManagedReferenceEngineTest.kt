@@ -7,7 +7,6 @@ import io.github.charlietap.chasm.runtime.compiled.gc.ManagedStore
 import io.github.charlietap.chasm.runtime.compiled.gc.WasmException
 import io.github.charlietap.chasm.runtime.store.Store
 import kotlin.test.Test
-import kotlin.test.assertFailsWith
 import kotlin.test.assertSame
 
 class ManagedReferenceEngineTest {
@@ -34,20 +33,6 @@ class ManagedReferenceEngineTest {
         val exception = WasmException(store, 0, LongArray(0), arrayOfNulls(0))
 
         assertSame(engine, exception.engine())
-    }
-
-    @Test
-    fun `an exception whose store has been dropped reports no engine`() {
-
-        val store = Store()
-        val engine = engine(store, ManagedStore(store))
-        val exception = WasmException(store, 0, LongArray(0), arrayOfNulls(0))
-
-        engine.dropStore()
-
-        assertFailsWith<IllegalStateException> {
-            exception.engine()
-        }
     }
 
     private fun engine(

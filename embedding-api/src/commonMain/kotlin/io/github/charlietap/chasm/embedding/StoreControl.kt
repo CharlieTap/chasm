@@ -20,10 +20,6 @@ import io.github.charlietap.chasm.type.MemoryType
 import io.github.charlietap.chasm.type.TableType
 import io.github.charlietap.chasm.type.TagType
 
-fun dropStore(store: Store) {
-    store.engine.dropStore()
-}
-
 fun dropInstance(instance: Instance) {
     instance.engine.dropInstance(instance)
 }

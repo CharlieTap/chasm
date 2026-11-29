@@ -1,7 +1,6 @@
 package io.github.charlietap.chasm.compiled
 
 import io.github.charlietap.chasm.embedding.dropInstance
-import io.github.charlietap.chasm.embedding.dropStore
 import io.github.charlietap.chasm.embedding.exports
 import io.github.charlietap.chasm.embedding.global
 import io.github.charlietap.chasm.embedding.global.readGlobal
@@ -74,21 +73,6 @@ class StorageHandlesTest {
 
         assertFailsWith<IllegalStateException> { readTable(table, 0) }
         assertFailsWith<IllegalStateException> { readGlobalReference(references) }
-    }
-
-    @Test
-    fun handlesOfADroppedStoreThrow() {
-
-        val module = dexModule("exported_storage")
-        val store = store(module)
-        val exports = exports(instantiate(store, module, emptyList()))
-        val table = checkNotNull(exports.table("table"))
-        val count = checkNotNull(exports.global("count"))
-
-        dropStore(store)
-
-        assertFailsWith<IllegalStateException> { readTable(table, 0) }
-        assertFailsWith<IllegalStateException> { readGlobal(count) }
     }
 
     @Test

@@ -98,7 +98,7 @@ private class TrapReporter(
     private val snapshot: TrapSnapshot,
     private val instantiation: Instantiation?,
 ) {
-    private val runtime = store.runtime()
+    private val runtime = store.store
     private val modules = ArrayList<Pair<ModuleInstance, ModuleFrames?>>()
 
     fun report(error: InvocationError, message: String): Trap {

@@ -10,8 +10,6 @@ import io.github.charlietap.chasm.embedding.shapes.Import
 import io.github.charlietap.chasm.embedding.shapes.Instance
 import io.github.charlietap.chasm.embedding.shapes.getOrNull
 import io.github.charlietap.chasm.embedding.value.NumberValue
-import io.github.charlietap.chasm.fixture.runtime.instance.hostFunctionInstance
-import io.github.charlietap.chasm.fixture.runtime.store
 import io.github.charlietap.chasm.fixture.type.functionType
 import io.github.charlietap.chasm.fixture.type.i32ValueType
 import io.github.charlietap.chasm.fixture.type.resultType
@@ -100,23 +98,6 @@ class PrepareFunctionTest {
         val expected = ChasmResult.Error(
             ExecutionError.Rejected(InvocationError.InvocationOfADeinstantiatedInstance.toString()),
         )
-        assertEquals(expected, prepared())
-    }
-
-    @Test
-    fun `prepared function cannot execute after its store is dropped or reused`() = runTest {
-
-        val runtime = store()
-        val store = interpreterStore(runtime)
-        val instance = instantiate(store, INSTANCE_MODULE)
-        val prepared = assertNotNull(prepareFunction(instance, "trap").getOrNull())
-
-        dropStore(store)
-
-        val expected = ChasmResult.Error(ExecutionError.Rejected(InvocationError.StoreDropped.toString()))
-        assertEquals(expected, prepared())
-
-        runtime.functions += hostFunctionInstance()
         assertEquals(expected, prepared())
     }
 

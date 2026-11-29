@@ -13,7 +13,6 @@ internal fun throwAccessorFailure(error: ModuleTrapError): Nothing {
         is InvocationError.ArrayFieldLookupFailed,
         is InvocationError.StructFieldLookupFailed,
         -> IndexOutOfBoundsException(error.toString())
-        InvocationError.StoreDropped,
         InvocationError.InvocationOfADeinstantiatedInstance,
         is InvocationError.GarbageCollectionFailed,
         -> IllegalStateException(error.toString())

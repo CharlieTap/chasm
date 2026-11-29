@@ -15,7 +15,6 @@ class WasmException(
 ) : ExceptionReference() {
 
     override fun engine(): Engine {
-        val managedStore = checkNotNull(store.referenceStorage as ManagedStore?) { "the store of this exception has been dropped" }
-        return managedStore.engine
+        return (store.referenceStorage as ManagedStore).engine
     }
 }

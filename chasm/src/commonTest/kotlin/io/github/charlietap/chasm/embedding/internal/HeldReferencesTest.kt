@@ -1,7 +1,6 @@
 package io.github.charlietap.chasm.embedding.internal
 
 import io.github.charlietap.chasm.embedding.collect
-import io.github.charlietap.chasm.embedding.dropStore
 import io.github.charlietap.chasm.embedding.fixture.collectPlatformGarbage
 import io.github.charlietap.chasm.embedding.fixture.interpreterStore
 import io.github.charlietap.chasm.embedding.reference.createException
@@ -19,7 +18,6 @@ import io.github.charlietap.chasm.reference.ExceptionReference
 import io.github.charlietap.chasm.type.AbstractHeapType
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertNotSame
 import kotlin.test.assertTrue
 
@@ -91,19 +89,6 @@ class HeldReferencesTest {
         assertNotSame(first, second)
         assertEquals(first, second)
         assertEquals(inner, first)
-    }
-
-    @Test
-    fun `a held reference of a dropped store throws illegal state`() {
-
-        val store = interpreterStore()
-        val reference = createException(tag(store, tagType()), LongArray(0), arrayOfNulls(0))
-
-        dropStore(store)
-
-        assertFailsWith<IllegalStateException> {
-            payloadSize(reference)
-        }
     }
 
     private fun claimAndDrop(

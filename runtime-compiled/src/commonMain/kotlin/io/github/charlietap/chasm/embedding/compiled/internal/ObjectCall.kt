@@ -78,7 +78,6 @@ internal class ObjectCall(
     ): ChasmResult.Error<ExecutionError.Rejected>? {
 
         val message = when {
-            store.dropped -> RuntimeInvocationError.StoreDropped.toString()
             instance.deallocated -> RuntimeInvocationError.InvocationOfADeinstantiatedInstance.toString()
             runtime.functions.getOrNull(address.address) !== function -> RuntimeInvocationError.FunctionLookupFailed(address).toString()
             else -> null
@@ -145,7 +144,7 @@ internal class ObjectCall(
                 return ChasmResult.Error(ExecutionError.Rejected(RuntimeInvocationError.InvocationOfADeinstantiatedInstance.toString()))
             }
 
-            val runtime = store.liveStore()
+            val runtime = store.store
             val function = try {
                 runtime.function(address)
             } catch (exception: InvocationException) {

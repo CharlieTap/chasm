@@ -16,7 +16,6 @@ import io.github.charlietap.chasm.config.RuntimeConfig
 import io.github.charlietap.chasm.declarations.DataSource
 import io.github.charlietap.chasm.declarations.ModuleDeclarations
 import io.github.charlietap.chasm.decoder.WasmModuleDecoder
-import io.github.charlietap.chasm.embedding.dropStore
 import io.github.charlietap.chasm.embedding.error.ExecutionError
 import io.github.charlietap.chasm.embedding.error.ModuleError
 import io.github.charlietap.chasm.embedding.error.TrapReason
@@ -32,7 +31,6 @@ import io.github.charlietap.chasm.validator.WasmModuleValidator
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
@@ -53,17 +51,6 @@ class InstanceTest {
         assertIs<ChasmResult.Success<*>>(result)
         assertTrue(compiled.declarationsBuilt)
         assertTrue(compiled.installed)
-    }
-
-    @Test
-    fun `a dropped store is refused before the compiled module is checked`() = runBlocking<Unit> {
-
-        val store = store(loaded(FakeCompiledModule()))
-        dropStore(store)
-
-        assertFailsWith<IllegalStateException> {
-            instance(store, loaded(FakeCompiledModule(fuel = 10)))
-        }
     }
 
     @Test

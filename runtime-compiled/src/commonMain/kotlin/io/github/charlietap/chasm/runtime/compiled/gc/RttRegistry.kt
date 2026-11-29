@@ -49,12 +49,6 @@ internal class RttRegistry(
         return requireNotNull(rtts[type]) { "type $type is not a type of this store" }
     }
 
-    @Synchronized
-    fun clear() {
-        groups.clear()
-        rtts.clear()
-    }
-
     private fun sameTypes(
         group: List<Rtt>,
         runtimeTypes: RuntimeTypeMap,

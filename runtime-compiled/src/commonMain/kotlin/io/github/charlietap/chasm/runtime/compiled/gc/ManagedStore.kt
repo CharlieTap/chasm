@@ -128,15 +128,6 @@ internal class ManagedStore(
         segments.remove(element)?.elements = emptyArray()
     }
 
-    @Synchronized
-    fun drop() {
-        globals.clear()
-        tables.clear()
-        segments.clear()
-        pending.clear()
-        types.drop()
-    }
-
     fun register(
         type: Int,
         definedType: DefinedType,

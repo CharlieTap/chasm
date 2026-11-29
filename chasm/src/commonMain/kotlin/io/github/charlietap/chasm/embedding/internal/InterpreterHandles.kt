@@ -62,15 +62,12 @@ internal class InterpreterHandles(
 ) : EngineHandles {
 
     override fun function(address: Address.Function): Function {
-
-        val runtime = store.liveStore()
-
-        return _function(binding.engine, ExternalValue.Function(address), runtime.functions[address.address].functionType)
+        return _function(binding.engine, ExternalValue.Function(address), store.store.functions[address.address].functionType)
     }
 
     override fun memory(address: Address.Memory): Memory {
 
-        val instance = store.liveStore().memories[address.address]
+        val instance = store.store.memories[address.address]
         val type = instance.type.copy(limits = instance.type.limits.copy())
 
         return _memory(binding.engine, MemoryPayload(ExternalValue.Memory(address), instance), type)
@@ -78,7 +75,7 @@ internal class InterpreterHandles(
 
     override fun global(address: Address.Global): Global {
 
-        val instance = store.liveStore().globals[address.address]
+        val instance = store.store.globals[address.address]
         val referenceType = referenceType(instance.type.valueType)?.let(codec::resolve)
         val payload = GlobalPayload(ExternalValue.Global(address), instance, referenceType)
 
@@ -87,7 +84,7 @@ internal class InterpreterHandles(
 
     override fun table(address: Address.Table): Table {
 
-        val instance = store.liveStore().tables[address.address]
+        val instance = store.store.tables[address.address]
         val payload = TablePayload(ExternalValue.Table(address), instance, codec.resolve(instance.type.referenceType))
         val type = instance.type.copy(limits = instance.type.limits.copy())
 
@@ -95,10 +92,7 @@ internal class InterpreterHandles(
     }
 
     override fun tag(address: Address.Tag): Tag {
-
-        val runtime = store.liveStore()
-
-        return _tag(binding.engine, ExternalValue.Tag(address), runtime.heap.tag(address).type)
+        return _tag(binding.engine, ExternalValue.Tag(address), store.store.heap.tag(address).type)
     }
 
     override fun importable(value: ExternalValue): Importable {
@@ -151,35 +145,19 @@ internal class InterpreterHandles(
     }
 
     override fun memoryInstance(memory: Memory): MemoryInstance {
-
-        val payload = payload(memory) as MemoryPayload
-        store.liveStore()
-
-        return payload.instance
+        return (payload(memory) as MemoryPayload).instance
     }
 
     override fun globalPayload(global: Global): GlobalPayload {
-
-        val payload = payload(global) as GlobalPayload
-        store.liveStore()
-
-        return payload
+        return payload(global) as GlobalPayload
     }
 
     override fun tablePayload(table: Table): TablePayload {
-
-        val payload = payload(table) as TablePayload
-        store.liveStore()
-
-        return payload
+        return payload(table) as TablePayload
     }
 
     override fun tagAddress(tag: Tag): Address.Tag {
-
-        val address = (payload(tag) as ExternalValue.Tag).address
-        store.liveStore()
-
-        return address
+        return (payload(tag) as ExternalValue.Tag).address
     }
 
     private fun payload(importable: Importable): Any {

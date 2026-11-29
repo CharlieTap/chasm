@@ -34,7 +34,6 @@ class AccessorFailureTest {
     fun `lifetime and collection failures throw illegal state`() {
 
         val errors = listOf(
-            InvocationError.StoreDropped,
             InvocationError.InvocationOfADeinstantiatedInstance,
             InvocationError.GarbageCollectionFailed("Test error"),
         )

@@ -415,28 +415,6 @@ class GarbageCollectedHeap(
         }
     }
 
-    fun drop() {
-        pages = arrayOfNulls(1)
-        pageIdTop = 1
-        activePageIds = IntArray(0)
-        activePageCount = 0
-        recycledPageIds = IntArray(0)
-        recycledPageCount = 0
-        aggregateDescriptors = arrayOfNulls(0)
-        exceptionDescriptors = arrayOfNulls(0)
-        payloadWords = LongArray(0)
-        allocatedSlotWords = 0L
-        dedicatedPayloads = arrayOfNulls(1)
-        dedicatedIds = IntArray(0)
-        dedicatedActiveCount = 0
-        dedicatedIdTop = 1
-        dedicatedPayloadWords = 0L
-        markWorklist = EMPTY_MARK_WORKLIST
-        markWorklistSize = 0
-        markWorklistPeakSize = 0
-        hostReferenceMarker = null
-    }
-
     fun allocateArrayFilled(
         descriptorKey: Int,
         length: Int,

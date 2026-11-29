@@ -38,8 +38,4 @@ internal class PendingExceptionSlot : PendingExceptions {
 
         return exception
     }
-
-    fun clear() {
-        pending = null
-    }
 }

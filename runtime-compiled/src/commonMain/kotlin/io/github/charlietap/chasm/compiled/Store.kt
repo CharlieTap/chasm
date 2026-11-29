@@ -15,7 +15,7 @@ fun store(module: Module): Store {
 
     val payload = requireNotNull(module._payload() as? CompiledModulePayload) { "the module was not loaded by runtime-compiled" }
     val storeRuntime = StoreRuntime(RuntimeStore(config = payload.config))
-    val managedStore = ManagedStore(storeRuntime.liveStore())
+    val managedStore = ManagedStore(storeRuntime.store)
 
     return ManagedStoreEngine(storeRuntime, managedStore) { instances ->
         CompiledInstantiator(payload, storeRuntime, managedStore, managedStore.types.registry, instances, StoreModuleNames())

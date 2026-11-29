@@ -245,7 +245,7 @@ internal class InterpreterReferenceCodec(
     }
 
     private fun scopedExtern(value: Any): Long {
-        return heap.createScopedExtern(store.liveStore(), value)
+        return heap.createScopedExtern(store.store, value)
     }
 
     private fun hostObject(value: Any): Boolean {
@@ -269,7 +269,7 @@ internal class InterpreterReferenceCodec(
 
     private fun functionRuntimeType(raw: Long): Int {
 
-        val function = store.liveStore().functions.getOrNull((raw shr RV_SHIFT_BITS).toInt()) ?: return NO_RUNTIME_TYPE
+        val function = store.store.functions.getOrNull((raw shr RV_SHIFT_BITS).toInt()) ?: return NO_RUNTIME_TYPE
 
         return function.rtt.value
     }
@@ -312,10 +312,7 @@ internal class InterpreterReferenceCodec(
     }
 
     private fun requireOwned(owned: Boolean) {
-
         require(owned) { "the reference belongs to a different store" }
-
-        store.liveStore()
     }
 
     private companion object {

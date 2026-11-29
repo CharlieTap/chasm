@@ -17,7 +17,6 @@ public final class io/github/charlietap/chasm/embedding/StoreControlKt {
 	public static final fun addFuel (Lio/github/charlietap/chasm/embedding/shapes/Store;J)V
 	public static final fun collect (Lio/github/charlietap/chasm/embedding/shapes/Store;)V
 	public static final fun dropInstance (Lio/github/charlietap/chasm/embedding/shapes/Instance;)V
-	public static final fun dropStore (Lio/github/charlietap/chasm/embedding/shapes/Store;)V
 	public static final fun function (Lio/github/charlietap/chasm/embedding/shapes/Store;Lio/github/charlietap/chasm/type/FunctionType;Lio/github/charlietap/chasm/host/HostFunction;)Lio/github/charlietap/chasm/embedding/shapes/Function;
 	public static final fun functionReference (Lio/github/charlietap/chasm/embedding/shapes/Function;)Lio/github/charlietap/chasm/reference/FunctionReference;
 	public static final fun global (Lio/github/charlietap/chasm/embedding/shapes/Store;Lio/github/charlietap/chasm/type/GlobalType;Lio/github/charlietap/chasm/embedding/value/ExecutionValue;)Lio/github/charlietap/chasm/embedding/shapes/Global;

@@ -1,6 +1,5 @@
 package io.github.charlietap.chasm.embedding.reference
 
-import io.github.charlietap.chasm.embedding.dropStore
 import io.github.charlietap.chasm.embedding.fixture.interpreterStore
 import io.github.charlietap.chasm.embedding.fixture.registerStructType
 import io.github.charlietap.chasm.embedding.internal.HeldStruct
@@ -72,18 +71,6 @@ class StructCallsTest {
         val fixture = StructFixture(listOf(i32Field(), externField()), longArrayOf(117L, 0L))
 
         assertFailsWith<IllegalArgumentException> { readStructFields(fixture.struct, 0, LongArray(2)) }
-    }
-
-    @Test
-    fun `reading a struct of a dropped store throws illegal state`() {
-
-        val fixture = StructFixture(listOf(i32Field()), longArrayOf(117L))
-
-        dropStore(fixture.store)
-
-        assertFailsWith<IllegalStateException> {
-            readStructField(fixture.struct, 0)
-        }
     }
 
     @Test

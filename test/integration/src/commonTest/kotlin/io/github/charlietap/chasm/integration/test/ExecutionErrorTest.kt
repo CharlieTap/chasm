@@ -2,7 +2,6 @@ package io.github.charlietap.chasm.integration.test
 
 import io.github.charlietap.chasm.embedding.collect
 import io.github.charlietap.chasm.embedding.dropInstance
-import io.github.charlietap.chasm.embedding.dropStore
 import io.github.charlietap.chasm.embedding.error.ExecutionError
 import io.github.charlietap.chasm.embedding.error.TrapReason
 import io.github.charlietap.chasm.embedding.function
@@ -30,9 +29,7 @@ import io.github.charlietap.chasm.integration.TestRunner
 import io.github.charlietap.chasm.integration.TestScope
 import io.github.charlietap.chasm.integration.assertTrapped
 import io.github.charlietap.chasm.integration.integrationTest
-import io.github.charlietap.chasm.integration.join
 import io.github.charlietap.chasm.integration.runner
-import io.github.charlietap.chasm.runtime.error.InvocationError
 import io.github.charlietap.chasm.type.AbstractHeapType
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -88,18 +85,6 @@ class ExecutionErrorTest {
         val result = runner().instance()
 
         assertTrapped(TrapReason.UNREACHABLE, result, engine.name())
-    }
-
-    @Test
-    fun `instantiating into a dropped store throws`() = integrationTest(FIXTURE) {
-
-        val runner = runner()
-        dropStore(runner.store)
-
-        val failure = assertFailsWith<IllegalStateException>(engine.name()) {
-            join(runner, script)
-        }
-        assertEquals(InvocationError.StoreDropped.toString(), failure.message, engine.name())
     }
 
     @Test

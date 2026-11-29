@@ -38,7 +38,7 @@ internal class EmbeddingAllocator(
         fields: LongArray,
     ): Long {
 
-        val runtime = store.liveStore()
+        val runtime = store.store
         runtime.heap.prepareStructAllocation(runtime, type)
 
         return runtime.heap.allocateStruct(type, fields)
@@ -50,7 +50,7 @@ internal class EmbeddingAllocator(
         value: Long,
     ): Long {
 
-        val runtime = store.liveStore()
+        val runtime = store.store
         runtime.heap.prepareArrayAllocation(runtime, type, length)
 
         return runtime.heap.allocateArrayFilled(type, length, value)
@@ -63,7 +63,7 @@ internal class EmbeddingAllocator(
         count: Int,
     ): Long {
 
-        val runtime = store.liveStore()
+        val runtime = store.store
         runtime.heap.prepareArrayAllocation(runtime, type, count)
 
         return runtime.heap.allocateArrayFromElements(type, elements, offset, count)
@@ -74,7 +74,7 @@ internal class EmbeddingAllocator(
         payload: LongArray,
     ): Long {
 
-        val runtime = store.liveStore()
+        val runtime = store.store
         runtime.heap.prepareExceptionAllocation(runtime, tag)
 
         return runtime.heap.allocateException(tag, payload)

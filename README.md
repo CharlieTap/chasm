@@ -140,7 +140,7 @@ val result = fibonacci(listOf(NumberValue.I32(10)))
 ```
 
 Prepared functions remain tied to the store and instance used to create them.
-Invoking one after either has been dropped returns an execution error.
+Invoking one after its instance has been dropped returns an execution error.
 Ordinary `invoke` remains useful when the export is selected dynamically or
 there is no useful opportunity to prepare it ahead of invocation.
 

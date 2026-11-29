@@ -1,7 +1,6 @@
 package io.github.charlietap.chasm.embedding.internal
 
 import io.github.charlietap.chasm.embedding.collect
-import io.github.charlietap.chasm.embedding.dropStore
 import io.github.charlietap.chasm.embedding.fixture.interpreterStore
 import io.github.charlietap.chasm.embedding.fixture.registerArrayType
 import io.github.charlietap.chasm.embedding.fixture.registerStructType
@@ -200,7 +199,7 @@ class HostReferenceBoundaryTest {
     }
 
     @Test
-    fun `held references stay equal with stable hash codes after the store is dropped`() {
+    fun `held references of one object are equal with stable hash codes`() {
 
         val runtime = store()
         val store = interpreterStore(runtime)
@@ -209,8 +208,6 @@ class HostReferenceBoundaryTest {
         val first = readStructReference(outer, 0)
         val second = readStructReference(outer, 0)
         val hashCode = first.hashCode()
-
-        dropStore(store)
 
         assertNotSame(first, second)
         assertEquals(first, second)

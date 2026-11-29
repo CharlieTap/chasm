@@ -6,7 +6,6 @@ import io.github.charlietap.chasm.config.fuel
 import io.github.charlietap.chasm.embedding.addFuel
 import io.github.charlietap.chasm.embedding.collect
 import io.github.charlietap.chasm.embedding.dropInstance
-import io.github.charlietap.chasm.embedding.dropStore
 import io.github.charlietap.chasm.embedding.error.ExecutionError
 import io.github.charlietap.chasm.embedding.error.TrapReason
 import io.github.charlietap.chasm.embedding.exports
@@ -46,8 +45,6 @@ import io.github.charlietap.chasm.embedding.reference.arrayElementInfo
 import io.github.charlietap.chasm.embedding.reference.arrayType
 import io.github.charlietap.chasm.embedding.reference.exceptionTag
 import io.github.charlietap.chasm.embedding.reference.isSubtype
-import io.github.charlietap.chasm.embedding.reference.readPayload
-import io.github.charlietap.chasm.embedding.reference.readStructField
 import io.github.charlietap.chasm.embedding.reference.structFieldCount
 import io.github.charlietap.chasm.embedding.reference.structFieldInfo
 import io.github.charlietap.chasm.embedding.reference.structType
@@ -278,31 +275,13 @@ class EmbeddingApiTest {
     }
 
     @Test
-    fun dropsAreCheckedAndDroppedStoresRefuseCalls() {
+    fun an_instance_is_dropped_once() {
 
-        val (store, instance) = instantiate()
-        val memory = checkNotNull(exports(instance).memory("memory"))
+        val (_, instance) = instantiate()
 
         dropInstance(instance)
 
         assertFailsWith<IllegalStateException> { dropInstance(instance) }
-
-        dropStore(store)
-
-        assertFailsWith<IllegalStateException> { dropStore(store) }
-        assertFailsWith<IllegalStateException> { readInt(memory, 0) }
-        assertFailsWith<IllegalStateException> { memory(store, memoryType()) }
-    }
-
-    @Test
-    fun objectsRefuseStoreCallsOnceTheirStoreIsDropped() {
-
-        val (store, instance) = instantiate()
-        val failed = assertIs<ExecutionError.Thrown>(error(invoke(instance, "fail", listOf(I32(2))))).exception
-
-        dropStore(store)
-
-        assertFailsWith<IllegalStateException> { readPayload(failed, 0) }
     }
 
     @Test

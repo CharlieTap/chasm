@@ -194,7 +194,7 @@ resource. Data segments are memory-mapped from a directory input and read as
 a stream from a jar input. `ClassInput.memory` copies its maps
 and arrays, so later changes to them do not reach the module.
 
-Unloading needs nothing from the caller: dropping the module, its stores and
+Unloading needs nothing from the caller: letting go of the module, its stores and
 instances lets the loader and its classes be collected. Chasm keeps no global
 references to loaded modules.
 

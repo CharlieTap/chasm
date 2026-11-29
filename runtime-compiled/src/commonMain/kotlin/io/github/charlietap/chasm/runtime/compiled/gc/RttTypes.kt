@@ -17,8 +17,4 @@ internal class RttTypes(
 
         return if (rtt.engine === managedStore.engine) rtt.id else -1
     }
-
-    override fun drop() {
-        registry.clear()
-    }
 }

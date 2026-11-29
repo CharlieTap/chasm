@@ -12,21 +12,6 @@ import kotlin.test.assertTrue
 class GarbageCollectedHeapTest {
 
     @Test
-    fun `drop releases storage and is idempotent`() {
-        val heap = GarbageCollectedHeap()
-        val descriptor = heap.registerStruct(1, 2048, intArrayOf())
-        heap.allocateStruct(descriptor, LongArray(2048))
-
-        heap.drop()
-        heap.drop()
-
-        val statistics = heap.snapshotStatistics()
-        assertEquals(0, statistics.activePageCount)
-        assertEquals(0L, statistics.committedWords)
-        assertEquals(0L, statistics.allocatedSlotWords)
-    }
-
-    @Test
     fun `an empty heap has no committed storage or descriptors`() {
         val heap = GarbageCollectedHeap()
 

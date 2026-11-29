@@ -7,7 +7,6 @@ import io.github.charlietap.chasm.compiled.script.host.HostModuleResolver
 import io.github.charlietap.chasm.compiled.store
 import io.github.charlietap.chasm.config.ModuleConfig
 import io.github.charlietap.chasm.config.RuntimeConfig
-import io.github.charlietap.chasm.embedding.dropStore
 import io.github.charlietap.chasm.embedding.shapes.Module
 import io.github.charlietap.chasm.embedding.shapes.expect
 import io.github.charlietap.sweet.lib.Script
@@ -62,11 +61,7 @@ class CompiledScriptRunner(
             modules = mutableMapOf(),
         )
 
-        try {
-            return execute(script, context, hostModule)
-        } finally {
-            dropStore(store)
-        }
+        return execute(script, context, hostModule)
     }
 
     private fun execute(

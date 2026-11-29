@@ -5,6 +5,4 @@ internal interface GcTypes {
     val layouts: ShapeLayouts
 
     fun type(value: Any): Int
-
-    fun drop()
 }

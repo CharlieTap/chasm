@@ -122,8 +122,6 @@ internal interface HeldReferences : HeldRoots {
     ): HeldArray
 
     fun exception(raw: Long): HeldException
-
-    fun clear()
 }
 
 internal class HeldReferenceTable(
@@ -182,16 +180,6 @@ internal class HeldReferenceTable(
                 marker.markRoot(raws[slot])
             }
         }
-    }
-
-    override fun clear() {
-        raws = LongArray(INITIAL_CAPACITY)
-        holders = arrayOfNulls(INITIAL_CAPACITY)
-        nextFree = IntArray(INITIAL_CAPACITY)
-        freeHead = NO_SLOT
-        top = 0
-        live = 0
-        highWater = INITIAL_HIGH_WATER
     }
 
     private fun claim(raw: Long): Int {

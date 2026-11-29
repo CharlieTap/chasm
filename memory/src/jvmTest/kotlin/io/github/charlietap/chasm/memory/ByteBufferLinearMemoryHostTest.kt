@@ -9,6 +9,8 @@ import io.github.charlietap.chasm.runtime.error.InvocationError
 import io.github.charlietap.chasm.runtime.exception.InvocationException
 import io.github.charlietap.chasm.runtime.memory.LinearMemory
 import io.github.charlietap.chasm.runtime.memory.LinearMemory.Companion.PAGE_SIZE
+import java.lang.ref.WeakReference
+import java.nio.ByteBuffer
 import java.nio.MappedByteBuffer
 import java.util.concurrent.Executors
 import kotlin.test.AfterTest
@@ -16,6 +18,8 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
@@ -338,9 +342,74 @@ class ByteBufferLinearMemoryHostTest {
         assertEquals(47.toByte(), buffer.get(0))
     }
 
+    @Test
+    fun `an unreachable memory's mapping is collected`() {
+
+        val mapping = mappingOfForgottenMemory()
+
+        awaitCollected(mapping)
+
+        assertNull(mapping.get())
+    }
+
+    @Test
+    fun `a borrowed buffer keeps the mapping of an unreachable memory`() {
+
+        val borrowed = borrowFromForgottenMemory()
+        val unrelatedMapping = mappingOfForgottenMemory()
+
+        awaitCollected(unrelatedMapping)
+
+        assertNull(unrelatedMapping.get())
+        assertNotNull(borrowed.mapping.get())
+        assertEquals(47.toByte(), borrowed.buffer.get(0))
+    }
+
     private fun memory(): ByteBufferLinearMemory =
         ByteBufferLinearMemory(
             pages = LinearMemory.Pages(1u),
             maximumPages = LinearMemory.Pages(2u),
         ).also(memories::add)
+
+    private fun mappingOfForgottenMemory(): WeakReference<ByteBuffer> {
+
+        val memory = ByteBufferLinearMemory(
+            pages = LinearMemory.Pages(1u),
+            maximumPages = LinearMemory.Pages(2u),
+        )
+        memory.unsafeBorrowByteBuffer().put(0, 47)
+
+        return WeakReference(memory.mapping)
+    }
+
+    private fun borrowFromForgottenMemory(): BorrowedMapping {
+
+        val memory = ByteBufferLinearMemory(
+            pages = LinearMemory.Pages(1u),
+            maximumPages = LinearMemory.Pages(2u),
+        )
+        val buffer = memory.unsafeBorrowByteBuffer()
+        buffer.put(0, 47)
+
+        return BorrowedMapping(WeakReference(memory.mapping), buffer)
+    }
+
+    private fun awaitCollected(reference: WeakReference<*>) {
+        var attempts = 0
+        while (reference.get() != null && attempts < COLLECTION_ATTEMPTS) {
+            System.gc()
+            Thread.sleep(COLLECTION_PAUSE_MILLIS)
+            attempts++
+        }
+    }
+
+    private class BorrowedMapping(
+        val mapping: WeakReference<ByteBuffer>,
+        val buffer: ByteBuffer,
+    )
+
+    private companion object {
+        const val COLLECTION_ATTEMPTS = 20
+        const val COLLECTION_PAUSE_MILLIS = 50L
+    }
 }

@@ -16,9 +16,5 @@ internal class TrapSourceRegistry {
         sources.removeAll { source -> source.instance === instance }
     }
 
-    fun clear() {
-        sources.clear()
-    }
-
     fun find(instance: ModuleInstance): TrapSource? = sources.firstOrNull { source -> source.instance === instance }
 }

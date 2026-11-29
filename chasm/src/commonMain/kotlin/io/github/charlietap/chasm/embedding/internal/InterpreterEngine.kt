@@ -76,19 +76,10 @@ internal class InterpreterEngine(
     val store: Store
         get() = binding.store
 
-    override fun dropStore() {
-
-        storeRuntime.liveStore()
-
-        heldReferences.clear()
-        storeRuntime.drop()
-    }
-
     override fun dropInstance(instance: Instance) {
 
         val interpreterInstance = handles.interpreterInstance(instance)
 
-        storeRuntime.liveStore()
         check(!interpreterInstance.module.deallocated) { "the instance has already been dropped" }
 
         storeRuntime.dropInstance(interpreterInstance.module)
@@ -109,23 +100,17 @@ internal class InterpreterEngine(
     }
 
     override fun interrupt(): Boolean {
-
-        storeRuntime.liveStore()
-
         return storeRuntime.interrupt()
     }
 
     override fun collect() {
-        GarbageCollector(storeRuntime.liveStore()).getOrElse(::throwAccessorFailure)
+        GarbageCollector(storeRuntime.store).getOrElse(::throwAccessorFailure)
     }
 
     override fun function(
         type: FunctionType,
         function: HostFunction,
     ): Function {
-
-        storeRuntime.liveStore()
-
         return handles.function(storeRuntime.function(type, hostCalls.adapt(type, function)).address)
     }
 
@@ -138,7 +123,6 @@ internal class InterpreterEngine(
         value: ExecutionValue,
     ): Global {
 
-        storeRuntime.liveStore()
         require(matchesType(type.valueType, value)) { "the value does not match the global's type" }
 
         return withAccessorFailures {
@@ -152,9 +136,6 @@ internal class InterpreterEngine(
         type: TableType,
         initial: Any?,
     ): Table {
-
-        storeRuntime.liveStore()
-
         return withAccessorFailures {
             heap.withScope {
                 handles.table(storeRuntime.table(type, codec.encode(codec.resolve(type.referenceType), initial)).address)
@@ -169,7 +150,6 @@ internal class InterpreterEngine(
     override fun functionReference(function: Function): FunctionReference {
 
         val address = handles.functionAddress(function)
-        storeRuntime.liveStore()
 
         return InterpreterFunctionReference(binding, address.address)
     }
@@ -178,8 +158,6 @@ internal class InterpreterEngine(
         module: Module,
         imports: List<Import>,
     ): ChasmResult<Instance, InstantiationError> {
-
-        storeRuntime.liveStore()
 
         val decoded = module._payload() as? DecodedModule
             ?: return ChasmResult.Error(ExecutionError.Unsupported("an interpreter store only instantiates modules decoded by module()"))
@@ -208,7 +186,6 @@ internal class InterpreterEngine(
 
         val interpreterInstance = handles.interpreterInstance(instance)
 
-        storeRuntime.liveStore()
         check(!interpreterInstance.module.deallocated) { "the instance has been dropped" }
 
         val cached = interpreterInstance.exports
@@ -244,7 +221,7 @@ internal class InterpreterEngine(
         val address = (export?.value as? ExternalValue.Function)?.address
             ?: return ChasmResult.Error(ExecutionError.Rejected(RuntimeInvocationError.FunctionNotFound(name).toString()))
 
-        val function = storeRuntime.liveStore().functions[address.address]
+        val function = storeRuntime.store.functions[address.address]
         val type = function.functionType
         if (usesVector(type)) {
             return ChasmResult.Error(ExecutionError.Rejected("$name uses v128, which cannot cross the interpreter's embedding boundary"))
@@ -757,14 +734,12 @@ internal class InterpreterEngine(
     ): HostGcType {
 
         val interpreterInstance = handles.interpreterInstance(instance)
-        storeRuntime.liveStore()
 
         return heap.runtimeType(interpreterInstance.module, typeIndex)
     }
 
     override fun structFieldCount(type: HostGcType): Int {
 
-        storeRuntime.liveStore()
         require(heap.isStructType(type)) { "$type is not a struct type" }
 
         return heap.structFieldCount(type)
@@ -775,7 +750,6 @@ internal class InterpreterEngine(
         fieldIndex: Int,
     ): HostGcFieldInfo {
 
-        storeRuntime.liveStore()
         require(heap.isStructType(type)) { "$type is not a struct type" }
 
         return heap.structFieldInfo(type, fieldIndex)
@@ -783,7 +757,6 @@ internal class InterpreterEngine(
 
     override fun arrayElementInfo(type: HostGcType): HostGcFieldInfo {
 
-        storeRuntime.liveStore()
         require(heap.isArrayType(type)) { "$type is not an array type" }
 
         return heap.arrayElementInfo(type)
@@ -793,9 +766,6 @@ internal class InterpreterEngine(
         actual: HostGcType,
         expected: HostGcType,
     ): Boolean {
-
-        storeRuntime.liveStore()
-
         return heap.isSubtype(actual, expected)
     }
 
@@ -804,9 +774,6 @@ internal class InterpreterEngine(
         fields: LongArray,
         references: Array<Any?>,
     ): StructReference {
-
-        storeRuntime.liveStore()
-
         return structs.allocateStruct(type, fields, references)
     }
 
@@ -823,9 +790,6 @@ internal class InterpreterEngine(
         length: Int,
         initialValue: Long,
     ): ArrayReference {
-
-        storeRuntime.liveStore()
-
         return arrays.allocateNumericArray(type, length, initialValue)
     }
 
@@ -834,9 +798,6 @@ internal class InterpreterEngine(
         length: Int,
         initialReference: Any?,
     ): ArrayReference {
-
-        storeRuntime.liveStore()
-
         return arrays.allocateReferenceArray(type, length, initialReference)
     }
 
@@ -846,9 +807,6 @@ internal class InterpreterEngine(
         elementOffset: Int,
         elementCount: Int,
     ): ArrayReference {
-
-        storeRuntime.liveStore()
-
         return arrays.allocateNumericArray(type, elements, elementOffset, elementCount)
     }
 
@@ -858,9 +816,6 @@ internal class InterpreterEngine(
         elementOffset: Int,
         elementCount: Int,
     ): ArrayReference {
-
-        storeRuntime.liveStore()
-
         return arrays.allocateReferenceArray(type, elements, elementOffset, elementCount)
     }
 
@@ -899,23 +854,14 @@ internal class InterpreterEngine(
     }
 
     override fun raisePending(): Nothing {
-
-        storeRuntime.liveStore()
-
         exceptions.raisePending()
     }
 
     override fun takePending(): ExceptionReference {
-
-        storeRuntime.liveStore()
-
         return exceptions.takePending()
     }
 
     override fun hasPending(): Boolean {
-
-        storeRuntime.liveStore()
-
         return exceptions.hasPending()
     }
 
@@ -927,7 +873,7 @@ internal class InterpreterEngine(
 
         val instance = call.instance
         val result = try {
-            RawFunctionInvoker(instance.config, storeRuntime.liveStore(), instance.module, call.function, words)
+            RawFunctionInvoker(instance.config, storeRuntime.store, instance.module, call.function, words)
         } catch (exception: InvocationException) {
             Err(exception.error)
         }
@@ -987,11 +933,12 @@ internal class InterpreterEngine(
     }
 
     private fun rejection(instance: InterpreterInstance): String? {
-        return when {
-            storeRuntime.dropped -> RuntimeInvocationError.StoreDropped.toString()
-            instance.module.deallocated -> RuntimeInvocationError.InvocationOfADeinstantiatedInstance.toString()
-            else -> null
+
+        if (instance.module.deallocated) {
+            return RuntimeInvocationError.InvocationOfADeinstantiatedInstance.toString()
         }
+
+        return null
     }
 
     private fun rejection(
