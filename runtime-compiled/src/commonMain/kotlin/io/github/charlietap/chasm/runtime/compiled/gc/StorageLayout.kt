@@ -41,6 +41,8 @@ internal class StructStorageLayout(
 
     private val isReferenceField = BooleanArray(fields.size) { index -> holdsReference(fields[index].type) }
 
+    val referenceFields: IntArray = fields.indices.filter { index -> isReferenceField[index] }.toIntArray()
+
     private val isInlineNumberField = BooleanArray(fields.size) { index ->
         !isReferenceField[index] && fields[index].lanes.none { lane -> lane.spilled }
     }

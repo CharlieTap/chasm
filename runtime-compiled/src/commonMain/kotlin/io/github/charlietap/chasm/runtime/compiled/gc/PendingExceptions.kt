@@ -11,6 +11,8 @@ internal interface PendingExceptions {
     fun publish(exception: WasmException)
 
     fun take(): WasmException
+
+    fun peek(): WasmException?
 }
 
 internal class PendingExceptionSlot : PendingExceptions {
@@ -37,5 +39,9 @@ internal class PendingExceptionSlot : PendingExceptions {
         pending = null
 
         return exception
+    }
+
+    override fun peek(): WasmException? {
+        return pending
     }
 }

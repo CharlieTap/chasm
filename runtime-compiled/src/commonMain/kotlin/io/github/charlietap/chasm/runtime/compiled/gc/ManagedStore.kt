@@ -22,7 +22,8 @@ import java.util.concurrent.ConcurrentHashMap
 
 internal class ManagedStore(
     private val store: Store,
-) : ReferenceStorage {
+) : ReferenceStorage,
+    StoreRoots {
 
     private val globals = IdentityHashMap<GlobalInstance, ReferenceGlobal>()
     private val tables = IdentityHashMap<TableInstance, ReferenceTable>()
@@ -40,6 +41,10 @@ internal class ManagedStore(
     val allocator = ManagedAllocator(store)
 
     val pending = PendingExceptionSlot()
+
+    val heapLimit: HeapLimit? = store.gcHeapLimit?.let { limit ->
+        HeapLimit(limit, store.allocation, this, StoreObjectOwner(store, types))
+    }
 
     val objects = ManagedObjects(
         structs = StructOperations(types.layouts, allocator),
@@ -60,6 +65,28 @@ internal class ManagedStore(
 
     override fun dropElement(element: ElementInstance) {
         referenceSegment(element).elements = emptyArray()
+    }
+
+    @Synchronized
+    override fun visitRoots(visitor: ReferenceVisitor) {
+
+        for (global in globals.values) {
+            visitor.visit(global.value)
+        }
+
+        for (table in tables.values) {
+            for (element in table.elements) {
+                visitor.visit(element)
+            }
+        }
+
+        for (segment in segments.values) {
+            for (element in segment.elements) {
+                visitor.visit(element)
+            }
+        }
+
+        visitor.visit(pending.peek())
     }
 
     @Synchronized
