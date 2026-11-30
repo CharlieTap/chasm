@@ -36,7 +36,6 @@ import io.github.charlietap.chasm.integration.COMPILED
 import io.github.charlietap.chasm.integration.TestRunner
 import io.github.charlietap.chasm.integration.TestScope
 import io.github.charlietap.chasm.integration.assertTrapped
-import io.github.charlietap.chasm.integration.excludingManagedHeaps
 import io.github.charlietap.chasm.integration.integrationTest
 import io.github.charlietap.chasm.integration.runner
 import io.github.charlietap.chasm.type.AbstractHeapType
@@ -69,10 +68,10 @@ class StoreLimitsTest {
     }
 
     @Test
-    fun `retaining more than the gc heap limit traps and the store recovers once released`() = integrationTest(FIXTURE, excludingManagedHeaps(FIXTURE)) {
+    fun `retaining more than the gc heap limit traps and the store recovers once released`() = integrationTest(FIXTURE) {
         val runner = runner(memoryLimits(MemoryLimits(gcHeap = GC_HEAP)))
 
-        assertTrapped(TrapReason.GUEST_HEAP_EXHAUSTED, allocate(runner, "retain", 64), engine.name())
+        assertTrapped(TrapReason.GUEST_HEAP_EXHAUSTED, allocate(runner, "retain", 512), engine.name())
 
         runner.invoke("release").expect("release succeeds")
         assertEquals(ChasmResult.Success(emptyList()), allocate(runner, "retain", 8), engine.name())

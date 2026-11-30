@@ -3,6 +3,10 @@
 package io.github.charlietap.chasm.compiled
 
 import io.github.charlietap.chasm.ExperimentalChasmApi
+import io.github.charlietap.chasm.config.Limits
+import io.github.charlietap.chasm.config.MB
+import io.github.charlietap.chasm.config.MemoryLimits
+import io.github.charlietap.chasm.config.RuntimeConfig
 import io.github.charlietap.chasm.embedding.exports
 import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.instance
@@ -31,17 +35,27 @@ class JitTieringTest {
 
     @Test
     fun lateFramesRunAtArtCompiledSpeed() {
-        val frameMicros = onLargeStack(::renderFrames)
+
+        assertLateFramesCompiled(RuntimeConfig(), "with no gcHeap")
+        assertLateFramesCompiled(RuntimeConfig(limits = Limits(memory = MemoryLimits(gcHeap = 16.MB))), "with a 16 MB gcHeap")
+    }
+
+    private fun assertLateFramesCompiled(
+        config: RuntimeConfig,
+        description: String,
+    ) {
+
+        val frameMicros = onLargeStack { renderFrames(config) }
         val medianLateFrameMicros = frameMicros.takeLast(LATE_FRAME_COUNT).sorted()[LATE_FRAME_COUNT / 2]
 
         assertTrue(
             medianLateFrameMicros <= MAX_LATE_FRAME_MICROS,
-            "late frames take ${medianLateFrameMicros / 1_000} ms; ART-compiled frames stay under ${MAX_LATE_FRAME_MICROS / 1_000} ms",
+            "late frames $description take ${medianLateFrameMicros / 1_000} ms; ART-compiled frames stay under ${MAX_LATE_FRAME_MICROS / 1_000} ms",
         )
     }
 
-    private fun renderFrames(): List<Long> {
-        val module = dexModule(resourceBytes(LUNABOY_WASM))
+    private fun renderFrames(config: RuntimeConfig): List<Long> {
+        val module = dexModule(resourceBytes(LUNABOY_WASM), config)
         val store = store(module)
         val printChar = function(store, FunctionType(ResultType(listOf(ValueType.Number(NumberType.I32))), ResultType(emptyList()))) { _, _ -> }
         val instance = runBlocking { instance(store, module, listOf(Import("spectest", "print_char", printChar))) }.expect("instance")

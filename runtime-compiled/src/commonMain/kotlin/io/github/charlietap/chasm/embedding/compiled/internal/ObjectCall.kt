@@ -7,6 +7,7 @@ import io.github.charlietap.chasm.embedding.internal.StoreRuntime
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.chasm.host.HostGcType
 import io.github.charlietap.chasm.runtime.address.Address
+import io.github.charlietap.chasm.runtime.compiled.gc.HeapLimit
 import io.github.charlietap.chasm.runtime.compiled.gc.ManagedStore
 import io.github.charlietap.chasm.runtime.compiled.gc.PendingExceptions
 import io.github.charlietap.chasm.runtime.compiled.gc.ReferenceCheck
@@ -34,6 +35,8 @@ internal class ObjectCall(
     private val referenceParameters: IntArray,
     private val parameterChecks: Array<ReferenceCheck>,
     private val pending: PendingExceptions,
+    private val heapLimit: HeapLimit?,
+    private val referenceResults: IntArray,
 ) {
 
     val type: FunctionType = function.functionType
@@ -97,6 +100,23 @@ internal class ObjectCall(
         references: Array<Any?>,
     ): ChasmResult<Unit, InvocationError> {
 
+        val limit = heapLimit
+        if (limit == null || runtime.compiledCallDepth != 0) {
+            return enterUnchecked(stack, references)
+        }
+
+        if (!limit.admitsEntry(references, referenceParameters)) {
+            return trapped(RuntimeInvocationError.GuestHeapOutOfMemory)
+        }
+
+        return enterChecked(limit, stack, references)
+    }
+
+    private fun enterUnchecked(
+        stack: LongArray,
+        references: Array<Any?>,
+    ): ChasmResult<Unit, InvocationError> {
+
         val context = idle.getAndSet(null) ?: try {
             context()
         } catch (exception: InvocationException) {
@@ -111,7 +131,47 @@ internal class ObjectCall(
             return trapped(error)
         }
 
+        if (heapLimit != null) {
+            context.resultReferences.fill(null)
+        }
+
         idle.set(context)
+        return SUCCESS
+    }
+
+    private fun enterChecked(
+        limit: HeapLimit,
+        stack: LongArray,
+        references: Array<Any?>,
+    ): ChasmResult<Unit, InvocationError> {
+
+        val context = idle.getAndSet(null) ?: try {
+            context()
+        } catch (exception: InvocationException) {
+            return trapped(exception.error)
+        }
+
+        val error = enterObjects(context, function, stack, references, pending)
+        val results = if (error == null) referenceResults else NO_REFERENCE_SLOTS
+        val withinLimit = limit.admitsExit(references, results, context.managedException)
+
+        if (error == RuntimeInvocationError.ThrownException) {
+            return ChasmResult.Error(ExecutionError.Thrown(takeException(context)))
+        }
+        if (error != null) {
+            return trapped(error)
+        }
+
+        context.resultReferences.fill(null)
+        idle.set(context)
+
+        if (!withinLimit) {
+            for (slot in referenceResults) {
+                references[slot] = null
+            }
+            return trapped(RuntimeInvocationError.GuestHeapOutOfMemory)
+        }
+
         return SUCCESS
     }
 
@@ -132,6 +192,8 @@ internal class ObjectCall(
 
         private val NO_PARAMETER_CHECKS = emptyArray<ReferenceCheck>()
 
+        private val NO_REFERENCE_SLOTS = IntArray(0)
+
         fun prepare(
             store: StoreRuntime,
             instance: ModuleInstance,
@@ -151,10 +213,18 @@ internal class ObjectCall(
                 return ChasmResult.Error(ExecutionError.Rejected(exception.error.toString()))
             }
 
+            val heapLimit = managedStore.heapLimit
+            val results = function.functionType.results.types
+            val referenceResults = if (heapLimit == null) {
+                NO_REFERENCE_SLOTS
+            } else {
+                results.indices.filter { index -> results[index] is ValueType.Reference }.toIntArray()
+            }
+
             val parameters = function.functionType.params.types
             val referenceParameters = parameters.indices.filter { index -> parameters[index] is ValueType.Reference }.toIntArray()
             if (referenceParameters.isEmpty()) {
-                val call = ObjectCall(store, runtime, instance, config, address, function, referenceParameters, NO_PARAMETER_CHECKS, managedStore.pending)
+                val call = ObjectCall(store, runtime, instance, config, address, function, referenceParameters, NO_PARAMETER_CHECKS, managedStore.pending, heapLimit, referenceResults)
                 return ChasmResult.Success(call)
             }
 
@@ -164,7 +234,7 @@ internal class ObjectCall(
                 managedStore.checks.check((parameters[referenceParameters[position]] as ValueType.Reference).referenceType, owner)
             }
 
-            return ChasmResult.Success(ObjectCall(store, runtime, instance, config, address, function, referenceParameters, parameterChecks, managedStore.pending))
+            return ChasmResult.Success(ObjectCall(store, runtime, instance, config, address, function, referenceParameters, parameterChecks, managedStore.pending, heapLimit, referenceResults))
         }
     }
 }
