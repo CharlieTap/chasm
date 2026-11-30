@@ -9,9 +9,11 @@ import io.github.charlietap.chasm.executor.invoker.compiled.installCompiledFunct
 import io.github.charlietap.chasm.runtime.address.Address
 import io.github.charlietap.chasm.runtime.compiled.gc.ManagedStore
 import io.github.charlietap.chasm.runtime.compiled.gc.Rtt
+import io.github.charlietap.chasm.runtime.compiled.gc.chargeAllocation
 import io.github.charlietap.chasm.runtime.error.InstantiationError
 import io.github.charlietap.chasm.runtime.error.ModuleTrapError
 import io.github.charlietap.chasm.runtime.exception.InvocationException
+import io.github.charlietap.chasm.runtime.execution.arrayBytes
 import io.github.charlietap.chasm.runtime.ext.toLong
 import io.github.charlietap.chasm.runtime.function.CompiledFunction
 import io.github.charlietap.chasm.runtime.instance.DataInstance
@@ -115,6 +117,17 @@ private class Installation(
 
     override fun rtt(index: Int): Any {
         return rtts[index]
+    }
+
+    override fun chargeAllocation(bytes: Long) {
+        chargeAllocation(store, bytes)
+    }
+
+    override fun chargeArray(
+        length: Int,
+        shift: Int,
+    ) {
+        chargeAllocation(store, arrayBytes(length, shift))
     }
 
     override fun install(

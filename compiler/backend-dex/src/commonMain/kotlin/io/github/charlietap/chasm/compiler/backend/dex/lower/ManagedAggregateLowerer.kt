@@ -6,6 +6,7 @@ import io.github.charlietap.chasm.cir.TypeIndex
 import io.github.charlietap.chasm.compiler.backend.abi.ALLOCATION_FIELD
 import io.github.charlietap.chasm.compiler.backend.abi.ALLOCATION_METER
 import io.github.charlietap.chasm.compiler.backend.abi.ALLOCATION_REMAINING_FIELD
+import io.github.charlietap.chasm.compiler.backend.abi.ALLOCATION_REMAINING_TYPE
 import io.github.charlietap.chasm.compiler.backend.abi.ARRAY_LENGTH
 import io.github.charlietap.chasm.compiler.backend.abi.ARRAY_OUT_OF_BOUNDS
 import io.github.charlietap.chasm.compiler.backend.abi.CAST_FAILED
@@ -32,7 +33,6 @@ import io.github.charlietap.chasm.compiler.backend.abi.MethodRef
 import io.github.charlietap.chasm.compiler.backend.abi.NULL_REFERENCE
 import io.github.charlietap.chasm.compiler.backend.abi.OBJECT_TYPE
 import io.github.charlietap.chasm.compiler.backend.abi.REFERENCE_SEGMENT
-import io.github.charlietap.chasm.compiler.backend.abi.REFILL_ALLOCATION
 import io.github.charlietap.chasm.compiler.backend.abi.RTT_TYPE
 import io.github.charlietap.chasm.compiler.backend.abi.Resource
 import io.github.charlietap.chasm.compiler.backend.abi.STORAGE_ARRAY_DATA_FIELD
@@ -53,6 +53,8 @@ import io.github.charlietap.chasm.compiler.backend.dex.gc.getLane
 import io.github.charlietap.chasm.compiler.backend.dex.gc.maskPacked
 import io.github.charlietap.chasm.compiler.backend.dex.gc.putLane
 import io.github.charlietap.chasm.runtime.execution.ARRAY_OVERHEAD
+import io.github.charlietap.chasm.runtime.execution.I31_BYTES
+import io.github.charlietap.chasm.runtime.execution.arrayBytes
 import io.github.charlietap.chasm.runtime.execution.maximumArrayLength
 import io.github.charlietap.dexter.ArrayKind
 import io.github.charlietap.dexter.BinaryOp
@@ -153,7 +155,7 @@ private fun LowerContext.structNew(
 ) {
 
     val storage = module.storagePlans.struct(type.index)
-    chargeAllocation(module.structSizes.bytes(storage))
+    chargeAllocation(module.structSizes.bytes(storage).toLong())
     allocateStruct(storage, type.index)
 
     if (firstFieldSlot != null) {
@@ -233,7 +235,7 @@ private fun LowerContext.arrayNew(
     val storage = module.storagePlans.array(type.index)
     val element = arrayElement(type)
     loadInt(Registers.I1, Registers.W0, size)
-    chargeArray(storage.elementShift, Registers.I1)
+    chargeArray(storage.elementShift, size, Registers.I1)
     emit.newArray(Registers.SECOND_OBJECT, Registers.I1, element.arrayDescriptor)
 
     if (value != null && !(value is Operand.Immediate && value.bits == 0L)) {
@@ -284,7 +286,7 @@ private fun LowerContext.arrayNewFixed(
 
     val storage = module.storagePlans.array(type.index)
     val element = arrayElement(type)
-    chargeAllocation((size shl storage.elementShift) + ARRAY_OVERHEAD)
+    chargeAllocation(arrayBytes(size, storage.elementShift))
     emit.const(Registers.I1, size)
     emit.newArray(Registers.SECOND_OBJECT, Registers.I1, element.arrayDescriptor)
 
@@ -297,42 +299,71 @@ private fun LowerContext.arrayNewFixed(
     wrapArray(type, storage, element, destination)
 }
 
+private fun LowerContext.chargeAllocation(bytes: Long) {
+
+    val limit = module.gcHeapLimit ?: return
+
+    if (bytes > limit) {
+        emit.invoke(GUEST_HEAP_EXHAUSTED)
+        return
+    }
+
+    emit.constWide(Registers.W1, bytes)
+    debitAllocationMeter()
+}
+
 private fun LowerContext.chargeArray(
     shift: Int,
-    length: Int,
+    length: Operand,
+    lengthRegister: Int,
 ) {
+
+    val limit = module.gcHeapLimit
+    if (limit != null && length is Operand.Immediate) {
+        chargeImmediateArray(shift, length.bits.toInt(), limit)
+        return
+    }
 
     val exhausted = trapLabel(GUEST_HEAP_EXHAUSTED)
-    emit.branchZero(Cond.Lt, length, exhausted)
-    emit.const(Registers.W0 + 1, maximumArrayLength(shift))
-    emit.branchCompare(Cond.Gt, length, Registers.W0 + 1, exhausted)
-    emit.literal(LiteralOp.ShlInt, Registers.W0 + 1, length, shift)
-    emit.literal(LiteralOp.AddInt, Registers.W0 + 1, Registers.W0 + 1, ARRAY_OVERHEAD)
-    chargeRegister(Registers.W0 + 1)
+
+    emit.branchZero(Cond.Lt, lengthRegister, exhausted)
+    emit.const(Registers.W0 + 1, maximumArrayLength(shift, limit))
+    emit.branchCompare(Cond.Gt, lengthRegister, Registers.W0 + 1, exhausted)
+
+    if (limit == null) {
+        return
+    }
+
+    if (shift == 0) {
+        emit.literal(LiteralOp.AddInt, Registers.W1, lengthRegister, ARRAY_OVERHEAD)
+    } else {
+        emit.literal(LiteralOp.ShlInt, Registers.W1, lengthRegister, shift)
+        emit.literal(LiteralOp.AddInt, Registers.W1, Registers.W1, ARRAY_OVERHEAD)
+    }
+    emit.convert(Conversion.IntToLong, Registers.W1, Registers.W1)
+    debitAllocationMeter()
 }
 
-private fun LowerContext.chargeAllocation(
-    bytes: Int,
+private fun LowerContext.chargeImmediateArray(
+    shift: Int,
+    length: Int,
+    limit: Long,
 ) {
-    emit.const(Registers.W0 + 1, bytes)
-    chargeRegister(Registers.W0 + 1)
+
+    if (length < 0 || length > maximumArrayLength(shift, limit)) {
+        emit.invoke(GUEST_HEAP_EXHAUSTED)
+        return
+    }
+
+    chargeAllocation(arrayBytes(length, shift))
 }
 
-private fun LowerContext.chargeRegister(
-    bytesRegister: Int,
-) {
-
-    val charged = emit.freshLabel()
-    emit.getField(Registers.W1, Registers.CONTEXT, CONTEXT_TYPE, ALLOCATION_FIELD, ALLOCATION_METER)
-    emit.getField(Registers.W0, Registers.W1, ALLOCATION_METER, ALLOCATION_REMAINING_FIELD, "I")
-    emit.binary(BinaryOp.SubInt, Registers.W0, Registers.W0, bytesRegister)
-    emit.putField(Registers.W0, Registers.W1, ALLOCATION_METER, ALLOCATION_REMAINING_FIELD, "I")
-    emit.branchZero(Cond.Ge, Registers.W0, charged)
-    emit.invoke(REFILL_ALLOCATION, Registers.CONTEXT, bytesRegister)
-    emit.place(charged)
+private fun LowerContext.debitAllocationMeter() {
+    emit.getField(Registers.SECOND_OBJECT, Registers.CONTEXT, CONTEXT_TYPE, ALLOCATION_FIELD, ALLOCATION_METER)
+    emit.getField(Registers.W0, Registers.SECOND_OBJECT, ALLOCATION_METER, ALLOCATION_REMAINING_FIELD, ALLOCATION_REMAINING_TYPE)
+    emit.binary(BinaryOp.SubLong, Registers.W0, Registers.W0, Registers.W1)
+    emit.putField(Registers.W0, Registers.SECOND_OBJECT, ALLOCATION_METER, ALLOCATION_REMAINING_FIELD, ALLOCATION_REMAINING_TYPE)
 }
-
-private const val I31_BYTES = 16
 
 private fun LowerContext.wrapArray(
     type: TypeIndex,
@@ -479,7 +510,7 @@ private fun LowerContext.arrayNewData(
     loadInt(Registers.I1, Registers.W1, length)
     emit.const(Registers.I3, width)
     emit.invoke(CHECK_DATA_RANGE, Registers.OBJECT, Registers.I0, Registers.I1, Registers.I3)
-    chargeArray(storage.elementShift, Registers.I1)
+    chargeArray(storage.elementShift, length, Registers.I1)
     emit.newArray(Registers.SECOND_OBJECT, Registers.I1, element.arrayDescriptor)
     emit.const(Registers.I3, 0)
     emit.invoke(COPY_DATA, Registers.OBJECT, Registers.I0, Registers.SECOND_OBJECT, Registers.I3, Registers.I1)
@@ -501,7 +532,7 @@ private fun LowerContext.arrayNewElement(
     loadInt(Registers.I0, Registers.W0, offset)
     loadInt(Registers.I1, Registers.W1, length)
     emit.invoke(CHECK_ELEMENT_RANGE, Registers.OBJECT, Registers.I0, Registers.I1)
-    chargeArray(storage.elementShift, Registers.I1)
+    chargeArray(storage.elementShift, length, Registers.I1)
     emit.newArray(Registers.SECOND_OBJECT, Registers.I1, kind.arrayDescriptor)
     emit.const(Registers.I3, 0)
     emit.invoke(COPY_ELEMENTS, Registers.OBJECT, Registers.I0, Registers.SECOND_OBJECT, Registers.I3, Registers.I1)

@@ -1,11 +1,16 @@
 package io.github.charlietap.chasm.compiler.backend.dex.gc
 
 import io.github.charlietap.chasm.compiler.backend.dex.DexOptions
+import io.github.charlietap.chasm.compiler.backend.dex.TRACED_WITH_HEAP_LIMIT
 import io.github.charlietap.chasm.compiler.backend.dex.assertGolden
 import io.github.charlietap.chasm.compiler.backend.dex.decodeModule
 import io.github.charlietap.chasm.compiler.backend.dex.fixture
 import io.github.charlietap.chasm.compiler.backend.dex.generate
 import io.github.charlietap.chasm.compiler.backend.dex.renderSmali
+import io.github.charlietap.chasm.config.Bytes
+import io.github.charlietap.chasm.config.Limits
+import io.github.charlietap.chasm.config.MemoryLimits
+import io.github.charlietap.chasm.config.RuntimeConfig
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -87,16 +92,85 @@ class ManagedLoweringTest {
         assertEquals(1, RTT_BINDING_LOAD.findAll(method).count())
     }
 
+    @Test
+    fun `a limited struct new debits the meter with no branch`() {
+
+        val method = limitedMethod(STRUCT_NEW, "struct_new")
+
+        assertTrue("->remaining:J" in method && "sub-long/2addr" in method)
+        assertTrue("refillAllocation" !in method)
+        assertTrue("if-" !in method)
+    }
+
+    @Test
+    fun `a limited array new folds the limit into the length check`() {
+        assertTrue("const v1, 0xffffe0" in limitedMethod(ARRAY_NEW, "array_new"))
+    }
+
+    @Test
+    fun `a limited array new of an immediate length debits a constant with no branch`() {
+
+        val method = limitedMethod(ARRAY_NEW_IMMEDIATE, "array_new_immediate")
+
+        assertTrue("const-wide/16 v2, 0x30" in method && "sub-long/2addr" in method)
+        assertTrue("if-" !in method)
+    }
+
+    @Test
+    fun `an immediate array length past the limit lowers to a trap`() {
+
+        val method = methodIn(storageSmali(TINY_HEAP), ARRAY_NEW_IMMEDIATE)
+
+        assertTrue("guestHeapExhausted" in method)
+        assertTrue("->remaining:J" !in method)
+    }
+
+    @Test
+    fun `a module without a limit never touches the allocation meter`() {
+        assertTrue("AllocationMeter" !in smali)
+    }
+
+    @Test
+    fun `a struct larger than the limit lowers to a trap`() {
+
+        val method = methodIn(storageSmali(TINY_HEAP), STRUCT_NEW)
+
+        assertTrue("guestHeapExhausted" in method)
+        assertTrue("->remaining:J" !in method)
+    }
+
     private fun method(
         function: Int,
         name: String,
     ): String {
 
-        val start = smali.indexOf(".method public static f$function(")
-        val method = smali.substring(start, smali.indexOf(".end method", start) + ".end method".length)
+        val method = methodIn(smali, function)
         assertGolden("storage_$name.smali", method + "\n")
 
         return method
+    }
+
+    private fun limitedMethod(
+        function: Int,
+        name: String,
+    ): String {
+
+        val method = methodIn(storageSmali(TRACED_WITH_HEAP_LIMIT), function)
+        assertGolden("storage_${name}_limited.smali", method + "\n")
+
+        return method
+    }
+
+    private fun methodIn(
+        source: String,
+        function: Int,
+    ): String {
+        val start = source.indexOf(".method public static f$function(")
+        return source.substring(start, source.indexOf(".end method", start) + ".end method".length)
+    }
+
+    private fun storageSmali(options: DexOptions): String {
+        return renderSmali(generate(decodeModule(fixture("storage")), options).dex)
     }
 
     private companion object {
@@ -109,9 +183,11 @@ class ManagedLoweringTest {
         const val TEST_DEPTH = 6
         const val ARRAY_NEW = 7
         const val TEST_TWICE = 8
+        const val ARRAY_NEW_IMMEDIATE = 9
         val PUT_LANE = Regex("iput(-object)? v\\d+, v12, L[^;]+;->[ir]\\d+")
         val GET_INT_LANE = Regex("iget v\\d+, v12, (L[^;]+;)->i\\d+:I")
         val CHECK_CAST = Regex("check-cast v12, (L[^;]+;)")
         val RTT_BINDING_LOAD = Regex("check-cast v\\d+, Lio/github/charlietap/chasm/runtime/compiled/gc/Rtt;")
+        val TINY_HEAP = DexOptions(runtime = RuntimeConfig(limits = Limits(memory = MemoryLimits(gcHeap = Bytes(24)))))
     }
 }

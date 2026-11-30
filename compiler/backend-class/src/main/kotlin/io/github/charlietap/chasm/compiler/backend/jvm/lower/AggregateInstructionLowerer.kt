@@ -6,23 +6,24 @@ import io.github.charlietap.chasm.cir.TypeIndex
 import io.github.charlietap.chasm.compiler.backend.abi.ALLOCATION_FIELD
 import io.github.charlietap.chasm.compiler.backend.abi.ALLOCATION_METER
 import io.github.charlietap.chasm.compiler.backend.abi.ALLOCATION_REMAINING_FIELD
+import io.github.charlietap.chasm.compiler.backend.abi.ALLOCATION_REMAINING_TYPE
 import io.github.charlietap.chasm.compiler.backend.abi.ARRAY_LENGTH
 import io.github.charlietap.chasm.compiler.backend.abi.ARRAY_OUT_OF_BOUNDS
 import io.github.charlietap.chasm.compiler.backend.abi.CAST_FAILED
-import io.github.charlietap.chasm.compiler.backend.abi.CHECK_ARRAY_LENGTH
+import io.github.charlietap.chasm.compiler.backend.abi.CHECK_ARRAY_LENGTH_WITHIN
 import io.github.charlietap.chasm.compiler.backend.abi.CHECK_DATA_RANGE
 import io.github.charlietap.chasm.compiler.backend.abi.CHECK_ELEMENT_RANGE
 import io.github.charlietap.chasm.compiler.backend.abi.CONTEXT_TYPE
 import io.github.charlietap.chasm.compiler.backend.abi.COPY_ARRAY
 import io.github.charlietap.chasm.compiler.backend.abi.COPY_DATA
 import io.github.charlietap.chasm.compiler.backend.abi.COPY_ELEMENTS
+import io.github.charlietap.chasm.compiler.backend.abi.GUEST_HEAP_EXHAUSTED
 import io.github.charlietap.chasm.compiler.backend.abi.I31_REFERENCE
 import io.github.charlietap.chasm.compiler.backend.abi.I31_VALUE_FIELD
 import io.github.charlietap.chasm.compiler.backend.abi.INIT_ARRAY_DATA
 import io.github.charlietap.chasm.compiler.backend.abi.INIT_ARRAY_ELEMENTS
 import io.github.charlietap.chasm.compiler.backend.abi.MANAGED_ARRAY
 import io.github.charlietap.chasm.compiler.backend.abi.MethodRef
-import io.github.charlietap.chasm.compiler.backend.abi.REFILL_ALLOCATION
 import io.github.charlietap.chasm.compiler.backend.abi.RTT_TYPE
 import io.github.charlietap.chasm.compiler.backend.abi.Resource
 import io.github.charlietap.chasm.compiler.backend.abi.STORAGE_ARRAY_DATA_FIELD
@@ -41,6 +42,9 @@ import io.github.charlietap.chasm.compiler.backend.jvm.gc.getLane
 import io.github.charlietap.chasm.compiler.backend.jvm.gc.putField
 import io.github.charlietap.chasm.compiler.backend.jvm.gc.storageElement
 import io.github.charlietap.chasm.runtime.execution.ARRAY_OVERHEAD
+import io.github.charlietap.chasm.runtime.execution.I31_BYTES
+import io.github.charlietap.chasm.runtime.execution.arrayBytes
+import io.github.charlietap.chasm.runtime.execution.maximumArrayLength
 import io.github.charlietap.chasm.type.PackedType
 import io.github.charlietap.chasm.type.StorageType
 import org.objectweb.asm.Opcodes
@@ -177,7 +181,7 @@ private fun LowerContext.structNew(
 ) {
 
     val storage = module.storagePlans.struct(type.index)
-    chargeAllocation(module.structSizes.bytes(storage))
+    chargeAllocation(module.structSizes.bytes(storage).toLong())
 
     emit.visit {
         allocateStruct(storage) {
@@ -320,45 +324,80 @@ private fun LowerContext.putField(
     }
 }
 
-private fun LowerContext.chargeAllocation(bytes: Int) {
-    emit.int(bytes)
-    emit.store(Opcodes.ISTORE, locals.scratchValue)
-    chargeScratchBytes()
-}
+private fun LowerContext.chargeAllocation(bytes: Long) {
 
-private fun LowerContext.chargeScratchBytes() {
+    val limit = module.gcHeapLimit ?: return
 
-    val charged = emit.label()
-    pushContext()
-    emit.getField(CONTEXT_TYPE, ALLOCATION_FIELD, ALLOCATION_METER)
-    emit.insn(Opcodes.DUP)
-    emit.getField(ALLOCATION_METER, ALLOCATION_REMAINING_FIELD, "I")
-    emit.load(Opcodes.ILOAD, locals.scratchValue)
-    emit.insn(Opcodes.ISUB)
-    emit.insn(Opcodes.DUP_X1)
-    emit.putField(ALLOCATION_METER, ALLOCATION_REMAINING_FIELD, "I")
-    emit.jump(Opcodes.IFGE, charged)
-    pushContext()
-    emit.load(Opcodes.ILOAD, locals.scratchValue)
-    emit.invokeStatic(REFILL_ALLOCATION)
-    emit.place(charged)
+    if (bytes > limit) {
+        emit.invokeStatic(GUEST_HEAP_EXHAUSTED)
+        emit.insn(Opcodes.POP)
+        return
+    }
+
+    pushAllocationMeter()
+    emit.long(bytes)
+    debitAllocationMeter()
 }
 
 private fun LowerContext.chargeArray(
     length: Operand,
     shift: Int,
 ) {
+
+    val limit = module.gcHeapLimit
+    if (limit != null && length is Operand.Immediate) {
+        chargeImmediateArray(length.bits.toInt(), shift, limit)
+        return
+    }
+
     pushInt(length)
-    emit.int(shift)
-    emit.invokeStatic(CHECK_ARRAY_LENGTH)
-    emit.insn(Opcodes.DUP)
+    emit.int(maximumArrayLength(shift, limit))
+    emit.invokeStatic(CHECK_ARRAY_LENGTH_WITHIN)
     emit.store(Opcodes.ISTORE, locals.scratchInt)
-    emit.int(shift)
-    emit.insn(Opcodes.ISHL)
+
+    if (limit == null) {
+        return
+    }
+
+    pushAllocationMeter()
+    emit.load(Opcodes.ILOAD, locals.scratchInt)
+    if (shift != 0) {
+        emit.int(shift)
+        emit.insn(Opcodes.ISHL)
+    }
     emit.int(ARRAY_OVERHEAD)
     emit.insn(Opcodes.IADD)
-    emit.store(Opcodes.ISTORE, locals.scratchValue)
-    chargeScratchBytes()
+    emit.insn(Opcodes.I2L)
+    debitAllocationMeter()
+}
+
+private fun LowerContext.chargeImmediateArray(
+    length: Int,
+    shift: Int,
+    limit: Long,
+) {
+
+    if (length < 0 || length > maximumArrayLength(shift, limit)) {
+        emit.invokeStatic(GUEST_HEAP_EXHAUSTED)
+        emit.insn(Opcodes.POP)
+    } else {
+        chargeAllocation(arrayBytes(length, shift))
+    }
+
+    emit.int(length)
+    emit.store(Opcodes.ISTORE, locals.scratchInt)
+}
+
+private fun LowerContext.pushAllocationMeter() {
+    pushContext()
+    emit.getField(CONTEXT_TYPE, ALLOCATION_FIELD, ALLOCATION_METER)
+    emit.insn(Opcodes.DUP)
+    emit.getField(ALLOCATION_METER, ALLOCATION_REMAINING_FIELD, ALLOCATION_REMAINING_TYPE)
+}
+
+private fun LowerContext.debitAllocationMeter() {
+    emit.insn(Opcodes.LSUB)
+    emit.putField(ALLOCATION_METER, ALLOCATION_REMAINING_FIELD, ALLOCATION_REMAINING_TYPE)
 }
 
 private fun LowerContext.arrayNew(
@@ -395,7 +434,7 @@ private fun LowerContext.arrayNewFixed(
     val storage = module.storagePlans.array(type.index)
     val element = arrayElement(type)
     val data = locals.storageArrayScratch(element.kind.arrayDescriptor)
-    chargeAllocation((size shl storage.elementShift) + ARRAY_OVERHEAD)
+    chargeAllocation(arrayBytes(size, storage.elementShift))
     emit.int(size)
     newElements(element)
     emit.store(Opcodes.ASTORE, data)
@@ -727,5 +766,3 @@ private enum class Extension {
 private const val CONSTRUCTOR = "<init>"
 
 private const val LOW_HALF = 0xFFFF_FFFFL
-
-private const val I31_BYTES = 16

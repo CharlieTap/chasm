@@ -30,21 +30,6 @@
     const/16 v19, 0x4
 
     .line 4
-    const/16 v1, 0x18
-
-    iget-object v2, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->allocation:Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;
-
-    iget v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    sub-int/2addr v0, v1
-
-    iput v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    if-gez v0, :cond_21
-
-    invoke-static {v14, v1}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->refillAllocation(Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;I)V
-
-    :cond_21
     const/16 v9, 0x11
 
     aget-object v10, v16, v9
@@ -170,21 +155,6 @@
     const/16 v20, 0x14
 
     .line 4
-    const/16 v1, 0x18
-
-    iget-object v2, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->allocation:Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;
-
-    iget v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    sub-int/2addr v0, v1
-
-    iput v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    if-gez v0, :cond_45
-
-    invoke-static {v14, v1}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->refillAllocation(Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;I)V
-
-    :cond_45
     move-object/from16 v10, v26
 
     new-instance v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I2_R1__I_IR;
@@ -215,21 +185,6 @@
     const-wide/high16 v23, 0x3ff0000000000000L    # 1.0
 
     .line 8
-    const/16 v1, 0x18
-
-    iget-object v2, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->allocation:Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;
-
-    iget v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    sub-int/2addr v0, v1
-
-    iput v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    if-gez v0, :cond_6e
-
-    invoke-static {v14, v1}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->refillAllocation(Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;I)V
-
-    :cond_6e
     const/16 v9, 0x12
 
     aget-object v10, v16, v9
@@ -281,21 +236,6 @@
     const/16 v22, 0x12c
 
     .line 13
-    const/16 v1, 0x18
-
-    iget-object v2, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->allocation:Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;
-
-    iget v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    sub-int/2addr v0, v1
-
-    iput v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    if-gez v0, :cond_a8
-
-    invoke-static {v14, v1}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->refillAllocation(Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;I)V
-
-    :cond_a8
     move-object/from16 v10, v26
 
     new-instance v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I2_R1__I_IR;
@@ -320,21 +260,6 @@
     move-result v20
 
     .line 15
-    const/16 v1, 0x10
-
-    iget-object v2, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->allocation:Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;
-
-    iget v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    sub-int/2addr v0, v1
-
-    iput v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    if-gez v0, :cond_cd
-
-    invoke-static {v14, v1}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->refillAllocation(Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;I)V
-
-    :cond_cd
     const/16 v8, 0x9
 
     shl-int/lit8 v8, v8, 0x1
@@ -608,21 +533,6 @@
     const/16 v19, 0x16
 
     .line 4
-    const/16 v1, 0x18
-
-    iget-object v2, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->allocation:Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;
-
-    iget v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    sub-int/2addr v0, v1
-
-    iput v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    if-gez v0, :cond_21
-
-    invoke-static {v14, v1}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->refillAllocation(Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;I)V
-
-    :cond_21
     const/16 v9, 0x11
 
     aget-object v10, v16, v9
@@ -679,21 +589,6 @@
     const-wide/high16 v19, 0x4000000000000000L    # 2.0
 
     .line 4
-    const/16 v1, 0x18
-
-    iget-object v2, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->allocation:Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;
-
-    iget v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    sub-int/2addr v0, v1
-
-    iput v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    if-gez v0, :cond_21
-
-    invoke-static {v14, v1}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->refillAllocation(Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;I)V
-
-    :cond_21
     const/16 v9, 0x12
 
     aget-object v10, v16, v9
@@ -764,7 +659,7 @@
     move-wide/from16 v22, v0
 
     .line 2
-    if-eqz v17, :cond_40
+    if-eqz v17, :cond_32
 
     .line 3
     const/16 v19, 0x28
@@ -773,21 +668,6 @@
     const/16 v21, 0x0
 
     .line 5
-    const/16 v1, 0x18
-
-    iget-object v2, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->allocation:Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;
-
-    iget v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    sub-int/2addr v0, v1
-
-    iput v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    if-gez v0, :cond_29
-
-    invoke-static {v14, v1}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->refillAllocation(Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;I)V
-
-    :cond_29
     const/16 v9, 0x11
 
     aget-object v10, v16, v9
@@ -809,31 +689,16 @@
     move-object/from16 v20, v12
 
     .line 6
-    goto/16 :goto_72
+    goto/16 :goto_56
 
     .line 7
-    :cond_40
+    :cond_32
     const/16 v19, 0x32
 
     .line 8
     const-wide/16 v22, 0x0
 
     .line 9
-    const/16 v1, 0x18
-
-    iget-object v2, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->allocation:Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;
-
-    iget v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    sub-int/2addr v0, v1
-
-    iput v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    if-gez v0, :cond_52
-
-    invoke-static {v14, v1}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->refillAllocation(Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;I)V
-
-    :cond_52
     const/16 v9, 0x12
 
     aget-object v10, v16, v9
@@ -869,7 +734,7 @@
     move-object/from16 v20, v12
 
     .line 10
-    :goto_72
+    :goto_56
     move-object/from16 v18, v20
 
     .line 11
@@ -877,7 +742,7 @@
 
     const/4 v9, 0x2
 
-    if-ne v8, v9, :cond_85
+    if-ne v8, v9, :cond_69
 
     .line 12
     const/16 v9, 0xa
@@ -891,42 +756,42 @@
     move-object/from16 v18, v10
 
     .line 13
-    goto/16 :goto_85
+    goto/16 :goto_69
 
     .line 14
-    :cond_85
-    :goto_85
+    :cond_69
+    :goto_69
     move-object/from16 v20, v18
 
     .line 15
     move-object/from16 v12, v20
 
-    if-eqz v12, :cond_8e
+    if-eqz v12, :cond_72
 
     const/4 v11, 0x0
 
-    goto/16 :goto_8f
+    goto/16 :goto_73
 
-    :cond_8e
+    :cond_72
     const/4 v11, 0x1
 
-    :goto_8f
+    :goto_73
     move/from16 v19, v11
 
     .line 16
-    if-eqz v19, :cond_97
+    if-eqz v19, :cond_7b
 
     .line 17
     const/16 v19, 0x0
 
     .line 18
-    goto/16 :goto_a1
+    goto/16 :goto_85
 
     .line 19
-    :cond_97
+    :cond_7b
     move-object/from16 v12, v18
 
-    if-eqz v12, :cond_a6
+    if-eqz v12, :cond_8a
 
     check-cast v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I1_R0__I;
 
@@ -935,7 +800,7 @@
     move/from16 v19, v8
 
     .line 20
-    :goto_a1
+    :goto_85
     move/from16 v8, v19
 
     return v8
@@ -945,7 +810,7 @@
     return v8
 
     .line 19
-    :cond_a6
+    :cond_8a
     invoke-static {}, Lio/github/charlietap/chasm/runtime/compiled/CompiledRuntime;->nullReference()Ljava/lang/Void;
 
     const/4 v8, 0x0
@@ -987,21 +852,6 @@
     move-object/from16 v23, v17
 
     .line 4
-    const/16 v1, 0x18
-
-    iget-object v2, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->allocation:Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;
-
-    iget v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    sub-int/2addr v0, v1
-
-    iput v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    if-gez v0, :cond_29
-
-    invoke-static {v14, v1}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->refillAllocation(Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;I)V
-
-    :cond_29
     const/16 v9, 0x1c
 
     aget-object v10, v16, v9
@@ -1035,31 +885,31 @@
     if-lt v8, v9, :cond_17
 
     .line 8
-    :goto_49
+    :goto_3b
     move-object/from16 v21, v17
 
     .line 9
     move-object/from16 v12, v21
 
-    if-eqz v12, :cond_52
+    if-eqz v12, :cond_44
 
     const/4 v11, 0x0
 
-    goto/16 :goto_53
+    goto/16 :goto_45
 
-    :cond_52
+    :cond_44
     const/4 v11, 0x1
 
-    :goto_53
+    :goto_45
     move/from16 v20, v11
 
     .line 10
-    if-nez v20, :cond_6e
+    if-nez v20, :cond_60
 
     .line 11
     move-object/from16 v12, v17
 
-    if-eqz v12, :cond_73
+    if-eqz v12, :cond_65
 
     check-cast v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I1_R2__I_RR;
 
@@ -1073,7 +923,7 @@
     .line 13
     move-object/from16 v12, v17
 
-    if-eqz v12, :cond_78
+    if-eqz v12, :cond_6a
 
     check-cast v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I1_R2__I_RR;
 
@@ -1082,10 +932,10 @@
     move-object/from16 v17, v10
 
     .line 14
-    goto :goto_49
+    goto :goto_3b
 
     .line 15
-    :cond_6e
+    :cond_60
     move/from16 v8, v19
 
     return v8
@@ -1095,7 +945,7 @@
     return v8
 
     .line 11
-    :cond_73
+    :cond_65
     invoke-static {}, Lio/github/charlietap/chasm/runtime/compiled/CompiledRuntime;->nullReference()Ljava/lang/Void;
 
     const/4 v8, 0x0
@@ -1103,7 +953,7 @@
     return v8
 
     .line 13
-    :cond_78
+    :cond_6a
     invoke-static {}, Lio/github/charlietap/chasm/runtime/compiled/CompiledRuntime;->nullReference()Ljava/lang/Void;
 
     const/4 v8, 0x0
@@ -1185,21 +1035,6 @@
     const/16 v20, 0xd
 
     .line 4
-    const/16 v1, 0x18
-
-    iget-object v2, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->allocation:Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;
-
-    iget v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    sub-int/2addr v0, v1
-
-    iput v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    if-gez v0, :cond_37
-
-    invoke-static {v14, v1}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->refillAllocation(Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;I)V
-
-    :cond_37
     const/16 v9, 0x11
 
     aget-object v10, v16, v9
@@ -1237,7 +1072,7 @@
     .line 7
     move-object/from16 v12, v19
 
-    if-eqz v12, :cond_66
+    if-eqz v12, :cond_58
 
     check-cast v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I2_R1__I_IR;
 
@@ -1255,7 +1090,7 @@
     return v8
 
     .line 7
-    :cond_66
+    :cond_58
     invoke-static {}, Lio/github/charlietap/chasm/runtime/compiled/CompiledRuntime;->nullReference()Ljava/lang/Void;
 
     const/4 v8, 0x0
@@ -1293,21 +1128,6 @@
     const/16 v19, 0x2
 
     .line 4
-    const/16 v1, 0x18
-
-    iget-object v2, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->allocation:Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;
-
-    iget v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    sub-int/2addr v0, v1
-
-    iput v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    if-gez v0, :cond_25
-
-    invoke-static {v14, v1}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->refillAllocation(Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;I)V
-
-    :cond_25
     const/16 v9, 0x11
 
     aget-object v10, v16, v9
@@ -1335,21 +1155,6 @@
     const-wide/16 v21, 0x0
 
     .line 7
-    const/16 v1, 0x18
-
-    iget-object v2, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->allocation:Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;
-
-    iget v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    sub-int/2addr v0, v1
-
-    iput v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    if-gez v0, :cond_4c
-
-    invoke-static {v14, v1}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->refillAllocation(Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;I)V
-
-    :cond_4c
     const/16 v9, 0x12
 
     aget-object v10, v16, v9
@@ -1592,21 +1397,6 @@
     const/16 v22, 0x2
 
     .line 4
-    const/16 v1, 0x18
-
-    iget-object v2, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->allocation:Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;
-
-    iget v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    sub-int/2addr v0, v1
-
-    iput v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    if-gez v0, :cond_25
-
-    invoke-static {v14, v1}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->refillAllocation(Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;I)V
-
-    :cond_25
     const/16 v9, 0x11
 
     aget-object v10, v16, v9
@@ -1628,21 +1418,6 @@
     move-object/from16 v21, v12
 
     .line 5
-    const/16 v1, 0x10
-
-    iget-object v2, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->allocation:Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;
-
-    iget v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    sub-int/2addr v0, v1
-
-    iput v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    if-gez v0, :cond_48
-
-    invoke-static {v14, v1}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->refillAllocation(Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;I)V
-
-    :cond_48
     const/16 v9, 0x18
 
     aget-object v10, v16, v9
@@ -1662,7 +1437,7 @@
     .line 6
     move-object/from16 v12, v19
 
-    if-eqz v12, :cond_7c
+    if-eqz v12, :cond_60
 
     check-cast v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I0_R1__R;
 
@@ -1673,7 +1448,7 @@
     .line 7
     move-object/from16 v12, v19
 
-    if-eqz v12, :cond_81
+    if-eqz v12, :cond_65
 
     check-cast v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I0_R1__R;
 
@@ -1684,16 +1459,16 @@
     .line 8
     move-object/from16 v12, v21
 
-    if-eqz v12, :cond_74
+    if-eqz v12, :cond_58
 
     const/4 v11, 0x0
 
-    goto/16 :goto_75
+    goto/16 :goto_59
 
-    :cond_74
+    :cond_58
     const/4 v11, 0x1
 
-    :goto_75
+    :goto_59
     move/from16 v17, v11
 
     .line 9
@@ -1706,7 +1481,7 @@
     return v8
 
     .line 6
-    :cond_7c
+    :cond_60
     invoke-static {}, Lio/github/charlietap/chasm/runtime/compiled/CompiledRuntime;->nullReference()Ljava/lang/Void;
 
     const/4 v8, 0x0
@@ -1714,7 +1489,7 @@
     return v8
 
     .line 7
-    :cond_81
+    :cond_65
     invoke-static {}, Lio/github/charlietap/chasm/runtime/compiled/CompiledRuntime;->nullReference()Ljava/lang/Void;
 
     const/4 v8, 0x0
@@ -1771,7 +1546,7 @@
     .line 3
     move-object/from16 v12, v17
 
-    if-eqz v12, :cond_81
+    if-eqz v12, :cond_73
 
     check-cast v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I2_R1__I_IR;
 
@@ -1780,13 +1555,13 @@
     move/from16 v19, v8
 
     .line 4
-    goto/16 :goto_7c
+    goto/16 :goto_6e
 
     .line 5
     :cond_31
     move-object/from16 v12, v17
 
-    if-eqz v12, :cond_86
+    if-eqz v12, :cond_78
 
     check-cast v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I2_R1__I_IR;
 
@@ -1804,21 +1579,6 @@
     move/from16 v23, v21
 
     .line 9
-    const/16 v1, 0x18
-
-    iget-object v2, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->allocation:Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;
-
-    iget v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    sub-int/2addr v0, v1
-
-    iput v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    if-gez v0, :cond_4f
-
-    invoke-static {v14, v1}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->refillAllocation(Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;I)V
-
-    :cond_4f
     const/16 v9, 0x11
 
     aget-object v10, v16, v9
@@ -1868,7 +1628,7 @@
     goto :goto_23
 
     .line 12
-    :goto_7c
+    :goto_6e
     move/from16 v8, v19
 
     return v8
@@ -1878,7 +1638,7 @@
     return v8
 
     .line 3
-    :cond_81
+    :cond_73
     invoke-static {}, Lio/github/charlietap/chasm/runtime/compiled/CompiledRuntime;->nullReference()Ljava/lang/Void;
 
     const/4 v8, 0x0
@@ -1886,7 +1646,7 @@
     return v8
 
     .line 5
-    :cond_86
+    :cond_78
     invoke-static {}, Lio/github/charlietap/chasm/runtime/compiled/CompiledRuntime;->nullReference()Ljava/lang/Void;
 
     const/4 v8, 0x0
@@ -2013,21 +1773,6 @@
     const/16 v19, 0x5
 
     .line 4
-    const/16 v1, 0x18
-
-    iget-object v2, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->allocation:Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;
-
-    iget v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    sub-int/2addr v0, v1
-
-    iput v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    if-gez v0, :cond_33
-
-    invoke-static {v14, v1}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->refillAllocation(Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;I)V
-
-    :cond_33
     const/16 v9, 0x11
 
     aget-object v10, v16, v9
@@ -2059,7 +1804,7 @@
 
     iget-object v8, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->pendingTailFunction:Lio/github/charlietap/chasm/runtime/instance/FunctionInstance;
 
-    if-eqz v8, :cond_63
+    if-eqz v8, :cond_55
 
     const/4 v8, 0x1
 
@@ -2071,7 +1816,7 @@
 
     iget-boolean v8, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->compiledUnwinding:Z
 
-    if-nez v8, :cond_6a
+    if-nez v8, :cond_5c
 
     const/4 v8, 0x0
 
@@ -2079,7 +1824,7 @@
 
     long-to-int v9, v0
 
-    :cond_63
+    :cond_55
     move/from16 v17, v9
 
     .line 6
@@ -2091,7 +1836,7 @@
 
     return v8
 
-    :cond_6a
+    :cond_5c
     const/4 v8, 0x1
 
     iput-boolean v8, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->compiledUnwinding:Z
@@ -2135,21 +1880,6 @@
     const/16 v22, 0x3c
 
     .line 4
-    const/16 v1, 0x18
-
-    iget-object v2, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->allocation:Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;
-
-    iget v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    sub-int/2addr v0, v1
-
-    iput v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    if-gez v0, :cond_29
-
-    invoke-static {v14, v1}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->refillAllocation(Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;I)V
-
-    :cond_29
     const/16 v9, 0x11
 
     aget-object v10, v16, v9
@@ -2229,13 +1959,13 @@
 
     move-wide/from16 v20, v0
 
-    goto/16 :goto_70
+    goto/16 :goto_62
 
     .line 8
-    :goto_70
+    :goto_62
     move-object/from16 v12, v19
 
-    if-eqz v12, :cond_7f
+    if-eqz v12, :cond_71
 
     check-cast v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I2_R1__I_IR;
 
@@ -2253,7 +1983,7 @@
     return v8
 
     .line 8
-    :cond_7f
+    :cond_71
     invoke-static {}, Lio/github/charlietap/chasm/runtime/compiled/CompiledRuntime;->nullReference()Ljava/lang/Void;
 
     const/4 v8, 0x0
@@ -2334,21 +2064,6 @@
     const/16 v20, 0x46
 
     .line 4
-    const/16 v1, 0x18
-
-    iget-object v2, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->allocation:Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;
-
-    iget v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    sub-int/2addr v0, v1
-
-    iput v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    if-gez v0, :cond_4c
-
-    invoke-static {v14, v1}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->refillAllocation(Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;I)V
-
-    :cond_4c
     move-object/from16 v10, v24
 
     new-instance v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I2_R1__I_IR;
@@ -2379,21 +2094,6 @@
     const/16 v22, 0x0
 
     .line 8
-    const/16 v1, 0x18
-
-    iget-object v2, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->allocation:Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;
-
-    iget v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    sub-int/2addr v0, v1
-
-    iput v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    if-gez v0, :cond_75
-
-    invoke-static {v14, v1}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->refillAllocation(Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;I)V
-
-    :cond_75
     move-object/from16 v10, v24
 
     new-instance v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I2_R1__I_IR;
@@ -2433,7 +2133,7 @@
     .line 11
     move-object/from16 v12, v19
 
-    if-eqz v12, :cond_156
+    if-eqz v12, :cond_13a
 
     check-cast v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I2_R1__I_IR;
 
@@ -2459,7 +2159,7 @@
     .line 13
     move-object/from16 v12, v21
 
-    if-eqz v12, :cond_15b
+    if-eqz v12, :cond_13f
 
     check-cast v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I1_R0__I;
 
@@ -2497,7 +2197,7 @@
 
     instance-of v11, v12, Lchasm/dex/WasmModule$Sig0;
 
-    if-eqz v11, :cond_fd
+    if-eqz v11, :cond_e1
 
     move-object/from16 v26, v12
 
@@ -2515,11 +2215,11 @@
 
     iget-boolean v8, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->compiledUnwinding:Z
 
-    if-nez v8, :cond_151
+    if-nez v8, :cond_135
 
     iget-object v8, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->pendingTailFunction:Lio/github/charlietap/chasm/runtime/instance/FunctionInstance;
 
-    if-eqz v8, :cond_f9
+    if-eqz v8, :cond_dd
 
     const/4 v8, 0x1
 
@@ -2531,21 +2231,21 @@
 
     iget-boolean v8, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->compiledUnwinding:Z
 
-    if-nez v8, :cond_151
+    if-nez v8, :cond_135
 
     const/4 v8, 0x0
 
     aget-object v12, v11, v8
 
-    :cond_f9
+    :cond_dd
     move-object/from16 v21, v12
 
-    goto/16 :goto_140
+    goto/16 :goto_124
 
-    :cond_fd
+    :cond_e1
     move-object/from16 v12, v23
 
-    if-nez v12, :cond_106
+    if-nez v12, :cond_ea
 
     const/4 v8, 0x1
 
@@ -2553,7 +2253,7 @@
 
     move-object/from16 v23, v12
 
-    :cond_106
+    :cond_ea
     move-object v10, v12
 
     const/4 v8, 0x1
@@ -2610,7 +2310,7 @@
 
     iget-boolean v8, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->compiledUnwinding:Z
 
-    if-nez v8, :cond_151
+    if-nez v8, :cond_135
 
     const/4 v9, 0x0
 
@@ -2619,10 +2319,10 @@
     move-object/from16 v21, v12
 
     .line 16
-    :goto_140
+    :goto_124
     move-object/from16 v12, v21
 
-    if-eqz v12, :cond_160
+    if-eqz v12, :cond_144
 
     check-cast v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I2_R1__I_IR;
 
@@ -2642,7 +2342,7 @@
 
     return v8
 
-    :cond_151
+    :cond_135
     const/4 v8, 0x1
 
     iput-boolean v8, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->compiledUnwinding:Z
@@ -2652,7 +2352,7 @@
     return v8
 
     .line 11
-    :cond_156
+    :cond_13a
     invoke-static {}, Lio/github/charlietap/chasm/runtime/compiled/CompiledRuntime;->nullReference()Ljava/lang/Void;
 
     const/4 v8, 0x0
@@ -2660,7 +2360,7 @@
     return v8
 
     .line 13
-    :cond_15b
+    :cond_13f
     invoke-static {}, Lio/github/charlietap/chasm/runtime/compiled/CompiledRuntime;->nullReference()Ljava/lang/Void;
 
     const/4 v8, 0x0
@@ -2668,7 +2368,7 @@
     return v8
 
     .line 16
-    :cond_160
+    :cond_144
     invoke-static {}, Lio/github/charlietap/chasm/runtime/compiled/CompiledRuntime;->nullReference()Ljava/lang/Void;
 
     const/4 v8, 0x0
@@ -2708,21 +2408,6 @@
     const/16 v21, 0x50
 
     .line 4
-    const/16 v1, 0x18
-
-    iget-object v2, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->allocation:Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;
-
-    iget v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    sub-int/2addr v0, v1
-
-    iput v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    if-gez v0, :cond_27
-
-    invoke-static {v14, v1}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->refillAllocation(Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;I)V
-
-    :cond_27
     const/16 v9, 0x11
 
     aget-object v10, v16, v9
@@ -2749,21 +2434,6 @@
     move-object/from16 v22, v12
 
     .line 6
-    const/16 v1, 0x28
-
-    iget-object v2, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->allocation:Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;
-
-    iget v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    sub-int/2addr v0, v1
-
-    iput v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    if-gez v0, :cond_4d
-
-    invoke-static {v14, v1}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->refillAllocation(Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;I)V
-
-    :cond_4d
     const/4 v9, 0x2
 
     new-array v10, v9, [Ljava/lang/Object;
@@ -2795,7 +2465,7 @@
     .line 7
     move-object/from16 v12, v18
 
-    if-eqz v12, :cond_a6
+    if-eqz v12, :cond_8a
 
     check-cast v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/RefArray;
 
@@ -2805,9 +2475,9 @@
 
     array-length v8, v10
 
-    if-ltz v9, :cond_ab
+    if-ltz v9, :cond_8f
 
-    if-ge v9, v8, :cond_b0
+    if-ge v9, v8, :cond_94
 
     aget-object v12, v10, v9
 
@@ -2816,7 +2486,7 @@
     .line 8
     move-object/from16 v12, v20
 
-    if-eqz v12, :cond_b5
+    if-eqz v12, :cond_99
 
     check-cast v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I2_R1__I_IR;
 
@@ -2827,7 +2497,7 @@
     .line 9
     move-object/from16 v12, v18
 
-    if-eqz v12, :cond_ba
+    if-eqz v12, :cond_9e
 
     check-cast v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/RefArray;
 
@@ -2837,9 +2507,9 @@
 
     array-length v8, v10
 
-    if-ltz v9, :cond_bf
+    if-ltz v9, :cond_a3
 
-    if-ge v9, v8, :cond_c4
+    if-ge v9, v8, :cond_a8
 
     aget-object v12, v10, v9
 
@@ -2848,16 +2518,16 @@
     .line 10
     move-object/from16 v12, v22
 
-    if-eqz v12, :cond_9c
+    if-eqz v12, :cond_80
 
     const/4 v11, 0x0
 
-    goto/16 :goto_9d
+    goto/16 :goto_81
 
-    :cond_9c
+    :cond_80
     const/4 v11, 0x1
 
-    :goto_9d
+    :goto_81
     move/from16 v21, v11
 
     .line 11
@@ -2873,7 +2543,7 @@
     return v8
 
     .line 7
-    :cond_a6
+    :cond_8a
     invoke-static {}, Lio/github/charlietap/chasm/runtime/compiled/CompiledRuntime;->nullReference()Ljava/lang/Void;
 
     const/4 v8, 0x0
@@ -2881,7 +2551,7 @@
     return v8
 
     .line 7
-    :cond_ab
+    :cond_8f
     invoke-static {}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->arrayOutOfBounds()Ljava/lang/Void;
 
     const/4 v8, 0x0
@@ -2889,7 +2559,7 @@
     return v8
 
     .line 7
-    :cond_b0
+    :cond_94
     invoke-static {}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->arrayOutOfBounds()Ljava/lang/Void;
 
     const/4 v8, 0x0
@@ -2897,7 +2567,7 @@
     return v8
 
     .line 8
-    :cond_b5
+    :cond_99
     invoke-static {}, Lio/github/charlietap/chasm/runtime/compiled/CompiledRuntime;->nullReference()Ljava/lang/Void;
 
     const/4 v8, 0x0
@@ -2905,7 +2575,7 @@
     return v8
 
     .line 9
-    :cond_ba
+    :cond_9e
     invoke-static {}, Lio/github/charlietap/chasm/runtime/compiled/CompiledRuntime;->nullReference()Ljava/lang/Void;
 
     const/4 v8, 0x0
@@ -2913,7 +2583,7 @@
     return v8
 
     .line 9
-    :cond_bf
+    :cond_a3
     invoke-static {}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->arrayOutOfBounds()Ljava/lang/Void;
 
     const/4 v8, 0x0
@@ -2921,7 +2591,7 @@
     return v8
 
     .line 9
-    :cond_c4
+    :cond_a8
     invoke-static {}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->arrayOutOfBounds()Ljava/lang/Void;
 
     const/4 v8, 0x0
@@ -2965,21 +2635,6 @@
     const/16 v20, 0x5a
 
     .line 4
-    const/16 v1, 0x18
-
-    iget-object v2, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->allocation:Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;
-
-    iget v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    sub-int/2addr v0, v1
-
-    iput v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    if-gez v0, :cond_2b
-
-    invoke-static {v14, v1}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->refillAllocation(Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;I)V
-
-    :cond_2b
     move-object/from16 v10, v21
 
     new-instance v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I2_R1__I_IR;
@@ -2999,11 +2654,11 @@
     .line 7
     move-object/from16 v12, v19
 
-    if-eqz v12, :cond_59
+    if-eqz v12, :cond_4b
 
     instance-of v8, v12, Lio/github/charlietap/chasm/runtime/compiled/gc/CompiledStruct;
 
-    if-eqz v8, :cond_59
+    if-eqz v8, :cond_4b
 
     move-object v11, v12
 
@@ -3013,13 +2668,13 @@
 
     move-object/from16 v10, v21
 
-    if-eq v11, v10, :cond_5e
+    if-eq v11, v10, :cond_50
 
     iget v8, v11, Lio/github/charlietap/chasm/runtime/compiled/gc/Rtt;->depth:I
 
     const/4 v9, 0x1
 
-    if-lt v8, v9, :cond_59
+    if-lt v8, v9, :cond_4b
 
     iget-object v11, v11, Lio/github/charlietap/chasm/runtime/compiled/gc/Rtt;->supertypes:[Lio/github/charlietap/chasm/runtime/compiled/gc/Rtt;
 
@@ -3027,17 +2682,17 @@
 
     aget-object v11, v11, v9
 
-    if-eq v11, v10, :cond_5e
+    if-eq v11, v10, :cond_50
 
-    :cond_59
+    :cond_4b
     invoke-static {}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->castFailed()Ljava/lang/Void;
 
     const/4 v8, 0x0
 
     return v8
 
-    :cond_5e
-    if-eqz v12, :cond_6b
+    :cond_50
+    if-eqz v12, :cond_5d
 
     check-cast v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I2_R1__I_IR;
 
@@ -3055,7 +2710,7 @@
     return v8
 
     .line 7
-    :cond_6b
+    :cond_5d
     invoke-static {}, Lio/github/charlietap/chasm/runtime/compiled/CompiledRuntime;->nullReference()Ljava/lang/Void;
 
     const/4 v8, 0x0
@@ -3087,7 +2742,7 @@
     move/from16 v21, v15
 
     .line 2
-    if-gez v17, :cond_3e
+    if-gez v17, :cond_30
 
     .line 3
     const/16 v19, 0x0
@@ -3096,21 +2751,6 @@
     const/16 v21, 0x0
 
     .line 5
-    const/16 v1, 0x18
-
-    iget-object v2, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->allocation:Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;
-
-    iget v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    sub-int/2addr v0, v1
-
-    iput v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    if-gez v0, :cond_27
-
-    invoke-static {v14, v1}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->refillAllocation(Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;I)V
-
-    :cond_27
     const/16 v9, 0x11
 
     aget-object v10, v16, v9
@@ -3132,25 +2772,10 @@
     move-object/from16 v20, v12
 
     .line 6
-    goto/16 :goto_59
+    goto/16 :goto_3d
 
     .line 7
-    :cond_3e
-    const/16 v1, 0x10
-
-    iget-object v2, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->allocation:Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;
-
-    iget v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    sub-int/2addr v0, v1
-
-    iput v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    if-gez v0, :cond_4c
-
-    invoke-static {v14, v1}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->refillAllocation(Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;I)V
-
-    :cond_4c
+    :cond_30
     move/from16 v8, v17
 
     shl-int/lit8 v8, v8, 0x1
@@ -3164,29 +2789,29 @@
     move-object/from16 v20, v12
 
     .line 8
-    :goto_59
+    :goto_3d
     move-object/from16 v18, v20
 
     .line 9
     move-object/from16 v12, v18
 
-    if-eqz v12, :cond_63
+    if-eqz v12, :cond_47
 
     instance-of v8, v12, Lio/github/charlietap/chasm/reference/I31Reference;
 
-    if-nez v8, :cond_76
+    if-nez v8, :cond_5a
 
     .line 10
-    :cond_63
+    :cond_47
     const/4 v8, -0x1
 
     return v8
 
     .line 11
-    :goto_65
+    :goto_49
     move-object/from16 v12, v20
 
-    if-eqz v12, :cond_7b
+    if-eqz v12, :cond_5f
 
     check-cast v12, Lio/github/charlietap/chasm/reference/I31Reference;
 
@@ -3204,17 +2829,17 @@
     return v8
 
     .line 13
-    :cond_76
+    :cond_5a
     move-object/from16 v20, v18
 
-    goto :goto_65
+    goto :goto_49
 
     const/4 v8, 0x0
 
     return v8
 
     .line 11
-    :cond_7b
+    :cond_5f
     invoke-static {}, Lio/github/charlietap/chasm/runtime/compiled/CompiledRuntime;->nullReference()Ljava/lang/Void;
 
     const/4 v8, 0x0
@@ -3252,21 +2877,6 @@
     const/16 v21, 0x9
 
     .line 4
-    const/16 v1, 0x18
-
-    iget-object v2, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->allocation:Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;
-
-    iget v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    sub-int/2addr v0, v1
-
-    iput v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    if-gez v0, :cond_25
-
-    invoke-static {v14, v1}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->refillAllocation(Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;I)V
-
-    :cond_25
     const/16 v9, 0x14
 
     aget-object v10, v16, v9
@@ -3288,21 +2898,6 @@
     move-object/from16 v20, v12
 
     .line 5
-    const/16 v1, 0x10
-
-    iget-object v2, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->allocation:Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;
-
-    iget v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    sub-int/2addr v0, v1
-
-    iput v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    if-gez v0, :cond_48
-
-    invoke-static {v14, v1}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->refillAllocation(Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;I)V
-
-    :cond_48
     const/16 v9, 0x16
 
     aget-object v10, v16, v9
@@ -3322,13 +2917,13 @@
     .line 6
     move-object/from16 v12, v18
 
-    if-eqz v12, :cond_80
+    if-eqz v12, :cond_64
 
     check-cast v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I0_R1__R;
 
     iget-object v12, v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I0_R1__R;->r0:Ljava/lang/Object;
 
-    if-eqz v12, :cond_85
+    if-eqz v12, :cond_69
 
     check-cast v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I2_R1__I_IR;
 
@@ -3339,13 +2934,13 @@
     .line 7
     move-object/from16 v12, v18
 
-    if-eqz v12, :cond_8a
+    if-eqz v12, :cond_6e
 
     check-cast v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I0_R1__R;
 
     iget-object v12, v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I0_R1__R;->r0:Ljava/lang/Object;
 
-    if-eqz v12, :cond_8f
+    if-eqz v12, :cond_73
 
     check-cast v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I1_R0__I;
 
@@ -3366,7 +2961,7 @@
     return v8
 
     .line 6
-    :cond_80
+    :cond_64
     invoke-static {}, Lio/github/charlietap/chasm/runtime/compiled/CompiledRuntime;->nullReference()Ljava/lang/Void;
 
     const/4 v8, 0x0
@@ -3374,7 +2969,7 @@
     return v8
 
     .line 6
-    :cond_85
+    :cond_69
     invoke-static {}, Lio/github/charlietap/chasm/runtime/compiled/CompiledRuntime;->nullReference()Ljava/lang/Void;
 
     const/4 v8, 0x0
@@ -3382,7 +2977,7 @@
     return v8
 
     .line 7
-    :cond_8a
+    :cond_6e
     invoke-static {}, Lio/github/charlietap/chasm/runtime/compiled/CompiledRuntime;->nullReference()Ljava/lang/Void;
 
     const/4 v8, 0x0
@@ -3390,7 +2985,7 @@
     return v8
 
     .line 7
-    :cond_8f
+    :cond_73
     invoke-static {}, Lio/github/charlietap/chasm/runtime/compiled/CompiledRuntime;->nullReference()Ljava/lang/Void;
 
     const/4 v8, 0x0
@@ -3461,21 +3056,6 @@
     const/16 v21, 0x2
 
     .line 4
-    const/16 v1, 0x18
-
-    iget-object v2, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->allocation:Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;
-
-    iget v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    sub-int/2addr v0, v1
-
-    iput v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    if-gez v0, :cond_43
-
-    invoke-static {v14, v1}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->refillAllocation(Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;I)V
-
-    :cond_43
     move-object/from16 v10, v24
 
     new-instance v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I2_R1__I_IR;
@@ -3493,21 +3073,6 @@
     move-object/from16 v20, v12
 
     .line 5
-    const/16 v1, 0x10
-
-    iget-object v2, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->allocation:Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;
-
-    iget v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    sub-int/2addr v0, v1
-
-    iput v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    if-gez v0, :cond_62
-
-    invoke-static {v14, v1}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->refillAllocation(Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;I)V
-
-    :cond_62
     const/16 v9, 0x18
 
     aget-object v10, v16, v9
@@ -3530,21 +3095,6 @@
     move-object/from16 v22, v12
 
     .line 7
-    const/16 v1, 0x10
-
-    iget-object v2, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->allocation:Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;
-
-    iget v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    sub-int/2addr v0, v1
-
-    iput v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    if-gez v0, :cond_84
-
-    invoke-static {v14, v1}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->refillAllocation(Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;I)V
-
-    :cond_84
     const/16 v9, 0x17
 
     aget-object v10, v16, v9
@@ -3564,7 +3114,7 @@
     .line 8
     move-object/from16 v12, v22
 
-    if-eqz v12, :cond_2b0
+    if-eqz v12, :cond_230
 
     check-cast v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I0_R1__R;
 
@@ -3575,7 +3125,7 @@
     .line 9
     move-object/from16 v12, v18
 
-    if-eqz v12, :cond_2b5
+    if-eqz v12, :cond_235
 
     check-cast v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I0_R1__R;
 
@@ -3586,7 +3136,7 @@
     .line 10
     move-object/from16 v12, v18
 
-    if-eqz v12, :cond_2ba
+    if-eqz v12, :cond_23a
 
     check-cast v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I0_R1__R;
 
@@ -3597,16 +3147,16 @@
     .line 11
     move-object/from16 v12, v22
 
-    if-eqz v12, :cond_ba
+    if-eqz v12, :cond_90
 
     const/4 v11, 0x0
 
-    goto/16 :goto_bb
+    goto/16 :goto_91
 
-    :cond_ba
+    :cond_90
     const/4 v11, 0x1
 
-    :goto_bb
+    :goto_91
     move/from16 v21, v11
 
     .line 12
@@ -3619,21 +3169,6 @@
     const/16 v23, 0x2
 
     .line 15
-    const/16 v1, 0x18
-
-    iget-object v2, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->allocation:Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;
-
-    iget v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    sub-int/2addr v0, v1
-
-    iput v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    if-gez v0, :cond_d1
-
-    invoke-static {v14, v1}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->refillAllocation(Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;I)V
-
-    :cond_d1
     move-object/from16 v10, v24
 
     new-instance v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I2_R1__I_IR;
@@ -3653,7 +3188,7 @@
     .line 16
     move-object/from16 v12, v18
 
-    if-eqz v12, :cond_2bf
+    if-eqz v12, :cond_23f
 
     check-cast v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I0_R1__R;
 
@@ -3675,7 +3210,7 @@
     .line 18
     move-object/from16 v12, v18
 
-    if-eqz v12, :cond_2c4
+    if-eqz v12, :cond_244
 
     check-cast v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I0_R1__R;
 
@@ -3686,7 +3221,7 @@
     .line 19
     move-object/from16 v12, v18
 
-    if-eqz v12, :cond_2c9
+    if-eqz v12, :cond_249
 
     check-cast v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I0_R1__R;
 
@@ -3697,16 +3232,16 @@
     .line 20
     move-object/from16 v12, v22
 
-    if-eqz v12, :cond_111
+    if-eqz v12, :cond_d9
 
     const/4 v11, 0x0
 
-    goto/16 :goto_112
+    goto/16 :goto_da
 
-    :cond_111
+    :cond_d9
     const/4 v11, 0x1
 
-    :goto_112
+    :goto_da
     move/from16 v21, v11
 
     .line 21
@@ -3719,21 +3254,6 @@
     const/16 v23, 0x2
 
     .line 24
-    const/16 v1, 0x18
-
-    iget-object v2, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->allocation:Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;
-
-    iget v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    sub-int/2addr v0, v1
-
-    iput v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    if-gez v0, :cond_128
-
-    invoke-static {v14, v1}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->refillAllocation(Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;I)V
-
-    :cond_128
     move-object/from16 v10, v24
 
     new-instance v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I2_R1__I_IR;
@@ -3753,7 +3273,7 @@
     .line 25
     move-object/from16 v12, v18
 
-    if-eqz v12, :cond_2ce
+    if-eqz v12, :cond_24e
 
     check-cast v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I0_R1__R;
 
@@ -3769,7 +3289,7 @@
     .line 27
     move-object/from16 v12, v18
 
-    if-eqz v12, :cond_2d3
+    if-eqz v12, :cond_253
 
     check-cast v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I0_R1__R;
 
@@ -3780,7 +3300,7 @@
     .line 28
     move-object/from16 v12, v18
 
-    if-eqz v12, :cond_2d8
+    if-eqz v12, :cond_258
 
     check-cast v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I0_R1__R;
 
@@ -3791,16 +3311,16 @@
     .line 29
     move-object/from16 v12, v22
 
-    if-eqz v12, :cond_162
+    if-eqz v12, :cond_11c
 
     const/4 v11, 0x0
 
-    goto/16 :goto_163
+    goto/16 :goto_11d
 
-    :cond_162
+    :cond_11c
     const/4 v11, 0x1
 
-    :goto_163
+    :goto_11d
     move/from16 v21, v11
 
     .line 30
@@ -3813,21 +3333,6 @@
     const/16 v23, 0x2
 
     .line 33
-    const/16 v1, 0x18
-
-    iget-object v2, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->allocation:Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;
-
-    iget v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    sub-int/2addr v0, v1
-
-    iput v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    if-gez v0, :cond_179
-
-    invoke-static {v14, v1}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->refillAllocation(Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;I)V
-
-    :cond_179
     move-object/from16 v10, v24
 
     new-instance v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I2_R1__I_IR;
@@ -3847,7 +3352,7 @@
     .line 34
     move-object/from16 v12, v18
 
-    if-eqz v12, :cond_2dd
+    if-eqz v12, :cond_25d
 
     check-cast v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I0_R1__R;
 
@@ -3873,7 +3378,7 @@
     .line 36
     move-object/from16 v12, v18
 
-    if-eqz v12, :cond_2e2
+    if-eqz v12, :cond_262
 
     check-cast v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I0_R1__R;
 
@@ -3884,7 +3389,7 @@
     .line 37
     move-object/from16 v12, v18
 
-    if-eqz v12, :cond_2e7
+    if-eqz v12, :cond_267
 
     check-cast v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I0_R1__R;
 
@@ -3895,16 +3400,16 @@
     .line 38
     move-object/from16 v12, v22
 
-    if-eqz v12, :cond_1bc
+    if-eqz v12, :cond_168
 
     const/4 v11, 0x0
 
-    goto/16 :goto_1bd
+    goto/16 :goto_169
 
-    :cond_1bc
+    :cond_168
     const/4 v11, 0x1
 
-    :goto_1bd
+    :goto_169
     move/from16 v21, v11
 
     .line 39
@@ -3917,21 +3422,6 @@
     const/16 v23, 0x2
 
     .line 42
-    const/16 v1, 0x18
-
-    iget-object v2, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->allocation:Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;
-
-    iget v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    sub-int/2addr v0, v1
-
-    iput v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    if-gez v0, :cond_1d3
-
-    invoke-static {v14, v1}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->refillAllocation(Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;I)V
-
-    :cond_1d3
     move-object/from16 v10, v24
 
     new-instance v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I2_R1__I_IR;
@@ -3951,7 +3441,7 @@
     .line 43
     move-object/from16 v12, v18
 
-    if-eqz v12, :cond_2ec
+    if-eqz v12, :cond_26c
 
     check-cast v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I0_R1__R;
 
@@ -3962,29 +3452,12 @@
     .line 44
     const/4 v9, 0x2
 
-    if-ltz v9, :cond_2f1
+    if-ltz v9, :cond_271
 
     const v1, 0x1ffffff7
 
-    if-gt v9, v1, :cond_2f1
+    if-gt v9, v1, :cond_271
 
-    shl-int/lit8 v1, v9, 0x2
-
-    add-int/lit16 v1, v1, 0x20
-
-    iget-object v2, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->allocation:Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;
-
-    iget v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    sub-int/2addr v0, v1
-
-    iput v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    if-gez v0, :cond_206
-
-    invoke-static {v14, v1}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->refillAllocation(Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;I)V
-
-    :cond_206
     new-array v10, v9, [Ljava/lang/Object;
 
     const/16 v9, 0x19
@@ -4002,7 +3475,7 @@
     .line 45
     move-object/from16 v12, v22
 
-    if-eqz v12, :cond_2f6
+    if-eqz v12, :cond_276
 
     check-cast v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/RefArray;
 
@@ -4012,9 +3485,9 @@
 
     array-length v8, v10
 
-    if-ltz v9, :cond_2fb
+    if-ltz v9, :cond_27b
 
-    if-ge v9, v8, :cond_300
+    if-ge v9, v8, :cond_280
 
     aget-object v12, v10, v9
 
@@ -4023,7 +3496,7 @@
     .line 46
     move-object/from16 v12, v18
 
-    if-eqz v12, :cond_305
+    if-eqz v12, :cond_285
 
     check-cast v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I0_R1__R;
 
@@ -4034,7 +3507,7 @@
     .line 47
     move-object/from16 v12, v18
 
-    if-eqz v12, :cond_30a
+    if-eqz v12, :cond_28a
 
     check-cast v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I0_R1__R;
 
@@ -4045,16 +3518,16 @@
     .line 48
     move-object/from16 v12, v22
 
-    if-eqz v12, :cond_242
+    if-eqz v12, :cond_1d0
 
     const/4 v11, 0x0
 
-    goto/16 :goto_243
+    goto/16 :goto_1d1
 
-    :cond_242
+    :cond_1d0
     const/4 v11, 0x1
 
-    :goto_243
+    :goto_1d1
     move/from16 v21, v11
 
     .line 49
@@ -4067,21 +3540,6 @@
     const/16 v23, 0x2
 
     .line 52
-    const/16 v1, 0x18
-
-    iget-object v2, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->allocation:Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;
-
-    iget v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    sub-int/2addr v0, v1
-
-    iput v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    if-gez v0, :cond_259
-
-    invoke-static {v14, v1}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->refillAllocation(Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;I)V
-
-    :cond_259
     move-object/from16 v10, v24
 
     new-instance v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I2_R1__I_IR;
@@ -4101,7 +3559,7 @@
     .line 53
     move-object/from16 v12, v18
 
-    if-eqz v12, :cond_30f
+    if-eqz v12, :cond_28f
 
     check-cast v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I0_R1__R;
 
@@ -4117,7 +3575,7 @@
     .line 55
     move-object/from16 v12, v22
 
-    if-eqz v12, :cond_280
+    if-eqz v12, :cond_200
 
     invoke-static {}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->castFailed()Ljava/lang/Void;
 
@@ -4126,10 +3584,10 @@
     return v8
 
     .line 56
-    :cond_280
+    :cond_200
     move-object/from16 v12, v18
 
-    if-eqz v12, :cond_314
+    if-eqz v12, :cond_294
 
     check-cast v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I0_R1__R;
 
@@ -4140,7 +3598,7 @@
     .line 57
     move-object/from16 v12, v18
 
-    if-eqz v12, :cond_319
+    if-eqz v12, :cond_299
 
     check-cast v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I0_R1__R;
 
@@ -4151,16 +3609,16 @@
     .line 58
     move-object/from16 v12, v22
 
-    if-eqz v12, :cond_29b
+    if-eqz v12, :cond_21b
 
     const/4 v11, 0x0
 
-    goto/16 :goto_29c
+    goto/16 :goto_21c
 
-    :cond_29b
+    :cond_21b
     const/4 v11, 0x1
 
-    :goto_29c
+    :goto_21c
     move/from16 v21, v11
 
     .line 59
@@ -4191,7 +3649,7 @@
     return v8
 
     .line 8
-    :cond_2b0
+    :cond_230
     invoke-static {}, Lio/github/charlietap/chasm/runtime/compiled/CompiledRuntime;->nullReference()Ljava/lang/Void;
 
     const/4 v8, 0x0
@@ -4199,7 +3657,7 @@
     return v8
 
     .line 9
-    :cond_2b5
+    :cond_235
     invoke-static {}, Lio/github/charlietap/chasm/runtime/compiled/CompiledRuntime;->nullReference()Ljava/lang/Void;
 
     const/4 v8, 0x0
@@ -4207,7 +3665,7 @@
     return v8
 
     .line 10
-    :cond_2ba
+    :cond_23a
     invoke-static {}, Lio/github/charlietap/chasm/runtime/compiled/CompiledRuntime;->nullReference()Ljava/lang/Void;
 
     const/4 v8, 0x0
@@ -4215,7 +3673,7 @@
     return v8
 
     .line 16
-    :cond_2bf
+    :cond_23f
     invoke-static {}, Lio/github/charlietap/chasm/runtime/compiled/CompiledRuntime;->nullReference()Ljava/lang/Void;
 
     const/4 v8, 0x0
@@ -4223,7 +3681,7 @@
     return v8
 
     .line 18
-    :cond_2c4
+    :cond_244
     invoke-static {}, Lio/github/charlietap/chasm/runtime/compiled/CompiledRuntime;->nullReference()Ljava/lang/Void;
 
     const/4 v8, 0x0
@@ -4231,7 +3689,7 @@
     return v8
 
     .line 19
-    :cond_2c9
+    :cond_249
     invoke-static {}, Lio/github/charlietap/chasm/runtime/compiled/CompiledRuntime;->nullReference()Ljava/lang/Void;
 
     const/4 v8, 0x0
@@ -4239,7 +3697,7 @@
     return v8
 
     .line 25
-    :cond_2ce
+    :cond_24e
     invoke-static {}, Lio/github/charlietap/chasm/runtime/compiled/CompiledRuntime;->nullReference()Ljava/lang/Void;
 
     const/4 v8, 0x0
@@ -4247,7 +3705,7 @@
     return v8
 
     .line 27
-    :cond_2d3
+    :cond_253
     invoke-static {}, Lio/github/charlietap/chasm/runtime/compiled/CompiledRuntime;->nullReference()Ljava/lang/Void;
 
     const/4 v8, 0x0
@@ -4255,7 +3713,7 @@
     return v8
 
     .line 28
-    :cond_2d8
+    :cond_258
     invoke-static {}, Lio/github/charlietap/chasm/runtime/compiled/CompiledRuntime;->nullReference()Ljava/lang/Void;
 
     const/4 v8, 0x0
@@ -4263,7 +3721,7 @@
     return v8
 
     .line 34
-    :cond_2dd
+    :cond_25d
     invoke-static {}, Lio/github/charlietap/chasm/runtime/compiled/CompiledRuntime;->nullReference()Ljava/lang/Void;
 
     const/4 v8, 0x0
@@ -4271,7 +3729,7 @@
     return v8
 
     .line 36
-    :cond_2e2
+    :cond_262
     invoke-static {}, Lio/github/charlietap/chasm/runtime/compiled/CompiledRuntime;->nullReference()Ljava/lang/Void;
 
     const/4 v8, 0x0
@@ -4279,7 +3737,7 @@
     return v8
 
     .line 37
-    :cond_2e7
+    :cond_267
     invoke-static {}, Lio/github/charlietap/chasm/runtime/compiled/CompiledRuntime;->nullReference()Ljava/lang/Void;
 
     const/4 v8, 0x0
@@ -4287,7 +3745,7 @@
     return v8
 
     .line 43
-    :cond_2ec
+    :cond_26c
     invoke-static {}, Lio/github/charlietap/chasm/runtime/compiled/CompiledRuntime;->nullReference()Ljava/lang/Void;
 
     const/4 v8, 0x0
@@ -4295,7 +3753,7 @@
     return v8
 
     .line 44
-    :cond_2f1
+    :cond_271
     invoke-static {}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->guestHeapExhausted()Ljava/lang/Void;
 
     const/4 v8, 0x0
@@ -4303,7 +3761,7 @@
     return v8
 
     .line 45
-    :cond_2f6
+    :cond_276
     invoke-static {}, Lio/github/charlietap/chasm/runtime/compiled/CompiledRuntime;->nullReference()Ljava/lang/Void;
 
     const/4 v8, 0x0
@@ -4311,7 +3769,7 @@
     return v8
 
     .line 45
-    :cond_2fb
+    :cond_27b
     invoke-static {}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->arrayOutOfBounds()Ljava/lang/Void;
 
     const/4 v8, 0x0
@@ -4319,7 +3777,7 @@
     return v8
 
     .line 45
-    :cond_300
+    :cond_280
     invoke-static {}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->arrayOutOfBounds()Ljava/lang/Void;
 
     const/4 v8, 0x0
@@ -4327,7 +3785,7 @@
     return v8
 
     .line 46
-    :cond_305
+    :cond_285
     invoke-static {}, Lio/github/charlietap/chasm/runtime/compiled/CompiledRuntime;->nullReference()Ljava/lang/Void;
 
     const/4 v8, 0x0
@@ -4335,7 +3793,7 @@
     return v8
 
     .line 47
-    :cond_30a
+    :cond_28a
     invoke-static {}, Lio/github/charlietap/chasm/runtime/compiled/CompiledRuntime;->nullReference()Ljava/lang/Void;
 
     const/4 v8, 0x0
@@ -4343,7 +3801,7 @@
     return v8
 
     .line 53
-    :cond_30f
+    :cond_28f
     invoke-static {}, Lio/github/charlietap/chasm/runtime/compiled/CompiledRuntime;->nullReference()Ljava/lang/Void;
 
     const/4 v8, 0x0
@@ -4351,7 +3809,7 @@
     return v8
 
     .line 56
-    :cond_314
+    :cond_294
     invoke-static {}, Lio/github/charlietap/chasm/runtime/compiled/CompiledRuntime;->nullReference()Ljava/lang/Void;
 
     const/4 v8, 0x0
@@ -4359,7 +3817,7 @@
     return v8
 
     .line 57
-    :cond_319
+    :cond_299
     invoke-static {}, Lio/github/charlietap/chasm/runtime/compiled/CompiledRuntime;->nullReference()Ljava/lang/Void;
 
     const/4 v8, 0x0
@@ -4457,21 +3915,6 @@
     const/16 v22, 0x2
 
     .line 5
-    const/16 v1, 0x18
-
-    iget-object v2, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->allocation:Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;
-
-    iget v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    sub-int/2addr v0, v1
-
-    iput v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    if-gez v0, :cond_3f
-
-    invoke-static {v14, v1}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->refillAllocation(Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;I)V
-
-    :cond_3f
     const/16 v9, 0x11
 
     aget-object v10, v16, v9
@@ -4493,21 +3936,6 @@
     move-object/from16 v21, v12
 
     .line 6
-    const/16 v1, 0x10
-
-    iget-object v2, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->allocation:Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;
-
-    iget v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    sub-int/2addr v0, v1
-
-    iput v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    if-gez v0, :cond_62
-
-    invoke-static {v14, v1}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->refillAllocation(Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;I)V
-
-    :cond_62
     const/16 v9, 0x18
 
     aget-object v10, v16, v9
@@ -4530,7 +3958,7 @@
     .line 8
     move-object/from16 v12, v19
 
-    if-eqz v12, :cond_9c
+    if-eqz v12, :cond_80
 
     .line 9
     const/4 v8, -0x1
@@ -4538,10 +3966,10 @@
     return v8
 
     .line 10
-    :goto_7b
+    :goto_5f
     move-object/from16 v12, v21
 
-    if-eqz v12, :cond_a1
+    if-eqz v12, :cond_85
 
     check-cast v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I0_R1__R;
 
@@ -4552,7 +3980,7 @@
     .line 11
     move-object/from16 v12, v18
 
-    if-eqz v12, :cond_a6
+    if-eqz v12, :cond_8a
 
     check-cast v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I0_R1__R;
 
@@ -4563,16 +3991,16 @@
     .line 12
     move-object/from16 v12, v21
 
-    if-eqz v12, :cond_96
+    if-eqz v12, :cond_7a
 
     const/4 v11, 0x0
 
-    goto/16 :goto_97
+    goto/16 :goto_7b
 
-    :cond_96
+    :cond_7a
     const/4 v11, 0x1
 
-    :goto_97
+    :goto_7b
     move/from16 v17, v11
 
     .line 13
@@ -4581,17 +4009,17 @@
     return v8
 
     .line 14
-    :cond_9c
+    :cond_80
     move-object/from16 v23, v19
 
-    goto :goto_7b
+    goto :goto_5f
 
     const/4 v8, 0x0
 
     return v8
 
     .line 10
-    :cond_a1
+    :cond_85
     invoke-static {}, Lio/github/charlietap/chasm/runtime/compiled/CompiledRuntime;->nullReference()Ljava/lang/Void;
 
     const/4 v8, 0x0
@@ -4599,7 +4027,7 @@
     return v8
 
     .line 11
-    :cond_a6
+    :cond_8a
     invoke-static {}, Lio/github/charlietap/chasm/runtime/compiled/CompiledRuntime;->nullReference()Ljava/lang/Void;
 
     const/4 v8, 0x0
@@ -4639,21 +4067,6 @@
     const/16 v21, 0x2
 
     .line 4
-    const/16 v1, 0x18
-
-    iget-object v2, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->allocation:Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;
-
-    iget v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    sub-int/2addr v0, v1
-
-    iput v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    if-gez v0, :cond_27
-
-    invoke-static {v14, v1}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->refillAllocation(Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;I)V
-
-    :cond_27
     const/16 v9, 0x11
 
     aget-object v10, v16, v9
@@ -4675,21 +4088,6 @@
     move-object/from16 v20, v12
 
     .line 5
-    const/16 v1, 0x10
-
-    iget-object v2, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->allocation:Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;
-
-    iget v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    sub-int/2addr v0, v1
-
-    iput v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    if-gez v0, :cond_4a
-
-    invoke-static {v14, v1}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->refillAllocation(Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;I)V
-
-    :cond_4a
     const/16 v9, 0x18
 
     aget-object v10, v16, v9
@@ -4753,13 +4151,13 @@
 
     move-object/from16 v22, v12
 
-    goto/16 :goto_82
+    goto/16 :goto_66
 
     .line 9
-    :goto_82
+    :goto_66
     move-object/from16 v12, v20
 
-    if-eqz v12, :cond_a5
+    if-eqz v12, :cond_89
 
     check-cast v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I0_R1__R;
 
@@ -4770,7 +4168,7 @@
     .line 10
     move-object/from16 v12, v18
 
-    if-eqz v12, :cond_aa
+    if-eqz v12, :cond_8e
 
     check-cast v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I0_R1__R;
 
@@ -4781,16 +4179,16 @@
     .line 11
     move-object/from16 v12, v20
 
-    if-eqz v12, :cond_9d
+    if-eqz v12, :cond_81
 
     const/4 v11, 0x0
 
-    goto/16 :goto_9e
+    goto/16 :goto_82
 
-    :cond_9d
+    :cond_81
     const/4 v11, 0x1
 
-    :goto_9e
+    :goto_82
     move/from16 v17, v11
 
     .line 12
@@ -4803,7 +4201,7 @@
     return v8
 
     .line 9
-    :cond_a5
+    :cond_89
     invoke-static {}, Lio/github/charlietap/chasm/runtime/compiled/CompiledRuntime;->nullReference()Ljava/lang/Void;
 
     const/4 v8, 0x0
@@ -4811,7 +4209,7 @@
     return v8
 
     .line 10
-    :cond_aa
+    :cond_8e
     invoke-static {}, Lio/github/charlietap/chasm/runtime/compiled/CompiledRuntime;->nullReference()Ljava/lang/Void;
 
     const/4 v8, 0x0
@@ -8041,7 +7439,7 @@
 .method public runtimeAbi()I
     .registers 3
 
-    const/4 v0, 0x5
+    const/4 v0, 0x6
 
     return v0
 .end method

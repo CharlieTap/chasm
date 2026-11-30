@@ -1,6 +1,7 @@
 package io.github.charlietap.chasm.runtime.compiled.gc
 
-import io.github.charlietap.chasm.runtime.execution.ARRAY_OVERHEAD
+import io.github.charlietap.chasm.runtime.execution.arrayBytes
+import io.github.charlietap.chasm.runtime.execution.maximumArrayLength
 import io.github.charlietap.chasm.runtime.store.Store
 import java.lang.reflect.Array as ReflectArray
 
@@ -10,7 +11,7 @@ internal class ManagedAllocator(
 
     fun newStruct(layout: StructLayout): CompiledStruct {
 
-        chargeAllocation(store, layout.storageLayout.bytes)
+        chargeAllocation(store, layout.storageLayout.bytes.toLong())
 
         return layout.storageLayout.newStruct(layout.rtt)
     }
@@ -46,7 +47,9 @@ internal class ManagedAllocator(
 
         require(length >= 0) { "negative array length $length" }
 
-        checkArrayLength(length, layout.storageLayout.element.shift)
-        chargeAllocation(store, (length shl layout.storageLayout.element.shift) + ARRAY_OVERHEAD)
+        val shift = layout.storageLayout.element.shift
+
+        checkArrayLengthWithin(length, maximumArrayLength(shift, store.gcHeapLimit))
+        chargeAllocation(store, arrayBytes(length, shift))
     }
 }

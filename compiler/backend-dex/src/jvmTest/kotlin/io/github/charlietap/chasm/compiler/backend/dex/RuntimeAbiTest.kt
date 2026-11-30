@@ -1,7 +1,9 @@
 package io.github.charlietap.chasm.compiler.backend.dex
 
+import io.github.charlietap.chasm.compiler.backend.abi.CODE_INSTALLATION
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class RuntimeAbiTest {
 
@@ -23,10 +25,22 @@ class RuntimeAbiTest {
         assertEquals(emptyList(), missing)
     }
 
+    @Test
+    fun `limited constant initializers call the installation's charges`() {
+
+        val methods = runtimeMethods(generate(decodeModule(fixture("gc_constants")), TRACED_WITH_HEAP_LIMIT).dex)
+
+        assertTrue(RuntimeMember(CODE_INSTALLATION, "chargeAllocation", "(J)V") in methods)
+        assertTrue(RuntimeMember(CODE_INSTALLATION, "chargeArray", "(II)V") in methods)
+    }
+
     private fun generatedDex(
         name: String,
     ): List<ByteArray> {
-        return generate(decodeModule(fixture(name))).dex
+
+        val module = decodeModule(fixture(name))
+
+        return generate(module, DexOptions()).dex + generate(module, TRACED_WITH_HEAP_LIMIT).dex
     }
 
     private fun methodExists(
@@ -86,6 +100,6 @@ class RuntimeAbiTest {
     }
 
     private companion object {
-        val FIXTURES = listOf("scalar", "control", "memory", "calls", "gc", "gc_types", "struct_accessors", "eh", "tail", "wide", "bench_gc", "bench")
+        val FIXTURES = listOf("scalar", "control", "memory", "calls", "gc", "gc_types", "gc_constants", "struct_accessors", "eh", "tail", "wide", "bench_gc", "bench")
     }
 }

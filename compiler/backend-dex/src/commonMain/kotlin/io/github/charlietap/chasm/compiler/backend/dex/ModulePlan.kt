@@ -40,6 +40,7 @@ internal class ModulePlan(
     val storagePlans = StoragePlans(module.definedTypes, STORAGE_FAMILY)
     val rttTests = RttTests(module.definedTypes)
     val structSizes = StructSizes(ArtifactTarget.ART)
+    val gcHeapLimit: Long? = options.runtime.limits.memory.gcHeap?.value
     val structLanes = StructLanes(storagePlans, module.definedTypes, structSizes)
     val referenceTests = ReferenceTests(module.definedTypes)
 

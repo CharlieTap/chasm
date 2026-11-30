@@ -67,6 +67,13 @@ abstract class CodeInstallation protected constructor() {
 
     abstract fun rtt(index: Int): Any
 
+    abstract fun chargeAllocation(bytes: Long)
+
+    abstract fun chargeArray(
+        length: Int,
+        shift: Int,
+    )
+
     abstract fun install(
         index: Int,
         entry: CompiledFunction,

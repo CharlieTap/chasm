@@ -14,8 +14,12 @@ import com.github.michaelbull.result.getOrThrow
 import io.github.charlietap.chasm.ast.module.Module
 import io.github.charlietap.chasm.cir.CirModule
 import io.github.charlietap.chasm.compiler.frontend.ModuleCompiler
+import io.github.charlietap.chasm.config.Limits
+import io.github.charlietap.chasm.config.MB
+import io.github.charlietap.chasm.config.MemoryLimits
 import io.github.charlietap.chasm.config.ModuleConfig
 import io.github.charlietap.chasm.config.RuntimeConfig
+import io.github.charlietap.chasm.config.bytes
 import io.github.charlietap.chasm.decoder.WasmModuleDecoder
 import io.github.charlietap.chasm.module.ModuleDeclarationsFactory
 import io.github.charlietap.chasm.validator.WasmModuleValidator
@@ -67,6 +71,20 @@ internal class CollectedResources : DexResources {
 }
 
 internal val TRACED = DexOptions(runtime = RuntimeConfig(stacktraces = true))
+
+internal val TRACED_WITH_HEAP_LIMIT = DexOptions(
+    runtime = RuntimeConfig(
+        stacktraces = true,
+        limits = Limits(memory = MemoryLimits(gcHeap = 16.MB)),
+    ),
+)
+
+internal val TRACED_WITH_TINY_HEAP_LIMIT = DexOptions(
+    runtime = RuntimeConfig(
+        stacktraces = true,
+        limits = Limits(memory = MemoryLimits(gcHeap = 8.bytes)),
+    ),
+)
 
 internal fun fixture(
     name: String,

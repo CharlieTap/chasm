@@ -6,13 +6,15 @@ import io.github.charlietap.chasm.ast.module.Module
 import io.github.charlietap.chasm.compiled.CompiledModule
 import io.github.charlietap.chasm.compiled.format.ArtifactTarget
 import io.github.charlietap.chasm.compiler.backend.abi.ALLOCATION_REMAINING_FIELD
+import io.github.charlietap.chasm.compiler.backend.abi.ALLOCATION_REMAINING_TYPE
 import io.github.charlietap.chasm.compiler.backend.abi.ARRAY_OUT_OF_BOUNDS
+import io.github.charlietap.chasm.compiler.backend.abi.CHECK_ARRAY_LENGTH_WITHIN
 import io.github.charlietap.chasm.compiler.backend.abi.COMPILED_RTT_FIELD
 import io.github.charlietap.chasm.compiler.backend.abi.FRAME
+import io.github.charlietap.chasm.compiler.backend.abi.GUEST_HEAP_EXHAUSTED
 import io.github.charlietap.chasm.compiler.backend.abi.MethodRef
 import io.github.charlietap.chasm.compiler.backend.abi.NULL_REFERENCE
 import io.github.charlietap.chasm.compiler.backend.abi.OPEN_FRAME
-import io.github.charlietap.chasm.compiler.backend.abi.REFILL_ALLOCATION
 import io.github.charlietap.chasm.compiler.backend.abi.RTT_DEPTH_FIELD
 import io.github.charlietap.chasm.compiler.backend.abi.RTT_SUPERTYPES_FIELD
 import io.github.charlietap.chasm.compiler.backend.abi.internalName
@@ -29,6 +31,11 @@ import io.github.charlietap.chasm.compiler.backend.analysis.instructionTable
 import io.github.charlietap.chasm.compiler.backend.jvm.declarations.DeclarationsLowerer
 import io.github.charlietap.chasm.compiler.backend.jvm.lower.Locals
 import io.github.charlietap.chasm.compiler.frontend.ModuleCompiler
+import io.github.charlietap.chasm.config.Bytes
+import io.github.charlietap.chasm.config.Limits
+import io.github.charlietap.chasm.config.MB
+import io.github.charlietap.chasm.config.MemoryLimits
+import io.github.charlietap.chasm.config.RuntimeConfig
 import io.github.charlietap.chasm.declarations.DataSource
 import io.github.charlietap.chasm.module.ModuleDeclarationsFactory
 import io.github.charlietap.chasm.runtime.compiled.CHUNK_METHOD_SEPARATOR
@@ -38,12 +45,11 @@ import org.objectweb.asm.Type
 import org.objectweb.asm.tree.AbstractInsnNode
 import org.objectweb.asm.tree.ClassNode
 import org.objectweb.asm.tree.FieldInsnNode
-import org.objectweb.asm.tree.IntInsnNode
 import org.objectweb.asm.tree.JumpInsnNode
+import org.objectweb.asm.tree.LdcInsnNode
 import org.objectweb.asm.tree.MethodInsnNode
 import org.objectweb.asm.tree.MethodNode
 import org.objectweb.asm.tree.TypeInsnNode
-import org.objectweb.asm.tree.VarInsnNode
 import org.objectweb.asm.tree.analysis.Analyzer
 import org.objectweb.asm.tree.analysis.BasicVerifier
 import kotlin.test.Test
@@ -59,29 +65,60 @@ class ManagedLoweringTest {
     private val functions = lowerExports(module, JvmOptions())
 
     @Test
-    fun `struct new charges the meter before allocating`() {
-
-        val instructions = function("new_circle").instructions.toList()
-        val circle = internalName(plans.struct(CIRCLE).className)
-        val allocation = instructions.indexOfFirst { instruction -> instruction is TypeInsnNode && instruction.opcode == Opcodes.NEW && instruction.desc == circle }
-        val charge = instructions.indexOfFirst { instruction ->
-            instruction is FieldInsnNode && instruction.opcode == Opcodes.PUTFIELD && instruction.name == ALLOCATION_REMAINING_FIELD
+    fun `a module without a limit never touches the allocation meter`() {
+        functions.forEach { (name, method) ->
+            assertTrue(method.instructions.none { instruction -> instruction is FieldInsnNode && instruction.name == ALLOCATION_REMAINING_FIELD }, name)
         }
-        val refill = instructions.indexOfFirst { instruction -> instruction.invokes(REFILL_ALLOCATION) }
-
-        assertTrue(allocation >= 0)
-        assertTrue(charge in 0 until allocation)
-        assertTrue(refill in 0 until allocation)
     }
 
     @Test
-    fun `struct new charges the bytes of the target's object`() {
+    fun `struct new debits the meter before allocating`() {
 
-        val hotspot = lowerExports(module, JvmOptions(target = ArtifactTarget.HOTSPOT)).getValue("new_record")
-        val art = lowerExports(module, JvmOptions(target = ArtifactTarget.ART)).getValue("new_record")
+        val instructions = lowerExports(module, JvmOptions(runtime = LIMITED)).getValue("new_circle").instructions.toList()
+        val circle = internalName(plans.struct(CIRCLE).className)
+        val allocation = instructions.indexOfFirst { instruction -> instruction is TypeInsnNode && instruction.opcode == Opcodes.NEW && instruction.desc == circle }
+        val debit = instructions.indexOfFirst { instruction -> instruction.debitsMeter() }
 
-        assertEquals(40, chargedBytes(hotspot))
-        assertEquals(32, chargedBytes(art))
+        assertTrue(allocation >= 0)
+        assertTrue(debit in 0 until allocation)
+        assertTrue(instructions.subList(debit, allocation).none { instruction -> instruction.opcode == Opcodes.IFGE })
+    }
+
+    @Test
+    fun `struct new debits the bytes of the target's object`() {
+
+        val hotspot = lowerExports(module, JvmOptions(runtime = LIMITED, target = ArtifactTarget.HOTSPOT)).getValue("new_record")
+        val art = lowerExports(module, JvmOptions(runtime = LIMITED, target = ArtifactTarget.ART)).getValue("new_record")
+
+        assertEquals(40L, debitedBytes(hotspot))
+        assertEquals(32L, debitedBytes(art))
+    }
+
+    @Test
+    fun `a struct larger than the limit lowers to a trap`() {
+
+        val method = lowerExports(module, JvmOptions(runtime = TINY_HEAP)).getValue("new_record")
+
+        assertTrue(method.instructions.any { instruction -> instruction.invokes(GUEST_HEAP_EXHAUSTED) })
+        assertTrue(method.instructions.none { instruction -> instruction.debitsMeter() })
+    }
+
+    @Test
+    fun `a limited array new of an immediate length debits a constant without a length check`() {
+
+        val method = lowerExports(module, JvmOptions(runtime = LIMITED)).getValue("immediate_bytes")
+
+        assertEquals(48L, debitedBytes(method))
+        assertTrue(method.instructions.none { instruction -> instruction.invokes(CHECK_ARRAY_LENGTH_WITHIN) })
+    }
+
+    @Test
+    fun `an immediate array length past the limit lowers to a trap`() {
+
+        val method = lowerExports(module, JvmOptions(runtime = TINY_HEAP)).getValue("immediate_bytes")
+
+        assertTrue(method.instructions.any { instruction -> instruction.invokes(GUEST_HEAP_EXHAUSTED) })
+        assertTrue(method.instructions.none { instruction -> instruction.debitsMeter() })
     }
 
     @Test
@@ -267,23 +304,21 @@ class ManagedLoweringTest {
         return next?.invokes(trap) == true
     }
 
-    private fun chargedBytes(method: MethodNode): Int {
+    private fun debitedBytes(method: MethodNode): Long {
 
-        val instructions = method.instructions.toList().filter { instruction -> instruction.opcode >= 0 }
-        val charge = instructions.indexOfFirst { instruction ->
-            instruction is FieldInsnNode && instruction.opcode == Opcodes.PUTFIELD && instruction.name == ALLOCATION_REMAINING_FIELD
-        }
-        val beforeCharge = instructions.subList(0, charge)
-        val scratchLoad = beforeCharge.last { instruction -> instruction is VarInsnNode && instruction.opcode == Opcodes.ILOAD } as VarInsnNode
-        val scratchStore = beforeCharge.indexOfLast { instruction ->
-            instruction is VarInsnNode && instruction.opcode == Opcodes.ISTORE && instruction.`var` == scratchLoad.`var`
-        }
+        val instructions = method.instructions.toList()
+        val subtraction = instructions.indexOfFirst { instruction -> instruction.opcode == Opcodes.LSUB }
+        val bytes = instructions.subList(0, subtraction).last { instruction -> instruction is LdcInsnNode } as LdcInsnNode
 
-        return (instructions[scratchStore - 1] as IntInsnNode).operand
+        return bytes.cst as Long
     }
 
     private fun AbstractInsnNode.invokes(method: MethodRef): Boolean {
         return this is MethodInsnNode && owner == Type.getType(method.owner).internalName && name == method.name
+    }
+
+    private fun AbstractInsnNode.debitsMeter(): Boolean {
+        return this is FieldInsnNode && opcode == Opcodes.PUTFIELD && name == ALLOCATION_REMAINING_FIELD && desc == ALLOCATION_REMAINING_TYPE
     }
 
     private fun lowerExports(
@@ -353,5 +388,7 @@ class ManagedLoweringTest {
         val ROOT_HELPERS = setOf("openRoots", "clearRoots")
         const val CODE_CLASS = "\$Code"
         const val CHUNKS_CLASS = "\$Chunks"
+        val LIMITED = RuntimeConfig(limits = Limits(memory = MemoryLimits(gcHeap = 16.MB)))
+        val TINY_HEAP = RuntimeConfig(limits = Limits(memory = MemoryLimits(gcHeap = Bytes(24))))
     }
 }

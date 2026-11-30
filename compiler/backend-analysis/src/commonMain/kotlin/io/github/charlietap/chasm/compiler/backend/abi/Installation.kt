@@ -48,6 +48,12 @@ val INSTALLATION_MANAGED_FUNCTION = installationAccessor("managedFunction", OBJE
 val INSTALLATION_RTT = installationAccessor("rtt", OBJECT_TYPE)
 
 @InternalChasmApi
+val INSTALLATION_CHARGE_ALLOCATION = MethodRef(CODE_INSTALLATION, "chargeAllocation", listOf("J"), "V")
+
+@InternalChasmApi
+val INSTALLATION_CHARGE_ARRAY = MethodRef(CODE_INSTALLATION, "chargeArray", listOf("I", "I"), "V")
+
+@InternalChasmApi
 fun installationAccessor(
     resource: Resource,
 ): MethodRef? = when (resource) {

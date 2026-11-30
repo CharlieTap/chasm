@@ -53,6 +53,20 @@ class CompiledModuleReaderTest {
     }
 
     @Test
+    fun `a module compiled for an older runtime ABI is refused before its classes are read`() {
+
+        val compiled = FakeCompiledModule(
+            abi = PREVIOUS_RUNTIME_ABI,
+            target = TARGET_HOTSPOT,
+            classes = { fail("the inventory of a module for an older runtime was read") },
+        )
+
+        val result = reader.read(compiled, resources, artifact = BrokenClasses())
+
+        assertEquals(malformed("the module was compiled for runtime ABI $PREVIOUS_RUNTIME_ABI but this runtime supports $COMPILED_RUNTIME_ABI"), result)
+    }
+
+    @Test
     fun `the class inventory of a module loaded without an artifact is read only when it initialises eagerly`() {
 
         val compiled = FakeCompiledModule(
@@ -200,5 +214,6 @@ class CompiledModuleReaderTest {
         const val BYTE_ARRAY_BASE = 16L
         const val BROKEN_CLASS = "chasm.compiled.reader.Broken"
         const val MISSING_SUPERCLASS = "chasm/compiled/reader/Missing"
+        const val PREVIOUS_RUNTIME_ABI = COMPILED_RUNTIME_ABI - 1
     }
 }

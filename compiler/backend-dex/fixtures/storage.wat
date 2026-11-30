@@ -39,4 +39,7 @@
 
   (func (export "test_twice") (param anyref anyref) (result i32)
     (i32.add (ref.test (ref $sealed) (local.get 0)) (ref.test (ref $sealed) (local.get 1))))
+
+  (func (export "array_new_immediate") (param i32) (result anyref)
+    (array.new_default $bytes (i32.const 16)))
 )

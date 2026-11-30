@@ -35,6 +35,21 @@ class DexFixtureTest {
     fun `gc fixture generates`() = golden("gc")
 
     @Test
+    fun `gc fixture generates with a heap limit`() {
+        golden("gc", "gc_limited", TRACED_WITH_HEAP_LIMIT)
+    }
+
+    @Test
+    fun `gc constants fixture generates with a heap limit`() {
+        golden("gc_constants", "gc_constants_limited", TRACED_WITH_HEAP_LIMIT)
+    }
+
+    @Test
+    fun `gc constants fixture generates traps for constants larger than the heap limit`() {
+        golden("gc_constants", "gc_constants_oversize", TRACED_WITH_TINY_HEAP_LIMIT)
+    }
+
+    @Test
     fun `reference flow fixture generates`() = golden("reference_flow")
 
     @Test

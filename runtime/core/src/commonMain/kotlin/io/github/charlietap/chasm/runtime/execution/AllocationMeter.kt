@@ -4,17 +4,10 @@ import io.github.charlietap.chasm.InternalChasmApi
 import kotlin.jvm.JvmField
 
 @InternalChasmApi
-class AllocationMeter {
+class AllocationMeter(
+    headroom: Long,
+) {
 
     @JvmField
-    var remaining: Int = ALLOCATION_INTERVAL
-
-    @JvmField
-    var counted: Long = 0
-
-    val allocatedBytes: Long
-        get() = counted + (ALLOCATION_INTERVAL - remaining)
+    var remaining: Long = headroom
 }
-
-@InternalChasmApi
-const val ALLOCATION_INTERVAL = 1 shl 20

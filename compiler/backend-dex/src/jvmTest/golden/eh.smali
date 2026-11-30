@@ -1151,27 +1151,12 @@
 
     const v9, -0x7ffff830
 
-    if-ge v8, v9, :cond_6c
+    if-ge v8, v9, :cond_5e
 
     .line 7
     move/from16 v22, v18
 
     .line 8
-    const/16 v1, 0x10
-
-    iget-object v2, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->allocation:Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;
-
-    iget v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    sub-int/2addr v0, v1
-
-    iput v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    if-gez v0, :cond_59
-
-    invoke-static {v14, v1}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->refillAllocation(Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;I)V
-
-    :cond_59
     const/4 v9, 0x4
 
     aget-object v10, v16, v9
@@ -1195,7 +1180,7 @@
     goto :goto_40
 
     .line 11
-    :cond_6c
+    :cond_5e
     move-object/from16 v23, v19
 
     .line 12
@@ -1203,13 +1188,13 @@
 
     invoke-static {v14, v12}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->rethrowException(Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;Ljava/lang/Object;)V
 
-    goto/16 :goto_77
+    goto/16 :goto_69
 
     const/4 v8, 0x0
 
     return v8
 
-    :goto_77
+    :goto_69
     const/4 v8, 0x1
 
     iput-boolean v8, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->compiledUnwinding:Z
@@ -2601,7 +2586,7 @@
 .method public runtimeAbi()I
     .registers 3
 
-    const/4 v0, 0x5
+    const/4 v0, 0x6
 
     return v0
 .end method

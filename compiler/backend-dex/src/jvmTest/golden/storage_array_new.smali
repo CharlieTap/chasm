@@ -11,29 +11,12 @@
 
     move/from16 v9, v17
 
-    if-ltz v9, :cond_35
+    if-ltz v9, :cond_25
 
     const v1, 0x7fffffdf
 
-    if-gt v9, v1, :cond_35
+    if-gt v9, v1, :cond_25
 
-    shl-int/lit8 v1, v9, 0x0
-
-    add-int/lit16 v1, v1, 0x20
-
-    iget-object v2, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->allocation:Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;
-
-    iget v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    sub-int/2addr v0, v1
-
-    iput v0, v2, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:I
-
-    if-gez v0, :cond_21
-
-    invoke-static {v14, v1}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->refillAllocation(Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;I)V
-
-    :cond_21
     new-array v10, v9, [B
 
     const/16 v9, 0xa
@@ -56,7 +39,7 @@
 
     return-object v12
 
-    :cond_35
+    :cond_25
     invoke-static {}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->guestHeapExhausted()Ljava/lang/Void;
 
     const/4 v12, 0x0

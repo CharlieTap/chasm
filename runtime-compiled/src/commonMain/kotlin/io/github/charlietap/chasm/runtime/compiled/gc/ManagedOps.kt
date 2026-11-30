@@ -11,9 +11,8 @@ import io.github.charlietap.chasm.runtime.compiled.ObjectEntry
 import io.github.charlietap.chasm.runtime.error.InvocationError
 import io.github.charlietap.chasm.runtime.exception.HostRaisedWasmException
 import io.github.charlietap.chasm.runtime.exception.InvocationException
-import io.github.charlietap.chasm.runtime.execution.ALLOCATION_INTERVAL
 import io.github.charlietap.chasm.runtime.execution.ExecutionContext
-import io.github.charlietap.chasm.runtime.execution.maximumArrayLength
+import io.github.charlietap.chasm.runtime.execution.exceptionBytes
 import io.github.charlietap.chasm.runtime.instance.FunctionInstance
 import io.github.charlietap.chasm.runtime.instance.ModuleInstance
 import io.github.charlietap.chasm.runtime.store.Store
@@ -36,65 +35,31 @@ fun guestHeapExhausted(): Nothing {
 }
 
 @InternalChasmApi
-fun refillAllocation(
-    context: ExecutionContext,
-    bytes: Int,
-) {
-    refillAllocation(context.store, bytes)
-}
-
-@InternalChasmApi
-fun checkArrayLength(
+fun checkArrayLengthWithin(
     length: Int,
-    shift: Int,
+    maximum: Int,
 ): Int {
-    if (length < 0 || length > maximumArrayLength(shift)) guestHeapExhausted()
+
+    if (length < 0 || length > maximum) {
+        guestHeapExhausted()
+    }
+
     return length
 }
 
 internal fun chargeAllocation(
     store: Store,
-    bytes: Int,
-) {
-    val meter = store.allocation
-    meter.remaining -= bytes
-    if (meter.remaining < 0) refillAllocation(store, bytes)
-}
-
-private fun refillAllocation(
-    store: Store,
-    bytes: Int,
+    bytes: Long,
 ) {
 
-    val meter = store.allocation
-    val overdraft = -meter.remaining
-    meter.counted += ALLOCATION_INTERVAL - meter.remaining.toLong()
-    meter.remaining = ALLOCATION_INTERVAL
+    val limit = store.gcHeapLimit ?: return
 
-    val limit = store.gcHeapLimit
-    if (limit != null && bytes > limit) guestHeapExhausted()
-    if (hasHeadroom(overdraft)) return
+    if (bytes > limit) {
+        guestHeapExhausted()
+    }
 
-    Runtime.getRuntime().gc()
-    if (!hasHeadroom(overdraft)) guestHeapExhausted()
+    store.allocation.remaining -= bytes
 }
-
-private fun hasHeadroom(
-    overdraft: Int,
-): Boolean {
-    val runtime = Runtime.getRuntime()
-    val maximum = runtime.maxMemory()
-    val headroom = maximum - (runtime.totalMemory() - runtime.freeMemory())
-    return headroom >= maxOf(MINIMUM_RESERVE, maximum / RESERVE_FRACTION) + overdraft
-}
-
-private const val MINIMUM_RESERVE = 4L shl 20
-
-private const val EXCEPTION_BYTES = 64
-
-private const val REFERENCE_BYTES = 4
-
-private const val RESERVE_FRACTION = 16
 
 @InternalChasmApi
 fun sameI31(
@@ -186,7 +151,7 @@ fun createException(
     words: LongArray,
     references: Array<Any?>,
 ): WasmException {
-    chargeAllocation(store, EXCEPTION_BYTES + words.size * Long.SIZE_BYTES + references.size * REFERENCE_BYTES)
+    chargeAllocation(store, exceptionBytes(words.size, references.size))
     return WasmException(store, tag, words, references)
 }
 

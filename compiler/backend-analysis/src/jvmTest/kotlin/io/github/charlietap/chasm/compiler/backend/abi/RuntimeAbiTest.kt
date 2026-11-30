@@ -67,6 +67,18 @@ class RuntimeAbiTest {
     }
 
     @Test
+    fun `the allocation meter has the field compiled code debits`() {
+
+        val meter = Class.forName(binaryName(CONTEXT_TYPE)).getField(ALLOCATION_FIELD)
+        val remaining = Class.forName(binaryName(ALLOCATION_METER)).getField(ALLOCATION_REMAINING_FIELD)
+
+        assertEquals(ALLOCATION_METER, descriptor(meter.type))
+        assertEquals(ALLOCATION_REMAINING_TYPE, descriptor(remaining.type))
+        assertTrue(Modifier.isPublic(remaining.modifiers))
+        assertFalse(Modifier.isStatic(remaining.modifiers))
+    }
+
+    @Test
     fun `compiled objects and their RTTs have the fields compiled code reads`() {
 
         val fields = listOf(

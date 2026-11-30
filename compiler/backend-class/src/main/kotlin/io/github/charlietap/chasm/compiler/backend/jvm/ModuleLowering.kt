@@ -53,6 +53,7 @@ internal class ModuleLowering(
     val definedTypes: List<DefinedType> = module.definedTypes
     val storagePlans = StoragePlans(module.definedTypes, STORAGE_FAMILY)
     val structSizes = StructSizes(options.target)
+    val gcHeapLimit: Long? = options.runtime.limits.memory.gcHeap?.value
     val structLanes = StructLanes(storagePlans, module.definedTypes, structSizes)
     val settings = ModuleSettings(options.runtime, options.target, UNPINNED_OFFSET)
     val constants = ConstantExpressions(module)

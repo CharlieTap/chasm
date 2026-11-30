@@ -10,10 +10,13 @@ import io.github.charlietap.chasm.ast.module.Import
 import io.github.charlietap.chasm.ast.module.Module
 import io.github.charlietap.chasm.cir.GlobalIndex
 import io.github.charlietap.chasm.cir.TypeIndex
-import io.github.charlietap.chasm.compiler.backend.abi.CHECK_ARRAY_LENGTH
+import io.github.charlietap.chasm.compiler.backend.abi.CHECK_ARRAY_LENGTH_WITHIN
 import io.github.charlietap.chasm.compiler.backend.abi.CODE_INSTALLATION
 import io.github.charlietap.chasm.compiler.backend.abi.GLOBAL_GET
+import io.github.charlietap.chasm.compiler.backend.abi.GUEST_HEAP_EXHAUSTED
 import io.github.charlietap.chasm.compiler.backend.abi.I31_REFERENCE
+import io.github.charlietap.chasm.compiler.backend.abi.INSTALLATION_CHARGE_ALLOCATION
+import io.github.charlietap.chasm.compiler.backend.abi.INSTALLATION_CHARGE_ARRAY
 import io.github.charlietap.chasm.compiler.backend.abi.INT_BITS_TO_FLOAT
 import io.github.charlietap.chasm.compiler.backend.abi.LONG_BITS_TO_DOUBLE
 import io.github.charlietap.chasm.compiler.backend.abi.MethodRef
@@ -38,6 +41,9 @@ import io.github.charlietap.chasm.compiler.backend.jvm.gc.StorageElement
 import io.github.charlietap.chasm.compiler.backend.jvm.gc.allocateStruct
 import io.github.charlietap.chasm.compiler.backend.jvm.gc.putField
 import io.github.charlietap.chasm.compiler.backend.jvm.gc.storageElement
+import io.github.charlietap.chasm.runtime.execution.I31_BYTES
+import io.github.charlietap.chasm.runtime.execution.arrayBytes
+import io.github.charlietap.chasm.runtime.execution.maximumArrayLength
 import io.github.charlietap.chasm.type.NumberType
 import io.github.charlietap.chasm.type.ValueType
 import org.objectweb.asm.MethodVisitor
@@ -278,6 +284,7 @@ private class ConstantsWriter(
             val storage = lowering.storagePlans.struct(type)
             val first = stackKinds.size - if (withFields) storage.fields.size else 0
 
+            chargeAllocation(lowering.structSizes.bytes(storage).toLong())
             method.allocateStruct(storage) {
                 pushResource(Resource.Rtt(type))
             }
@@ -329,6 +336,7 @@ private class ConstantsWriter(
             val element = arrayElement(type)
             val first = stackKinds.size - size
 
+            chargeAllocation(arrayBytes(size, lowering.storagePlans.array(type).elementShift))
             method.visitLdcInsn(size)
             element.newArray(method)
             for (index in 0 until size) {
@@ -341,14 +349,43 @@ private class ConstantsWriter(
             wrapArray(type, element, first)
         }
 
+        private fun chargeAllocation(bytes: Long) {
+
+            val limit = lowering.gcHeapLimit ?: return
+
+            if (bytes > limit) {
+                method.invoke(GUEST_HEAP_EXHAUSTED, Opcodes.INVOKESTATIC)
+                method.visitInsn(Opcodes.POP)
+                return
+            }
+
+            method.visitVarInsn(Opcodes.ALOAD, INSTALLATION_LOCAL)
+            method.visitLdcInsn(bytes)
+            method.invoke(INSTALLATION_CHARGE_ALLOCATION, Opcodes.INVOKEVIRTUAL)
+        }
+
         private fun newElements(
             type: Int,
             element: StorageElement,
             lengthSlot: Int,
         ) {
+
+            val shift = lowering.storagePlans.array(type).elementShift
+            val limit = lowering.gcHeapLimit
+
             method.visitVarInsn(Opcodes.ILOAD, lengthSlot)
-            method.visitLdcInsn(lowering.storagePlans.array(type).elementShift)
-            method.invoke(CHECK_ARRAY_LENGTH, Opcodes.INVOKESTATIC)
+            method.visitLdcInsn(maximumArrayLength(shift, limit))
+            method.invoke(CHECK_ARRAY_LENGTH_WITHIN, Opcodes.INVOKESTATIC)
+            method.visitInsn(Opcodes.POP)
+
+            if (limit != null) {
+                method.visitVarInsn(Opcodes.ALOAD, INSTALLATION_LOCAL)
+                method.visitVarInsn(Opcodes.ILOAD, lengthSlot)
+                method.visitLdcInsn(shift)
+                method.invoke(INSTALLATION_CHARGE_ARRAY, Opcodes.INVOKEVIRTUAL)
+            }
+
+            method.visitVarInsn(Opcodes.ILOAD, lengthSlot)
             element.newArray(method)
         }
 
@@ -371,6 +408,8 @@ private class ConstantsWriter(
         }
 
         private fun refI31() {
+
+            chargeAllocation(I31_BYTES)
 
             val first = stackKinds.size - 1
             method.visitTypeInsn(Opcodes.NEW, internalName(I31_REFERENCE))

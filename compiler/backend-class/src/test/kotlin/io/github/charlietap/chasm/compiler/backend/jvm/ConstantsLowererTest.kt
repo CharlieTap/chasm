@@ -2,7 +2,15 @@ package io.github.charlietap.chasm.compiler.backend.jvm
 
 import com.github.michaelbull.result.getOrThrow
 import io.github.charlietap.chasm.ast.module.Module
+import io.github.charlietap.chasm.compiler.backend.abi.INSTALLATION_CHARGE_ALLOCATION
+import io.github.charlietap.chasm.compiler.backend.abi.INSTALLATION_CHARGE_ARRAY
+import io.github.charlietap.chasm.compiler.backend.abi.MethodRef
+import io.github.charlietap.chasm.compiler.backend.abi.internalName
 import io.github.charlietap.chasm.compiler.frontend.ModuleCompiler
+import io.github.charlietap.chasm.config.Limits
+import io.github.charlietap.chasm.config.MB
+import io.github.charlietap.chasm.config.MemoryLimits
+import io.github.charlietap.chasm.config.RuntimeConfig
 import io.github.charlietap.chasm.embedding.engine.Engine
 import io.github.charlietap.chasm.module.ModuleDeclarationsFactory
 import io.github.charlietap.chasm.runtime.compiled.CodeInstallation
@@ -21,12 +29,18 @@ import io.github.charlietap.chasm.type.GlobalType
 import io.github.charlietap.chasm.type.Mutability
 import io.github.charlietap.chasm.type.NumberType
 import io.github.charlietap.chasm.type.ValueType
+import org.objectweb.asm.ClassReader
+import org.objectweb.asm.tree.ClassNode
+import org.objectweb.asm.tree.MethodInsnNode
+import org.objectweb.asm.tree.MethodNode
 import java.lang.reflect.Proxy
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 class ConstantsLowererTest {
 
@@ -56,13 +70,50 @@ class ConstantsLowererTest {
         assertContentEquals(intArrayOf(1, 2, 7), numbers.data)
     }
 
-    private fun lower(module: Module): Generated {
+    @Test
+    fun `a limited module charges its constant allocations`() {
+
+        val module = decodeModule(fixture("limited_constants"))
+        val limited = constantsMethods(lower(module, LIMITED))
+        val unlimited = constantsMethods(lower(module))
+
+        assertEquals(listOf(INSTALLATION_CHARGE_ALLOCATION.name), installationCharges(limited.getValue(STRUCT_INITIALIZER)))
+        assertEquals(listOf(INSTALLATION_CHARGE_ARRAY.name), installationCharges(limited.getValue(ARRAY_INITIALIZER)))
+        assertTrue(unlimited.values.all { method -> installationCharges(method).isEmpty() })
+    }
+
+    private fun lower(
+        module: Module,
+        runtime: RuntimeConfig = RuntimeConfig(),
+    ): Generated {
 
         val code = ModuleCompiler(module).getOrThrow { error -> IllegalStateException(error.toString()) }
         val generated = Generated()
-        ModuleLowerer(module, code, JvmOptions(entryClass = ENTRY_CLASS), generated, ModuleDeclarationsFactory(module))
+        ModuleLowerer(module, code, JvmOptions(entryClass = ENTRY_CLASS, runtime = runtime), generated, ModuleDeclarationsFactory(module))
+        GeneratedClassLoader(generated).verifyEveryClass()
 
         return generated
+    }
+
+    private fun constantsMethods(generated: Generated): Map<String, MethodNode> {
+
+        val bytes = generated.classes.getValue((ENTRY_CLASS + CONSTANTS_SUFFIX).replace('.', '/'))
+        val constants = ClassNode().also { node -> ClassReader(bytes).accept(node, 0) }
+
+        return constants.methods.associateBy { method -> method.name }
+    }
+
+    private fun installationCharges(method: MethodNode): List<String> {
+
+        val charges = setOf(INSTALLATION_CHARGE_ALLOCATION, INSTALLATION_CHARGE_ARRAY)
+
+        return method.instructions.filterIsInstance<MethodInsnNode>()
+            .filter { call -> charges.any { charge -> call.calls(charge) } }
+            .map { call -> call.name }
+    }
+
+    private fun MethodInsnNode.calls(method: MethodRef): Boolean {
+        return owner == internalName(method.owner) && name == method.name && desc == method.descriptor
     }
 
     private class ConstantsInstallation : CodeInstallation() {
@@ -137,6 +188,17 @@ class ConstantsLowererTest {
             return numbers
         }
 
+        override fun chargeAllocation(bytes: Long) {
+            error("the constants charge no allocation")
+        }
+
+        override fun chargeArray(
+            length: Int,
+            shift: Int,
+        ) {
+            error("the constants charge no array")
+        }
+
         override fun install(
             index: Int,
             entry: CompiledFunction,
@@ -149,6 +211,9 @@ class ConstantsLowererTest {
         const val ENTRY_CLASS = "com.example.Constants"
         const val BINDING_SUFFIX = "\$Binding"
         const val CONSTANTS_SUFFIX = "\$Constants"
+        const val STRUCT_INITIALIZER = "global0"
+        const val ARRAY_INITIALIZER = "global1"
+        val LIMITED = RuntimeConfig(limits = Limits(memory = MemoryLimits(gcHeap = 16.MB)))
 
         fun unusedEngine(): Engine {
             return Proxy.newProxyInstance(Engine::class.java.classLoader, arrayOf(Engine::class.java)) { _, method, _ ->

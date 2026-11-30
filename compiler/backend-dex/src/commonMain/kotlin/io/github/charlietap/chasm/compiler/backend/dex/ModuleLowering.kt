@@ -45,6 +45,7 @@ internal class ModuleLowering(
     val referenceDescriptor: String get() = plan.referenceDescriptor
     val storagePlans: StoragePlans get() = plan.storagePlans
     val structSizes: StructSizes get() = plan.structSizes
+    val gcHeapLimit: Long? get() = plan.gcHeapLimit
     val rttTests: RttTests get() = plan.rttTests
     val referenceTests: ReferenceTests get() = plan.referenceTests
     val inlineMemory: MemoryIndex? get() = plan.inlineMemory

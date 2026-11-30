@@ -277,7 +277,7 @@ private fun writeMetadata(
     val constantExpressions = ConstantExpressions(plan.module)
     val constants = plan.names.constants().takeIf { constantExpressions.needed }
     if (constants != null) {
-        ConstantsWriter(plan.module, plan.storagePlans, constantExpressions).write(files, constants)
+        ConstantsWriter(plan.module, plan.storagePlans, constantExpressions, plan.structSizes, plan.gcHeapLimit).write(files, constants)
     }
 
     val codeClasses = plan.batches.indices.map(plan.names::code)

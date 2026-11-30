@@ -8,12 +8,15 @@ import io.github.charlietap.chasm.ast.instruction.ReferenceInstruction
 import io.github.charlietap.chasm.ast.instruction.VariableInstruction
 import io.github.charlietap.chasm.ast.module.Import
 import io.github.charlietap.chasm.ast.module.Module
-import io.github.charlietap.chasm.compiler.backend.abi.CHECK_ARRAY_LENGTH
+import io.github.charlietap.chasm.compiler.backend.abi.CHECK_ARRAY_LENGTH_WITHIN
 import io.github.charlietap.chasm.compiler.backend.abi.CODE_INSTALLATION
 import io.github.charlietap.chasm.compiler.backend.abi.DOUBLE_TO_RAW_LONG_BITS
 import io.github.charlietap.chasm.compiler.backend.abi.FLOAT_TO_RAW_INT_BITS
 import io.github.charlietap.chasm.compiler.backend.abi.GLOBAL_INSTANCE
+import io.github.charlietap.chasm.compiler.backend.abi.GUEST_HEAP_EXHAUSTED
 import io.github.charlietap.chasm.compiler.backend.abi.I31_REFERENCE
+import io.github.charlietap.chasm.compiler.backend.abi.INSTALLATION_CHARGE_ALLOCATION
+import io.github.charlietap.chasm.compiler.backend.abi.INSTALLATION_CHARGE_ARRAY
 import io.github.charlietap.chasm.compiler.backend.abi.INSTALLATION_GLOBAL
 import io.github.charlietap.chasm.compiler.backend.abi.INSTALLATION_MANAGED_FUNCTION
 import io.github.charlietap.chasm.compiler.backend.abi.INSTALLATION_REFERENCE_GLOBAL
@@ -37,6 +40,7 @@ import io.github.charlietap.chasm.compiler.backend.analysis.gc.FieldStorage
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.Lane
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.LaneKind
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.StoragePlans
+import io.github.charlietap.chasm.compiler.backend.analysis.gc.StructSizes
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.StructStorage
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.arrayElementKind
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.subType
@@ -45,6 +49,9 @@ import io.github.charlietap.chasm.compiler.backend.dex.abi.BINDING_TYPE
 import io.github.charlietap.chasm.compiler.backend.dex.abi.method
 import io.github.charlietap.chasm.compiler.backend.dex.abi.referenceType
 import io.github.charlietap.chasm.compiler.backend.dex.lower.Unsupported
+import io.github.charlietap.chasm.runtime.execution.I31_BYTES
+import io.github.charlietap.chasm.runtime.execution.arrayBytes
+import io.github.charlietap.chasm.runtime.execution.maximumArrayLength
 import io.github.charlietap.chasm.type.CompositeType
 import io.github.charlietap.chasm.type.NumberType
 import io.github.charlietap.chasm.type.StorageType
@@ -71,6 +78,8 @@ internal class ConstantsWriter(
     private val module: Module,
     private val storagePlans: StoragePlans,
     private val expressions: ConstantExpressions,
+    private val structSizes: StructSizes,
+    private val gcHeapLimit: Long?,
 ) {
     private val importedGlobals = module.imports.mapNotNull { import -> (import.descriptor as? Import.Descriptor.Global)?.type }
     private val importedTables = module.imports.count { import -> import.descriptor is Import.Descriptor.Table }
@@ -329,6 +338,7 @@ internal class ConstantsWriter(
 
             val storage = storagePlans.struct(type)
             val first = kinds.size - if (withFields) storage.fields.size else 0
+            chargeAllocation(structSizes.bytes(storage).toLong())
             loadRtt(STORAGE, type)
             code.allocateStruct(storage, STORAGE, STRUCT_REGISTERS)
 
@@ -435,6 +445,7 @@ internal class ConstantsWriter(
 
             val element = arrayElement(type)
             val first = kinds.size - size
+            chargeAllocation(arrayBytes(size, storagePlans.array(type).elementShift))
             code.const(INDEX, size)
             code.newArray(STORAGE, INDEX, referenceType(element.arrayDescriptor) as ArrayType)
 
@@ -447,10 +458,30 @@ internal class ConstantsWriter(
             wrap(type, element, first)
         }
 
+        private fun chargeAllocation(bytes: Long) {
+
+            val limit = gcHeapLimit ?: return
+
+            if (bytes > limit) {
+                code.invokeStatic(GUEST_HEAP_EXHAUSTED.method)
+                return
+            }
+
+            code.constWide(RIGHT_WIDE, bytes)
+            code.invokeVirtual(INSTALLATION_CHARGE_ALLOCATION.method, installation, RIGHT_WIDE)
+        }
+
         private fun checkLength(type: Int) {
-            code.const(RIGHT, storagePlans.array(type).elementShift)
-            code.invokeStatic(CHECK_ARRAY_LENGTH.method, INDEX, RIGHT)
-            code.moveResult(INDEX)
+
+            val shift = storagePlans.array(type).elementShift
+
+            code.const(RIGHT, maximumArrayLength(shift, gcHeapLimit))
+            code.invokeStatic(CHECK_ARRAY_LENGTH_WITHIN.method, INDEX, RIGHT)
+
+            if (gcHeapLimit != null) {
+                code.const(RIGHT, shift)
+                code.invokeVirtual(INSTALLATION_CHARGE_ARRAY.method, installation, INDEX, RIGHT)
+            }
         }
 
         private fun wrap(
@@ -468,6 +499,8 @@ internal class ConstantsWriter(
         }
 
         private fun refI31() {
+
+            chargeAllocation(I31_BYTES)
 
             code.move(NARROW, slot(kinds.size - 1))
             code.binary(LiteralOp.ShlInt, NARROW, NARROW, literal = 1)

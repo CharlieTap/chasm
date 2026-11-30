@@ -398,10 +398,7 @@ val ARRAY_OUT_OF_BOUNDS = managedOps.method("arrayOutOfBounds", returns = NOTHIN
 val GUEST_HEAP_EXHAUSTED = managedOps.method("guestHeapExhausted", returns = NOTHING)
 
 @InternalChasmApi
-val REFILL_ALLOCATION = managedOps.method("refillAllocation", CONTEXT_TYPE, "I", returns = "V")
-
-@InternalChasmApi
-val CHECK_ARRAY_LENGTH = managedOps.method("checkArrayLength", "I", "I", returns = "I")
+val CHECK_ARRAY_LENGTH_WITHIN = managedOps.method("checkArrayLengthWithin", "I", "I", returns = "I")
 
 @InternalChasmApi
 const val ALLOCATION_METER = "Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;"
@@ -411,6 +408,9 @@ const val ALLOCATION_FIELD = "allocation"
 
 @InternalChasmApi
 const val ALLOCATION_REMAINING_FIELD = "remaining"
+
+@InternalChasmApi
+const val ALLOCATION_REMAINING_TYPE = "J"
 
 @InternalChasmApi
 val SAME_I31 = managedOps.method("sameI31", OBJECT_TYPE, OBJECT_TYPE, returns = "Z")

@@ -67,7 +67,7 @@ class Store(
     var referenceStorage: ReferenceStorage? = null
 
     @JvmField
-    val allocation: AllocationMeter = AllocationMeter()
+    val allocation: AllocationMeter = AllocationMeter(gcHeapLimit ?: Long.MAX_VALUE)
 
     @PublishedApi
     @JvmField
