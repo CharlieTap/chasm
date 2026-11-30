@@ -15,7 +15,7 @@ class FrontEndMeasurerTest {
     fun `decoding measures no validation`() {
 
         val settings = CorpusSettings(CorpusPhase.DECODING, setOf(INTERPRETER), warmups = 0, rounds = 0, pin = false)
-        val measurer = FrontEndMeasurer(settings, ModuleConfig(), MedianRounds(settings))
+        val measurer = FrontEndMeasurer(settings, ModuleConfig(), MedianRounds(settings, NoSettling()), NoSettling())
 
         val measured = measurer.measure(fixture(), EMPTY_MODULE)
 
@@ -27,7 +27,7 @@ class FrontEndMeasurerTest {
     fun `a truncated module fails to decode`() {
 
         val settings = CorpusSettings(CorpusPhase.VALIDATION, setOf(INTERPRETER), warmups = 0, rounds = 0, pin = false)
-        val measurer = FrontEndMeasurer(settings, ModuleConfig(), MedianRounds(settings))
+        val measurer = FrontEndMeasurer(settings, ModuleConfig(), MedianRounds(settings, NoSettling()), NoSettling())
 
         val measured = measurer.measure(fixture(), EMPTY_MODULE.copyOf(6))
 

@@ -17,7 +17,7 @@ actual class PlatformCorpusRunner actual constructor(
     private val runner = ChasmCorpusRunner(
         version = version,
         path = path,
-        measurers = measurers(engines, settings),
+        measurers = measurers(engines, settings, ::NoSettling),
         reader = ResourceCorpusFileReader(),
         writer = InstrumentationMeasurementWriter(InstrumentationRegistry.getInstrumentation(), Json),
         thread = MeasurementThread(

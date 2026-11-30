@@ -15,12 +15,15 @@ internal class FrontEndMeasurer(
     private val settings: CorpusSettings,
     private val config: ModuleConfig,
     private val rounds: Rounds,
+    private val settling: RuntimeSettling,
 ) : Measurer {
 
     override fun measure(
         fixture: Fixture,
         bytes: ByteArray,
     ): MeasuredFixture {
+
+        settling.settle()
 
         val start = TimeSource.Monotonic.markNow()
         val coldRecorder = CorpusTimingRecorder()

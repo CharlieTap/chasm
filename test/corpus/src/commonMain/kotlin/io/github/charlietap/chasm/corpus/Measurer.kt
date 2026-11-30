@@ -26,15 +26,17 @@ data class MeasuredFixture(
 fun measurers(
     engines: Set<Engine>,
     settings: CorpusSettings,
+    timedSettling: () -> RuntimeSettling,
 ): List<Measurer> {
 
-    val rounds = MedianRounds(settings)
+    val settling = if (settings.rounds > 0) timedSettling() else NoSettling()
+    val rounds = MedianRounds(settings, settling)
     val measurers = when (settings.phase) {
-        CorpusPhase.DECODING, CorpusPhase.VALIDATION -> listOf(FrontEndMeasurer(settings, ModuleConfig(), rounds))
+        CorpusPhase.DECODING, CorpusPhase.VALIDATION -> listOf(FrontEndMeasurer(settings, ModuleConfig(), rounds, settling))
         CorpusPhase.INSTANTIATION, CorpusPhase.INVOCATION ->
             engines
                 .filter { engine -> engine.name() in settings.engines }
-                .map { engine -> FixtureMeasurer(engine, settings, RuntimeConfig(), rounds, ::TestRunner) }
+                .map { engine -> FixtureMeasurer(engine, settings, RuntimeConfig(), rounds, settling, ::TestRunner) }
     }
     require(measurers.isNotEmpty()) {
         "none of ${settings.engines} runs here; this platform has ${engines.map { engine -> engine.name() }}"

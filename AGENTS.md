@@ -23,7 +23,13 @@
   WASI binding has no Windows build), linuxArm64 or iOS.
 - **Corpus timings:** every run measures one cold pass per fixture.
   `-PwasmCorpus.warmups=<n> -PwasmCorpus.rounds=<n>` optionally reruns each
-  fixture for warm medians. Compare a report with its baseline with
+  fixture for warm medians. On the JVM and native, a run with rounds collects
+  garbage (and on the JVM waits for the JIT to go idle) before each fixture's
+  cold pass and again before its timed rounds; a run without rounds skips
+  both, so its cold timings are best effort. Android device runs never settle.
+  Settling roughly doubles a JVM run, so pass rounds only when you need timing
+  signal and leave them out of every other loop. Compare a report with its
+  baseline with
   `./gradlew corpusCompare` (or `corpusCompareAndroidDevice`). Timings never
   fail a build. Movement in only `lzma_wasm` and `brotli_codec` is noise.
 - **Full matrix:** invoke the usual platform tasks (e.g. `./gradlew jvmTest`,

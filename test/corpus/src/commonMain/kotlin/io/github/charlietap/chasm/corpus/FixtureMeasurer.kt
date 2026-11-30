@@ -17,6 +17,7 @@ internal class FixtureMeasurer(
     private val settings: CorpusSettings,
     private val config: RuntimeConfig,
     private val rounds: Rounds,
+    private val settling: RuntimeSettling,
     private val testRunner: TestRunner,
 ) : Measurer {
 
@@ -24,6 +25,8 @@ internal class FixtureMeasurer(
         fixture: Fixture,
         bytes: ByteArray,
     ): MeasuredFixture {
+
+        settling.settle()
 
         val start = TimeSource.Monotonic.markNow()
         val coldRecorder = CorpusTimingRecorder()

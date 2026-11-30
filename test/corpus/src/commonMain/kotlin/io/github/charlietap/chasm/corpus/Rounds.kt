@@ -12,6 +12,7 @@ internal interface Rounds {
 
 internal class MedianRounds(
     private val settings: CorpusSettings,
+    private val settling: RuntimeSettling,
 ) : Rounds {
 
     override fun warm(pass: (CorpusTimingRecorder) -> CorpusResult): Timings? {
@@ -23,6 +24,8 @@ internal class MedianRounds(
         repeat(settings.warmups) {
             sample(pass)
         }
+
+        settling.settle()
 
         val samples = List(settings.rounds) {
             sample(pass)

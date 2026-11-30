@@ -19,7 +19,7 @@ class FixtureMeasurerTest {
 
         val engine = CountingEngine(Interpreter())
         val settings = CorpusSettings(CorpusPhase.INVOCATION, setOf(INTERPRETER), warmups = 1, rounds = 3, pin = false)
-        val measurer = FixtureMeasurer(engine, settings, RuntimeConfig(), MedianRounds(settings), ::TestRunner)
+        val measurer = FixtureMeasurer(engine, settings, RuntimeConfig(), MedianRounds(settings, NoSettling()), NoSettling(), ::TestRunner)
 
         val measured = measurer.measure(fixture(), EMPTY_MODULE)
 
@@ -34,7 +34,7 @@ class FixtureMeasurerTest {
 
         val engine = CountingEngine(Interpreter())
         val settings = CorpusSettings(CorpusPhase.INSTANTIATION, setOf(INTERPRETER), warmups = 1, rounds = 3, pin = false)
-        val measurer = FixtureMeasurer(engine, settings, RuntimeConfig(), MedianRounds(settings), ::TestRunner)
+        val measurer = FixtureMeasurer(engine, settings, RuntimeConfig(), MedianRounds(settings, NoSettling()), NoSettling(), ::TestRunner)
 
         measurer.measure(fixture(), EMPTY_MODULE)
 
@@ -42,11 +42,32 @@ class FixtureMeasurerTest {
     }
 
     @Test
+    fun `the runtime settles before the cold pass and again before the timed rounds`() {
+
+        val events = mutableListOf<String>()
+        val settling = RecordingSettling(events)
+        val settings = CorpusSettings(CorpusPhase.INVOCATION, setOf(INTERPRETER), warmups = 1, rounds = 2, pin = false)
+        val testRunner: TestRunner = { _, _, _ ->
+            events += PASS
+            CorpusResult.Success
+        }
+        val measurer = FixtureMeasurer(Interpreter(), settings, RuntimeConfig(), MedianRounds(settings, settling), settling, testRunner)
+
+        measurer.measure(fixture(), EMPTY_MODULE)
+
+        assertEquals(listOf(RecordingSettling.SETTLE, PASS, PASS, RecordingSettling.SETTLE, PASS, PASS), events)
+    }
+
+    @Test
     fun `no rounds leaves the warm timings empty`() {
 
         val settings = CorpusSettings(CorpusPhase.INVOCATION, setOf(INTERPRETER), warmups = 0, rounds = 0, pin = false)
-        val measurer = FixtureMeasurer(Interpreter(), settings, RuntimeConfig(), MedianRounds(settings), ::TestRunner)
+        val measurer = FixtureMeasurer(Interpreter(), settings, RuntimeConfig(), MedianRounds(settings, NoSettling()), NoSettling(), ::TestRunner)
 
         assertNull(measurer.measure(fixture(), EMPTY_MODULE).measurement.warm)
+    }
+
+    private companion object {
+        const val PASS = "pass"
     }
 }

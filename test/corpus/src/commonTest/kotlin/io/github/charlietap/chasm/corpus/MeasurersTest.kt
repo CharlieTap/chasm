@@ -19,8 +19,8 @@ class MeasurersTest {
         val decodingSettings = CorpusSettings(CorpusPhase.DECODING, setOf(COMPILED), warmups = 0, rounds = 0, pin = false)
         val validationSettings = CorpusSettings(CorpusPhase.VALIDATION, setOf(INTERPRETER), warmups = 0, rounds = 0, pin = false)
 
-        val decoding = measurers(engines, decodingSettings)
-        val validation = measurers(engines, validationSettings)
+        val decoding = measurers(engines, decodingSettings, ::NoSettling)
+        val validation = measurers(engines, validationSettings, ::NoSettling)
 
         assertEquals(listOf("frontend"), decoding.map { measurer -> measurer.measure(fixture(), EMPTY_MODULE).measurement.engine })
         assertEquals(listOf("frontend"), validation.map { measurer -> measurer.measure(fixture(), EMPTY_MODULE).measurement.engine })
@@ -32,9 +32,25 @@ class MeasurersTest {
         val engines = setOf(Interpreter(), NamedEngine(COMPILED, Interpreter()))
         val settings = CorpusSettings(CorpusPhase.INVOCATION, setOf(COMPILED), warmups = 0, rounds = 0, pin = false)
 
-        val measurers = measurers(engines, settings)
+        val measurers = measurers(engines, settings, ::NoSettling)
 
         assertEquals(listOf(COMPILED), measurers.map { measurer -> measurer.measure(fixture(), EMPTY_MODULE).measurement.engine })
+    }
+
+    @Test
+    fun `only a run with timed rounds settles the runtime`() {
+
+        val engines = setOf(Interpreter())
+        val untimed = CorpusSettings(CorpusPhase.INVOCATION, setOf(INTERPRETER), warmups = 0, rounds = 0, pin = false)
+        val timed = CorpusSettings(CorpusPhase.INVOCATION, setOf(INTERPRETER), warmups = 0, rounds = 1, pin = false)
+        val untimedEvents = mutableListOf<String>()
+        val timedEvents = mutableListOf<String>()
+
+        measurers(engines, untimed) { RecordingSettling(untimedEvents) }.forEach { measurer -> measurer.measure(fixture(), EMPTY_MODULE) }
+        measurers(engines, timed) { RecordingSettling(timedEvents) }.forEach { measurer -> measurer.measure(fixture(), EMPTY_MODULE) }
+
+        assertEquals(emptyList(), untimedEvents)
+        assertEquals(listOf(RecordingSettling.SETTLE, RecordingSettling.SETTLE), timedEvents)
     }
 
     @Test
@@ -44,7 +60,7 @@ class MeasurersTest {
         val settings = CorpusSettings(CorpusPhase.INSTANTIATION, setOf(COMPILED), warmups = 0, rounds = 0, pin = false)
 
         val failure = assertFailsWith<IllegalArgumentException> {
-            measurers(engines, settings)
+            measurers(engines, settings, ::NoSettling)
         }
 
         assertEquals("none of [compiled] runs here; this platform has [interpreter]", failure.message)
