@@ -12,6 +12,11 @@ sealed interface CpuLimits {
     data class Metered(val fuel: Fuel) : CpuLimits
 }
 
+/**
+ * @property gcHeap The most bytes of structs, arrays and exceptions a store may keep reachable.
+ * The interpreter enforces it at every allocation. Compiled modules trap a single allocation
+ * larger than it at once, and check what the store still reaches when a call returns to the host.
+ */
 data class MemoryLimits(
     val linearMemory: Bytes? = null,
     val gcHeap: Bytes? = null,

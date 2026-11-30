@@ -37,13 +37,13 @@ Every limit defaults to `null`, which leaves that resource bounded only by the
 module and the platform. An unset `stack` still has a cap; see
 [Stack](#stack).
 
-| Limit             | Bounds                                        | When a guest exceeds it                                          |
-|-------------------|-----------------------------------------------|------------------------------------------------------------------|
-| `linearMemory`    | each linear memory, in whole 64 KiB pages     | `memory.grow` returns -1                                         |
-| `tables`          | each table, at eight bytes per element        | `table.grow` returns -1                                          |
-| `gcHeap`          | the store's GC heap (see [GC heap](#gc-heap)) | the allocation traps with `GuestHeapOutOfMemory`                 |
-| `stack`           | the stack of each call                        | the call traps with `CallStackExhausted`                         |
-| `onGrowthFailure` | —                                             | `Trap` turns a failed `memory.grow` or `table.grow` into a trap  |
+| Limit             | Bounds                                                   | When a guest exceeds it                                         |
+|-------------------|----------------------------------------------------------|-----------------------------------------------------------------|
+| `linearMemory`    | each linear memory, in whole 64 KiB pages                | `memory.grow` returns -1                                        |
+| `tables`          | each table, at eight bytes per element                   | `table.grow` returns -1                                         |
+| `gcHeap`          | what the store's GC heap holds (see [GC heap](#gc-heap)) | the allocation or the call traps with `GuestHeapOutOfMemory`    |
+| `stack`           | the stack of each call                                   | the call traps with `CallStackExhausted`                        |
+| `onGrowthFailure` | —                                                        | `Trap` turns a failed `memory.grow` or `table.grow` into a trap |
 
 ## Linear memory
 
@@ -74,16 +74,89 @@ returns -1.
 
 ## GC heap
 
-On the interpreter, `gcHeap` caps the heap that holds the structs,
-arrays, and exceptions of every instance in the store. Every field and array
-element occupies eight bytes, packed `i8` and `i16` values included.
-Collection happens before an allocation is refused; see
+`gcHeap` caps the store's GC heap: the structs, arrays, and exceptions of
+every instance in it. A guest that goes past the cap traps with
+`GuestHeapOutOfMemory`. What is measured, and when the trap arrives, depends
+on the engine.
+
+### On the interpreter
+
+The cap holds at every allocation. It counts the storage the heap has
+reserved, not only live objects: small objects are placed in 16 KiB pages,
+and collection makes freed space reusable without giving it back. Chasm
+collects before it refuses an allocation. Every field and array element
+occupies eight bytes, packed `i8` and `i16` values included; see
 [the GC documentation](./gc.md#heap-limit).
 
-In compiled modules, guest objects are ordinary JVM objects and `gcHeap` does
-not cap their total: it only refuses an allocation larger than the limit on
-its own, checked once per MiB the guest allocates; see
-[the GC documentation](./gc.md#in-compiled-modules).
+### In compiled modules
+
+In modules compiled to class files or to DEX, the cap counts the objects the
+store still reaches, and Chasm checks it around the calls the host makes.
+
+- An allocation larger than `gcHeap` on its own traps at once.
+- Otherwise a running call is never interrupted. While it runs the guest may
+  allocate past `gcHeap`, and the JVM or ART reclaims what the guest drops.
+- When a call the host made returns, Chasm checks what the store still
+  reaches. If that is more than `gcHeap`, the call fails with
+  `GuestHeapOutOfMemory`. The guest has already run to the end: its writes to
+  memories, globals and tables stand, and so do the host functions it called.
+  Its results are not returned, and the reference result slots of an
+  `invokeUnboxed` call are set to `null`.
+- The same check runs before a call starts whenever the store may be over
+  its cap, and a store that is over its cap refuses the call. The call after
+  a failed return is the exception; see below.
+- A call that a host function makes back into the guest is part of the call
+  it runs under and is not checked on its own.
+
+The guarantee is therefore about calls that succeed: after every call that
+returns successfully to the host, the store reaches no more than `gcHeap`.
+A store can be over its cap while a call runs, inside a host function, after
+a call that failed, and straight after instantiation.
+
+Instantiation does not check the total. Constant initializers and a start
+function allocate against the cap, and a single allocation larger than
+`gcHeap` fails the instantiation, but a module that sets up more than `gcHeap`
+in total instantiates and then has its first call refused, before the guest
+has had a chance to release anything. Set `gcHeap` above what the module
+holds once it is instantiated.
+
+A call that never returns is not bounded by `gcHeap`. Bound its running time
+with fuel or interrupts. If the process itself runs out of memory during a
+call, that call also fails with `GuestHeapOutOfMemory`.
+
+After a call fails at its return, the store is still usable, and the next
+call runs so that the guest can release what it holds. That call is checked
+when it returns. If the host allocates into the store first, calls are
+refused until the store is back under its cap. To get it there, clear the
+guest's references from the host, for example by writing `null` to its
+globals or tables, and call again.
+
+Objects are sized as the compiled engine stores them, which differs from the
+interpreter; see [the GC documentation](./gc.md#in-compiled-modules). The
+same `gcHeap` admits a different number of objects on each engine.
+
+A module compiled without `gcHeap` has no cap and pays nothing for one.
+
+### What is counted
+
+On every engine the cap covers guest objects reachable from the store's
+globals, tables and element segments, and from an exception that is pending
+or leaving a call. In compiled modules the references passed to a call and
+returned from it count for that call.
+
+In compiled modules the cap does not count:
+
+- Kotlin values the guest holds as `externref`.
+- Guest objects that only the host still references, such as a struct a call
+  returned and the guest no longer points to.
+- Objects of another store.
+
+Chasm measures a compiled store only once more has been allocated in the
+store than the room it had left. Handing an object back to the guest is not an
+allocation. A host that keeps guest objects and later passes them back, as
+arguments, as results of host functions, or by writing them into globals,
+tables, structs or arrays, can take the store over its cap until the next
+measurement finds them.
 
 ## Stack
 
@@ -123,8 +196,10 @@ instead, and the trap reports `TrapReason.MEMORY_GROW_FAILED` or
 
 ## After a limit is hit
 
-A trap ends the call, not the store. The host can discard the store, or release
-references and collect before calling into it again.
+A trap ends the call, not the store. The host can discard the store, or
+release the guest's references, through a guest function that drops them or
+by writing `null` to its globals and tables, and call into it again. On the
+interpreter the host can also collect first.
 
 ## What limits do not cover
 
@@ -134,6 +209,8 @@ not a bound on total process memory. They do not count:
 - Kotlin values the host passes to a guest as `externref`.
 - Data and element segments, whose size is fixed by the module binary.
 - Temporary copies made while a memory, table, or heap grows.
+- In compiled modules, guest objects that only the host references; see
+  [GC heap](#what-is-counted).
 
 Running time is bounded separately: fuel and interrupts, configured with
 `Limits.cpu` and `RuntimeConfig.interrupts`, stop long-running code. With

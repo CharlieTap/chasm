@@ -71,13 +71,34 @@ referenced through `externref` are not counted.
 ## In compiled modules
 
 Compiled modules allocate structs, arrays, and exceptions as ordinary JVM
-objects, so the JVM's or ART's own collector reclaims them. None of the above
-applies: there is no Chasm heap, collection threshold or eight-byte slot, and
-`collect(store)` asks the runtime to collect with `Runtime.gc()`.
+objects, so the JVM's or ART's own collector reclaims them. The collector
+described above does not apply: there is no Chasm heap, collection threshold or
+eight byte slot, and `collect(store)` asks the runtime to collect with
+`Runtime.gc()`.
 
-Compiled code meters what guest code allocates and checks it once per MiB
-allocated. At each check, an allocation larger than `gcHeap` on its own traps
-with `GuestHeapOutOfMemory`; `gcHeap` does not cap the total the guest holds.
-The check also traps when the process heap has too little headroom left, after
-one collection.
+`gcHeap` still bounds what a store reaches. Chasm does not check it at each
+allocation. It checks when a call the host made starts and when it returns,
+and it refuses an allocation larger than `gcHeap` on its own at once. The
+rules, and what a caller sees, are in
+[Resource limits](./limits.md#in-compiled-modules).
+
+Most calls are not measured at all. Chasm measures a store only once it has
+allocated more than the room it had left at the last measurement, so a store
+that stays well under its cap is rarely measured, and one that sits close to
+it is measured after most calls. A measurement visits each object the store
+still reaches, which takes one to two milliseconds for five thousand objects
+on a Pixel 8 Pro.
+
+Objects are sized as follows.
+
+| Object    | Bytes                                                                                                                                    |
+|-----------|------------------------------------------------------------------------------------------------------------------------------------------|
+| struct    | a header of 12 (ART) or 16 (JVM), plus 4 for each `i32`, `f32`, packed or reference field and 8 for each `i64` or `f64`, rounded up to 8 |
+| array     | 32, plus the length times 1 (`i8`), 2 (`i16`), 4 (`i32`, `f32`, references) or 8 (`i64`, `f64`)                                          |
+| `i31ref`  | 16                                                                                                                                       |
+| exception | 64, plus up to 12 for each value the tag carries                                                                                         |
+
+The struct row is the least a struct takes. A struct can also hold unused
+room, and a struct with many fields keeps some of them in side arrays with
+headers of their own, so allow some margin when `gcHeap` is tight.
 
