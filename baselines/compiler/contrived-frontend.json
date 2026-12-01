@@ -1,5 +1,5 @@
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "functions": [
     {
       "index": 0,
@@ -2598,7 +2598,8 @@
           "tag": "aggregate.array.set.ii",
           "value": 1,
           "field": 0,
-          "address_slot": 0
+          "address_slot": 0,
+          "type": 4
         },
         {
           "tag": "control.return",
@@ -2628,7 +2629,8 @@
           "tag": "aggregate.array.set.is",
           "value": 1,
           "field_slot": 1,
-          "address_slot": 0
+          "address_slot": 0,
+          "type": 4
         },
         {
           "tag": "control.return",
@@ -2658,7 +2660,8 @@
           "tag": "aggregate.array.set.si",
           "value_slot": 1,
           "field": 0,
-          "address_slot": 0
+          "address_slot": 0,
+          "type": 4
         },
         {
           "tag": "control.return",
@@ -2688,7 +2691,8 @@
           "tag": "aggregate.array.set.ss",
           "value_slot": 2,
           "field_slot": 1,
-          "address_slot": 0
+          "address_slot": 0,
+          "type": 4
         },
         {
           "tag": "control.return",

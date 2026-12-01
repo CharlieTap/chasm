@@ -89,7 +89,8 @@ private fun LowerContext.jumpTable(
         return emit.gotoLabel(label(targets.last()))
     }
     val elsewhere = emit.freshLabel()
-    if (cases.size > LARGE_JUMP_TABLE) {
+    val large = cases.size > LARGE_JUMP_TABLE
+    if (large) {
         emit.const(Registers.I2, Int.MIN_VALUE)
         emit.binary(BinaryOp.AddInt, Registers.I1, Registers.I0, Registers.I2)
         emit.const(Registers.I3, cases.size xor Int.MIN_VALUE)
@@ -107,6 +108,7 @@ private fun LowerContext.jumpTable(
         emit.arrayGet(ArrayKind.Wide, Registers.W0, Registers.OBJECT, Registers.I0)
         emit.convert(Conversion.LongToInt, Registers.I0, Registers.W0)
         chunk.leavesAnywhere = true
+        cases.filterTo(chunk.dynamicExits) { target -> large || target !in chunk }
         emit.gotoLabel(spillLabel)
     }
 }

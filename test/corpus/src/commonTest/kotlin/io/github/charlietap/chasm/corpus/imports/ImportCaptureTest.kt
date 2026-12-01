@@ -4,6 +4,7 @@ import io.github.charlietap.corpus.lib.fixture.FixtureImportCapture
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 
 class ImportCaptureTest {
 
@@ -37,6 +38,20 @@ class ImportCaptureTest {
         assertFailsWith<IllegalArgumentException> {
             capture.append(CODE_POINT, listOf(0x110000L))
         }
+    }
+
+    @Test
+    fun `a full capture counts calls without recording them`() {
+
+        val capture = ImportCapture(maxCalls = 1)
+
+        capture.append(CODE_POINT, listOf(0x41L))
+        capture.skip()
+        capture.skip()
+
+        assertTrue(capture.full)
+        assertEquals(3, capture.calls)
+        assertEquals("A", capture.text.toString())
     }
 
     private companion object {

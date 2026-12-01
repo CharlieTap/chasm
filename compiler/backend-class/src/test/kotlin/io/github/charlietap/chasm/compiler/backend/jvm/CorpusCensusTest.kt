@@ -1,0 +1,170 @@
+package io.github.charlietap.chasm.compiler.backend.jvm
+
+import com.github.michaelbull.result.getOrElse
+import io.github.charlietap.chasm.ast.module.Module
+import io.github.charlietap.chasm.ast.module.typeResolver
+import io.github.charlietap.chasm.cir.CirFunction
+import io.github.charlietap.chasm.compiled.format.ArtifactTarget
+import io.github.charlietap.chasm.compiler.backend.abi.MethodRef
+import io.github.charlietap.chasm.compiler.backend.analysis.UnsupportedFunctions
+import io.github.charlietap.chasm.compiler.backend.analysis.declarations.DeclarationCallGenerator
+import io.github.charlietap.chasm.compiler.backend.jvm.declarations.DeclarationsLowerer
+import io.github.charlietap.chasm.compiler.backend.jvm.size.BytecodeSize
+import io.github.charlietap.chasm.compiler.backend.jvm.size.DexUnitEstimate
+import io.github.charlietap.chasm.compiler.backend.jvm.size.MethodSize
+import io.github.charlietap.chasm.compiler.frontend.ModuleCompiler
+import io.github.charlietap.chasm.config.CpuLimits
+import io.github.charlietap.chasm.config.Limits
+import io.github.charlietap.chasm.config.MB
+import io.github.charlietap.chasm.config.MemoryLimits
+import io.github.charlietap.chasm.config.RuntimeConfig
+import io.github.charlietap.chasm.config.fuel
+import io.github.charlietap.chasm.module.ModuleDeclarationsFactory
+import java.io.File
+import kotlin.test.Test
+import kotlin.test.assertTrue
+
+class CorpusCensusTest {
+
+    @Test
+    fun `corpus function shapes`() {
+
+        val root = System.getProperty("codegen.shapes")?.let(::File) ?: return
+        val modules = root.walkTopDown().filter { file -> file.extension == "wasm" }.sortedBy { file -> file.path }.toList()
+        assertTrue(modules.isNotEmpty(), "no corpus modules under $root")
+
+        val lines = arrayListOf(SHAPE_COLUMNS)
+        for (file in modules) {
+            val name = file.relativeTo(root).invariantSeparatorsPath.removeSuffix(".wasm")
+            val module = runCatching { decodeModule(file.readBytes()) }.getOrNull()
+            if (module == null) {
+                lines += "$name\t-\t-\tundecodable\t0\t"
+                continue
+            }
+            for ((artifact, memory, methodSize) in CENSUS_TARGETS) {
+                for ((configuration, runtime) in SHAPE_CONFIGURATIONS) {
+                    val options = JvmOptions(
+                        entryClass = CENSUS_CLASS,
+                        runtime = runtime,
+                        memory = memory,
+                        methodSize = methodSize,
+                        target = artifact,
+                    )
+                    lines += ShapeCensus(name, "${artifact.name.lowercase()}/$configuration").lines(module, options)
+                }
+            }
+        }
+
+        val output = File(System.getProperty("user.dir"), "build/codegen/shapes.tsv")
+        output.parentFile.mkdirs()
+        output.writeText(lines.joinToString("\n", postfix = "\n"))
+        println("SHAPES modules=${modules.size} lines=${lines.size - 1} output=$output")
+    }
+}
+
+private class ShapeCensus(
+    private val moduleName: String,
+    private val configuration: String,
+) {
+
+    private val functionShapes = HashMap<Int, String>()
+
+    fun lines(
+        module: Module,
+        options: JvmOptions,
+    ): List<String> {
+
+        val runtime = options.runtime
+        val devirtualise = !runtime.stacktraces && runtime.limits.cpu !is CpuLimits.Metered && !runtime.interrupts
+        val code = ModuleCompiler(module, module.typeResolver(), recordProvenance = runtime.stacktraces, devirtualiseIndirectCalls = devirtualise)
+            .getOrElse { failure -> return listOf("$moduleName\t$configuration\t-\tuncompilable\t0\t${oneLine(failure.toString())}") }
+
+        val failure = runCatching {
+            ModuleLowerer(
+                module = module,
+                code = code,
+                options = options,
+                output = Generated(),
+                declarations = ModuleDeclarationsFactory(module),
+                parallelism = 1,
+                functionLowerer = ::lower,
+                signatureLowerer = ::SignatureLowerer,
+                entryLowerer = ::EntryLowerer,
+                constantsLowerer = ::ConstantsLowerer,
+                bindingLowerer = ::BindingLowerer,
+                declarationCallGenerator = ::DeclarationCallGenerator,
+                declarationsLowerer = ::DeclarationsLowerer,
+                moduleClassLowerer = ::ModuleClassLowerer,
+                structsLowerer = ::ModuleStructsLowerer,
+            )
+        }.exceptionOrNull()
+
+        if (failure != null && failure !is UnsupportedFunctions) {
+            return listOf("$moduleName\t$configuration\t-\tfailed\t0\t${failure::class.simpleName}: ${oneLine(failure.message.orEmpty())}")
+        }
+
+        return functionShapes.keys.sorted().map { function ->
+            "$moduleName\t$configuration\tf$function\t${functionShapes.getValue(function)}"
+        }
+    }
+
+    private fun lower(
+        lowering: ModuleLowering,
+        function: CirFunction,
+        method: MethodRef,
+    ): FunctionResult {
+
+        val result = FunctionLowerer(lowering, function, method)
+
+        functionShapes[function.index.index] = when (result) {
+            is FunctionResult.Rejected -> "rejected\t0\t${oneLine(result.reason)}"
+            is FunctionResult.Lowered -> {
+                val chunks = result.methods.mapNotNull { generated -> generated.chunk }
+                if (chunks.isEmpty()) {
+                    "whole\t0\t"
+                } else {
+                    "split\t0\t${chunks.joinToString("; ", transform = ::describe)}"
+                }
+            }
+        }
+
+        return result
+    }
+
+    private fun describe(chunk: ChunkShape): String {
+
+        val continuationIds = chunk.continuationIds
+        val entries = chunk.entries.joinToString(",") { entry -> "$entry@${continuationIds[entry]}" }
+        val exits = chunk.exits.sorted().joinToString(",") { exit -> "$exit@${continuationIds[exit]}" }
+
+        return "${chunk.start}-${chunk.end} entries=$entries exits=$exits"
+    }
+}
+
+private data class CensusTarget(
+    val artifact: ArtifactTarget,
+    val memory: MemoryLowering,
+    val methodSize: MethodSize,
+)
+
+private fun oneLine(text: String): String {
+    return text.replace(WHITESPACE, " ")
+}
+
+private val WHITESPACE = Regex("\\s+")
+
+private const val CENSUS_CLASS = "chasm.census.WasmModule"
+
+private const val SHAPE_COLUMNS = "module\tconfiguration\tfunction\tshape\torphans\tchunks"
+
+private val CENSUS_TARGETS = listOf(
+    CensusTarget(ArtifactTarget.HOTSPOT, MemoryLowering.BYTE_BUFFER, BytecodeSize()),
+    CensusTarget(ArtifactTarget.ART, MemoryLowering.UNSAFE, DexUnitEstimate()),
+)
+
+private val SHAPE_CONFIGURATIONS = listOf(
+    "default" to RuntimeConfig(),
+    "stacktraces" to RuntimeConfig(stacktraces = true),
+    "gcheap" to RuntimeConfig(limits = Limits(memory = MemoryLimits(gcHeap = 16.MB))),
+    "fuel" to RuntimeConfig(interrupts = true, limits = Limits(cpu = CpuLimits.Metered(1_000_000.fuel))),
+)

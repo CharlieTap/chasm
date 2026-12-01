@@ -7,14 +7,22 @@ internal class ImportCapture(
 ) {
     val text = StringBuilder()
 
-    private var calls = 0
+    var calls = 0
+        private set
+
+    val full: Boolean
+        get() = calls >= maxCalls
+
+    fun skip() {
+        calls++
+    }
 
     fun append(
         capture: FixtureImportCapture,
         params: List<Long>,
     ) {
 
-        if (calls < maxCalls) {
+        if (!full) {
             val bits = params.getOrNull(capture.param)
                 ?: error("Import capture ${capture.name} param ${capture.param} is missing")
             when (capture.format ?: capture.encoding ?: "utf16_code_unit") {

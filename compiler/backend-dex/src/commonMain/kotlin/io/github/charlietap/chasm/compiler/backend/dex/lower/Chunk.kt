@@ -15,6 +15,8 @@ internal class Chunk(
 ) {
     val exits = LinkedHashSet<Int>()
 
+    val dynamicExits = LinkedHashSet<Int>()
+
     fun continuation(target: Int): Int {
 
         val id = continuations[target]

@@ -49,7 +49,15 @@ internal typealias FunctionLowerer = (ModuleLowering, CirFunction, MethodRef) ->
 internal class GeneratedMethod(
     val owner: String?,
     val node: MethodNode,
-    val chunkStart: Int = -1,
+    val chunk: ChunkShape? = null,
+)
+
+internal class ChunkShape(
+    val start: Int,
+    val end: Int,
+    val entries: IntArray,
+    val exits: IntArray,
+    val continuationIds: IntArray,
 )
 
 internal sealed interface FunctionResult {
@@ -259,8 +267,12 @@ private class FunctionLowering(
         if (dispatcherBytes > MAX_SHORT_BRANCH_METHOD_BYTES || methodSize.of(dispatcher, dispatcherBytes) > methodSize.dispatcherLimit) {
             throw Unsupported("function needs ${chunks.size} chunks, more than one dispatcher of ${methodSize.describe(methodSize.dispatcherLimit)} holds")
         }
-        return chunks.mapIndexed { index, (range, chunk) -> GeneratedMethod(owners[index], chunk.node, range.first) } +
-            GeneratedMethod(null, dispatcher)
+        val chunkMethods = chunks.mapIndexed { index, (range, chunk) ->
+            val shape = ChunkShape(range.first, range.last + 1, chunk.entries, chunk.exits, continuationIds)
+            GeneratedMethod(owners[index], chunk.node, shape)
+        }
+
+        return chunkMethods + GeneratedMethod(null, dispatcher)
     }
 
     private fun reach(

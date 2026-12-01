@@ -34,6 +34,7 @@ internal data class SplitChunk(
     val method: MethodRef,
     val entries: IntArray,
     val cost: Int,
+    val chunk: Chunk,
 )
 
 internal class ProbingChunkEmitter(
@@ -99,14 +100,14 @@ internal class ProbingChunkEmitter(
             LowerContext(module, function, analysis, registers, homes, Emitter(body, module.references), lowered).lowerChunkBody()
             body.finish()
             module.constants.finishMethod()
+
+            return SplitChunk(method, entries, frameCost(registers), lowered)
         } catch (_: DexterMethodTooLargeException) {
             return null
         } catch (failure: Throwable) {
             body.abort()
             throw failure
         }
-
-        return SplitChunk(method, entries, frameCost(registers))
     }
 
     private fun writtenSlots(

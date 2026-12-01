@@ -25,14 +25,13 @@ internal fun StubFunctionFactory(
     timings: CorpusTimingRecorder,
 ): Function {
     val capture = import?.stub?.capture
-    if (capture != null) {
+    val captured = if (capture != null) {
         val maxCalls = capture.maxCalls ?: Int.MAX_VALUE
-        val existing = captures[capture.name]
-        if (existing == null) {
-            captures[capture.name] = ImportCapture(maxCalls)
-        } else {
+        captures.getOrPut(capture.name) { ImportCapture(maxCalls) }.also { existing ->
             existing.maxCalls = maxOf(existing.maxCalls, maxCalls)
         }
+    } else {
+        null
     }
 
     val parameterCount = type.params.types.size
@@ -41,10 +40,14 @@ internal fun StubFunctionFactory(
 
     return function(store, type) { parameters, results ->
         val stack = contextOf<HostStack>()
-        if (capture != null) {
-            timings.harness {
-                val params = List(parameterCount) { index -> stack[parameters + index] }
-                captures.getValue(capture.name).append(capture, params)
+        if (capture != null && captured != null) {
+            if (captured.full) {
+                captured.skip()
+            } else {
+                timings.harness {
+                    val params = List(parameterCount) { index -> stack[parameters + index] }
+                    captured.append(capture, params)
+                }
             }
         }
         trap?.let(::error)

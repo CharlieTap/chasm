@@ -131,7 +131,7 @@ internal inline fun ModuleLowerer(
                         lowering.layout.resolve(result.methods.map(GeneratedMethod::node), result.resources, lowering.bindingType)
                         if (options.stacktraces && result.methods.size > 1) {
                             chunkStarts[function.index.index] = result.methods.mapNotNull { generated ->
-                                generated.chunkStart.takeIf { start -> start >= 0 }
+                                generated.chunk?.start
                             }.toIntArray()
                         }
                         result.methods.filter { generated -> generated.owner == null }.forEach { generated -> methods += generated.node }
