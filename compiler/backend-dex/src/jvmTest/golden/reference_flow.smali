@@ -1847,7 +1847,7 @@
 .end method
 
 .method public static f23([Ljava/lang/Object;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;I)I
-    .registers 31
+    .registers 29
 
     move-object/from16 v14, p1
 
@@ -1865,19 +1865,17 @@
 
     move-object/from16 v19, v15
 
+    move/from16 v20, v15
+
+    move-object/from16 v21, v15
+
     move/from16 v22, v15
-
-    move-wide/from16 v20, v0
-
-    move-object/from16 v23, v15
-
-    move/from16 v24, v15
 
     .line 2
     const/16 v18, 0x0
 
     .line 3
-    const/16 v22, 0x3c
+    const/16 v20, 0x3c
 
     .line 4
     const/16 v9, 0x11
@@ -1894,17 +1892,17 @@
 
     iput v8, v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I1_R0__I;->i0:I
 
-    move/from16 v8, v22
+    move/from16 v8, v20
 
     iput v8, v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I2_R1__I_IR;->i1:I
 
     move-object/from16 v19, v12
 
     .line 5
-    move-object/from16 v23, v19
+    move-object/from16 v21, v19
 
     .line 6
-    const/16 v24, 0x7
+    const/16 v22, 0x7
 
     .line 7
     const/4 v8, 0x2
@@ -1915,13 +1913,13 @@
 
     const/4 v9, 0x0
 
-    move-object/from16 v12, v23
+    move-object/from16 v12, v21
 
     aput-object v12, v11, v9
 
     const/4 v9, 0x1
 
-    move/from16 v0, v24
+    move/from16 v0, v22
 
     int-to-long v0, v0
 
@@ -1957,15 +1955,17 @@
 
     aget-wide v0, v10, v9
 
-    move-wide/from16 v20, v0
+    long-to-int v15, v0
 
-    goto/16 :goto_62
+    move/from16 v20, v15
+
+    goto/16 :goto_61
 
     .line 8
-    :goto_62
+    :goto_61
     move-object/from16 v12, v19
 
-    if-eqz v12, :cond_71
+    if-eqz v12, :cond_70
 
     check-cast v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I2_R1__I_IR;
 
@@ -1983,7 +1983,7 @@
     return v8
 
     .line 8
-    :cond_71
+    :cond_70
     invoke-static {}, Lio/github/charlietap/chasm/runtime/compiled/CompiledRuntime;->nullReference()Ljava/lang/Void;
 
     const/4 v8, 0x0

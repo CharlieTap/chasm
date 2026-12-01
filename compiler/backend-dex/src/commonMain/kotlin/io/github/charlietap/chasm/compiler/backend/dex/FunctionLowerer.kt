@@ -153,7 +153,11 @@ internal class FunctionLowering(
                 return Attempt.Lowered()
             } catch (conflict: SlotKindConflict) {
                 body.abort()
-                pin(homes, conflict)
+                val reason = unpinnableReason(homes, conflict)
+                if (reason != null) {
+                    return Attempt.Rejected(reason)
+                }
+                homes.pinConflict(conflict.slot)
             } catch (mismatch: HomeMismatch) {
                 body.abort()
                 return Attempt.Rejected("managed references need register homes: ${mismatch.message}")
@@ -192,7 +196,11 @@ internal class FunctionLowering(
             val chunks = try {
                 splitChunks(analysis, splitFacts, homes, starts, orphans.size)
             } catch (conflict: SlotKindConflict) {
-                pin(homes, conflict)
+                val reason = unpinnableReason(homes, conflict)
+                if (reason != null) {
+                    return Attempt.Refused(reason)
+                }
+                homes.pinConflict(conflict.slot)
                 orphans += starts
                 starts.clear()
                 continue
@@ -277,17 +285,19 @@ internal class FunctionLowering(
         return chunks
     }
 
-    private fun pin(
+    private fun unpinnableReason(
         homes: RegisterHomes,
         conflict: SlotKindConflict,
-    ) {
+    ): String? {
 
-        check(conflict.kind != SlotKindFlow.CONFLICT) {
-            "f${function.index.index}: slot ${conflict.slot} is read at ${conflict.position} holding either a narrow or a wide value"
+        if (conflict.kind == SlotKindFlow.CONFLICT) {
+            return "f${function.index.index}: slot ${conflict.slot} is read at ${conflict.position} holding either a narrow or a wide value"
         }
-        check(homes.pin(conflict.slot) == SlotKindFlow.UNDEFINED) { "f${function.index.index}: slot ${conflict.slot} conflicts after pinning" }
+        if (homes.pin(conflict.slot) != SlotKindFlow.UNDEFINED) {
+            return "f${function.index.index}: slot ${conflict.slot} conflicts after pinning"
+        }
 
-        homes.pinConflict(conflict.slot)
+        return null
     }
 
     private sealed interface Attempt {

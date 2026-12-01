@@ -771,7 +771,7 @@
 .end method
 
 .method public static f6([Ljava/lang/Object;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;II)I
-    .registers 30
+    .registers 29
 
     move-object/from16 v14, p1
 
@@ -794,11 +794,11 @@
     :cond_11
     move v13, v8
 
-    move-object/from16 v22, v16
+    move-object/from16 v21, v16
 
-    move-object/from16 v23, v14
+    move-object/from16 v22, v14
 
-    move/from16 v24, v13
+    move/from16 v23, v13
 
     move/from16 v17, p3
 
@@ -810,7 +810,7 @@
 
     move/from16 v19, v15
 
-    move-wide/from16 v20, v0
+    move/from16 v20, v15
 
     .line 3
     :goto_23
@@ -820,16 +820,16 @@
 
     add-int v9, v17, v10
 
-    if-ge v8, v9, :cond_41
+    if-ge v8, v9, :cond_3e
 
     .line 4
-    move/from16 v25, v18
+    move/from16 v24, v18
 
-    invoke-static/range {v22 .. v25}, Lchasm/dex/WasmModule$Code0;->f5([Ljava/lang/Object;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;II)V
+    invoke-static/range {v21 .. v24}, Lchasm/dex/WasmModule$Code0;->f5([Ljava/lang/Object;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;II)V
 
     iget-boolean v8, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->compiledUnwinding:Z
 
-    if-nez v8, :cond_46
+    if-nez v8, :cond_43
 
     .line 5
     invoke-static {}, Lio/github/charlietap/chasm/runtime/compiled/CompiledRuntime;->unreachable()Ljava/lang/Void;
@@ -840,11 +840,7 @@
 
     .line 6
     :goto_39
-    move-wide/from16 v0, v20
-
-    long-to-int v8, v0
-
-    add-int v19, v8, v19
+    add-int v19, v20, v19
 
     .line 7
     add-int/lit8 v18, v18, 0x1
@@ -853,7 +849,7 @@
     goto :goto_23
 
     .line 9
-    :cond_41
+    :cond_3e
     move/from16 v8, v19
 
     return v8
@@ -862,7 +858,7 @@
 
     return v8
 
-    :cond_46
+    :cond_43
     invoke-static {v14}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->pendingExceptionTag(Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;)I
 
     move-result v8
@@ -879,7 +875,7 @@
 
     long-to-int v9, v4
 
-    if-ne v8, v9, :cond_63
+    if-ne v8, v9, :cond_61
 
     invoke-static {v14}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->takeException(Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;)Lio/github/charlietap/chasm/runtime/compiled/gc/WasmException;
 
@@ -893,14 +889,16 @@
 
     aget-wide v0, v10, v9
 
-    move-wide/from16 v20, v0
+    long-to-int v15, v0
+
+    move/from16 v20, v15
 
     goto :goto_39
 
-    :cond_63
-    goto/16 :goto_65
+    :cond_61
+    goto/16 :goto_63
 
-    :goto_65
+    :goto_63
     const/4 v8, 0x1
 
     iput-boolean v8, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->compiledUnwinding:Z

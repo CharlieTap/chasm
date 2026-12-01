@@ -2,6 +2,7 @@
   (tag $a (param i32))
   (tag $b (param i64 i32))
   (tag $empty)
+  (tag $f (param f32))
   (memory 1 4)
   (type $box (struct (field i32)))
 
@@ -81,4 +82,22 @@
   (func (export "throw_null") (block (result exnref) (ref.null exn)) (throw_ref))
 
   (func (export "uncaught") (param i32) (result i32) (call $throw_a (local.get 0)) (i32.const 0))
+
+  (func (export "joined") (param i32) (result i32)
+    (block $h (result i32)
+      (try_table (catch $a $h)
+        (if (i32.eq (local.get 0) (i32.const 1)) (then (throw $a (i32.const 41))))
+        (if (i32.eq (local.get 0) (i32.const 2)) (then (br $h (i32.const 7)))))
+      (i32.const 100))
+    (i32.const 1)
+    (i32.add))
+
+  (func (export "joined_reinterpreted") (param i32) (result f32)
+    (block $h (result f32)
+      (try_table (catch $f $h)
+        (if (i32.eq (local.get 0) (i32.const 1)) (then (throw $f (f32.const 1.5))))
+        (if (i32.eq (local.get 0) (i32.const 2)) (then (br $h (f32.reinterpret_i32 (i32.const 0x40200000))))))
+      (f32.const 3.5))
+    (f32.const 0.25)
+    (f32.add))
 )

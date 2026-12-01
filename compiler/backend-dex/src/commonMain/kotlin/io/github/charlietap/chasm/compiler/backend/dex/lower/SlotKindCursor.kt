@@ -145,12 +145,6 @@ internal class SlotKindCursor(
         return pin
     }
 
-    fun handlerKind(slot: Int): Byte {
-        val homes = homes ?: return SlotKindFlow.LONG
-        val pin = homes.pin(slot)
-        return if (pin != SlotKindFlow.UNDEFINED) pin else SlotKindFlow.LONG
-    }
-
     fun representation(
         slot: Int,
         kind: Byte,

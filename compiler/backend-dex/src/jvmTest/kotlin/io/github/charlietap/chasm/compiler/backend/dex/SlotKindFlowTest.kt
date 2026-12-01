@@ -3,6 +3,7 @@ package io.github.charlietap.chasm.compiler.backend.dex
 import com.github.michaelbull.result.getOrThrow
 import io.github.charlietap.chasm.cir.AdminInstruction
 import io.github.charlietap.chasm.cir.CirFunction
+import io.github.charlietap.chasm.cir.ExceptionCatch
 import io.github.charlietap.chasm.cir.Instruction
 import io.github.charlietap.chasm.cir.InstructionIndex
 import io.github.charlietap.chasm.compiler.backend.analysis.DataflowSlotKindAnalyzer
@@ -87,7 +88,7 @@ class SlotKindFlowTest {
     }
 
     @Test
-    fun `a caught payload reaches its handler as a long`() {
+    fun `an i64 payload reaches its handler as a long`() {
 
         val flow = flow(PAYLOAD)
 
@@ -95,6 +96,30 @@ class SlotKindFlowTest {
         assertEquals(SlotKindFlow.FLOAT, flow.kindBefore(PAYLOAD, 3, 2))
         assertEquals(SlotKindFlow.LONG, flow.kindBefore(PAYLOAD, 7, 2))
         assertEquals(homes(SlotKindFlow.LONG, SlotKindFlow.FLOAT), flow.homeMask(2))
+    }
+
+    @Test
+    fun `an int payload whose label is also reached by falling through reads as an int where they join`() {
+
+        val flow = flow(PAYLOAD_FALLTHROUGH)
+        val handler = handler(PAYLOAD_FALLTHROUGH)
+        val slot = handler.payloadSlots.single()
+
+        assertEquals(SlotKindFlow.INT, flow.kindBefore(PAYLOAD_FALLTHROUGH, handler.target.index, slot))
+        assertEquals(homes(SlotKindFlow.INT), flow.homeMask(slot))
+        assertEquals(SlotKindFlow.UNDEFINED, flow.pin(slot))
+    }
+
+    @Test
+    fun `a float payload whose label is also reached by a branch reads as a float where they join`() {
+
+        val flow = flow(PAYLOAD_BRANCH)
+        val handler = handler(PAYLOAD_BRANCH)
+        val slot = handler.payloadSlots.single()
+
+        assertEquals(SlotKindFlow.FLOAT, flow.kindBefore(PAYLOAD_BRANCH, handler.target.index, slot))
+        assertEquals(homes(SlotKindFlow.FLOAT), flow.homeMask(slot))
+        assertEquals(SlotKindFlow.UNDEFINED, flow.pin(slot))
     }
 
     @Test
@@ -206,6 +231,10 @@ class SlotKindFlowTest {
         return functionFacts(lowering, code.functions[function]).frame.frameSlots
     }
 
+    private fun handler(function: Int): ExceptionCatch {
+        return checkNotNull(code.functions[function].exceptions).regions.single().catches.single()
+    }
+
     private fun flow(function: Int): SlotKindFlow {
         return analyze(code.functions[function])
     }
@@ -248,5 +277,9 @@ private const val CONFLICT = 4
 private const val RESTART = 5
 
 private const val PAYLOAD = 6
+
+private const val PAYLOAD_FALLTHROUGH = 7
+
+private const val PAYLOAD_BRANCH = 8
 
 private const val LINKS = 8

@@ -194,7 +194,7 @@ private fun LowerContext.deliverException(
             emit.moveObject(registers.home(slots[field], SlotKindFlow.OBJECT), Registers.OBJECT)
         } else {
             emit.arrayGet(ArrayKind.Wide, Registers.W0, Registers.SECOND_OBJECT, Registers.I1)
-            storeEncoded(slots[field], kinds.handlerKind(slots[field]), Registers.W0)
+            storeEncoded(slots[field], kinds.representation(slots[field], SlotKindFlow.kindOf(type)), Registers.W0)
         }
     }
 

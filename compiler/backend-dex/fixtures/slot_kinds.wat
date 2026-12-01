@@ -1,5 +1,7 @@
 (module
   (tag $wide (param i64))
+  (tag $narrow (param i32))
+  (tag $float (param f32))
 
   (func (export "merge") (param i32 f32) (result i32)
     (drop (f32.neg (local.get 1)))
@@ -41,4 +43,17 @@
       (try_table (catch $wide $caught)
         (drop (f32.neg (f32.convert_i32_s (local.get 0))))
         (if (local.get 0) (then (throw $wide (i64.const 3)))))
-      (i64.const 0))))
+      (i64.const 0)))
+
+  (func (export "payload_fallthrough") (param i32) (result i32)
+    (block $caught (result i32)
+      (try_table (catch $narrow $caught)
+        (if (local.get 0) (then (throw $narrow (i32.const 3)))))
+      (i32.const 0)))
+
+  (func (export "payload_branch") (param i32) (result f32)
+    (block $caught (result f32)
+      (try_table (catch $float $caught)
+        (if (i32.eq (local.get 0) (i32.const 1)) (then (throw $float (f32.const 1.5))))
+        (if (i32.eq (local.get 0) (i32.const 2)) (then (br $caught (f32.const 2.5)))))
+      (f32.const 3.5))))

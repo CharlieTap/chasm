@@ -162,6 +162,10 @@ class SlotKindFlow internal constructor(
         fun wide(kind: Byte): Boolean {
             return kind == LONG || kind == DOUBLE
         }
+
+        fun kindOf(type: ValueType): Byte {
+            return WriteKinds.kindOf(type, objectReferences = true)
+        }
     }
 }
 
@@ -307,7 +311,7 @@ private fun retypeRestarts(
             continue
         }
         for (index in writes.start[position] until writes.end(position)) {
-            kinds[index] = WriteKinds.kindOf(parameters[writes.slots[index]], objectReferences = true)
+            kinds[index] = SlotKindFlow.kindOf(parameters[writes.slots[index]])
             sources[index] = SlotWriteTable.NOT_A_COPY
         }
     }
@@ -347,7 +351,7 @@ private fun entryKinds(
 ): ByteArray {
 
     val entry = ByteArray(frameSlots)
-    parameters.forEachIndexed { index, type -> entry[index] = WriteKinds.kindOf(type, objectReferences = true) }
+    parameters.forEachIndexed { index, type -> entry[index] = SlotKindFlow.kindOf(type) }
     for (slot in parameters.size until frameSlots) {
         if (!initialised[slot]) {
             continue
@@ -369,11 +373,7 @@ private fun payloadKinds(table: InstructionTable): (ExceptionCatch) -> ByteArray
         val fields = if (tag == null) emptyList() else declarations.tagFieldTypes(tag)
         ByteArray(handler.payloadSlots.size) { index ->
             val type = fields.getOrNull(index)
-            when {
-                type == null -> SlotKindFlow.OBJECT
-                type is ValueType.Reference -> SlotKindFlow.OBJECT
-                else -> SlotKindFlow.LONG
-            }
+            if (type == null) SlotKindFlow.OBJECT else SlotKindFlow.kindOf(type)
         }
     }
 }
@@ -557,6 +557,7 @@ private class SlotKindDataflow(
 
     val states = arrayOfNulls<ByteArray>(leaders.size)
     private val worklist = BlockWorklist(leaders.size)
+    private val handlerEntryScratch = ByteArray(count)
     private val caught = arrayOfNulls<ByteArray>(regions.size)
 
     fun solve(
@@ -628,9 +629,7 @@ private class SlotKindDataflow(
 
     private fun flowInto(
         target: Int,
-        state: ByteArray,
-        payload: IntArray? = null,
-        payloadKinds: ByteArray? = null,
+        incoming: ByteArray,
     ) {
 
         if (target >= size) {
@@ -640,39 +639,37 @@ private class SlotKindDataflow(
         val destination = blockAt[target]
         val existing = states[destination]
         if (existing == null) {
-            val created = state.copyOf()
-            payload?.forEachIndexed { field, slot ->
-                if (dense[slot] >= 0) {
-                    created[dense[slot]] = checkNotNull(payloadKinds)[field]
-                }
-            }
-            states[destination] = created
+            states[destination] = incoming.copyOf()
             worklist.add(destination)
             return
         }
 
-        var changed = mergeInto(existing, state)
-        if (payload != null) {
-            payload.forEachIndexed { field, slot ->
-                val index = dense[slot]
-                val kind = checkNotNull(payloadKinds)[field]
-                if (index >= 0 && existing[index] != kind) {
-                    existing[index] = kind
-                    changed = true
-                }
+        if (mergeInto(existing, incoming)) {
+            worklist.add(destination)
+        }
+    }
+
+    private fun handlerEntry(
+        state: ByteArray,
+        handler: ExceptionCatch,
+    ): ByteArray {
+
+        state.copyInto(handlerEntryScratch)
+        val payload = payloadKinds(handler)
+        handler.payloadSlots.forEachIndexed { field, slot ->
+            if (dense[slot] >= 0) {
+                handlerEntryScratch[dense[slot]] = payload[field]
             }
         }
 
-        if (changed) {
-            worklist.add(destination)
-        }
+        return handlerEntryScratch
     }
 
     private fun handlers(
         region: Int,
         state: ByteArray,
     ) {
-        regions[region].catches.forEach { handler -> flowInto(handler.target.index, state, handler.payloadSlots, payloadKinds(handler)) }
+        regions[region].catches.forEach { handler -> flowInto(handler.target.index, handlerEntry(state, handler)) }
     }
 
     private fun raise(
@@ -952,7 +949,7 @@ private fun homeKinds(
 
         var mask = homes[slot].toInt()
         if (mask == 0) {
-            val declared = localTypes[slot]?.let { type -> WriteKinds.kindOf(type, objectReferences = true) }
+            val declared = localTypes[slot]?.let { type -> SlotKindFlow.kindOf(type) }
             mask = SlotKindFlow.homeBit(declared ?: if (anyWide[slot]) SlotKindFlow.LONG else SlotKindFlow.INT)
         }
         if (anyNarrow[slot] && mask == objectHome && localTypes[slot] !is ValueType.Reference) {
