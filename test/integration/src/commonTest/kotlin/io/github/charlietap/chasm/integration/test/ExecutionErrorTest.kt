@@ -1,7 +1,6 @@
 package io.github.charlietap.chasm.integration.test
 
 import io.github.charlietap.chasm.embedding.collect
-import io.github.charlietap.chasm.embedding.dropInstance
 import io.github.charlietap.chasm.embedding.error.ExecutionError
 import io.github.charlietap.chasm.embedding.error.TrapReason
 import io.github.charlietap.chasm.embedding.function
@@ -114,15 +113,6 @@ class ExecutionErrorTest {
         val (_, runner) = runnerObservingPendingException()
 
         assertIs<ExecutionError.Rejected>(errorOf(runner.invoke("missing")), engine.name())
-    }
-
-    @Test
-    fun `invoking a dropped instance is rejected`() = integrationTest(FIXTURE) {
-
-        val (_, runner) = runnerObservingPendingException()
-        dropInstance(runner.instance().expect("instance"))
-
-        assertIs<ExecutionError.Rejected>(errorOf(runner.invoke("trap")), engine.name())
     }
 
     @Test

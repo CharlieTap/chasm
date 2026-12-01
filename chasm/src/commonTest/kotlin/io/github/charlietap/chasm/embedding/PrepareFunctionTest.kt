@@ -72,35 +72,6 @@ class PrepareFunctionTest {
         assertEquals(notFound("memory"), prepareFunction(instance, "memory"))
     }
 
-    @Test
-    fun `cannot prepare a function from a deallocated instance`() = runTest {
-
-        val store = interpreterStore()
-        val instance = instantiate(store, INSTANCE_MODULE)
-        dropInstance(instance)
-
-        val expected = ChasmResult.Error(
-            ExecutionError.Rejected(InvocationError.InvocationOfADeinstantiatedInstance.toString()),
-        )
-
-        assertEquals(expected, prepareFunction(instance, "identity"))
-    }
-
-    @Test
-    fun `prepared function cannot execute after its instance is dropped`() = runTest {
-
-        val store = interpreterStore()
-        val instance = instantiate(store, INSTANCE_MODULE)
-        val prepared = assertNotNull(prepareFunction(instance, "trap").getOrNull())
-
-        dropInstance(instance)
-
-        val expected = ChasmResult.Error(
-            ExecutionError.Rejected(InvocationError.InvocationOfADeinstantiatedInstance.toString()),
-        )
-        assertEquals(expected, prepared())
-    }
-
     private fun notFound(name: String): ChasmResult<Nothing, ExecutionError.Rejected> {
         return ChasmResult.Error(ExecutionError.Rejected(InvocationError.FunctionNotFound(name).toString()))
     }

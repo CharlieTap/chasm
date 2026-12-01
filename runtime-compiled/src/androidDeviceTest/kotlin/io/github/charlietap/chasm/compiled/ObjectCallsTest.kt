@@ -7,7 +7,6 @@ import io.github.charlietap.chasm.embedding.compiled.unsafeAllocateArray
 import io.github.charlietap.chasm.embedding.compiled.unsafeBorrowBytes
 import io.github.charlietap.chasm.embedding.compiled.unsafeBorrowElements
 import io.github.charlietap.chasm.embedding.compiled.unsafeBorrowReferences
-import io.github.charlietap.chasm.embedding.dropInstance
 import io.github.charlietap.chasm.embedding.dsl.FunctionTypeBuilder
 import io.github.charlietap.chasm.embedding.error.ExecutionError
 import io.github.charlietap.chasm.embedding.error.InvocationError
@@ -590,20 +589,6 @@ class ObjectCallsTest {
     fun callArgumentsAreCheckedAgainstExactTypes() {
         assertIs<ExecutionError.Rejected>(failure("x", references = arrayOf(foreignPoint())))
         assertIs<ExecutionError.Rejected>(failure("x", references = arrayOf("text")))
-    }
-
-    @Test
-    fun calls_on_a_dropped_instance_are_rejected() {
-
-        val owner = store(module)
-        val instance = instantiate(owner)
-        val prepared = prepareFunction(instance, "x").expect("x")
-        val point = point(instance)
-
-        dropInstance(instance)
-        val deinstantiated = prepared.invokeUnboxed(LongArray(prepared.slots), arrayOf(point))
-
-        assertIs<ExecutionError.Rejected>(assertIs<ChasmResult.Error<InvocationError>>(deinstantiated).error)
     }
 
     @Test

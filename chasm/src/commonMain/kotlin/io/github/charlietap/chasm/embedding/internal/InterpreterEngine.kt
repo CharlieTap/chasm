@@ -76,17 +76,6 @@ internal class InterpreterEngine(
     val store: Store
         get() = binding.store
 
-    override fun dropInstance(instance: Instance) {
-
-        val interpreterInstance = handles.interpreterInstance(instance)
-
-        check(!interpreterInstance.module.deallocated) { "the instance has already been dropped" }
-
-        storeRuntime.dropInstance(interpreterInstance.module)
-        interpreterInstance.prepared.clear()
-        interpreterInstance.exports = null
-    }
-
     override fun addFuel(fuel: Long) {
         storeRuntime.addFuel(fuel)
     }
@@ -186,8 +175,6 @@ internal class InterpreterEngine(
 
         val interpreterInstance = handles.interpreterInstance(instance)
 
-        check(!interpreterInstance.module.deallocated) { "the instance has been dropped" }
-
         val cached = interpreterInstance.exports
         if (cached != null) {
             return cached
@@ -207,10 +194,6 @@ internal class InterpreterEngine(
     ): ChasmResult<PreparedFunction, ExecutionError.Rejected> {
 
         val interpreterInstance = handles.interpreterInstance(instance)
-        val rejection = rejection(interpreterInstance)
-        if (rejection != null) {
-            return ChasmResult.Error(ExecutionError.Rejected(rejection))
-        }
 
         val cached = interpreterInstance.prepared[name]
         if (cached != null) {
@@ -932,27 +915,12 @@ internal class InterpreterEngine(
         return call
     }
 
-    private fun rejection(instance: InterpreterInstance): String? {
-
-        if (instance.module.deallocated) {
-            return RuntimeInvocationError.InvocationOfADeinstantiatedInstance.toString()
-        }
-
-        return null
-    }
-
     private fun rejection(
         call: PreparedCall,
         slots: Int,
         words: LongArray,
         references: Array<Any?>,
     ): String? {
-
-        val lifetime = rejection(call.instance)
-        if (lifetime != null) {
-            return lifetime
-        }
-
         return when {
             words.size < slots -> "the word lane holds ${words.size} slots but the function needs $slots"
             call.usesReferenceLane && references.size < slots -> "the reference lane holds ${references.size} slots but the function needs $slots"

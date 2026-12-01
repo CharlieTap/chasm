@@ -12,9 +12,5 @@ internal class TrapSourceRegistry {
         sources.add(source ?: return)
     }
 
-    fun unregister(instance: ModuleInstance) {
-        sources.removeAll { source -> source.instance === instance }
-    }
-
     fun find(instance: ModuleInstance): TrapSource? = sources.firstOrNull { source -> source.instance === instance }
 }

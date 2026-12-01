@@ -91,20 +91,15 @@ internal class ManagedStore(
 
     @Synchronized
     fun referenceGlobal(global: GlobalInstance): ReferenceGlobal {
-
-        val storage = globals.getOrPut(global) {
+        return globals.getOrPut(global) {
             require(store.globals.any { candidate -> candidate === global }) { "not a global of this store" }
             ReferenceGlobal(decodeReference(global.value), global)
         }
-        check(!storage.released) { "the global's instance has been dropped" }
-
-        return storage
     }
 
     @Synchronized
     fun referenceTable(table: TableInstance): ReferenceTable {
-
-        val storage = tables.getOrPut(table) {
+        return tables.getOrPut(table) {
             require(store.tables.any { candidate -> candidate === table }) { "not a table of this store" }
             ReferenceTable(
                 Array(table.elements.size) { index -> decodeReference(table.elements[index]) },
@@ -112,9 +107,6 @@ internal class ManagedStore(
                 store.trapOnGrowthFailure,
             )
         }
-        check(!storage.released) { "the table's instance has been dropped" }
-
-        return storage
     }
 
     @Synchronized
@@ -132,27 +124,6 @@ internal class ManagedStore(
             RV_TYPE_EXTERN -> decodeReference(payload)
             else -> throw InvocationException(InvocationError.UnexpectedReferenceValue)
         }
-    }
-
-    @Synchronized
-    override fun release(global: GlobalInstance) {
-
-        val storage = globals[global] ?: return
-        storage.value = null
-        storage.released = true
-    }
-
-    @Synchronized
-    override fun release(table: TableInstance) {
-
-        val storage = tables[table] ?: return
-        storage.elements = emptyArray()
-        storage.released = true
-    }
-
-    @Synchronized
-    override fun release(element: ElementInstance) {
-        segments.remove(element)?.elements = emptyArray()
     }
 
     fun register(

@@ -31,21 +31,15 @@ class AccessorFailureTest {
     }
 
     @Test
-    fun `lifetime and collection failures throw illegal state`() {
+    fun `collection failures throw illegal state`() {
 
-        val errors = listOf(
-            InvocationError.InvocationOfADeinstantiatedInstance,
-            InvocationError.GarbageCollectionFailed("Test error"),
-        )
+        val error = InvocationError.GarbageCollectionFailed("Test error")
 
-        errors.forEach { error ->
-
-            val failure = assertFailsWith<IllegalStateException> {
-                throwAccessorFailure(error)
-            }
-
-            assertEquals(error.toString(), failure.message)
+        val failure = assertFailsWith<IllegalStateException> {
+            throwAccessorFailure(error)
         }
+
+        assertEquals(error.toString(), failure.message)
     }
 
     @Test

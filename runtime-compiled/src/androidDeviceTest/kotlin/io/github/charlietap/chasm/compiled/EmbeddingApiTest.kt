@@ -5,7 +5,6 @@ import io.github.charlietap.chasm.config.RuntimeConfig
 import io.github.charlietap.chasm.config.fuel
 import io.github.charlietap.chasm.embedding.addFuel
 import io.github.charlietap.chasm.embedding.collect
-import io.github.charlietap.chasm.embedding.dropInstance
 import io.github.charlietap.chasm.embedding.error.ExecutionError
 import io.github.charlietap.chasm.embedding.error.TrapReason
 import io.github.charlietap.chasm.embedding.exports
@@ -272,16 +271,6 @@ class EmbeddingApiTest {
         assertFalse(guest.isAlive, "the guest kept running after the interrupt")
 
         assertEquals(TrapReason.INTERRUPTED, assertIs<ExecutionError.Trapped>(error(checkNotNull(result))).trap.reason)
-    }
-
-    @Test
-    fun an_instance_is_dropped_once() {
-
-        val (_, instance) = instantiate()
-
-        dropInstance(instance)
-
-        assertFailsWith<IllegalStateException> { dropInstance(instance) }
     }
 
     @Test

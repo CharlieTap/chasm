@@ -32,8 +32,6 @@ import io.github.charlietap.chasm.type.TagType
 @InternalChasmApi
 interface Engine {
 
-    fun dropInstance(instance: Instance)
-
     fun addFuel(fuel: Long)
 
     fun resetFuel()

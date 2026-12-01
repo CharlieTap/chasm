@@ -16,7 +16,6 @@ fun moduleInstance(
     elemAddresses: MutableList<Address.Element> = [],
     dataAddresses: MutableList<Address.Data> = [],
     exports: MutableList<ExportInstance> = [],
-    deallocated: Boolean = false,
 ) = ModuleInstance(
     runtimeTypes = runtimeTypes,
     functionAddresses = functionAddresses,
@@ -27,5 +26,4 @@ fun moduleInstance(
     elemAddresses = elemAddresses,
     dataAddresses = dataAddresses,
     exports = exports,
-    deallocated = deallocated,
 )

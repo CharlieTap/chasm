@@ -14,7 +14,6 @@ import io.github.charlietap.chasm.fixture.type.resultType
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -81,18 +80,5 @@ class ExportsTest {
         val instance = instantiate(store, INSTANCE_MODULE)
 
         assertSame(exports(instance), exports(instance))
-    }
-
-    @Test
-    fun `the exports of a dropped instance cannot be read`() = runTest {
-
-        val store = interpreterStore()
-        val instance = instantiate(store, INSTANCE_MODULE)
-
-        dropInstance(instance)
-
-        assertFailsWith<IllegalStateException> {
-            exports(instance)
-        }
     }
 }

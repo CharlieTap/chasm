@@ -17,20 +17,6 @@ import kotlin.test.assertTrue
 class InvokeTest {
 
     @Test
-    fun `calling invoke with a function by name on a deallocated instance returns InvocationOfADeinstantiatedInstance`() = runTest {
-
-        val store = interpreterStore()
-        val instance = instantiate(store, INSTANCE_MODULE)
-        dropInstance(instance)
-
-        val expected = ExecutionError.Rejected(InvocationError.InvocationOfADeinstantiatedInstance.toString())
-
-        val actual = invoke(instance, "identity", listOf(NumberValue.I32(1)))
-
-        assertEquals(ChasmResult.Error(expected), actual)
-    }
-
-    @Test
     fun `calling invoke on an instance with a function by name that is not exported returns FunctionNotFound`() = runTest {
 
         val function = "missing"

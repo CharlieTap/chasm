@@ -17,7 +17,6 @@ data class ModuleInstance(
     val elemAddresses: MutableList<Address.Element> = [],
     val dataAddresses: MutableList<Address.Data> = [],
     val exports: MutableList<ExportInstance> = [],
-    var deallocated: Boolean = false,
 ) : RawHostModuleInstance {
     // Set before compiled code can run, so a trap can name the frames it ran.
     var compiledFrames: CompiledFrames? = null

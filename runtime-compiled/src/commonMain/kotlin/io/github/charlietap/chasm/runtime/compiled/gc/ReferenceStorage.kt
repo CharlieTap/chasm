@@ -11,8 +11,6 @@ class ReferenceGlobal(
     @JvmField val instance: GlobalInstance,
 ) {
     @JvmField var check: ReferenceCheck? = null
-
-    @JvmField var released = false
 }
 
 @InternalChasmApi
@@ -22,8 +20,6 @@ class ReferenceTable(
     @JvmField val trapOnGrowFailure: Boolean,
 ) {
     @JvmField var check: ReferenceCheck? = null
-
-    @JvmField var released = false
 }
 
 @InternalChasmApi

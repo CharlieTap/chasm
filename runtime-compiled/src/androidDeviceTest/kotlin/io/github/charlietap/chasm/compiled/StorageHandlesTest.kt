@@ -1,6 +1,5 @@
 package io.github.charlietap.chasm.compiled
 
-import io.github.charlietap.chasm.embedding.dropInstance
 import io.github.charlietap.chasm.embedding.exports
 import io.github.charlietap.chasm.embedding.global
 import io.github.charlietap.chasm.embedding.global.readGlobal
@@ -18,7 +17,6 @@ import io.github.charlietap.chasm.embedding.shapes.Store
 import io.github.charlietap.chasm.embedding.shapes.expect
 import io.github.charlietap.chasm.embedding.table
 import io.github.charlietap.chasm.embedding.table.growTable
-import io.github.charlietap.chasm.embedding.table.readTable
 import io.github.charlietap.chasm.embedding.table.sizeTable
 import io.github.charlietap.chasm.embedding.value.NumberValue.I32
 import io.github.charlietap.chasm.embedding.value.ReferenceValue
@@ -57,22 +55,6 @@ class StorageHandlesTest {
         val reference = global(store, GlobalType(EXTERN_TYPE, Mutability.Var), ReferenceValue.Extern("value"))
 
         assertFailsWith<IllegalArgumentException> { readGlobal(reference) }
-    }
-
-    @Test
-    fun handlesOfADroppedInstanceThrow() {
-
-        val module = dexModule("exported_storage")
-        val store = store(module)
-        val instance = instantiate(store, module, emptyList())
-        val exports = exports(instance)
-        val table = checkNotNull(exports.table("table"))
-        val references = checkNotNull(exports.global("refs"))
-
-        dropInstance(instance)
-
-        assertFailsWith<IllegalStateException> { readTable(table, 0) }
-        assertFailsWith<IllegalStateException> { readGlobalReference(references) }
     }
 
     @Test

@@ -14,8 +14,6 @@ sealed interface InvocationError : ModuleTrapError {
 
     data object ThrownException : InvocationError
 
-    data object InvocationOfADeinstantiatedInstance : InvocationError
-
     data object ForeignHandle : InvocationError
 
     @JvmInline

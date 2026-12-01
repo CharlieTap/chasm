@@ -17,10 +17,6 @@ import io.github.charlietap.chasm.embedding.shapes.Import
 import io.github.charlietap.chasm.embedding.shapes._engine
 import io.github.charlietap.chasm.reference.ExceptionReference
 import io.github.charlietap.chasm.runtime.error.InvocationError
-import io.github.charlietap.chasm.runtime.ext.data
-import io.github.charlietap.chasm.runtime.ext.element
-import io.github.charlietap.chasm.runtime.ext.global
-import io.github.charlietap.chasm.runtime.ext.table
 import io.github.charlietap.chasm.runtime.host.RawHostFunction
 import io.github.charlietap.chasm.runtime.instance.ExternalValue
 import io.github.charlietap.chasm.runtime.instance.ModuleInstance
@@ -181,45 +177,6 @@ class StoreRuntime(
 
     fun trapSource(instance: ModuleInstance): TrapSource? {
         return diagnostics.find(instance)
-    }
-
-    fun dropInstance(instance: ModuleInstance) {
-
-        diagnostics.unregister(instance)
-
-        instance.dataAddresses.forEach { address ->
-            store.data(address).bytes = ubyteArrayOf()
-        }
-        instance.dataAddresses.clear()
-
-        instance.elemAddresses.forEach { address ->
-            val element = store.element(address)
-            element.elements = longArrayOf()
-            store.referenceStorage?.release(element)
-        }
-        instance.elemAddresses.clear()
-
-        instance.exports.clear()
-        instance.functionAddresses.clear()
-
-        instance.globalAddresses.forEach { address ->
-            val global = store.global(address)
-            global.value = 0L
-            store.referenceStorage?.release(global)
-        }
-        instance.globalAddresses.clear()
-
-        instance.memAddresses.clear()
-
-        instance.tableAddresses.forEach { address ->
-            val table = store.table(address)
-            table.elements = longArrayOf()
-            store.referenceStorage?.release(table)
-        }
-        instance.tableAddresses.clear()
-
-        instance.tagAddresses.clear()
-        instance.deallocated = true
     }
 
     private fun meteredFuel(): Fuel {

@@ -80,13 +80,8 @@ internal class ObjectCall(
         references: Array<Any?>,
     ): ChasmResult.Error<ExecutionError.Rejected>? {
 
-        val message = when {
-            instance.deallocated -> RuntimeInvocationError.InvocationOfADeinstantiatedInstance.toString()
-            runtime.functions.getOrNull(address.address) !== function -> RuntimeInvocationError.FunctionLookupFailed(address).toString()
-            else -> null
-        }
-        if (message != null) {
-            return ChasmResult.Error(ExecutionError.Rejected(message))
+        if (runtime.functions.getOrNull(address.address) !== function) {
+            return ChasmResult.Error(ExecutionError.Rejected(RuntimeInvocationError.FunctionLookupFailed(address).toString()))
         }
 
         require(stack.size >= slots) { "the stack holds ${stack.size} slots but the call needs $slots" }
@@ -201,10 +196,6 @@ internal class ObjectCall(
             address: Address.Function,
             managedStore: ManagedStore,
         ): ChasmResult<ObjectCall, ExecutionError.Rejected> {
-
-            if (instance.deallocated) {
-                return ChasmResult.Error(ExecutionError.Rejected(RuntimeInvocationError.InvocationOfADeinstantiatedInstance.toString()))
-            }
 
             val runtime = store.store
             val function = try {

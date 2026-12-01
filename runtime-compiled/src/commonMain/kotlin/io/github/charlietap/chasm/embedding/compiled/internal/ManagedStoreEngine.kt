@@ -90,16 +90,6 @@ internal class ManagedStoreEngine(
 
     private val instantiator = instantiator(this)
 
-    override fun dropInstance(instance: Instance) {
-
-        val managed = managed(instance)
-
-        check(!managed.module.deallocated) { "the instance has already been dropped" }
-
-        storeRuntime.dropInstance(managed.module)
-        managed.prepared = emptyMap()
-    }
-
     override fun addFuel(fuel: Long) {
 
         require(fuel >= 0) { "negative fuel $fuel" }
@@ -211,8 +201,6 @@ internal class ManagedStoreEngine(
 
         val managed = managed(instance)
 
-        check(!managed.module.deallocated) { "the instance has been dropped" }
-
         val cached = managed.exports
         if (cached != null) {
             return cached
@@ -230,9 +218,6 @@ internal class ManagedStoreEngine(
     ): ChasmResult<PreparedFunction, ExecutionError.Rejected> {
 
         val managed = managed(instance)
-        if (managed.module.deallocated) {
-            return ChasmResult.Error(ExecutionError.Rejected("the instance has been dropped"))
-        }
 
         val cached = managed.prepared[name]
         if (cached != null) {
@@ -928,11 +913,7 @@ internal class ManagedStoreEngine(
     }
 
     private fun referenceTable(table: Table): ReferenceTable {
-
-        val storage = managedTable(table).storage
-        check(!storage.released) { "the table's instance has been dropped" }
-
-        return storage
+        return managedTable(table).storage
     }
 
     private fun managedTable(table: Table): ManagedTable {
@@ -946,7 +927,6 @@ internal class ManagedStoreEngine(
 
         val payload = managedGlobal(global)
         require(payload is ReferenceManagedGlobal) { "the global holds a number" }
-        check(!payload.storage.released) { "the global's instance has been dropped" }
 
         return payload.storage
     }
