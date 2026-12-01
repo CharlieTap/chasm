@@ -126,10 +126,7 @@ internal class ObjectCall(
             return trapped(error)
         }
 
-        if (heapLimit != null) {
-            context.resultReferences.fill(null)
-        }
-
+        context.resultReferences.fill(null)
         idle.set(context)
         return SUCCESS
     }
