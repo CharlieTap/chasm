@@ -22,7 +22,9 @@ fun trapSourceIndex(
     end: Int,
 ): Int {
     if (start < 0 || start >= body.size || end <= start) return NO_SOURCE_INDEX
-    for (index in start until minOf(end, body.size)) {
+    val limit = minOf(end, body.size)
+    if (limit - start == 1) return start
+    for (index in start until limit) {
         if (body[index].canTrap()) return index
     }
     return start
@@ -56,54 +58,69 @@ private const val MAX_PACKED = 0x7FFF
 const val NO_SOURCE_INDEX = -1
 
 private fun Instruction.canTrap(): Boolean = when (this) {
-    ControlInstruction.Unreachable,
-    is ControlInstruction.Call,
-    is ControlInstruction.CallIndirect,
-    is ControlInstruction.CallRef,
-    is ControlInstruction.ReturnCall,
-    is ControlInstruction.ReturnCallIndirect,
-    is ControlInstruction.ReturnCallRef,
-    is ControlInstruction.Throw,
-    ControlInstruction.ThrowRef,
-    -> true
+    is NumericInstruction -> when (this) {
+        NumericInstruction.I32DivS,
+        NumericInstruction.I32DivU,
+        NumericInstruction.I32RemS,
+        NumericInstruction.I32RemU,
+        NumericInstruction.I64DivS,
+        NumericInstruction.I64DivU,
+        NumericInstruction.I64RemS,
+        NumericInstruction.I64RemU,
+        NumericInstruction.I32TruncF32S,
+        NumericInstruction.I32TruncF32U,
+        NumericInstruction.I32TruncF64S,
+        NumericInstruction.I32TruncF64U,
+        NumericInstruction.I64TruncF32S,
+        NumericInstruction.I64TruncF32U,
+        NumericInstruction.I64TruncF64S,
+        NumericInstruction.I64TruncF64U,
+        -> true
+        else -> false
+    }
 
-    is MemoryInstruction.Load,
-    is MemoryInstruction.Store,
-    is MemoryInstruction.MemoryCopy,
-    is MemoryInstruction.MemoryFill,
-    is MemoryInstruction.MemoryInit,
-    -> true
+    is MemoryInstruction -> when (this) {
+        is MemoryInstruction.Load,
+        is MemoryInstruction.Store,
+        is MemoryInstruction.MemoryCopy,
+        is MemoryInstruction.MemoryFill,
+        is MemoryInstruction.MemoryInit,
+        -> true
+        else -> false
+    }
 
-    is TableInstruction.TableGet,
-    is TableInstruction.TableSet,
-    is TableInstruction.TableCopy,
-    is TableInstruction.TableFill,
-    is TableInstruction.TableInit,
-    -> true
+    is ControlInstruction -> when (this) {
+        ControlInstruction.Unreachable,
+        is ControlInstruction.Call,
+        is ControlInstruction.CallIndirect,
+        is ControlInstruction.CallRef,
+        is ControlInstruction.ReturnCall,
+        is ControlInstruction.ReturnCallIndirect,
+        is ControlInstruction.ReturnCallRef,
+        is ControlInstruction.Throw,
+        ControlInstruction.ThrowRef,
+        -> true
+        else -> false
+    }
 
-    ReferenceInstruction.RefAsNonNull,
-    is ReferenceInstruction.RefCast,
-    -> true
+    is TableInstruction -> when (this) {
+        is TableInstruction.TableGet,
+        is TableInstruction.TableSet,
+        is TableInstruction.TableCopy,
+        is TableInstruction.TableFill,
+        is TableInstruction.TableInit,
+        -> true
+        else -> false
+    }
+
+    is ReferenceInstruction -> when (this) {
+        ReferenceInstruction.RefAsNonNull,
+        is ReferenceInstruction.RefCast,
+        -> true
+        else -> false
+    }
 
     is AggregateInstruction -> true
-
-    NumericInstruction.I32DivS,
-    NumericInstruction.I32DivU,
-    NumericInstruction.I32RemS,
-    NumericInstruction.I32RemU,
-    NumericInstruction.I64DivS,
-    NumericInstruction.I64DivU,
-    NumericInstruction.I64RemS,
-    NumericInstruction.I64RemU,
-    NumericInstruction.I32TruncF32S,
-    NumericInstruction.I32TruncF32U,
-    NumericInstruction.I32TruncF64S,
-    NumericInstruction.I32TruncF64U,
-    NumericInstruction.I64TruncF32S,
-    NumericInstruction.I64TruncF32U,
-    NumericInstruction.I64TruncF64S,
-    NumericInstruction.I64TruncF64U,
-    -> true
 
     else -> false
 }

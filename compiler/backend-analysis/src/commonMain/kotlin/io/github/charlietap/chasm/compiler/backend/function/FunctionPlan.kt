@@ -54,7 +54,7 @@ class FunctionPlan internal constructor(
         table.forms.prepareForSharing()
         estimate
         accesses
-        aggregates
+        aggregates.prepareForSharing()
         slotUses
         livenessGraph
         solvedLiveness

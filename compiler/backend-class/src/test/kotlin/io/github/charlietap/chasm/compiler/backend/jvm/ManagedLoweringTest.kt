@@ -267,12 +267,12 @@ class ManagedLoweringTest {
         val locals = FlowLocalAssigner(BINDING, LocalKinds(flow), flow, frame.frameSlots).assign(emptyList(), IntArray(frame.frameSlots) { slot -> slot }, MemoryMode.Helper, callLaneWords = 0)
         val assigned = locals.size
 
-        assertEquals(emptyList(), locals.scratchLocals)
+        assertEquals(emptyList(), locals.scratchLocals.toList())
         val value = locals.scratchInt
         val wide = locals.scratchLong(0)
 
         assertEquals(listOf(assigned, assigned + 1), listOf(value, wide))
-        assertEquals(listOf(value, wide), locals.scratchLocals)
+        assertEquals(listOf(value, wide), locals.scratchLocals.toList())
         assertEquals(value, locals.scratchInt)
         assertEquals(assigned + LONG_AND_INT_WORDS, locals.size)
     }

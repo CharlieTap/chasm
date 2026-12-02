@@ -1,83 +1,71 @@
 package io.github.charlietap.chasm.compiler.backend.jvm
 
+import io.github.charlietap.chasm.compiler.backend.analysis.hasBit
+import io.github.charlietap.chasm.compiler.backend.analysis.setBit
+import io.github.charlietap.chasm.compiler.backend.jvm.size.EstimatedSize
 import org.objectweb.asm.Opcodes
 import org.objectweb.asm.tree.AbstractInsnNode
 import org.objectweb.asm.tree.FrameNode
-import org.objectweb.asm.tree.IincInsnNode
 import org.objectweb.asm.tree.MethodInsnNode
 import org.objectweb.asm.tree.MethodNode
 import org.objectweb.asm.tree.VarInsnNode
 
+internal class LocalSet {
+
+    private var words = LongArray(1)
+
+    fun add(local: Int) {
+
+        val word = local ushr 6
+        if (word >= words.size) {
+            words = words.copyOf(maxOf(word + 1, words.size * 2))
+        }
+
+        words.setBit(local)
+    }
+
+    operator fun contains(local: Int): Boolean {
+        return local ushr 6 < words.size && words.hasBit(local)
+    }
+}
+
 internal fun removeDeadStores(
     node: MethodNode,
-    frameLocals: Array<Any>,
+    stores: List<VarInsnNode>,
+    readLocals: LocalSet,
     firstLocalAfterParameters: Int,
+    frameLocals: Array<Any>,
+    firstFrame: FrameNode?,
+    size: EstimatedSize,
 ) {
 
-    val localCount = frameLocals.sumOf { type -> localSlotCount(type) }
-    val readLocals = findReadLocals(node, localCount)
-    val deadLocals = removeStoresToUnreadLocals(node, firstLocalAfterParameters, readLocals)
-    if (deadLocals.none { dead -> dead }) {
-        return
-    }
+    val deadLocals = BooleanArray(frameLocals.sumOf { type -> localSlotCount(type) })
+    var removedAny = false
+    for (store in stores) {
 
-    val frame = node.instructions.firstNotNullOfOrNull { instruction -> instruction as? FrameNode } ?: return
-    frame.local = frameLocalsWithDeadAsTop(frameLocals, deadLocals)
-}
-
-private fun findReadLocals(
-    node: MethodNode,
-    localCount: Int,
-): BooleanArray {
-
-    val readLocals = BooleanArray(localCount)
-    for (instruction in node.instructions) {
-        when (instruction) {
-            is VarInsnNode -> {
-                if (instruction.opcode in Opcodes.ILOAD..Opcodes.ALOAD) {
-                    readLocals[instruction.`var`] = true
-                }
-            }
-            is IincInsnNode -> readLocals[instruction.`var`] = true
-        }
-    }
-
-    return readLocals
-}
-
-private fun removeStoresToUnreadLocals(
-    node: MethodNode,
-    firstLocalAfterParameters: Int,
-    readLocals: BooleanArray,
-): BooleanArray {
-
-    val deadLocals = BooleanArray(readLocals.size)
-    var instruction = node.instructions.first
-    while (instruction != null) {
-
-        val next = instruction.next
-        if (instruction is VarInsnNode && instruction.opcode in Opcodes.ISTORE..Opcodes.ASTORE &&
-            instruction.`var` >= firstLocalAfterParameters && !readLocals[instruction.`var`]
-        ) {
-            val valueStart = storedValueStart(instruction)
-            if (valueStart != null) {
-
-                deadLocals[instruction.`var`] = true
-
-                var current: AbstractInsnNode = valueStart
-                while (current !== instruction) {
-                    val following = current.next
-                    node.instructions.remove(current)
-                    current = following
-                }
-                node.instructions.remove(instruction)
-            }
+        val local = store.`var`
+        if (local < firstLocalAfterParameters || local in readLocals) {
+            continue
         }
 
-        instruction = next
+        val valueStart = storedValueStart(store) ?: continue
+        deadLocals[local] = true
+        removedAny = true
+
+        var current: AbstractInsnNode = valueStart
+        while (current !== store) {
+            val following = current.next
+            size.remove(current)
+            node.instructions.remove(current)
+            current = following
+        }
+        size.remove(store)
+        node.instructions.remove(store)
     }
 
-    return deadLocals
+    if (removedAny && firstFrame != null) {
+        firstFrame.local = frameLocalsWithDeadAsTop(frameLocals, deadLocals)
+    }
 }
 
 private fun storedValueStart(store: VarInsnNode): AbstractInsnNode? {

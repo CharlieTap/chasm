@@ -148,15 +148,38 @@ internal class DexModuleEmitter(
         executor: ParallelTaskExecutor,
     ): WrittenFiles<List<String>> {
 
-        val code = codeFiles(context, outcomes, executor)
-        val entries = if (context.plan.entries.groups.isEmpty()) {
-            WrittenFiles(emptyList(), WrittenEntries(emptySet(), emptyMap()))
-        } else {
-            ownFile(context) { destination -> writeEntries(context, destination, outcomes) }
+        val files = context.plan.classes.files
+        val finished = List(files.size) { ArrayList<ByteArray>() }
+        val fragments = List(files.size) { ArrayList<DexFragment>() }
+        for (unit in outcomes.units) {
+            finished[unit.unit.file] += unit.code.dexFiles
+            fragments[unit.unit.file] += unit.code.fragments
         }
-        val metadata = ownFile(context) { destination -> writeMetadata(context, destination, types, outcomes, entries.value) }
 
-        return WrittenFiles(code + entries.files + metadata.files, metadata.value)
+        val assembled = files.indices.filter { file -> fragments[file].isNotEmpty() }
+        val hasEntries = context.plan.entries.groups.isNotEmpty()
+        val collectedEntries = if (hasEntries) collectEntries(context, outcomes) else WrittenEntries(emptySet(), emptyMap())
+
+        val tasks = ArrayList<ParallelTaskScope.() -> WrittenFiles<List<String>>>()
+        assembled.forEach { file ->
+            tasks += { WrittenFiles(DexFileAssembly(context.dexters).assemble(fragments[file]), emptyList()) }
+        }
+        val entriesTask = tasks.size
+        if (hasEntries) {
+            tasks += {
+                val entries = ownFile(context) { destination -> addEntryFragments(destination, outcomes) }
+                WrittenFiles(entries.files, emptyList())
+            }
+        }
+        val metadataTask = tasks.size
+        tasks += { ownFile(context) { destination -> writeMetadata(context, destination, types, outcomes, collectedEntries) } }
+
+        val results = executor.execute(tasks)
+        assembled.forEachIndexed { index, file -> finished[file] += results[index].files }
+        val entryFiles = if (hasEntries) results[entriesTask].files else emptyList()
+        val metadata = results[metadataTask]
+
+        return WrittenFiles(finished.flatten() + entryFiles + metadata.files, metadata.value)
     }
 
     private fun <T> ownFile(
@@ -176,35 +199,6 @@ internal class DexModuleEmitter(
         return WrittenFiles(assembly.assemble(fragments.fragments), value)
     }
 
-    private suspend fun codeFiles(
-        context: DexModuleContext,
-        outcomes: FunctionOutcomes<DexFragment>,
-        executor: ParallelTaskExecutor,
-    ): List<ByteArray> {
-
-        val files = context.plan.classes.files
-        val finished = List(files.size) { ArrayList<ByteArray>() }
-        val fragments = List(files.size) { ArrayList<DexFragment>() }
-        for (unit in outcomes.units) {
-            finished[unit.unit.file] += unit.code.dexFiles
-            fragments[unit.unit.file] += unit.code.fragments
-        }
-
-        val assembled = files.indices.filter { file -> fragments[file].isNotEmpty() }
-        val tasks = assembled.map { file ->
-            val task: ParallelTaskScope.() -> List<ByteArray> = { DexFileAssembly(context.dexters).assemble(fragments[file]) }
-            task
-        }
-        val results = when (tasks.size) {
-            0 -> emptyList()
-            1 -> listOf(DexFileAssembly(context.dexters).assemble(fragments[assembled.single()]))
-            else -> executor.execute(tasks)
-        }
-        assembled.forEachIndexed { position, file -> finished[file] += results[position] }
-
-        return finished.flatten()
-    }
-
     private fun codeFragments(
         outcomes: FunctionOutcomes<DexFragment>,
         file: Int,
@@ -213,9 +207,8 @@ internal class DexModuleEmitter(
         return outcomes.units.filter { unit -> unit.unit.file == file }.flatMap { unit -> unit.code.fragments }
     }
 
-    private fun writeEntries(
+    private fun collectEntries(
         context: DexModuleContext,
-        destination: MetadataClasses,
         outcomes: FunctionOutcomes<DexFragment>,
     ): WrittenEntries {
 
@@ -224,7 +217,6 @@ internal class DexModuleEmitter(
         val groups = context.plan.entries.groups
         var next = 0
         for (staged in outcomes.entries) {
-            staged.fragments.forEach(destination::add)
             for (descriptor in staged.generated) {
                 classes += descriptor
                 groups[next++].members.forEachIndexed { id, member -> refs[member] = EntryRef(descriptor, id) }
@@ -235,6 +227,26 @@ internal class DexModuleEmitter(
         refs.forEachIndexed { function, entry -> if (entry != null) ordered[function] = entry }
 
         return WrittenEntries(classes, ordered)
+    }
+
+    private fun writeEntries(
+        context: DexModuleContext,
+        destination: MetadataClasses,
+        outcomes: FunctionOutcomes<DexFragment>,
+    ): WrittenEntries {
+
+        addEntryFragments(destination, outcomes)
+
+        return collectEntries(context, outcomes)
+    }
+
+    private fun addEntryFragments(
+        destination: MetadataClasses,
+        outcomes: FunctionOutcomes<DexFragment>,
+    ) {
+        for (staged in outcomes.entries) {
+            staged.fragments.forEach(destination::add)
+        }
     }
 
     private fun writeMetadata(

@@ -1,11 +1,13 @@
 package io.github.charlietap.chasm.compiler.backend.analysis.form
 
 import io.github.charlietap.chasm.InternalChasmApi
+import io.github.charlietap.chasm.cir.AggregateInstruction
 import io.github.charlietap.chasm.cir.CirFunction
 import io.github.charlietap.chasm.cir.ControlInstruction
 import io.github.charlietap.chasm.cir.Instruction
 import io.github.charlietap.chasm.cir.MemoryInstruction
 import io.github.charlietap.chasm.cir.NumericInstruction
+import io.github.charlietap.chasm.cir.TableInstruction
 import io.github.charlietap.chasm.compiler.backend.analysis.ModuleIndexSpaces
 
 @InternalChasmApi
@@ -38,17 +40,22 @@ class InstructionForms(
     }
 
     fun access(position: Int): MemoryAccess? {
+        val instruction = instructions[position] as? MemoryInstruction ?: return null
         val accesses = memoryAccesses ?: storage.memoryAccesses(size).also { created -> memoryAccesses = created }
         if (isFirstRequest(position, ACCESS)) {
-            accesses[position] = (instructions[position] as? MemoryInstruction)?.access()
+            accesses[position] = instruction.access()
         }
         return accesses[position]
     }
 
     fun helperCall(position: Int): HelperCall? {
+        val instruction = instructions[position]
+        if (instruction !is MemoryInstruction && instruction !is TableInstruction && instruction !is AggregateInstruction) {
+            return null
+        }
         val calls = helperCalls ?: storage.helperCalls(size).also { created -> helperCalls = created }
         if (isFirstRequest(position, HELPER)) {
-            calls[position] = instructions[position].helperCall()
+            calls[position] = instruction.helperCall()
         }
         return calls[position]
     }
@@ -63,17 +70,19 @@ class InstructionForms(
     }
 
     fun bulk(position: Int): BulkMemory? {
+        val instruction = instructions[position] as? MemoryInstruction ?: return null
         val operations = bulkOperations ?: storage.bulkOperations(size).also { created -> bulkOperations = created }
         if (isFirstRequest(position, BULK)) {
-            operations[position] = (instructions[position] as? MemoryInstruction)?.bulk()
+            operations[position] = instruction.bulk()
         }
         return operations[position]
     }
 
     fun tailCallArguments(position: Int): List<Operand>? {
+        val instruction = instructions[position] as? ControlInstruction ?: return null
         val arguments = tailCalls ?: storage.tailCalls(size).also { created -> tailCalls = created }
         if (isFirstRequest(position, TAIL_CALL)) {
-            arguments[position] = (instructions[position] as? ControlInstruction)?.tailCallArguments()
+            arguments[position] = instruction.tailCallArguments()
         }
         return arguments[position]
     }

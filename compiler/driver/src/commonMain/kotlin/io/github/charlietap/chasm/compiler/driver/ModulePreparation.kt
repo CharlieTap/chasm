@@ -120,6 +120,7 @@ class ModulePreparation<F>(
 private enum class ModuleTask {
     TYPES,
     BODY_OFFSETS,
+    SOURCE_HASH,
 }
 
 private class ModuleTasks<F>(
@@ -147,6 +148,9 @@ private class ModuleTasks<F>(
             }
             ModuleTask.BODY_OFFSETS -> {
                 bodyOffsets = trapSites?.bodyOffsets(source)
+            }
+            ModuleTask.SOURCE_HASH -> {
+                source.hash
             }
         }
     }

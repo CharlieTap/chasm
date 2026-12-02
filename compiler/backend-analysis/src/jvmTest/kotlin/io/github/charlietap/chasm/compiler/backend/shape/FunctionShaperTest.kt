@@ -227,6 +227,8 @@ class FunctionShaperTest {
         private val emitter: FunctionEmitter<Nothing>,
     ) : ChunkHelpers<Nothing> {
 
+        override val buildsOnOtherWorkers: Boolean = true
+
         override fun offer(
             plan: FunctionPlan,
             chunks: ChunkPlan,

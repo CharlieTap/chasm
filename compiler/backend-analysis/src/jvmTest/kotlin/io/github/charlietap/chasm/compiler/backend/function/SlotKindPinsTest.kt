@@ -38,7 +38,7 @@ class SlotKindPinsTest {
         val (position, slot) = conflict(flow, plan.frame.frameSlots, size)
         val unknown = BooleanArray(size).also { flags -> flags[position] = true }
 
-        flow.pinConflicts(SlotReadTable(plan.table.reads.start, plan.table.reads.slots, unknown))
+        flow.pinConflicts { SlotReadTable(plan.table.reads.start, plan.table.reads.slots, unknown) }
 
         assertEquals(SlotKindFlow.INT, flow.pin(slot))
         assertEquals(SlotKindFlow.homeBit(SlotKindFlow.INT), flow.homeMask(slot))

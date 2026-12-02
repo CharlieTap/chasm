@@ -7,8 +7,10 @@ internal fun LowerContext.loadObject(
     register: Int,
     resource: Resource,
 ) {
-    val cached = cachedConstantIndex[resource]
-    if (cached != null && cachesLoaded) return emit.moveObject(register, registers.cachedConstant(cached))
+    val cached = if (cachesLoaded) analysis.cachedConstantSlot(resource) else null
+    if (cached != null) {
+        return emit.moveObject(register, registers.cachedConstant(cached))
+    }
     loadBound(register, resource)
 }
 

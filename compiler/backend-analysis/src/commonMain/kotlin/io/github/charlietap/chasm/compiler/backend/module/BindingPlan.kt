@@ -18,6 +18,7 @@ import io.github.charlietap.chasm.compiler.backend.abi.UNSAFE_TYPE
 import io.github.charlietap.chasm.compiler.backend.analysis.FunctionCensus
 import io.github.charlietap.chasm.compiler.backend.analysis.ModuleIndexSpaces
 import io.github.charlietap.chasm.compiler.backend.analysis.ResourceKey
+import io.github.charlietap.chasm.compiler.backend.analysis.setBit
 
 @InternalChasmApi
 class BoundField(
@@ -200,27 +201,38 @@ class UsedBindings(
     count: Int,
 ) {
 
-    private val used = BooleanArray(count)
+    private val used = LongArray((count + Long.SIZE_BITS - 1) / Long.SIZE_BITS)
+    private var firstUsedWord = used.size
+    private var lastUsedWord = -1
 
     fun use(field: BoundField) {
-        used[field.ordinal] = true
+        used.setBit(field.ordinal)
+        firstUsedWord = minOf(firstUsedWord, field.ordinal / Long.SIZE_BITS)
+        lastUsedWord = maxOf(lastUsedWord, field.ordinal / Long.SIZE_BITS)
     }
 
     fun merge(other: UsedBindings) {
-        for (ordinal in used.indices) {
-            if (other.used[ordinal]) {
-                used[ordinal] = true
-            }
+        for (word in other.firstUsedWord..other.lastUsedWord) {
+            used[word] = used[word] or other.used[word]
         }
+        firstUsedWord = minOf(firstUsedWord, other.firstUsedWord)
+        lastUsedWord = maxOf(lastUsedWord, other.lastUsedWord)
     }
 
     fun ordinals(): IntArray {
 
-        val ordinals = IntArray(used.count { isUsed -> isUsed })
+        var count = 0
+        for (word in firstUsedWord..lastUsedWord) {
+            count += used[word].countOneBits()
+        }
+
+        val ordinals = IntArray(count)
         var next = 0
-        for (ordinal in used.indices) {
-            if (used[ordinal]) {
-                ordinals[next++] = ordinal
+        for (word in firstUsedWord..lastUsedWord) {
+            var bits = used[word]
+            while (bits != 0L) {
+                ordinals[next++] = word * Long.SIZE_BITS + bits.countTrailingZeroBits()
+                bits = bits and (bits - 1)
             }
         }
 

@@ -112,7 +112,7 @@ internal fun LowerContext.finishLocals() {
 
     val initialisers = InsnList()
     for (local in locals.scratchLocals) {
-        when (locals.type(local)) {
+        when (locals.scratchType(local)) {
             Opcodes.LONG -> {
                 initialisers.add(InsnNode(Opcodes.LCONST_0))
                 initialisers.add(VarInsnNode(Opcodes.LSTORE, local))

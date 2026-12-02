@@ -70,6 +70,7 @@ class CallPlans internal constructor(
     private val aftermaths: ByteArray,
     private val callees: IntArray,
     private val signatures: IntArray,
+    val hasBridge: Boolean,
 ) {
 
     fun kind(position: Int): CallKind {
@@ -89,8 +90,7 @@ class CallPlans internal constructor(
     }
 
     fun bridges(position: Int): Boolean {
-        val kind = kind(position)
-        return kind == CallKind.Bridge || kind == CallKind.TypedIndirect || kind == CallKind.TypedReference
+        return isBridge(kind(position))
     }
 
     fun any(kind: CallKind): Boolean {
@@ -110,6 +110,17 @@ class CallPlanStorage {
     internal var aftermaths = ByteArray(0)
     internal var callees = IntArray(0)
     internal var signatures = IntArray(0)
+    private var viewNeeded = BooleanArray(0)
+
+    internal fun viewNeeded(size: Int): BooleanArray {
+        if (viewNeeded.size < size) {
+            viewNeeded = BooleanArray(size)
+        } else {
+            viewNeeded.fill(false, 0, size)
+        }
+
+        return viewNeeded
+    }
 }
 
 @InternalChasmApi
@@ -138,12 +149,18 @@ class CallPlanner(
         val callees = storage.callees
         val signatureIds = storage.signatures
 
+        var hasRefresh = false
+        var hasMemoryInstruction = false
+        var hasBridge = false
         for (position in 0 until size) {
             var kind = CallKind.None
             var aftermath = 0
             var callee = NO_CALLEE
             var signature = SignatureId.NONE
             when (val instruction = function.instructions[position]) {
+                is MemoryInstruction -> {
+                    hasMemoryInstruction = true
+                }
                 is ControlInstruction.Call -> {
                     callee = instruction.function.index
                     if (spaces.isImported(instruction.function)) {
@@ -178,17 +195,27 @@ class CallPlanner(
                 }
                 else -> Unit
             }
+            if (aftermath and CallAftermath.REFRESH != 0) {
+                hasRefresh = true
+            }
+            if (isBridge(kind)) {
+                hasBridge = true
+            }
             kinds[position] = kind.ordinal.toByte()
             aftermaths[position] = aftermath.toByte()
             callees[position] = callee
             signatureIds[position] = signature
         }
 
-        if (elidesDeadRefresh) {
-            elideDeadRefreshes(function, table, size, kinds, aftermaths)
+        if (elidesDeadRefresh && hasRefresh) {
+            if (hasMemoryInstruction) {
+                elideDeadRefreshes(function, table, size, kinds, aftermaths, storage)
+            } else {
+                dropRefreshes(size, aftermaths)
+            }
         }
 
-        return CallPlans(size, kinds, aftermaths, callees, signatureIds)
+        return CallPlans(size, kinds, aftermaths, callees, signatureIds, hasBridge)
     }
 
     private fun elideDeadRefreshes(
@@ -197,21 +224,24 @@ class CallPlanner(
         size: Int,
         kinds: ByteArray,
         aftermaths: ByteArray,
+        storage: CallPlanStorage,
     ) {
 
         val instructions = function.instructions
         val jumps = table.jumps
-        val handlers = function.exceptions?.regions.orEmpty().flatMap { region -> region.catches.map { handler -> handler.target.index } }
-        val viewNeeded = BooleanArray(size)
-        var changed = true
-        while (changed) {
-            changed = false
+        val handlers = handlerTargets(function)
+        val viewNeeded = storage.viewNeeded(size)
+        val settlesInOnePass = !flowsBackward(instructions, jumps, size, kinds, handlers)
+        do {
+            var changed = false
             for (position in size - 1 downTo 0) {
                 val needed = when {
                     instructions[position] is MemoryInstruction -> true
                     aftermaths[position].toInt() and CallAftermath.REFRESH != 0 -> false
                     kinds[position] == SELF_RESTART -> viewNeeded[0]
-                    instructions[position].throwsLocally() -> handlers.any { target -> target < size && viewNeeded[target] }
+                    handlers.isNotEmpty() && instructions[position].throwsLocally() -> {
+                        handlers.any { target -> target < size && viewNeeded[target] }
+                    }
                     else -> neededAfter(position, size, jumps, viewNeeded)
                 }
                 if (needed != viewNeeded[position]) {
@@ -219,13 +249,61 @@ class CallPlanner(
                     changed = true
                 }
             }
-        }
+        } while (changed && !settlesInOnePass)
 
         for (position in 0 until size) {
             val aftermath = aftermaths[position].toInt()
             if (aftermath and CallAftermath.REFRESH != 0 && !neededAfter(position, size, jumps, viewNeeded)) {
                 aftermaths[position] = (aftermath and CallAftermath.REFRESH.inv()).toByte()
             }
+        }
+    }
+
+    private fun handlerTargets(function: CirFunction): IntArray {
+
+        val regions = function.exceptions?.regions.orEmpty()
+        val targets = IntArray(regions.sumOf { region -> region.catches.size })
+        var index = 0
+        for (region in regions) {
+            for (handler in region.catches) {
+                targets[index++] = handler.target.index
+            }
+        }
+
+        return targets
+    }
+
+    private fun flowsBackward(
+        instructions: Array<Instruction>,
+        jumps: JumpTable,
+        size: Int,
+        kinds: ByteArray,
+        handlers: IntArray,
+    ): Boolean {
+
+        for (position in 0 until size) {
+            if (kinds[position] == SELF_RESTART) {
+                return true
+            }
+            for (edge in jumps.start[position] until jumps.end(position)) {
+                if (jumps.targets[edge] <= position) {
+                    return true
+                }
+            }
+            if (handlers.isNotEmpty() && instructions[position].throwsLocally() && handlers.any { target -> target <= position }) {
+                return true
+            }
+        }
+
+        return false
+    }
+
+    private fun dropRefreshes(
+        size: Int,
+        aftermaths: ByteArray,
+    ) {
+        for (position in 0 until size) {
+            aftermaths[position] = (aftermaths[position].toInt() and CallAftermath.REFRESH.inv()).toByte()
         }
     }
 
@@ -287,6 +365,10 @@ private const val BRIDGE_AFTERMATH = CallAftermath.REFRESH or CallAftermath.UNWI
 
 private fun Instruction.throwsLocally(): Boolean {
     return this is ControlInstruction.Throw || this is ControlInstruction.ThrowRefS
+}
+
+private fun isBridge(kind: CallKind): Boolean {
+    return kind == CallKind.Bridge || kind == CallKind.TypedIndirect || kind == CallKind.TypedReference
 }
 
 private val SELF_RESTART = CallKind.SelfRestart.ordinal.toByte()

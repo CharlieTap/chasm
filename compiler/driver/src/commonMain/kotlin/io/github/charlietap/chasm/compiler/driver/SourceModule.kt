@@ -7,5 +7,7 @@ import io.github.charlietap.chasm.ast.module.Module
 class SourceModule(
     val module: Module,
     val binary: ByteArray?,
-    val hash: String,
-)
+    computeHash: () -> String,
+) {
+    val hash: String by lazy(computeHash)
+}

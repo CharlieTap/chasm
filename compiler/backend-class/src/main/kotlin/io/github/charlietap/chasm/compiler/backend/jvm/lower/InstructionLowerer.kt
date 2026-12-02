@@ -35,6 +35,7 @@ internal fun LowerContext.lowerFunctionBody(
 
     lowerPrologue(frameCost)
     lowerPositions(function.instructions.indices)
+    positionSizes?.set(function.instructions.size, emittedSize)
 
     val needsEndTrap = emit.fallsThrough() || function.exceptions != null || hasLabel(function.instructions.size)
     if (needsEndTrap) {
@@ -52,13 +53,23 @@ internal fun LowerContext.lowerPositions(positions: IntRange) {
     for (position in positions) {
 
         enterInstruction(position)
-        val label = placement(position)
-        emit.place(label)
-        markSite(position, label)
+        positionSizes?.set(position, emittedSize)
+
+        val leader = slotKindFlow.leader(position)
+        val needsFrame = position == positions.first || leader || hasLabel(position) || !emit.fallsThrough()
+        if (needsFrame || module.options.stacktraces) {
+            val label = placement(position)
+            if (needsFrame) {
+                emit.place(label)
+            } else {
+                emit.placeWithoutFrame(label)
+            }
+            markSite(position, label)
+        }
 
         if (slotKindFlow.reached(position)) {
             lowerInstruction(function.instructions[position], this)
-        } else if (slotKindFlow.leader(position) || position == positions.first) {
+        } else if (leader || position == positions.first) {
             trapUnreachable()
         }
     }

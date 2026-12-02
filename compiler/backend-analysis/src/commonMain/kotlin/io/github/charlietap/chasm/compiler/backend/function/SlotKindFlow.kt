@@ -30,8 +30,20 @@ class SlotKindFlow internal constructor(
 ) {
     private val pins = ByteArray(homes.size)
 
+    fun workingKinds(frameSlots: Int): ByteArray {
+        return if (tracked.isEmpty()) initial else ByteArray(frameSlots).also(::initialKinds)
+    }
+
+    fun blockEnd(position: Int): Int {
+        return if (position < blocks.blockAt.size) blocks.end(blocks.blockAt[position]) else position + 1
+    }
+
     fun tracks(slot: Int): Boolean {
         return dense[slot] >= 0
+    }
+
+    fun kindOfWrite(index: Int): Byte {
+        return writeKinds[index]
     }
 
     fun initialKinds(into: ByteArray) {
@@ -67,13 +79,36 @@ class SlotKindFlow internal constructor(
         return if (definite(kind)) homeBit(kind) else homeMask(slot)
     }
 
-    internal fun pinConflicts(reads: SlotReadTable) {
+    internal fun pinConflicts(reads: () -> SlotReadTable) {
+
+        pinConflictingWrites()
+
+        if (blockStates.any { start -> start != null && hasUnpinnedConflict(start) }) {
+            pinConflictingReads(reads())
+        }
+    }
+
+    private fun pinConflictingWrites() {
+        for (block in blocks.leaders.indices) {
+
+            val start = blockStates[block] ?: continue
+            if (start.none { kind -> kind >= CONFLICT_NARROW }) {
+                continue
+            }
+
+            for (index in writes.start[blocks.leaders[block]] until writes.start[blocks.end(block)]) {
+                pinSameWidth(writeSlots[index], writeKinds[index])
+            }
+        }
+    }
+
+    private fun pinConflictingReads(reads: SlotReadTable) {
 
         val state = initial.copyOf()
         for (block in blocks.leaders.indices) {
 
             val start = blockStates[block] ?: continue
-            if (start.none { kind -> kind >= CONFLICT_NARROW }) {
+            if (!hasUnpinnedConflict(start)) {
                 continue
             }
 
@@ -85,10 +120,17 @@ class SlotKindFlow internal constructor(
                     }
                 }
                 for (index in reads.start[position] until reads.end(position)) pinSameWidth(reads.slots[index], state[reads.slots[index]])
-                for (index in writes.start[position] until writes.end(position)) pinSameWidth(writeSlots[index], writeKinds[index])
                 advance(position, state)
             }
         }
+    }
+
+    private fun hasUnpinnedConflict(start: ByteArray): Boolean {
+        return tracked.indices.any { index -> sameWidthConflict(start[index]) && pins[tracked[index]] == UNDEFINED }
+    }
+
+    private fun sameWidthConflict(kind: Byte): Boolean {
+        return kind == CONFLICT_NARROW || kind == CONFLICT_WIDE
     }
 
     private fun pinSameWidth(
@@ -96,7 +138,7 @@ class SlotKindFlow internal constructor(
         kind: Byte,
     ) {
 
-        if ((kind != CONFLICT_NARROW && kind != CONFLICT_WIDE) || pins[slot] != UNDEFINED) {
+        if (!sameWidthConflict(kind) || pins[slot] != UNDEFINED) {
             return
         }
 
@@ -117,6 +159,10 @@ class SlotKindFlow internal constructor(
         position: Int,
         state: ByteArray,
     ) {
+
+        if (tracked.isEmpty()) {
+            return
+        }
 
         val start = if (position < blocks.blockAt.size) blockStates[blocks.blockAt[position]] else null
         if (start == null) {
@@ -225,7 +271,7 @@ class DataflowSlotKindAnalyzer : SlotKindAnalyzer {
         val size = function.instructions.size
         val writes = table.writes
 
-        val restarts = (0 until size).any { position -> table.restartsFunction(position) }
+        val restarts = table.hasReturnCall && (0 until size).any(table::restartsFunction)
         val kinds = writes.kinds.copyOf(writes.count)
         val sources = if (restarts) writes.sources.copyOf(writes.count) else writes.sources
         if (restarts) {
@@ -234,7 +280,8 @@ class DataflowSlotKindAnalyzer : SlotKindAnalyzer {
 
         val blocks = flowBlocks(table, function)
         val entry = entryKinds(parameters, frameSlots, frame.initialValues, initialised, frame.localTypes)
-        val fixed = fixedKinds(table, parameters, frame.localTypes, entry, kinds, sources, edges)
+        val hasCopies = hasCopy(sources, writes.count)
+        val fixed = fixedKinds(table, parameters, frame.localTypes, entry, kinds, sources, hasCopies, edges)
 
         val dense = IntArray(frameSlots)
         var count = 0
@@ -248,7 +295,7 @@ class DataflowSlotKindAnalyzer : SlotKindAnalyzer {
         val initial = ByteArray(frameSlots) { slot -> if (SlotKindFlow.definite(fixed[slot])) fixed[slot] else entry[slot] }
 
         val dataflow = SlotKindDataflow(table, function, blocks, dense, count, kinds, sources, initial, edges)
-        dataflow.solve(entry, tracked)
+        dataflow.solve(entry, tracked, hasCopies, table.hasSelect)
         val states = dataflow.states
         val homes = homeKinds(table, blocks, states, parameters, frame.localTypes, entry, kinds, edges)
 
@@ -267,7 +314,7 @@ class DataflowSlotKindAnalyzer : SlotKindAnalyzer {
             dense = dense,
         )
         if (conflicted) {
-            flow.pinConflicts(table.reads)
+            flow.pinConflicts { table.reads }
         }
 
         return flow
@@ -403,6 +450,7 @@ private fun fixedKinds(
     entry: ByteArray,
     kinds: ByteArray,
     sources: IntArray,
+    hasCopies: Boolean,
     edges: EdgeTransfers,
 ): ByteArray {
 
@@ -431,7 +479,7 @@ private fun fixedKinds(
         }
     }
 
-    val spread = if (hasCopy(sources, writeCount)) CopyKindPropagation(slots, sources, writeCount, fixed) else null
+    val spread = if (hasCopies) CopyKindPropagation(slots, sources, writeCount, fixed) else null
     if (spread != null) {
         for (slot in 0 until frameSlots) {
             if (fixed[slot] != SlotKindFlow.UNDEFINED) {
@@ -575,14 +623,21 @@ private class SlotKindDataflow(
 
     val states = arrayOfNulls<ByteArray>(leaders.size)
     private val worklist = BlockWorklist(leaders.size)
-    private val handlerEntryScratch = ByteArray(count)
-    private val catchTransfers = CatchTransfers()
-    private val caught = arrayOfNulls<ByteArray>(regions.size)
+    private val hasRegions = regions.isNotEmpty()
+    private val handlerEntryScratch = if (hasRegions && count > 0) ByteArray(count) else NO_HANDLER_SCRATCH
+    private val catchTransfers = if (hasRegions && count > 0) CatchTransfers() else null
+    private val caught = if (hasRegions) arrayOfNulls<ByteArray>(regions.size) else EMPTY_CAUGHT
 
     fun solve(
         entry: ByteArray,
         tracked: IntArray,
+        hasCopy: Boolean,
+        hasSelect: Boolean,
     ) {
+        if (count == 0) {
+            solveFixed(hasCopy, hasSelect)
+            return
+        }
 
         val state = ByteArray(count)
         if (leaders.isNotEmpty()) {
@@ -597,12 +652,18 @@ private class SlotKindDataflow(
             val last = blocks.end(current) - 1
             checkNotNull(states[current]).copyInto(state)
 
-            for (position in start until last) {
-                raiseAt(position, state)
-                transfer(position, state)
+            if (hasRegions) {
+                for (position in start until last) {
+                    raiseAt(position, state)
+                    transfer(position, state)
+                }
+                raiseAt(last, state)
+            } else {
+                for (position in start until last) {
+                    transfer(position, state)
+                }
             }
 
-            raiseAt(last, state)
             val instruction = instructions[last]
             val taken = instruction.alwaysJumps()
             if (modes[last] == SlotWriteTable.CONDITIONAL) {
@@ -638,6 +699,128 @@ private class SlotKindDataflow(
         }
     }
 
+    private fun solveFixed(
+        hasCopy: Boolean,
+        hasSelect: Boolean,
+    ) {
+        if (leaders.isNotEmpty()) {
+            states[0] = REACHED
+            worklist.add(0)
+        }
+
+        val needsTransfer = hasCopy || hasSelect
+        var current = worklist.next()
+        while (current >= 0) {
+
+            val start = leaders[current]
+            val last = blocks.end(current) - 1
+            if (hasRegions) {
+                for (position in start until last) {
+                    raiseFixedAt(position)
+                    if (needsTransfer) {
+                        transferFixed(position)
+                    }
+                }
+                raiseFixedAt(last)
+            } else if (hasSelect) {
+                for (position in start until last) {
+                    transferFixed(position)
+                }
+            } else if (hasCopy) {
+                copyInitialKinds(writes.start[start], writes.start[last])
+            }
+
+            val instruction = instructions[last]
+            val taken = instruction.alwaysJumps()
+            if (modes[last] == SlotWriteTable.CONDITIONAL) {
+                if (hasCopy) {
+                    copyInitialKinds(writes.start[last], writes.start[last] + 1)
+                }
+                if (taken != false) {
+                    for (edge in jumps.start[last] until jumps.end(last)) flowIntoFixed(jumps.targets[edge])
+                }
+                if (taken != true) {
+                    flowIntoFixed(last + 1)
+                }
+            } else {
+                if (needsTransfer) {
+                    transferFixed(last)
+                }
+                if (taken != false) {
+                    for (edge in jumps.start[last] until jumps.end(last)) flowIntoFixed(jumps.targets[edge])
+                }
+                if (taken != true && jumps.fallsThrough[last]) {
+                    flowIntoFixed(last + 1)
+                }
+            }
+
+            current = worklist.next()
+        }
+    }
+
+    private fun flowIntoFixed(target: Int) {
+
+        if (target >= size) {
+            return
+        }
+
+        val destination = blockAt[target]
+        if (states[destination] == null) {
+            states[destination] = REACHED
+            worklist.add(destination)
+        }
+    }
+
+    private fun raiseFixedAt(position: Int) {
+
+        if (!edges.raises(position)) {
+            return
+        }
+
+        var current = table.innermostRegion(position)
+        while (current >= 0) {
+            if (caught[current] == null) {
+                caught[current] = REACHED
+                edges.forEachRegionHandler(current) { edge -> flowIntoFixed(edge.target) }
+            }
+            current = edges.parent(current)
+        }
+    }
+
+    private fun transferFixed(position: Int) {
+
+        val from = writes.start[position]
+        val to = writes.end(position)
+        if (from == to) {
+            return
+        }
+
+        if (modes[position] == SlotWriteTable.SELECT) {
+            val firstSource = sources[from]
+            val secondSource = sources[from + 1]
+            val first = if (firstSource == SlotWriteTable.NOT_A_COPY) kinds[from] else initial[firstSource]
+            val second = if (secondSource == SlotWriteTable.NOT_A_COPY) kinds[from + 1] else initial[secondSource]
+            val kind = if (SlotKindFlow.definite(first) && SlotKindFlow.definite(second)) first else merge(first, second)
+            kinds[from] = kind
+            kinds[from + 1] = kind
+            return
+        }
+
+        copyInitialKinds(from, to)
+    }
+
+    private fun copyInitialKinds(
+        from: Int,
+        to: Int,
+    ) {
+        for (index in from until to) {
+            val source = sources[index]
+            if (source != SlotWriteTable.NOT_A_COPY) {
+                kinds[index] = initial[source]
+            }
+        }
+    }
+
     private fun flowInto(
         target: Int,
         incoming: ByteArray,
@@ -664,8 +847,9 @@ private class SlotKindDataflow(
         region: Int,
         state: ByteArray,
     ) {
+        val transfers = checkNotNull(catchTransfers)
         edges.forEachRegionHandler(region) { edge ->
-            catchTransfers.apply(edge, state, handlerEntryScratch, dense)
+            transfers.apply(edge, state, handlerEntryScratch, dense)
             flowInto(edge.target, handlerEntryScratch)
         }
     }
@@ -765,6 +949,12 @@ private class SlotKindDataflow(
         for (index in from until to) kinds[index] = resolve(index, state)
         for (index in from until to) assign(index, state)
     }
+
+    private companion object {
+        val REACHED = ByteArray(0)
+        val NO_HANDLER_SCRATCH = ByteArray(0)
+        val EMPTY_CAUGHT = emptyArray<ByteArray?>()
+    }
 }
 
 private fun mergeAt(
@@ -783,6 +973,10 @@ private fun mergeAt(
     return true
 }
 
+private const val HOME_MASK = 0x1F
+private const val ANY_NARROW_BIT = 1 shl 5
+private const val ANY_WIDE_BIT = 1 shl 6
+
 private fun homeKinds(
     table: InstructionTable,
     blocks: BasicBlocks,
@@ -799,44 +993,54 @@ private fun homeKinds(
     val writes = table.writes
     val slots = writes.slots
     val homes = ByteArray(frameSlots)
-    val anyNarrow = BooleanArray(frameSlots)
-    val anyWide = BooleanArray(frameSlots)
+    var hasUndecidedKind = false
 
     for (slot in 0 until frameSlots) {
         if (slot < parameters.size || localTypes[slot] != null) {
-            note(homes, anyNarrow, anyWide, slot, entry[slot])
+            hasUndecidedKind = noteHomeKind(homes, slot, entry[slot]) || hasUndecidedKind
         }
     }
     for (current in leaders.indices) {
         if (states[current] == null) {
             continue
         }
-        for (index in writes.start[leaders[current]] until writes.start[blocks.end(current)]) note(homes, anyNarrow, anyWide, slots[index], kinds[index])
+        for (index in writes.start[leaders[current]] until writes.start[blocks.end(current)]) {
+            hasUndecidedKind = noteHomeKind(homes, slots[index], kinds[index]) || hasUndecidedKind
+        }
     }
     for (edge in edges.handlers) {
-        edge.payloadSlots.forEachIndexed { field, slot -> note(homes, anyNarrow, anyWide, slot, edge.payloadKinds[field]) }
-        if (edge.carriesException) {
-            note(homes, anyNarrow, anyWide, edge.referenceSlot, SlotKindFlow.OBJECT)
+        edge.payloadSlots.forEachIndexed { field, slot ->
+            hasUndecidedKind = noteHomeKind(homes, slot, edge.payloadKinds[field]) || hasUndecidedKind
         }
+        if (edge.carriesException) {
+            noteHomeKind(homes, edge.referenceSlot, SlotKindFlow.OBJECT)
+        }
+    }
+
+    if (!hasUndecidedKind) {
+        return homes
     }
 
     val wideHomes = SlotKindFlow.homeBit(SlotKindFlow.LONG) or SlotKindFlow.homeBit(SlotKindFlow.DOUBLE)
     val objectHome = SlotKindFlow.homeBit(SlotKindFlow.OBJECT)
     for (slot in 0 until frameSlots) {
 
-        if (!anyNarrow[slot] && !anyWide[slot]) {
+        val homeBits = homes[slot].toInt()
+        val anyNarrow = (homeBits and ANY_NARROW_BIT) != 0
+        val anyWide = (homeBits and ANY_WIDE_BIT) != 0
+        if (!anyNarrow && !anyWide) {
             continue
         }
 
-        var mask = homes[slot].toInt()
+        var mask = homeBits and HOME_MASK
         if (mask == 0) {
             val declared = localTypes[slot]?.let { type -> SlotKindFlow.kindOf(type) }
-            mask = SlotKindFlow.homeBit(declared ?: if (anyWide[slot]) SlotKindFlow.LONG else SlotKindFlow.INT)
+            mask = SlotKindFlow.homeBit(declared ?: if (anyWide) SlotKindFlow.LONG else SlotKindFlow.INT)
         }
-        if (anyNarrow[slot] && mask == objectHome && localTypes[slot] !is ValueType.Reference) {
+        if (anyNarrow && mask == objectHome && localTypes[slot] !is ValueType.Reference) {
             mask = mask or SlotKindFlow.homeBit(SlotKindFlow.INT)
         }
-        if (anyWide[slot] && mask and wideHomes == 0 && !(mask == objectHome && localTypes[slot] is ValueType.Reference)) {
+        if (anyWide && mask and wideHomes == 0 && !(mask == objectHome && localTypes[slot] is ValueType.Reference)) {
             mask = mask or SlotKindFlow.homeBit(SlotKindFlow.LONG)
         }
 
@@ -846,16 +1050,24 @@ private fun homeKinds(
     return homes
 }
 
-private fun note(
+private fun noteHomeKind(
     homes: ByteArray,
-    anyNarrow: BooleanArray,
-    anyWide: BooleanArray,
     slot: Int,
     kind: Byte,
-) {
-    when {
-        SlotKindFlow.definite(kind) -> homes[slot] = (homes[slot].toInt() or SlotKindFlow.homeBit(kind)).toByte()
-        kind == SlotKindFlow.ANY_NARROW -> anyNarrow[slot] = true
-        kind == SlotKindFlow.ANY_WIDE -> anyWide[slot] = true
+): Boolean {
+    return when {
+        SlotKindFlow.definite(kind) -> {
+            homes[slot] = (homes[slot].toInt() or SlotKindFlow.homeBit(kind)).toByte()
+            false
+        }
+        kind == SlotKindFlow.ANY_NARROW -> {
+            homes[slot] = (homes[slot].toInt() or ANY_NARROW_BIT).toByte()
+            true
+        }
+        kind == SlotKindFlow.ANY_WIDE -> {
+            homes[slot] = (homes[slot].toInt() or ANY_WIDE_BIT).toByte()
+            true
+        }
+        else -> false
     }
 }

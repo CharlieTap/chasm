@@ -7,4 +7,6 @@ data class RuntimeField(
     val owner: String,
     val name: String,
     val descriptor: String,
-)
+) {
+    val ownerInternalName: String = internalName(owner)
+}

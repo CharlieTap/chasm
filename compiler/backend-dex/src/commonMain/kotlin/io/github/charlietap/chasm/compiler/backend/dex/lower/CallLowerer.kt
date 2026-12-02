@@ -2,6 +2,7 @@ package io.github.charlietap.chasm.compiler.backend.dex.lower
 
 import io.github.charlietap.chasm.cir.ControlInstruction
 import io.github.charlietap.chasm.cir.FunctionIndex
+import io.github.charlietap.chasm.cir.OperandTransfer
 import io.github.charlietap.chasm.compiler.backend.abi.CALL_INDIRECT_OBJECTS
 import io.github.charlietap.chasm.compiler.backend.abi.CALL_OBJECTS
 import io.github.charlietap.chasm.compiler.backend.abi.CALL_REFERENCE_OBJECTS
@@ -18,14 +19,13 @@ import io.github.charlietap.chasm.compiler.backend.abi.PENDING_TAIL_FIELD
 import io.github.charlietap.chasm.compiler.backend.abi.REFERENCE_TARGET
 import io.github.charlietap.chasm.compiler.backend.abi.RESULT_REFERENCES
 import io.github.charlietap.chasm.compiler.backend.abi.Resource
-import io.github.charlietap.chasm.compiler.backend.abi.descriptorWords
 import io.github.charlietap.chasm.compiler.backend.abi.returnDescriptor
-import io.github.charlietap.chasm.compiler.backend.abi.takesArgumentArray
 import io.github.charlietap.chasm.compiler.backend.abi.takesReferenceArray
 import io.github.charlietap.chasm.compiler.backend.abi.typedCall
-import io.github.charlietap.chasm.compiler.backend.abi.valueDescriptor
 import io.github.charlietap.chasm.compiler.backend.analysis.form.CallSite
 import io.github.charlietap.chasm.compiler.backend.analysis.form.Operand
+import io.github.charlietap.chasm.compiler.backend.analysis.form.operand
+import io.github.charlietap.chasm.compiler.backend.dex.abi.FunctionSignature
 import io.github.charlietap.chasm.compiler.backend.function.CallKind
 import io.github.charlietap.chasm.compiler.backend.function.SlotKindFlow
 import io.github.charlietap.chasm.type.FunctionType
@@ -58,7 +58,7 @@ private fun LowerContext.directCall(
     call: CallSite,
 ) {
 
-    val words = loadWindow(call.type, call.arguments())
+    val words = loadWindow(call.type, worker.functionSignature(call.typeIndex), call.operands)
     val method = worker.functionMethod(callee)
     emit.invokeRange(worker.functionInvocation(callee), registers.window, 3 + words)
 
@@ -137,7 +137,7 @@ private fun LowerContext.invokeTypedTarget(
 ) {
 
     emit.moveObject(registers.window, Registers.OBJECT)
-    loadWindow(call.type, call.arguments())
+    loadWindow(call.type, worker.functionSignature(call.typeIndex), call.operands)
     emit.move(registers.window + 2, Registers.DEPTH)
     emit.invokeInterfaceRange(typedCall(signature, call.type, worker.referenceDescriptor), registers.window)
 
@@ -314,39 +314,37 @@ private fun LowerContext.loadCallBuffer() {
 
 internal fun LowerContext.loadWindow(
     type: FunctionType,
-    arguments: List<Operand>,
+    signature: FunctionSignature,
+    operands: OperandTransfer,
 ): Int {
     val window = registers.window
-    if (takesArgumentArray(type)) {
+    if (signature.argumentArray) {
         val referenceArray = takesReferenceArray(type, worker.referenceDescriptor)
-        emit.const(Registers.I0, arguments.size)
+        emit.const(Registers.I0, operands.size)
         emit.newArray(Registers.OBJECT, Registers.I0, "[J")
-        arguments.forEachIndexed { index, argument ->
-            if (referenceArray && type.params.types[index] is ValueType.Reference) return@forEachIndexed
-            loadWide(Registers.W0, argument)
+        for (index in 0 until operands.size) {
+            if (referenceArray && type.params.types[index] is ValueType.Reference) continue
+            loadWide(Registers.W0, operands.operand(index))
             emit.const(Registers.I2, index)
             emit.arrayPut(ArrayKind.Wide, Registers.W0, Registers.OBJECT, Registers.I2)
         }
         emit.moveObject(window + 3, Registers.OBJECT)
         if (!referenceArray) return 1
-        emit.const(Registers.I0, arguments.size)
+        emit.const(Registers.I0, operands.size)
         emit.newArray(Registers.SECOND_OBJECT, Registers.I0, OBJECT_ARRAY)
-        arguments.forEachIndexed { index, argument ->
-            if (type.params.types[index] !is ValueType.Reference) return@forEachIndexed
-            loadReference(Registers.OBJECT, argument)
+        for (index in 0 until operands.size) {
+            if (type.params.types[index] !is ValueType.Reference) continue
+            loadReference(Registers.OBJECT, operands.operand(index))
             emit.const(Registers.I1, index)
             emit.arrayPut(ArrayKind.Object, Registers.OBJECT, Registers.SECOND_OBJECT, Registers.I1)
         }
         emit.moveObject(window + 4, Registers.SECOND_OBJECT)
         return 2
     }
-    var words = 0
-    arguments.forEachIndexed { index, argument ->
-        val descriptor = valueDescriptor(type.params.types[index], worker.referenceDescriptor)
-        loadArgument(window + 3 + words, argument, descriptor)
-        words += descriptorWords(descriptor)
+    for (index in 0 until operands.size) {
+        loadArgument(window + 3 + signature.parameterOffsets[index], operands.operand(index), signature.parameterDescriptors[index])
     }
-    return words
+    return signature.argumentWords
 }
 
 internal fun LowerContext.loadArgument(

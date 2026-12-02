@@ -42,6 +42,10 @@ class AggregatePlans internal constructor(
 
     internal val receiverTypesProven: Boolean
         get() = types.proven
+
+    internal fun prepareForSharing() {
+        types.prepareForSharing()
+    }
 }
 
 internal interface ReceiverTypes {
@@ -49,6 +53,8 @@ internal interface ReceiverTypes {
     val proven: Boolean
 
     fun established(position: Int): Boolean
+
+    fun prepareForSharing()
 }
 
 internal class UnprovenReceiverTypes : ReceiverTypes {
@@ -57,6 +63,9 @@ internal class UnprovenReceiverTypes : ReceiverTypes {
 
     override fun established(position: Int): Boolean {
         return false
+    }
+
+    override fun prepareForSharing() {
     }
 }
 
@@ -343,6 +352,12 @@ private class ProvenReceiverTypes(
     override fun established(position: Int): Boolean {
         val established = established ?: prove().also { proof -> established = proof }
         return established[position]
+    }
+
+    override fun prepareForSharing() {
+        if (established == null) {
+            established = prove()
+        }
     }
 
     private fun prove(): BooleanArray {

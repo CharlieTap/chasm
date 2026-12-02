@@ -17,8 +17,9 @@ data class MethodRef(
         return hash
     }
 
-    val descriptor: String
-        get() = parameters.joinToString("", "(", ")") + returns
+    val descriptor: String = parameters.joinToString("", "(", ")") + returns
+
+    val ownerInternalName: String = internalName(owner)
 
     override fun toString(): String = "$owner->$name$descriptor"
 }

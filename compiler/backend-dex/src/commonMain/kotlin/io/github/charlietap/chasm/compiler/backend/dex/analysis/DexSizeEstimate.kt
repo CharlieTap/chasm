@@ -139,7 +139,7 @@ private fun costFamily(
         is AdminInstruction -> when (instruction) {
             is AdminInstruction.CopySlot, is AdminInstruction.CopySlots, is AdminInstruction.CopySlotSequence -> CostFamily.Copy
             is AdminInstruction.JumpTableS -> CostFamily.JumpTable
-            is AdminInstruction.EndFunction, AdminInstruction.Checkpoint -> CostFamily.Other
+            is AdminInstruction.EndFunction, is AdminInstruction.Checkpoint -> CostFamily.Other
             else -> CostFamily.Jump
         }
         is ControlInstruction -> when (instruction) {

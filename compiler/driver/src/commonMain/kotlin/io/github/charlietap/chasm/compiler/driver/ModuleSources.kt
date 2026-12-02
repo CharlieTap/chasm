@@ -5,6 +5,7 @@ import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.getError
 import com.github.michaelbull.result.getOrElse
+import com.github.michaelbull.result.map
 import com.github.michaelbull.result.mapError
 import io.github.charlietap.chasm.InternalChasmApi
 import io.github.charlietap.chasm.ast.module.Import
@@ -44,7 +45,9 @@ class ModuleSources(
         input: ByteArray,
         limits: MemoryLimits,
     ): Result<SourceModule, SourceFailure> {
-        return read(binarySource(input), input, { MessageDigest.getInstance(HASH_ALGORITHM).digest(input).toHexString() }, limits)
+        return validModule(binarySource(input), limits).map { module ->
+            SourceModule(module, input) { MessageDigest.getInstance(HASH_ALGORITHM).digest(input).toHexString() }
+        }
     }
 
     fun read(
@@ -76,7 +79,10 @@ class ModuleSources(
                     digest.reset()
                     DigestInputStream(Channels.newInputStream(channel.position(0)).buffered(), digest).also { stream -> opened = stream }
                 }
-                read(source, null, { drainedHash(checkNotNull(opened), digest) }, limits)
+                validModule(source, limits).map { module ->
+                    val hash = drainedHash(checkNotNull(opened), digest)
+                    SourceModule(module, null) { hash }
+                }
             }
         } catch (failure: IOException) {
             Err(unreadable(input, failure))
@@ -103,12 +109,10 @@ class ModuleSources(
         }
     }
 
-    private fun read(
+    private fun validModule(
         source: ModuleSource,
-        binary: ByteArray?,
-        hash: () -> String,
         limits: MemoryLimits,
-    ): Result<SourceModule, SourceFailure> {
+    ): Result<Module, SourceFailure> {
 
         val config = ModuleConfig()
         val decoded = decodeForCompilation(config, source).getOrElse { failure -> return Err(failure) }
@@ -119,7 +123,7 @@ class ModuleSources(
             return Err(SourceFailure.Unsupported("memory64 is unsupported"))
         }
 
-        return Ok(SourceModule(module, binary, hash()))
+        return Ok(module)
     }
 
     private fun drainedHash(

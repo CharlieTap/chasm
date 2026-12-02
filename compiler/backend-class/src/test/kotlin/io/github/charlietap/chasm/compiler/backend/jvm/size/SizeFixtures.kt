@@ -1,5 +1,6 @@
 package io.github.charlietap.chasm.compiler.backend.jvm.size
 
+import io.github.charlietap.chasm.compiler.backend.jvm.lower.Emitter
 import org.objectweb.asm.ClassWriter
 import org.objectweb.asm.MethodVisitor
 import org.objectweb.asm.Opcodes
@@ -12,6 +13,21 @@ internal fun probeMethod(emit: MethodVisitor.() -> Unit): MethodNode {
         visitMaxs(0, 0)
         visitEnd()
     }
+}
+
+internal fun emittedSizes(
+    counter: SizeCounter,
+    positions: List<MethodVisitor.() -> Unit>,
+): IntArray {
+
+    val emitter = Emitter(probeMethod {})
+    val sizes = IntArray(positions.size)
+    positions.forEachIndexed { position, instructions ->
+        sizes[position] = counter.total(emitter.size.bytes, emitter.size.dexUnits)
+        emitter.visit(instructions)
+    }
+
+    return sizes
 }
 
 internal fun resolveOffsets(node: MethodNode) {

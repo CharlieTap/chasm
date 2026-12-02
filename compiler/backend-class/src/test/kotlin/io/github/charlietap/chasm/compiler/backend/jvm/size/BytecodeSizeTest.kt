@@ -1,6 +1,5 @@
 package io.github.charlietap.chasm.compiler.backend.jvm.size
 
-import org.objectweb.asm.Label
 import org.objectweb.asm.Opcodes
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -14,22 +13,18 @@ class BytecodeSizeTest {
     }
 
     @Test
-    fun `the size before a position is its label's bytecode offset`() {
+    fun `the size before a position is the bytes emitted before it`() {
 
-        val labels = Array(3) { Label() }
-        val node = probeMethod {
-            visitLabel(labels[0])
-            visitInsn(Opcodes.ICONST_1)
-            visitLabel(labels[1])
-            visitMethodInsn(Opcodes.INVOKESTATIC, "Probe", "call", "(I)I", false)
-            visitLabel(labels[2])
-            visitInsn(Opcodes.IRETURN)
-        }
-        resolveOffsets(node)
+        val sizes = emittedSizes(
+            BytecodeSizeCounter(),
+            listOf(
+                { visitInsn(Opcodes.ICONST_1) },
+                { visitMethodInsn(Opcodes.INVOKESTATIC, "Probe", "call", "(I)I", false) },
+                { visitInsn(Opcodes.IRETURN) },
+            ),
+        )
 
-        val before = BytecodeSizeCounter().count(node, 2) { position: Int -> labels[position] }.before
-
-        assertContentEquals(intArrayOf(0, 1, 4), before)
+        assertContentEquals(intArrayOf(0, 1, 4), sizes)
     }
 
     private companion object {

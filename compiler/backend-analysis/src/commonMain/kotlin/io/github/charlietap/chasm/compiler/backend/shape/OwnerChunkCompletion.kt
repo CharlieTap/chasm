@@ -20,12 +20,14 @@ class OwnerChunkCompletion<F>(
 
         var current = chunks
         val kept = KeptChunks<F>()
+        var preparedForSharing = false
 
         while (true) {
 
             val detached = current.pending.filter { group -> group.detached }
-            if (detached.isNotEmpty()) {
+            if (!preparedForSharing && detached.isNotEmpty() && helpers.buildsOnOtherWorkers) {
                 plan.prepareForSharing()
+                preparedForSharing = true
             }
 
             val cuts = ArrayList<CutRequest>()

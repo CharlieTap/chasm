@@ -4,7 +4,7 @@ import io.github.charlietap.chasm.compiler.backend.function.MethodSizes
 
 internal class UnitCounter(
     instructions: Int,
-    private val inlineAccesses: BooleanArray,
+    private val inlineAccesses: BooleanArray?,
 ) {
 
     private val before = IntArray(instructions + 1)
@@ -20,7 +20,7 @@ internal class UnitCounter(
     ) {
 
         val previous = this.position
-        if (previous != NOT_ENTERED && previous < inlineAccesses.size && inlineAccesses[previous]) {
+        if (previous != NOT_ENTERED && inlineAccesses?.getOrNull(previous) == true) {
             inlineAccess += codeUnits - before[previous]
         }
         before[position] = codeUnits
@@ -31,7 +31,7 @@ internal class UnitCounter(
         get() = if (position == NOT_ENTERED) 0 else position
 
     fun sizes(total: Int): MethodSizes {
-        return MethodSizes(total, before.copyOf(), inlineAccess)
+        return MethodSizes(total, before, inlineAccess)
     }
 
     fun sizes(): MethodSizes {

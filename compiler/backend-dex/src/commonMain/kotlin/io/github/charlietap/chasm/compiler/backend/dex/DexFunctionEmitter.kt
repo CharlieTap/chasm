@@ -139,20 +139,25 @@ internal class DexFunctionEmitter(
         return DispatcherResult.Emitted(method)
     }
 
-    private fun inlineAccesses(analysis: FunctionAnalysis): BooleanArray {
+    private fun inlineAccesses(analysis: FunctionAnalysis): BooleanArray? {
 
         val plan = analysis.facts.plan
         val accesses = plan.table.accesses
         val inlineMemory = worker.inlineMemory
-        val size = plan.function.instructions.size
         if (!analysis.usesInlineMemory || inlineMemory == null) {
-            return BooleanArray(size)
+            return null
         }
 
-        return BooleanArray(size) { position ->
-            val access = accesses.accessIndexAt(position)
-            access >= 0 && accesses.memories[access] == inlineMemory.index
+        val inlineAccesses = BooleanArray(plan.function.instructions.size)
+        var anyInline = false
+        for (index in 0 until accesses.count) {
+            if (accesses.memories[index] == inlineMemory.index) {
+                inlineAccesses[accesses.positions[index]] = true
+                anyInline = true
+            }
         }
+
+        return if (anyInline) inlineAccesses else null
     }
 
     private companion object {

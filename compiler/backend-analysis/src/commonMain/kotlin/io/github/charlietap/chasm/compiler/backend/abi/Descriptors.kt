@@ -22,7 +22,17 @@ fun descriptorWords(
 @InternalChasmApi
 fun internalName(
     descriptor: String,
-) = if (descriptor.startsWith("[")) descriptor else descriptor.removePrefix("L").removeSuffix(";")
+): String {
+
+    if (descriptor.startsWith("[")) {
+        return descriptor
+    }
+
+    val start = if (descriptor.startsWith("L")) 1 else 0
+    val end = if (descriptor.endsWith(";")) descriptor.length - 1 else descriptor.length
+
+    return descriptor.substring(start, end)
+}
 
 @InternalChasmApi
 fun binaryName(

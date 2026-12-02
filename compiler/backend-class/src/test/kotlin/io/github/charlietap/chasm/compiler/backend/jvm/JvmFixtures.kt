@@ -261,6 +261,6 @@ internal class FixedLowererWriters(
 ) : UnitWriters<Nothing> {
 
     override fun create(): UnitWriter<Nothing> {
-        return ClassUnitWriter(context, lowerer)
+        return ClassUnitWriter(context, lowerer, chunkGroups = null)
     }
 }

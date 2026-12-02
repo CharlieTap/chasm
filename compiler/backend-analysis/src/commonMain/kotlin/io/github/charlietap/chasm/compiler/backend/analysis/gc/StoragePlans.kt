@@ -54,7 +54,6 @@ class StoragePlans(
         .thenByDescending { placement -> placement.inlineComponents }
         .thenBy { placement -> placement.unusedIntLanes }
         .thenBy { placement -> placement.superclasses }
-        .thenBy { placement -> placement.order }
 
     init {
         types.forEachIndexed { index, type ->
@@ -119,91 +118,50 @@ class StoragePlans(
     ): StructStorage {
 
         val inherited = parent?.fields.orEmpty()
-        val inheritedLanes = inherited.flatMap { field -> field.lanes }
+        val inheritedLanes = laneCounts(inherited)
         val addedFieldKinds = kinds.subList(inherited.size, kinds.size)
         val parentClass = parent?.let { storage -> family.storageClass(storage.className) }
+        val spillingInherited = parentClass?.final == true
 
-        val placements = ArrayList<Placement>()
+        val search = PlacementSearch(inheritedLanes, addedFieldKinds, spillingInherited)
         val roots = parentClass?.let(::listOf) ?: family.roots
         for (root in roots) {
-            search(root, inheritedLanes, addedFieldKinds, parentClass?.final == true, placements)
+            search.visit(root, superclasses(root))
         }
-        val best = placements.minWith(ranking)
+        val storageClass = checkNotNull(search.best).storageClass
 
+        val cursor = LaneCursor(storageClass, inheritedLanes, spillingInherited)
+        val addedLanes = addedFieldKinds.map { fieldKinds -> fieldKinds.map(cursor::lane) }
         val placedFields = fields.mapIndexed { index, field ->
-            val lanes = if (index < inherited.size) inherited[index].lanes else best.lanes[index - inherited.size]
+            val lanes = if (index < inherited.size) inherited[index].lanes else addedLanes[index - inherited.size]
             FieldStorage(field, lanes)
         }
 
-        return StructStorage(best.storageClass.name, placedFields, inlineLanes(best.storageClass), best.storageClass.final)
+        return StructStorage(storageClass.name, placedFields, inlineLanes(storageClass), storageClass.final)
     }
 
     private fun inlineLanes(storageClass: StorageClass): Int {
         return storageClass.intLanes + storageClass.referenceLanes
     }
 
-    private fun search(
-        storageClass: StorageClass,
-        inheritedLanes: List<Lane>,
-        addedFieldKinds: List<List<LaneKind>>,
-        spillingInherited: Boolean,
-        placements: MutableList<Placement>,
-    ) {
+    private fun laneCounts(fields: List<FieldStorage>): LaneCounts {
 
-        val placement = placement(storageClass, inheritedLanes, addedFieldKinds, spillingInherited, placements.size)
-
-        if (placement != null) {
-            placements.add(placement)
-        } else {
-            for (subclass in storageClass.subclasses) {
-                search(subclass, inheritedLanes, addedFieldKinds, spillingInherited, placements)
-            }
-        }
-    }
-
-    private fun placement(
-        storageClass: StorageClass,
-        inheritedLanes: List<Lane>,
-        addedFieldKinds: List<List<LaneKind>>,
-        spillingInherited: Boolean,
-        order: Int,
-    ): Placement? {
-
-        val inlineCounts = IntArray(LaneKind.entries.size)
-        val spillCounts = IntArray(LaneKind.entries.size)
-        for (lane in inheritedLanes) {
-            if (lane.spilled) {
-                spillCounts[lane.kind.ordinal]++
-            } else {
-                inlineCounts[lane.kind.ordinal]++
-            }
-        }
-
-        var spilling = spillingInherited
-        val lanes = addedFieldKinds.map { fieldKinds ->
-            fieldKinds.map { kind ->
-                val capacity = if (kind == LaneKind.INT) storageClass.intLanes else storageClass.referenceLanes
-                if (!spilling && inlineCounts[kind.ordinal] < capacity) {
-                    Lane(kind, inlineCounts[kind.ordinal]++, spilled = false)
-                } else if (storageClass.final) {
-                    spilling = true
-                    Lane(kind, spillCounts[kind.ordinal]++, spilled = true)
-                } else {
-                    return null
+        var inlineInts = 0
+        var inlineReferences = 0
+        var spilledInts = 0
+        var spilledReferences = 0
+        for (field in fields) {
+            for (lane in field.lanes) {
+                when {
+                    lane.spilled && lane.kind == LaneKind.INT -> spilledInts++
+                    lane.spilled -> spilledReferences++
+                    lane.kind == LaneKind.INT -> inlineInts++
+                    else -> inlineReferences++
                 }
             }
         }
 
-        return Placement(
-            storageClass = storageClass,
-            lanes = lanes,
-            unpaddedBytes = unpaddedBytes(storageClass, spillCounts[LaneKind.INT.ordinal], spillCounts[LaneKind.REFERENCE.ordinal]),
-            inlineFields = lanes.count { fieldLanes -> fieldLanes.none { lane -> lane.spilled } },
-            inlineComponents = lanes.sumOf { fieldLanes -> fieldLanes.count { lane -> !lane.spilled } },
-            unusedIntLanes = storageClass.intLanes - inlineCounts[LaneKind.INT.ordinal],
-            superclasses = superclasses(storageClass),
-            order = order,
-        )
+        return LaneCounts(inlineInts, inlineReferences, spilledInts, spilledReferences)
     }
 
     private fun unpaddedBytes(
@@ -260,15 +218,140 @@ class StoragePlans(
         return resolveDefinedType(supertype, types, type)
     }
 
+    private inner class PlacementSearch(
+        private val inherited: LaneCounts,
+        private val addedFieldKinds: List<List<LaneKind>>,
+        private val spillingInherited: Boolean,
+    ) {
+
+        var best: Placement? = null
+            private set
+
+        fun visit(
+            storageClass: StorageClass,
+            superclasses: Int,
+        ) {
+
+            val placement = placement(storageClass, superclasses)
+            if (placement == null) {
+                for (subclass in storageClass.subclasses) {
+                    visit(subclass, superclasses + 1)
+                }
+                return
+            }
+
+            val current = best
+            if (current == null || ranking.compare(placement, current) < 0) {
+                best = placement
+            }
+        }
+
+        private fun placement(
+            storageClass: StorageClass,
+            superclasses: Int,
+        ): Placement? {
+
+            val cursor = LaneCursor(storageClass, inherited, spillingInherited)
+            var inlineFields = 0
+            var inlineComponents = 0
+            for (fieldKinds in addedFieldKinds) {
+                var fieldInline = true
+                for (kind in fieldKinds) {
+                    if (!storageClass.final && !cursor.fitsInline(kind)) {
+                        return null
+                    }
+                    if (cursor.advance(kind)) {
+                        inlineComponents++
+                    } else {
+                        fieldInline = false
+                    }
+                }
+                if (fieldInline) {
+                    inlineFields++
+                }
+            }
+
+            return Placement(
+                storageClass = storageClass,
+                unpaddedBytes = unpaddedBytes(storageClass, cursor.spilledInts, cursor.spilledReferences),
+                inlineFields = inlineFields,
+                inlineComponents = inlineComponents,
+                unusedIntLanes = storageClass.intLanes - cursor.inlineInts,
+                superclasses = superclasses,
+            )
+        }
+    }
+
+    private class LaneCounts(
+        val inlineInts: Int,
+        val inlineReferences: Int,
+        val spilledInts: Int,
+        val spilledReferences: Int,
+    )
+
+    private class LaneCursor(
+        private val storageClass: StorageClass,
+        inherited: LaneCounts,
+        private var spilling: Boolean,
+    ) {
+
+        var inlineInts = inherited.inlineInts
+            private set
+        var inlineReferences = inherited.inlineReferences
+            private set
+        var spilledInts = inherited.spilledInts
+            private set
+        var spilledReferences = inherited.spilledReferences
+            private set
+
+        fun fitsInline(kind: LaneKind): Boolean {
+            return if (kind == LaneKind.INT) {
+                !spilling && inlineInts < storageClass.intLanes
+            } else {
+                !spilling && inlineReferences < storageClass.referenceLanes
+            }
+        }
+
+        fun lane(kind: LaneKind): Lane {
+
+            val inline = fitsInline(kind)
+
+            return Lane(kind, take(kind, inline), spilled = !inline)
+        }
+
+        fun advance(kind: LaneKind): Boolean {
+
+            val inline = fitsInline(kind)
+            take(kind, inline)
+
+            return inline
+        }
+
+        private fun take(
+            kind: LaneKind,
+            inline: Boolean,
+        ): Int {
+
+            if (!inline) {
+                spilling = true
+            }
+
+            return when {
+                inline && kind == LaneKind.INT -> inlineInts++
+                inline -> inlineReferences++
+                kind == LaneKind.INT -> spilledInts++
+                else -> spilledReferences++
+            }
+        }
+    }
+
     private class Placement(
         val storageClass: StorageClass,
-        val lanes: List<List<Lane>>,
         val unpaddedBytes: Int,
         val inlineFields: Int,
         val inlineComponents: Int,
         val unusedIntLanes: Int,
         val superclasses: Int,
-        val order: Int,
     )
 
     private companion object {

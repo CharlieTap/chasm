@@ -63,7 +63,7 @@ fun CirFunction.redundantBoundsChecks(
             checked++
         }
     }
-    if (checked == 0) {
+    if (checked <= 1) {
         return redundant
     }
 
@@ -76,12 +76,13 @@ fun CirFunction.redundantBoundsChecks(
     var reachable = true
     val jumps = checkIndex.forwardJumps
     val fallsThrough = table.jumps.fallsThrough
+    val lastAccessPosition = checkIndex.accessPositions[checked - 1]
     var access = 0
     var loop = 0
     var handler = 0
     var jump = 0
 
-    for (position in 0 until size) {
+    for (position in 0..lastAccessPosition) {
 
         val atHandler = handler < handlers.size && handlers[handler] == position
         if (atHandler) {
@@ -109,6 +110,10 @@ fun CirFunction.redundantBoundsChecks(
             } else {
                 current.prove(slot, endOffset)
             }
+        }
+
+        if (position == lastAccessPosition) {
+            break
         }
 
         checkIndex.apply(position, current)
@@ -217,19 +222,21 @@ private class ForwardBranchProofs(
         atHandler: Boolean,
     ): ProvenBounds {
 
-        val carried = take(position)
+        if (count == 0 || targets[0] != position) {
+            if (atHandler || !reachable) {
+                current.clear()
+            }
+            return current
+        }
+
+        val carried = checkNotNull(states[position])
+        states[position] = null
+        popNearest()
 
         when {
             atHandler -> {
                 current.clear()
-                if (carried != null) {
-                    recycle(carried)
-                }
-            }
-            carried == null -> {
-                if (!reachable) {
-                    current.clear()
-                }
+                recycle(carried)
             }
             carried === empty -> current.clear()
             reachable -> {
@@ -271,13 +278,6 @@ private class ForwardBranchProofs(
             }
             else -> state.meet(current)
         }
-    }
-
-    private fun take(position: Int): ProvenBounds? {
-        val state = states[position] ?: return null
-        states[position] = null
-        popNearest()
-        return state
     }
 
     private fun recycle(state: ProvenBounds) {
@@ -380,8 +380,8 @@ internal class BoundsCheckIndex(
 
         val writes = table.writes
         var highest = -1
-        for (index in 0 until writes.count) highest = maxOf(highest, writes.slots[index])
         for (index in 0 until accesses) highest = maxOf(highest, accessSlots[index])
+        for (index in 0 until proofCopies.size) highest = maxOf(highest, writes.slots[writes.start[high(proofCopies[index])]])
         trackedSize = highest + 1
         trackedIndex = storage.ints(storage.trackedIndex, trackedSize).also { reused -> storage.trackedIndex = reused }
         trackedIndex.fill(-1, 0, trackedSize)
@@ -401,20 +401,14 @@ internal class BoundsCheckIndex(
         }
         trackedCount = nextTracked
 
+        writtenSlots = storage.ints(storage.writtenSlots, writes.count).also { reused -> storage.writtenSlots = reused }
         var kept = 0
-        for (index in 0 until writes.count) {
-            if (trackedIndex[writes.slots[index]] >= 0) {
-                kept++
-            }
-        }
-        writtenSlots = storage.ints(storage.writtenSlots, kept).also { reused -> storage.writtenSlots = reused }
-        kept = 0
         for (position in 0 until size) {
             writeOffsets[position] = kept
             for (index in writes.start[position] until writes.end(position)) {
-                val slot = trackedIndex[writes.slots[index]]
-                if (slot >= 0) {
-                    writtenSlots[kept++] = slot
+                val frameSlot = writes.slots[index]
+                if (frameSlot < trackedSize && trackedIndex[frameSlot] >= 0) {
+                    writtenSlots[kept++] = trackedIndex[frameSlot]
                 }
             }
         }
@@ -426,25 +420,23 @@ internal class BoundsCheckIndex(
         position: Int,
         proofs: ProvenBounds,
     ) {
-
-        var source = -1
-        if (proofCopy < proofCopies.size && high(proofCopies[proofCopy]) == position) {
-            val slot = low(proofCopies[proofCopy++])
-            if (slot < trackedSize) {
-                source = trackedIndex[slot]
-            }
-        }
-
         val start = writeOffsets[position]
         val end = writeOffsets[position + 1]
-        if (source >= 0 && proofs.has(source)) {
-            proofs.prove(writtenSlots[start], proofs.provenEnd[source])
-        } else {
-            for (index in start until end) proofs.kill(writtenSlots[index])
+        if (proofCopy < proofCopies.size && high(proofCopies[proofCopy]) == position) {
+            val slot = low(proofCopies[proofCopy++])
+            val source = if (slot < trackedSize) trackedIndex[slot] else -1
+            if (source >= 0 && proofs.has(source)) {
+                proofs.prove(writtenSlots[start], proofs.provenEnd[source])
+                return
+            }
         }
+        for (index in start until end) proofs.kill(writtenSlots[index])
     }
 
     private fun keepCopiesReachingAddresses(writes: SlotWriteTable) {
+        if (proofCopies.size == 0) {
+            return
+        }
 
         var highest = -1
         for (index in 0 until accesses) highest = maxOf(highest, accessSlots[index])

@@ -99,43 +99,40 @@ class DexUnitEstimateTest {
     }
 
     @Test
-    fun `the size before a position is the size of the instructions before its label`() {
+    fun `the size before a position is the size of the instructions emitted before it`() {
 
-        val labels = Array(3) { Label() }
-        val node = probeMethod {
-            visitLabel(labels[0])
-            visitInsn(Opcodes.ICONST_1)
-            visitLabel(labels[1])
-            visitMethodInsn(Opcodes.INVOKESTATIC, "Probe", "call", "(I)I", false)
-            visitLabel(labels[2])
-            visitInsn(Opcodes.IRETURN)
-        }
-        resolveOffsets(node)
+        val sizes = emittedSizes(
+            estimate,
+            listOf(
+                { visitInsn(Opcodes.ICONST_1) },
+                { visitMethodInsn(Opcodes.INVOKESTATIC, "Probe", "call", "(I)I", false) },
+                { visitInsn(Opcodes.IRETURN) },
+            ),
+        )
 
-        val before = estimate.count(node, 2) { position: Int -> labels[position] }.before
-
-        assertContentEquals(intArrayOf(0, 1, 5), before)
+        assertContentEquals(intArrayOf(0, 1, 5), sizes)
     }
 
     @Test
     fun `the size before a position counts bytes where they outweigh the instructions`() {
 
-        val labels = Array(2) { Label() }
-        val node = probeMethod {
-            visitLabel(labels[0])
-            repeat(1_000) {
-                visitVarInsn(Opcodes.ILOAD, 1)
-                visitInsn(Opcodes.POP)
-            }
-            visitLabel(labels[1])
-            visitInsn(Opcodes.ICONST_0)
-            visitInsn(Opcodes.IRETURN)
-        }
-        resolveOffsets(node)
+        val sizes = emittedSizes(
+            estimate,
+            listOf(
+                {
+                    repeat(1_000) {
+                        visitVarInsn(Opcodes.ILOAD, 1)
+                        visitInsn(Opcodes.POP)
+                    }
+                },
+                {
+                    visitInsn(Opcodes.ICONST_0)
+                    visitInsn(Opcodes.IRETURN)
+                },
+            ),
+        )
 
-        val before = estimate.count(node, 1) { position: Int -> labels[position] }.before
-
-        assertContentEquals(intArrayOf(0, 315), before)
+        assertContentEquals(intArrayOf(0, 315), sizes)
     }
 
     private data class Row(

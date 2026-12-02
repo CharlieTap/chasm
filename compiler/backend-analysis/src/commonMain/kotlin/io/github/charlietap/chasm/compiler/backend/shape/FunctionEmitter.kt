@@ -92,7 +92,12 @@ class CompletedChunk(
     val ordinal: Int,
     val method: MethodRef,
     val frameCost: Int,
-)
+    val dynamicExits: IntArray = NO_DYNAMIC_EXITS,
+) {
+    private companion object {
+        val NO_DYNAMIC_EXITS = IntArray(0)
+    }
+}
 
 @InternalChasmApi
 class CutRequest(

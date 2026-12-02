@@ -21,7 +21,7 @@ internal fun LowerContext.lowerPrologue() {
     emit.moveObject(registers.binding, registers.bindingParameter)
     refreshMemory()
     val memory = worker.inlineMemory
-    val cachedMemory = if (memory != null && analysis.usesInlineMemory) cachedConstantIndex[Resource.Memory(memory.index)] else null
+    val cachedMemory = if (memory != null && analysis.usesInlineMemory) analysis.cachedConstantSlot(Resource.Memory(memory.index)) else null
     if (cachedMemory != null) {
         emit.moveObject(registers.cachedConstant(cachedMemory), MEMORY_INSTANCE_REGISTER)
     }

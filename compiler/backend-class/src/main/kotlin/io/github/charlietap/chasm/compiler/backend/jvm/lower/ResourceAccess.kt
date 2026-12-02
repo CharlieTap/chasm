@@ -23,7 +23,7 @@ internal fun LowerContext.pushLongs(
     values: LongArray,
 ) {
 
-    val field = facts.constants.field(values)
+    val field = constants.field(values)
     longsFields[field.name] = field
 
     emit.getStatic(owner, field.name, LONGS_DESCRIPTOR)

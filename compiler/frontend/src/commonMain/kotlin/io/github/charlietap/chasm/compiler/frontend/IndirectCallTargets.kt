@@ -45,19 +45,28 @@ internal class IndirectCallScan(
         from: Int,
         until: Int,
     ) {
+        var lastSite = Long.MIN_VALUE
         for (function in from until until) {
-            for (instruction in module.functions[function].body.instructions) {
-                when (instruction) {
+            val instructions = module.functions[function].body.instructions
+            for (index in instructions.indices) {
+                when (val instruction = instructions[index]) {
                     is ControlInstruction.CallIndirect -> {
                         val table = instruction.tableIndex.toInt()
                         called[table] = true
-                        sites += siteKey(table, instruction.typeIndex.toInt())
+                        val key = siteKey(table, instruction.typeIndex.toInt())
+                        if (key != lastSite) {
+                            lastSite = key
+                            sites.add(key)
+                        }
                     }
-                    is TableInstruction.TableSet -> opened[instruction.tableIdx.toInt()] = true
-                    is TableInstruction.TableGrow -> opened[instruction.tableIdx.toInt()] = true
-                    is TableInstruction.TableFill -> opened[instruction.tableIdx.toInt()] = true
-                    is TableInstruction.TableInit -> opened[instruction.tableIdx.toInt()] = true
-                    is TableInstruction.TableCopy -> opened[instruction.destTableIdx.toInt()] = true
+                    is TableInstruction -> when (instruction) {
+                        is TableInstruction.TableSet -> opened[instruction.tableIdx.toInt()] = true
+                        is TableInstruction.TableGrow -> opened[instruction.tableIdx.toInt()] = true
+                        is TableInstruction.TableFill -> opened[instruction.tableIdx.toInt()] = true
+                        is TableInstruction.TableInit -> opened[instruction.tableIdx.toInt()] = true
+                        is TableInstruction.TableCopy -> opened[instruction.destTableIdx.toInt()] = true
+                        else -> Unit
+                    }
                     else -> Unit
                 }
             }

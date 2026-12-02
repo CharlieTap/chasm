@@ -26,6 +26,8 @@ interface OfferedGroups<out F> {
 @InternalChasmApi
 interface ChunkHelpers<out F> {
 
+    val buildsOnOtherWorkers: Boolean
+
     fun offer(
         plan: FunctionPlan,
         chunks: ChunkPlan,
@@ -45,6 +47,8 @@ interface ChunkGroupBuilder<out F> {
 
 @InternalChasmApi
 class NoChunkHelpers : ChunkHelpers<Nothing> {
+
+    override val buildsOnOtherWorkers: Boolean = false
 
     override fun offer(
         plan: FunctionPlan,

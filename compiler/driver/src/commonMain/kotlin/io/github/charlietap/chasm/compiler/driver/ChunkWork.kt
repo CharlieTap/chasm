@@ -18,6 +18,8 @@ class ChunkWork<F>(
     private val units: Int,
 ) : ChunkHelpers<F> {
 
+    override val buildsOnOtherWorkers: Boolean = true
+
     private val lock = ReentrantLock()
 
     private val helpable = lock.newCondition()

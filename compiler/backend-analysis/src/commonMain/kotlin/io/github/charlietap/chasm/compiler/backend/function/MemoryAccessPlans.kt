@@ -10,9 +10,9 @@ import io.github.charlietap.chasm.compiler.backend.analysis.redundantBoundsCheck
 
 @InternalChasmApi
 enum class BoundsCheck {
+    Checked,
     Proven,
     ConstantAddress,
-    Checked,
 }
 
 @InternalChasmApi
@@ -37,13 +37,13 @@ class MemoryAccessPlanner(
         storage: BoundsCheckStorage,
     ): MemoryAccessPlans {
 
-        if (memory == MemoryMode.Helper) {
+        if (memory == MemoryMode.Helper || table.accesses.count == 0) {
             return NO_ACCESS_PLANS
         }
 
         val proven = function.redundantBoundsChecks(table, storage)
         val accesses = table.accesses
-        val checks = ByteArray(function.instructions.size) { BoundsCheck.Checked.ordinal.toByte() }
+        val checks = ByteArray(function.instructions.size)
         for (index in 0 until accesses.count) {
             val position = accesses.positions[index]
             val check = when {

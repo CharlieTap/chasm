@@ -3,10 +3,7 @@ package io.github.charlietap.chasm.compiler.backend.jvm.size
 import io.github.charlietap.chasm.InternalChasmApi
 import io.github.charlietap.chasm.compiler.backend.jvm.abi.HOTSPOT_METHOD_BYTES
 import io.github.charlietap.chasm.compiler.backend.jvm.abi.MAX_SHORT_BRANCH_METHOD_BYTES
-import org.objectweb.asm.Label
-import org.objectweb.asm.tree.LabelNode
 import org.objectweb.asm.tree.MethodNode
-import java.util.IdentityHashMap
 
 @InternalChasmApi
 data class BytecodeSizeCounter(
@@ -29,22 +26,11 @@ data class BytecodeSizeCounter(
         return bytes
     }
 
-    override fun count(
-        method: MethodNode,
-        positions: Int,
-        placement: (Int) -> Label,
-    ): CountedSize {
-
-        val bytesAt = IdentityHashMap<LabelNode, Int>()
-        var bytes = 0
-        method.instructions.forEach { instruction ->
-            if (instruction is LabelNode) {
-                bytesAt[instruction] = bytes
-            }
-            bytes += maximumLength(instruction)
-        }
-
-        return CountedSize(bytes, IntArray(positions + 1) { position -> bytesAt.getValue(placement(position).info as LabelNode) })
+    override fun total(
+        bytes: Int,
+        dexUnits: Int,
+    ): Int {
+        return bytes
     }
 
     override fun exact(

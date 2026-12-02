@@ -44,9 +44,13 @@ internal class LowerContext(
     val locals: Locals,
     val emit: Emitter,
     val owner: String,
+    val constants: FunctionConstants,
     val chunk: Chunk? = null,
+    val positionSizes: IntArray? = null,
 ) {
     val module: ClassModuleContext get() = facts.module
+
+    val emittedSize: Int get() = module.options.sizeCounter.total(emit.size.bytes, emit.size.dexUnits)
 
     val boundFields = LinkedHashMap<Int, BoundField>()
 

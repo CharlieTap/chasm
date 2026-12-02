@@ -8,8 +8,11 @@ import io.github.charlietap.chasm.cir.ControlInstruction
 import io.github.charlietap.chasm.cir.GlobalIndex
 import io.github.charlietap.chasm.cir.Instruction
 import io.github.charlietap.chasm.cir.MemoryInstruction
+import io.github.charlietap.chasm.cir.NumericInstruction
+import io.github.charlietap.chasm.cir.ParametricInstruction
 import io.github.charlietap.chasm.cir.ReferenceInstruction
 import io.github.charlietap.chasm.cir.ReferenceType
+import io.github.charlietap.chasm.cir.TableInstruction
 import io.github.charlietap.chasm.cir.VariableInstruction
 import io.github.charlietap.chasm.compiler.backend.abi.Resource
 import io.github.charlietap.chasm.compiler.backend.analysis.form.NO_ACCESSED_MEMORY
@@ -139,43 +142,46 @@ class FunctionSummarizer(
             val instruction = instructions[position]
             census.count(instruction)
             when (instruction) {
-                is ControlInstruction.Call -> {
-                    callees.add(instruction.function.index)
-                    if (spaces.isImported(instruction.function)) {
-                        bridged.add(instruction.function.index)
+                is ControlInstruction -> when (instruction) {
+                    is ControlInstruction.Call -> {
+                        callees.add(instruction.function.index)
+                        if (spaces.isImported(instruction.function)) {
+                            bridged.add(instruction.function.index)
+                        }
                     }
-                }
-                is ControlInstruction.ReturnCall -> {
-                    effects = effects or FunctionEffects.TAIL
-                    callees.add(instruction.function.index)
-                    val region = regions?.get(position) ?: -1
-                    if (!instruction.isSelfTailCall(function, region)) {
-                        bridged.add(instruction.function.index)
+                    is ControlInstruction.ReturnCall -> {
+                        effects = effects or FunctionEffects.TAIL
+                        callees.add(instruction.function.index)
+                        val region = regions?.get(position) ?: -1
+                        if (!instruction.isSelfTailCall(function, region)) {
+                            bridged.add(instruction.function.index)
+                        }
                     }
-                }
-                is ControlInstruction.CallIndirectI -> {
-                    effects = effects or FunctionEffects.GROWS or FunctionEffects.UNWINDS
-                    indirectTypes.add(instruction.type.index)
-                }
-                is ControlInstruction.CallIndirectS -> {
-                    effects = effects or FunctionEffects.GROWS or FunctionEffects.UNWINDS
-                    indirectTypes.add(instruction.type.index)
-                }
-                is ControlInstruction.CallRefS -> {
-                    effects = effects or FunctionEffects.GROWS or FunctionEffects.UNWINDS
-                    indirectTypes.add(instruction.type.index)
-                }
-                is ControlInstruction.ReturnCallIndirectI -> {
-                    effects = effects or FunctionEffects.TAIL or FunctionEffects.GROWS or FunctionEffects.UNWINDS
-                }
-                is ControlInstruction.ReturnCallIndirectS -> {
-                    effects = effects or FunctionEffects.TAIL or FunctionEffects.GROWS or FunctionEffects.UNWINDS
-                }
-                is ControlInstruction.ReturnCallRefS -> {
-                    effects = effects or FunctionEffects.TAIL or FunctionEffects.GROWS or FunctionEffects.UNWINDS
-                }
-                is ControlInstruction.Throw, is ControlInstruction.ThrowRefS -> {
-                    effects = effects or FunctionEffects.EXCEPTIONS or FunctionEffects.UNWINDS
+                    is ControlInstruction.CallIndirectI -> {
+                        effects = effects or FunctionEffects.GROWS or FunctionEffects.UNWINDS
+                        indirectTypes.add(instruction.type.index)
+                    }
+                    is ControlInstruction.CallIndirectS -> {
+                        effects = effects or FunctionEffects.GROWS or FunctionEffects.UNWINDS
+                        indirectTypes.add(instruction.type.index)
+                    }
+                    is ControlInstruction.CallRefS -> {
+                        effects = effects or FunctionEffects.GROWS or FunctionEffects.UNWINDS
+                        indirectTypes.add(instruction.type.index)
+                    }
+                    is ControlInstruction.ReturnCallIndirectI -> {
+                        effects = effects or FunctionEffects.TAIL or FunctionEffects.GROWS or FunctionEffects.UNWINDS
+                    }
+                    is ControlInstruction.ReturnCallIndirectS -> {
+                        effects = effects or FunctionEffects.TAIL or FunctionEffects.GROWS or FunctionEffects.UNWINDS
+                    }
+                    is ControlInstruction.ReturnCallRefS -> {
+                        effects = effects or FunctionEffects.TAIL or FunctionEffects.GROWS or FunctionEffects.UNWINDS
+                    }
+                    is ControlInstruction.Throw, is ControlInstruction.ThrowRefS -> {
+                        effects = effects or FunctionEffects.EXCEPTIONS or FunctionEffects.UNWINDS
+                    }
+                    else -> Unit
                 }
                 is MemoryInstruction -> {
                     if (instruction is MemoryInstruction.MemoryGrowI || instruction is MemoryInstruction.MemoryGrowS) {
@@ -218,25 +224,43 @@ class FunctionSummarizer(
 
     private fun CensusCollector.count(instruction: Instruction) {
         when (instruction) {
-            is ControlInstruction.CallIndirectI -> add(ResourceKey.REFERENCE_TABLE, instruction.table.index)
-            is ControlInstruction.CallIndirectS -> add(ResourceKey.REFERENCE_TABLE, instruction.table.index)
-            is ControlInstruction.ReturnCallIndirectI -> add(ResourceKey.REFERENCE_TABLE, instruction.table.index)
-            is ControlInstruction.ReturnCallIndirectS -> add(ResourceKey.REFERENCE_TABLE, instruction.table.index)
+            is NumericInstruction, is ParametricInstruction, is TableInstruction -> Unit
             is MemoryInstruction -> {
                 val memory = instruction.accessedMemory()
                 if (memory != NO_ACCESSED_MEMORY) {
                     add(ResourceKey.MEMORY, memory)
                 }
             }
-            is ReferenceInstruction.RefCastS -> addTest(instruction.typeTest)
-            is ReferenceInstruction.RefTestS -> addTest(instruction.typeTest)
-            is VariableInstruction.GlobalGetS -> addGlobal(instruction.global)
-            is VariableInstruction.GlobalSetI -> addGlobal(instruction.global)
-            is VariableInstruction.GlobalSetS -> addGlobal(instruction.global)
-            is AdminInstruction.JumpOnCastI -> addTest(instruction.typeTest)
-            is AdminInstruction.JumpOnCastS -> addTest(instruction.typeTest)
-            is AdminInstruction.JumpOnCastFailI -> addTest(instruction.typeTest)
-            is AdminInstruction.JumpOnCastFailS -> addTest(instruction.typeTest)
+            is ControlInstruction -> when (instruction) {
+                is ControlInstruction.CallIndirectI -> add(ResourceKey.REFERENCE_TABLE, instruction.table.index)
+                is ControlInstruction.CallIndirectS -> add(ResourceKey.REFERENCE_TABLE, instruction.table.index)
+                is ControlInstruction.ReturnCallIndirectI -> add(ResourceKey.REFERENCE_TABLE, instruction.table.index)
+                is ControlInstruction.ReturnCallIndirectS -> add(ResourceKey.REFERENCE_TABLE, instruction.table.index)
+                else -> Unit
+            }
+            is VariableInstruction -> when (instruction) {
+                is VariableInstruction.GlobalGetS -> addGlobal(instruction.global)
+                is VariableInstruction.GlobalSetI -> addGlobal(instruction.global)
+                is VariableInstruction.GlobalSetS -> addGlobal(instruction.global)
+            }
+            is AdminInstruction -> when (instruction) {
+                is AdminInstruction.JumpOnCastI -> addTest(instruction.typeTest)
+                is AdminInstruction.JumpOnCastS -> addTest(instruction.typeTest)
+                is AdminInstruction.JumpOnCastFailI -> addTest(instruction.typeTest)
+                is AdminInstruction.JumpOnCastFailS -> addTest(instruction.typeTest)
+                else -> Unit
+            }
+            is ReferenceInstruction -> when (instruction) {
+                is ReferenceInstruction.RefCastS -> addTest(instruction.typeTest)
+                is ReferenceInstruction.RefTestS -> addTest(instruction.typeTest)
+                else -> Unit
+            }
+            is AggregateInstruction -> countAggregate(instruction)
+        }
+    }
+
+    private fun CensusCollector.countAggregate(instruction: AggregateInstruction) {
+        when (instruction) {
             is AggregateInstruction.RefCastStructGetS -> addTest(instruction.typeTest)
             is AggregateInstruction.StructNewS -> add(ResourceKey.RTT, instruction.type.index)
             is AggregateInstruction.StructNewDefaultS -> add(ResourceKey.RTT, instruction.type.index)

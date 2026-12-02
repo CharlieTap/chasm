@@ -73,8 +73,6 @@ internal class LowerContext(
         return if (position < 0) -1 else facts.plan.table.innermostRegion(position)
     }
 
-    val cachedConstantIndex: Map<Resource, Int> get() = analysis.cachedConstantIndex
-
     var cachesLoaded = false
 
     val sharedTrapLabels = HashMap<MethodRef, Label>()

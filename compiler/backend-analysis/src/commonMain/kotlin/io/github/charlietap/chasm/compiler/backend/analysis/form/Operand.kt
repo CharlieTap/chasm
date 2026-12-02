@@ -64,9 +64,17 @@ fun immediate(
 
 @InternalChasmApi
 fun OperandTransfer.operands(): List<Operand> {
-    return List(size) { index ->
-        if (immediates[index]) immediate(values[index]) else slot(values[index].toInt())
+
+    if (size == 0) {
+        return emptyList()
     }
+
+    return List(size) { index -> operand(index) }
+}
+
+@InternalChasmApi
+fun OperandTransfer.operand(index: Int): Operand {
+    return if (immediates[index]) immediate(values[index]) else slot(values[index].toInt())
 }
 
 @InternalChasmApi

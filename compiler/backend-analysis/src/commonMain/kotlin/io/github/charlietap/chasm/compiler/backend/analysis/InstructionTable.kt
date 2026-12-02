@@ -2,6 +2,7 @@ package io.github.charlietap.chasm.compiler.backend.analysis
 
 import io.github.charlietap.chasm.InternalChasmApi
 import io.github.charlietap.chasm.cir.AdminInstruction
+import io.github.charlietap.chasm.cir.ControlInstruction
 import io.github.charlietap.chasm.cir.MemoryInstruction
 import io.github.charlietap.chasm.cir.ParametricInstruction
 import io.github.charlietap.chasm.compiler.backend.analysis.form.InstructionForms
@@ -17,6 +18,8 @@ class InstructionTable internal constructor(
     val accesses: MemoryAccessTable,
     private val innermostRegions: IntArray?,
     private val storage: InstructionTableStorage,
+    internal val hasSelect: Boolean,
+    internal val hasReturnCall: Boolean,
 ) {
     val reads: SlotReadTable by lazy(LazyThreadSafetyMode.NONE) { slotReadTable(forms, storage) }
 
@@ -26,7 +29,7 @@ class InstructionTable internal constructor(
     }
 
     fun restartsFunction(position: Int): Boolean {
-        return forms.instruction(position).isSelfTailCall(forms.function, innermostRegion(position))
+        return hasReturnCall && forms.instruction(position).isSelfTailCall(forms.function, innermostRegion(position))
     }
 }
 
@@ -152,6 +155,9 @@ fun instructionTable(
     val accesses = MemoryAccessBuilder(storage)
     val targets = JumpTargetBuilder(storage)
 
+    var hasSelect = false
+    var hasReturnCall = false
+
     for (position in 0 until size) {
 
         val instruction = instructions[position]
@@ -169,9 +175,16 @@ fun instructionTable(
 
         modes[position] = when (instruction) {
             is AdminInstruction.CopySlotSequence -> SlotWriteTable.SEQUENTIAL
-            is ParametricInstruction -> SlotWriteTable.SELECT
+            is ParametricInstruction -> {
+                hasSelect = true
+                SlotWriteTable.SELECT
+            }
             is AdminInstruction.JumpIfCopyI, is AdminInstruction.JumpIfCopyS -> SlotWriteTable.CONDITIONAL
             else -> SlotWriteTable.PARALLEL
+        }
+
+        if (instruction is ControlInstruction.ReturnCall) {
+            hasReturnCall = true
         }
 
         if (instruction is AdminInstruction.JumpTableS) {
@@ -203,6 +216,8 @@ fun instructionTable(
         ),
         innermostRegions = if (regions.isEmpty()) null else innermostRegions(regions, size),
         storage = storage,
+        hasSelect = hasSelect,
+        hasReturnCall = hasReturnCall,
     )
 }
 

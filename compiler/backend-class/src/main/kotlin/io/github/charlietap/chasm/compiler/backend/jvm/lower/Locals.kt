@@ -71,7 +71,7 @@ internal class Locals(
 
     private val types = ArrayList<Any>()
 
-    private val scratch = ArrayList<Int>()
+    private val scratch = LinkedHashMap<Int, Any>()
 
     private var next = 0
 
@@ -114,7 +114,7 @@ internal class Locals(
         words: Int,
     ): Int {
         val index = local(type, words)
-        scratch += index
+        scratch[index] = type
         return index
     }
 
@@ -171,15 +171,10 @@ internal class Locals(
 
     val stackSaved: Int get() = stackSavedLocal.takeIf { local -> local != UNALLOCATED } ?: scratchLocal(Opcodes.LONG, 2).also { local -> stackSavedLocal = local }
 
-    val scratchLocals: List<Int> get() = scratch
+    val scratchLocals: Set<Int> get() = scratch.keys
 
-    fun type(local: Int): Any {
-        var offset = 0
-        for (type in types) {
-            if (offset == local) return type
-            offset += if (type == Opcodes.LONG || type == Opcodes.DOUBLE) 2 else 1
-        }
-        error("no local $local")
+    fun scratchType(local: Int): Any {
+        return scratch.getValue(local)
     }
 
     val parameterLocals: IntArray get() = argumentLocals

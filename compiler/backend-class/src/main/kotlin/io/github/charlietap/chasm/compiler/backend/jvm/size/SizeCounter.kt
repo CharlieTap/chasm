@@ -1,7 +1,6 @@
 package io.github.charlietap.chasm.compiler.backend.jvm.size
 
 import io.github.charlietap.chasm.InternalChasmApi
-import org.objectweb.asm.Label
 import org.objectweb.asm.tree.MethodNode
 
 @InternalChasmApi
@@ -12,11 +11,10 @@ interface SizeCounter {
 
     fun total(method: MethodNode): Int
 
-    fun count(
-        method: MethodNode,
-        positions: Int,
-        placement: (Int) -> Label,
-    ): CountedSize
+    fun total(
+        bytes: Int,
+        dexUnits: Int,
+    ): Int
 
     fun exact(
         method: MethodNode,
@@ -25,9 +23,3 @@ interface SizeCounter {
 
     fun describe(size: Int): String
 }
-
-@InternalChasmApi
-class CountedSize(
-    val total: Int,
-    val before: IntArray,
-)

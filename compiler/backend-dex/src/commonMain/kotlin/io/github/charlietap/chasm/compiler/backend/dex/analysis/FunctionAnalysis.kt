@@ -22,7 +22,26 @@ internal class FunctionAnalysis(
 
     val unsafeMemory = memoryMode == MemoryMode.Unsafe
 
-    val cachedConstantIndex: Map<Resource, Int> = cachedConstants.withIndex().associate { (index, resource) -> resource to index }
+    private val cachedConstantIndex: Map<Resource, Int>? = if (cachedConstants.size > LINEAR_LOOKUP_LIMIT) {
+        cachedConstants.withIndex().associate { (index, resource) -> resource to index }
+    } else {
+        null
+    }
+
+    fun cachedConstantSlot(resource: Resource): Int? {
+
+        val index = cachedConstantIndex
+        if (index == null) {
+            val slot = cachedConstants.indexOf(resource)
+            return if (slot >= 0) slot else null
+        }
+
+        return index[resource]
+    }
+
+    private companion object {
+        const val LINEAR_LOOKUP_LIMIT = 4
+    }
 }
 
 internal fun analyzeFunction(

@@ -3,6 +3,7 @@ package io.github.charlietap.chasm.compiler.backend.jvm
 import io.github.charlietap.chasm.cir.CirFunction
 import io.github.charlietap.chasm.compiler.backend.abi.CONTEXT_TYPE
 import io.github.charlietap.chasm.compiler.backend.abi.MethodRef
+import io.github.charlietap.chasm.compiler.backend.abi.internalName
 import io.github.charlietap.chasm.compiler.backend.analysis.FunctionSummarizer
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.UnsupportedShape
 import io.github.charlietap.chasm.compiler.backend.analysis.hasBit
@@ -14,6 +15,8 @@ import io.github.charlietap.chasm.compiler.backend.function.MethodSizes
 import io.github.charlietap.chasm.compiler.backend.jvm.abi.CLASS_FILE_VERSION
 import io.github.charlietap.chasm.compiler.backend.jvm.abi.MAX_SHORT_BRANCH_METHOD_BYTES
 import io.github.charlietap.chasm.compiler.backend.jvm.abi.chunkClassDescriptor
+import io.github.charlietap.chasm.compiler.backend.jvm.abi.functionName
+import io.github.charlietap.chasm.compiler.backend.jvm.binding.FunctionConstants
 import io.github.charlietap.chasm.compiler.backend.jvm.binding.LongsField
 import io.github.charlietap.chasm.compiler.backend.jvm.lower.CHUNK_ARGUMENTS
 import io.github.charlietap.chasm.compiler.backend.jvm.lower.Chunk
@@ -34,6 +37,7 @@ import io.github.charlietap.chasm.compiler.backend.jvm.lower.lowerChunkBody
 import io.github.charlietap.chasm.compiler.backend.jvm.lower.lowerDispatcher
 import io.github.charlietap.chasm.compiler.backend.jvm.lower.lowerFunctionBody
 import io.github.charlietap.chasm.compiler.backend.module.BoundField
+import io.github.charlietap.chasm.compiler.backend.module.EmissionFacts
 import io.github.charlietap.chasm.compiler.backend.shape.ChunkFramePlanner
 import io.github.charlietap.chasm.compiler.backend.shape.ChunkGroup
 import io.github.charlietap.chasm.compiler.backend.shape.ChunkHelpers
@@ -59,6 +63,7 @@ import io.github.charlietap.chasm.compiler.backend.shape.Shape
 import io.github.charlietap.chasm.compiler.backend.shape.ShapeLedger
 import io.github.charlietap.chasm.compiler.backend.shape.ShapePolicy
 import io.github.charlietap.chasm.compiler.backend.shape.SilentShapeLedger
+import io.github.charlietap.chasm.compiler.backend.shape.StagedClass
 import io.github.charlietap.chasm.compiler.backend.shape.StagedCode
 import io.github.charlietap.chasm.compiler.backend.shape.WholeAttempt
 import org.objectweb.asm.ClassWriter
@@ -98,6 +103,7 @@ internal sealed interface FunctionResult {
     class Lowered(
         val methods: List<GeneratedMethod>,
         val outcome: FunctionOutcome.Emitted,
+        val staged: List<StagedCode<Nothing>>,
     ) : FunctionResult
 
     class Rejected(
@@ -119,7 +125,8 @@ internal class ShapingFunctionLowerer(
 
         val limits = module.profile.limits
         val forced = module.options.splitInstructions
-        val emitter = ClassFunctionEmitter(module, method, limits)
+        val detachedGroupClasses = if (helpers.buildsOnOtherWorkers) DetachedGroupClasses.StagedPerGroup else DetachedGroupClasses.WrittenWithOwner
+        val emitter = ClassFunctionEmitter(module, method, limits, detachedGroupClasses)
         val chunkPlanner = ChunkPlanner(limits, ClassChunkNames(module, method), ChunkFramePlanner(limits, FunctionSummarizer(module.declarations, module.referenceTests)), forced)
         val shaper = FunctionShaper(
             planner = planner,
@@ -134,7 +141,7 @@ internal class ShapingFunctionLowerer(
 
         return when (val outcome = shaper.shape(function)) {
             is FunctionOutcome.Rejected -> FunctionResult.Rejected(outcome.reason)
-            is FunctionOutcome.Emitted -> FunctionResult.Lowered(emitter.generated(), outcome)
+            is FunctionOutcome.Emitted -> FunctionResult.Lowered(emitter.generated(), outcome, emitter.staged())
         }
     }
 }
@@ -186,16 +193,26 @@ internal class ClassChunkNames(
     }
 }
 
+internal enum class DetachedGroupClasses {
+    WrittenWithOwner,
+    StagedPerGroup,
+}
+
 internal class ClassFunctionEmitter(
     private val module: ClassModuleContext,
     private val method: MethodRef,
     private val limits: MethodLimits,
+    private val detachedGroupClasses: DetachedGroupClasses,
 ) : FunctionEmitter<Nothing> {
 
     private var emission: FunctionEmission? = null
 
     fun generated(): List<GeneratedMethod> {
         return checkNotNull(emission).generated()
+    }
+
+    fun staged(): List<StagedCode<Nothing>> {
+        return checkNotNull(emission).staged()
     }
 
     override fun whole(
@@ -219,7 +236,7 @@ internal class ClassFunctionEmitter(
         completed: List<CompletedChunk>,
         staged: List<StagedCode<Nothing>>,
     ): DispatcherResult {
-        return emission(plan).dispatcher(chunks, completed)
+        return emission(plan).dispatcher(chunks, completed, staged)
     }
 
     private fun emission(plan: FunctionPlan): FunctionEmission {
@@ -229,7 +246,7 @@ internal class ClassFunctionEmitter(
             return current
         }
 
-        return FunctionEmission(module, plan, method, limits).also { created -> emission = created }
+        return FunctionEmission(module, plan, method, limits, detachedGroupClasses).also { created -> emission = created }
     }
 }
 
@@ -238,6 +255,7 @@ private class FunctionEmission(
     val plan: FunctionPlan,
     private val method: MethodRef,
     private val limits: MethodLimits,
+    private val detachedGroupClasses: DetachedGroupClasses,
 ) {
 
     private val function = plan.function
@@ -273,19 +291,24 @@ private class FunctionEmission(
 
     private val chunkMethods = HashMap<Int, GeneratedMethod>()
 
-    private val chunkDynamicExits = HashMap<Int, IntArray>()
-
     private var kept: List<GeneratedMethod> = emptyList()
+
+    private var keptStaged: List<StagedCode<Nothing>> = emptyList()
 
     fun generated(): List<GeneratedMethod> {
         return kept
+    }
+
+    fun staged(): List<StagedCode<Nothing>> {
+        return keptStaged
     }
 
     fun whole(memory: MemoryMode): WholeAttempt {
         return rejecting(WholeAttempt::Rejected) {
             val locals = localAssigner.assign(method.parameters.drop(3), IntArray(frame.frameSlots) { slot -> slot }, memory, facts.lanes.valueWords)
             val node = methodNode(method.name, method.descriptor)
-            val context = LowerContext(facts, slotKinds, locals, Emitter(node), method.owner)
+            val positionSizes = IntArray(function.instructions.size + 1)
+            val context = LowerContext(facts, slotKinds, locals, Emitter(node), method.owner, facts.constants, positionSizes = positionSizes)
             context.lowerFunctionBody(frameCost(locals.upperBound))
             if (locals.size > limits.homes) {
                 return WholeAttempt.Refused(Refusal.Homes)
@@ -293,10 +316,9 @@ private class FunctionEmission(
             context.finishLocals()
             context.emit.removeDeadStores(locals.firstLocalAfterParameters)
             val end = close(node)
-            val counted = sizeCounter.count(node, function.instructions.size, context::placement)
-            val total = settled(node, end, counted.total, limits.method)
+            val total = settled(node, end, context.emittedSize, limits.method)
             val generated = GeneratedMethod(null, node, null, context.boundFields.values, context.longsFields.values)
-            WholeAttempt.Emitted(ClassEmittedMethod(generated, MethodSizes(total, counted.before, inlineAccess = 0)))
+            WholeAttempt.Emitted(ClassEmittedMethod(generated, MethodSizes(total, positionSizes, inlineAccess = 0)))
         }
     }
 
@@ -307,12 +329,15 @@ private class FunctionEmission(
         return rejecting<ChunkResult<Nothing>>({ reason -> ChunkResult.Rejected(reason) }) {
             val completed = ArrayList<CompletedChunk>()
             val cuts = ArrayList<CutRequest>()
+            val stagedPerGroup = detachedGroupClasses == DetachedGroupClasses.StagedPerGroup && group.detached
+            val groupMethods = ArrayList<GeneratedMethod>(group.chunks.size)
+            val constants = if (group.detached) FunctionConstants(functionName(function.index.index)) else facts.constants
             for (planned in group.chunks) {
                 if (chunks.round == 0 && planned.ordinal in module.options.overflowingChunks) {
                     cuts += CutRequest(planned, measured = 0)
                     continue
                 }
-                val attempt = chunk(planned, chunks.continuations)
+                val attempt = chunk(planned, chunks.continuations, constants)
                 val lowered = attempt.chunk
                 if (lowered == null) {
                     cuts += CutRequest(planned, attempt.length)
@@ -320,28 +345,52 @@ private class FunctionEmission(
                 }
                 lowered.node.name = planned.method.name
                 val owner = if (group.detached) group.owner else null
-                val shape = ChunkShape(planned.start, planned.end, planned.entries, lowered.exits, continuationIds(chunks.continuations))
-                chunkMethods[planned.ordinal] = GeneratedMethod(owner, lowered.node, shape, lowered.boundFields, lowered.longsFields)
-                chunkDynamicExits[planned.ordinal] = lowered.dynamicExits
-                completed += CompletedChunk(planned.ordinal, planned.method, lowered.frameCost)
+                val shape = if (stagedPerGroup) null else ChunkShape(planned.start, planned.end, planned.entries, lowered.exits, continuationIds(chunks.continuations))
+                val generated = GeneratedMethod(owner, lowered.node, shape, lowered.boundFields, lowered.longsFields)
+                if (!stagedPerGroup) {
+                    chunkMethods[planned.ordinal] = generated
+                }
+                groupMethods += generated
+                completed += CompletedChunk(planned.ordinal, planned.method, lowered.frameCost, lowered.dynamicExits)
             }
-            ChunkResult.Emitted(group, completed, cuts, code = null, facts = null)
+            if (stagedPerGroup && cuts.isEmpty()) {
+                stagedGroup(group, completed, groupMethods)
+            } else {
+                ChunkResult.Emitted(group, completed, cuts, code = null, facts = null)
+            }
         }
+    }
+
+    private fun stagedGroup(
+        group: ChunkGroup,
+        completed: List<CompletedChunk>,
+        methods: List<GeneratedMethod>,
+    ): ChunkResult<Nothing> {
+
+        val groupFacts = EmissionFacts(module.plan.binding.fieldCount)
+        methods.forEach { generated -> generated.boundFields.forEach(groupFacts::use) }
+
+        val owner = internalName(group.owner)
+        val bytes = module.methodsClass(group.owner, public = false, methods)
+        val code = StagedCode<Nothing>(generated = listOf(owner), classes = listOf(StagedClass(owner, bytes)))
+
+        return ChunkResult.Emitted(group, completed, cuts = emptyList(), code = code, facts = groupFacts)
     }
 
     fun dispatcher(
         chunks: ChunkPlan,
         completed: List<CompletedChunk>,
+        staged: List<StagedCode<Nothing>>,
     ): DispatcherResult {
         return rejecting(DispatcherResult::Rejected) {
             val continuations = chunks.continuations
             val methods = completed.map { chunk -> ChunkMethod(chunk.method.name, chunk.method.owner) }
-            val dynamic = chunks.chunks.flatMap { chunk -> chunkDynamicExits.getValue(chunk.ordinal).asList() }.distinct()
+            val dynamic = completed.flatMap { chunk -> chunk.dynamicExits.asList() }.distinct()
                 .associateWith { position -> continuations.id(position) }
             val locals = localAssigner.assign(method.parameters.drop(3), IntArray(0), MemoryMode.Helper, callLaneWords = 0)
             val dispatcher = methodNode(method.name, method.descriptor)
             val slotFrameCost = (frame.frameSlots * 8 + 31) / 32
-            val context = LowerContext(facts, slotKinds, locals, Emitter(dispatcher), method.owner)
+            val context = LowerContext(facts, slotKinds, locals, Emitter(dispatcher), method.owner, facts.constants)
             val cost = frameCost(locals.upperBound) + completed.maxOf { chunk -> chunk.frameCost } + slotFrameCost
             context.lowerDispatcher(methods, dispatchTable(chunks), cost, dynamic, resetsSlots)
             context.finishLocals()
@@ -350,8 +399,10 @@ private class FunctionEmission(
             if (dispatcherBytes > MAX_SHORT_BRANCH_METHOD_BYTES || sizeCounter.exact(dispatcher, dispatcherBytes) > limits.dispatcher) {
                 return DispatcherResult.Rejected("function needs ${completed.size} chunks, more than one dispatcher of ${sizeCounter.describe(limits.dispatcher)} holds")
             }
-            kept = chunks.chunks.map { chunk -> chunkMethods.getValue(chunk.ordinal) } +
+            val keptChunks = if (detachedGroupClasses == DetachedGroupClasses.StagedPerGroup) chunks.chunks.filter { chunk -> chunk.method.owner == method.owner } else chunks.chunks
+            kept = keptChunks.map { chunk -> chunkMethods.getValue(chunk.ordinal) } +
                 GeneratedMethod(null, dispatcher, null, context.boundFields.values, context.longsFields.values)
+            keptStaged = staged
             DispatcherResult.Emitted(method)
         }
     }
@@ -385,6 +436,7 @@ private class FunctionEmission(
     private fun chunk(
         planned: PlannedChunk,
         continuations: ContinuationIds,
+        constants: FunctionConstants,
     ): ChunkAttempt {
         val chunkFrame = planned.frame
         val range = planned.start until planned.end
@@ -393,13 +445,13 @@ private class FunctionEmission(
         val locals = localAssigner.assign(CHUNK_ARGUMENTS, slots, memoryMode, facts.lanes.valueWords)
         val node = methodNode(CHUNK_PLACEHOLDER, chunkDescriptor(module.bindingType))
         val chunk = Chunk(planned.start, planned.end, planned.entries, continuations, resetsSlots, chunkFrame.reloads, chunkFrame.spills, chunkFrame.protects)
-        val context = LowerContext(facts, slotKinds, locals, Emitter(node), planned.method.owner, chunk)
+        val context = LowerContext(facts, slotKinds, locals, Emitter(node), planned.method.owner, constants, chunk)
         context.lowerChunkBody()
         if (locals.size > limits.homes) return ChunkAttempt(null, 0)
         context.finishLocals()
         context.emit.removeDeadStores(locals.firstLocalAfterParameters)
         val end = close(node)
-        val length = settled(node, end, sizeCounter.total(node), limits.chunk)
+        val length = settled(node, end, context.emittedSize, limits.chunk)
         val lowered = if (length <= limits.chunk) {
             LoweredChunk(
                 node = node,

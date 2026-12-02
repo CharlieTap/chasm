@@ -21,9 +21,13 @@ internal class SlotKindCursor(
     private val homes: RegisterHomes?,
     frameSlots: Int,
 ) {
-    private val state = ByteArray(frameSlots).also { state -> homes?.flow?.initialKinds(state) }
+    private val flow = homes?.flow
+    private val state = flow?.workingKinds(frameSlots) ?: EMPTY_STATE
 
     private var tracked = Int.MIN_VALUE
+    private var blockStart = Int.MIN_VALUE
+    private var blockEnd = Int.MIN_VALUE
+    private var blockReached = true
 
     var position = PROLOGUE
         private set
@@ -31,23 +35,26 @@ internal class SlotKindCursor(
     fun moveTo(position: Int): Boolean {
 
         this.position = position
-        val flow = homes?.flow ?: return true
-        if (position == PROLOGUE) {
+        if (flow == null || position == PROLOGUE) {
             return true
         }
 
-        if (tracked != position || flow.leader(position)) {
+        if (position < blockStart || position >= blockEnd) {
+            blockStart = position
+            blockEnd = flow.blockEnd(position)
+            blockReached = flow.reached(position)
+            flow.before(position, state)
+        } else if (tracked != position) {
             flow.before(position, state)
         }
         tracked = position
 
-        return flow.reached(position)
+        return blockReached
     }
 
     fun commit() {
 
-        val flow = homes?.flow ?: return
-        if (tracked != position) {
+        if (flow == null || tracked != position) {
             return
         }
 
@@ -183,5 +190,6 @@ internal class SlotKindCursor(
 
     companion object {
         const val PROLOGUE = -1
+        private val EMPTY_STATE = ByteArray(0)
     }
 }

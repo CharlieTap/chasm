@@ -287,7 +287,7 @@ class CompileScheduleTest {
     ): Result<PreparedModule<Nothing>, CompileFailure> {
         return runBlocking {
             ModulePreparation(ThreadTaskExecutor(), TypePlanner(STORAGE_FAMILY, ArtifactTarget.HOTSPOT, DeclarationPlanner()), emitter, NO_TRAP_SITES).prepare(
-                source = SourceModule(prepared, null, ""),
+                source = SourceModule(prepared, null) { "" },
                 spaces = ModuleIndexSpaces(prepared),
                 referenceTests = ReferenceTests(prepared.definedTypes),
                 declarations = ModuleDeclarationsFactory(prepared),

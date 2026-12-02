@@ -46,7 +46,7 @@ class ChunkFramePlanner(
         var leavesAnywhere = false
         val held = ByteArray(frameSlots)
         val written = BooleanArray(frameSlots)
-        val state = ByteArray(frameSlots).also(kinds::initialKinds)
+        val state = kinds.workingKinds(frameSlots)
         val sequence = ByteArray(frameSlots)
         val reads = plan.table.reads
         val writes = plan.table.writes
@@ -92,7 +92,7 @@ class ChunkFramePlanner(
                 for (index in writes.start[position] until writes.end(position)) {
                     val slot = writes.slots[index]
                     written[slot] = true
-                    held[slot] = (held[slot].toInt() or kinds.homes(slot, kinds.written(position, slot))).toByte()
+                    held[slot] = (held[slot].toInt() or kinds.homes(slot, kinds.kindOfWrite(index))).toByte()
                 }
             }
             kinds.advance(position, state)

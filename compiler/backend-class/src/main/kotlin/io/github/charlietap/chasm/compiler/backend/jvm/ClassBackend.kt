@@ -63,7 +63,7 @@ class ClassBackend(
                 batchInstructions = profile.batches.instructions,
                 batchFunctions = profile.batches.functions,
                 chunkGroupInstructions = profile.limits.chunkGroupInstructions,
-                helpedGroups = false,
+                helpedGroups = true,
                 parallelism = parallelism,
                 methods = FunctionMethods { owner, function, type -> functionMethod(owner, bindingType, function, type) },
                 partition = FilePartition { work -> work.indices.map { batch -> batch..batch } },
@@ -78,7 +78,7 @@ class ClassBackend(
         helpers: ChunkHelpers<Nothing>,
         ledger: ShapeLedger,
     ): UnitWriters<Nothing> {
-        return ClassUnitWriters(context(plan), ledger)
+        return ClassUnitWriters(context(plan), helpers, ledger)
     }
 
     internal fun typeContext(types: TypePlan): ClassTypeContext {
@@ -90,6 +90,6 @@ class ClassBackend(
     }
 
     private companion object {
-        val CLASS_PARALLELISM = ParallelismPolicy(minimumWork = 16_000, workPerWorker = 8_000, maximumWorkers = 6)
+        val CLASS_PARALLELISM = ParallelismPolicy(minimumWork = 8_000, workPerWorker = 4_000, maximumWorkers = 16)
     }
 }
