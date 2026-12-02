@@ -128,10 +128,11 @@ class DeadStoresTest {
         val method = MethodNode(Opcodes.ASM9, Opcodes.ACC_PUBLIC or Opcodes.ACC_STATIC, METHOD, descriptor, null, null)
         method.visitCode()
 
-        Emitter(method, frameLocals).apply {
+        Emitter(method).apply {
 
             body()
 
+            finishFrame(frameLocals)
             removeDeadStores(firstLocalAfterParameters)
         }
 

@@ -1,4 +1,4 @@
-.method public static f4([Ljava/lang/Object;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;ILjava/lang/Object;)I
+.method public static f4(Lchasm/dex/WasmModule$Binding;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;ILjava/lang/Object;)I
     .registers 26
 
     move-object/from16 v14, p1
@@ -9,11 +9,9 @@
 
     move-object/from16 v18, p3
 
+    check-cast v18, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I23_R18__I_II_II_IRx18_Spill;
+
     move-object/from16 v12, v18
-
-    if-eqz v12, :cond_1a
-
-    check-cast v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I23_R18__I_II_II_IRx18_Spill;
 
     iget-object v11, v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I23_R18__I_II_II_IRx18_Spill;->spilledInts:[I
 
@@ -26,13 +24,6 @@
     move/from16 v8, v17
 
     return v8
-
-    const/4 v8, 0x0
-
-    return v8
-
-    :cond_1a
-    invoke-static {}, Lio/github/charlietap/chasm/runtime/compiled/CompiledRuntime;->nullReference()Ljava/lang/Void;
 
     const/4 v8, 0x0
 

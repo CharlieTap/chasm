@@ -18,8 +18,10 @@ import io.github.charlietap.chasm.compiler.backend.abi.COPY_ARRAY
 import io.github.charlietap.chasm.compiler.backend.abi.COPY_DATA
 import io.github.charlietap.chasm.compiler.backend.abi.COPY_ELEMENTS
 import io.github.charlietap.chasm.compiler.backend.abi.GUEST_HEAP_EXHAUSTED
+import io.github.charlietap.chasm.compiler.backend.abi.I31
+import io.github.charlietap.chasm.compiler.backend.abi.I31_CONSTRUCTOR
 import io.github.charlietap.chasm.compiler.backend.abi.I31_REFERENCE
-import io.github.charlietap.chasm.compiler.backend.abi.I31_VALUE_FIELD
+import io.github.charlietap.chasm.compiler.backend.abi.I31_VALUE
 import io.github.charlietap.chasm.compiler.backend.abi.INIT_ARRAY_DATA
 import io.github.charlietap.chasm.compiler.backend.abi.INIT_ARRAY_ELEMENTS
 import io.github.charlietap.chasm.compiler.backend.abi.MANAGED_ARRAY
@@ -27,13 +29,13 @@ import io.github.charlietap.chasm.compiler.backend.abi.MethodRef
 import io.github.charlietap.chasm.compiler.backend.abi.RTT_TYPE
 import io.github.charlietap.chasm.compiler.backend.abi.Resource
 import io.github.charlietap.chasm.compiler.backend.abi.STORAGE_ARRAY_DATA_FIELD
-import io.github.charlietap.chasm.compiler.backend.analysis.SlotKinds
+import io.github.charlietap.chasm.compiler.backend.analysis.form.AggregateForm
 import io.github.charlietap.chasm.compiler.backend.analysis.form.Operand
-import io.github.charlietap.chasm.compiler.backend.analysis.form.immediate
 import io.github.charlietap.chasm.compiler.backend.analysis.form.slot
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.FieldStorage
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.LaneKind
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.StructStorage
+import io.github.charlietap.chasm.compiler.backend.function.SlotKindFlow
 import io.github.charlietap.chasm.compiler.backend.jvm.gc.BYTE_MASK
 import io.github.charlietap.chasm.compiler.backend.jvm.gc.HALF_BITS
 import io.github.charlietap.chasm.compiler.backend.jvm.gc.StorageElement
@@ -50,128 +52,45 @@ import io.github.charlietap.chasm.type.StorageType
 import org.objectweb.asm.Opcodes
 
 internal fun lowerAggregateInstruction(
-    instruction: AggregateInstruction,
     context: LowerContext,
 ) {
-    when (val i = instruction) {
-        is AggregateInstruction.StructNewS -> context.structNew(i.type, i.firstFieldSlot, i.destinationSlot)
-        is AggregateInstruction.StructNewDefaultS -> context.structNew(i.type, null, i.destinationSlot)
-        is AggregateInstruction.StructGetS -> context.structGet(i.addressSlot, i.type, i.fieldIndex, i.destinationSlot, Extension.None)
-        is AggregateInstruction.StructGetSignedS -> context.structGet(i.addressSlot, i.type, i.fieldIndex, i.destinationSlot, Extension.Signed)
-        is AggregateInstruction.StructGetUnsignedS -> context.structGet(i.addressSlot, i.type, i.fieldIndex, i.destinationSlot, Extension.Unsigned)
-        is AggregateInstruction.StructSetI -> context.structSet(i.addressSlot, i.type, i.fieldIndex, immediate(i.value))
-        is AggregateInstruction.StructSetS -> context.structSet(i.addressSlot, i.type, i.fieldIndex, slot(i.valueSlot))
-        is AggregateInstruction.RefCastStructGetS -> context.refCastStructGet(i.referenceSlot, i.typeTest, i.type, i.fieldIndex, i.destinationSlot)
-        is AggregateInstruction.StructGetStructGetS -> context.structGetStructGet(i)
-        is AggregateInstruction.LocalSetStructGetS -> {
-            context.copyToSlot(i.localSlot, slot(i.sourceSlot))
-            context.structGet(i.sourceSlot, i.type, i.fieldIndex, i.destinationSlot, Extension.None)
+    when (val form = context.facts.plan.aggregates.form(context.position)) {
+        is AggregateForm.StructNew -> context.structNew(form.type, form.firstFieldSlot, form.destination)
+        is AggregateForm.StructGet -> context.structGet(form.address, form.type, form.field, form.destination, extension(form.signed), context.receiverProven())
+        is AggregateForm.StructSet -> context.structSet(form.address, form.type, form.field, form.value)
+        is AggregateForm.RefCastStructGet -> context.refCastStructGet(form.reference, form.typeTest, form.type, form.field, form.destination)
+        is AggregateForm.StructGetStructGet -> context.structGetStructGet(form.instruction)
+        is AggregateForm.LocalSetStructGet -> {
+            context.copyToSlot(form.local, slot(form.source))
+            context.structGet(form.source, form.type, form.field, form.destination, Extension.None, context.receiverProven())
         }
-        is AggregateInstruction.ArrayNewDefaultI -> context.arrayNew(i.type, immediate(i.size), null, i.destinationSlot)
-        is AggregateInstruction.ArrayNewDefaultS -> context.arrayNew(i.type, slot(i.sizeSlot), null, i.destinationSlot)
-        is AggregateInstruction.ArrayNewIi -> context.arrayNew(i.type, immediate(i.size), immediate(i.value), i.destinationSlot)
-        is AggregateInstruction.ArrayNewIs -> context.arrayNew(i.type, immediate(i.size), slot(i.valueSlot), i.destinationSlot)
-        is AggregateInstruction.ArrayNewSi -> context.arrayNew(i.type, slot(i.sizeSlot), immediate(i.value), i.destinationSlot)
-        is AggregateInstruction.ArrayNewSs -> context.arrayNew(i.type, slot(i.sizeSlot), slot(i.valueSlot), i.destinationSlot)
-        is AggregateInstruction.ArrayNewFixedS -> context.arrayNewFixed(i.type, i.firstElementSlot, i.size, i.destinationSlot)
-        is AggregateInstruction.ArrayNewDataIi ->
-            context.arrayNewData(i.type, i.data.index, i.fieldWidthInBytes, immediate(i.sourceOffset), immediate(i.arrayLength), i.destinationSlot)
-        is AggregateInstruction.ArrayNewDataIs ->
-            context.arrayNewData(i.type, i.data.index, i.fieldWidthInBytes, immediate(i.sourceOffset), slot(i.arrayLengthSlot), i.destinationSlot)
-        is AggregateInstruction.ArrayNewDataSi ->
-            context.arrayNewData(i.type, i.data.index, i.fieldWidthInBytes, slot(i.sourceOffsetSlot), immediate(i.arrayLength), i.destinationSlot)
-        is AggregateInstruction.ArrayNewDataSs ->
-            context.arrayNewData(i.type, i.data.index, i.fieldWidthInBytes, slot(i.sourceOffsetSlot), slot(i.arrayLengthSlot), i.destinationSlot)
-        is AggregateInstruction.ArrayNewElementIi ->
-            context.arrayNewElement(i.type, i.element.index, immediate(i.sourceOffset), immediate(i.arrayLength), i.destinationSlot)
-        is AggregateInstruction.ArrayNewElementIs ->
-            context.arrayNewElement(i.type, i.element.index, immediate(i.sourceOffset), slot(i.arrayLengthSlot), i.destinationSlot)
-        is AggregateInstruction.ArrayNewElementSi ->
-            context.arrayNewElement(i.type, i.element.index, slot(i.sourceOffsetSlot), immediate(i.arrayLength), i.destinationSlot)
-        is AggregateInstruction.ArrayNewElementSs ->
-            context.arrayNewElement(i.type, i.element.index, slot(i.sourceOffsetSlot), slot(i.arrayLengthSlot), i.destinationSlot)
-        is AggregateInstruction.ArrayGetI -> context.arrayGet(i.addressSlot, i.type, immediate(i.field), i.destinationSlot, Extension.None)
-        is AggregateInstruction.ArrayGetS -> context.arrayGet(i.addressSlot, i.type, slot(i.fieldSlot), i.destinationSlot, Extension.None)
-        is AggregateInstruction.ArrayGetSignedI -> context.arrayGet(i.addressSlot, i.type, immediate(i.field), i.destinationSlot, Extension.Signed)
-        is AggregateInstruction.ArrayGetSignedS -> context.arrayGet(i.addressSlot, i.type, slot(i.fieldSlot), i.destinationSlot, Extension.Signed)
-        is AggregateInstruction.ArrayGetUnsignedI -> context.arrayGet(i.addressSlot, i.type, immediate(i.field), i.destinationSlot, Extension.Unsigned)
-        is AggregateInstruction.ArrayGetUnsignedS -> context.arrayGet(i.addressSlot, i.type, slot(i.fieldSlot), i.destinationSlot, Extension.Unsigned)
-        is AggregateInstruction.ArraySetIi -> context.arraySet(i.addressSlot, i.type, immediate(i.field), immediate(i.value))
-        is AggregateInstruction.ArraySetIs -> context.arraySet(i.addressSlot, i.type, slot(i.fieldSlot), immediate(i.value))
-        is AggregateInstruction.ArraySetSi -> context.arraySet(i.addressSlot, i.type, immediate(i.field), slot(i.valueSlot))
-        is AggregateInstruction.ArraySetSs -> context.arraySet(i.addressSlot, i.type, slot(i.fieldSlot), slot(i.valueSlot))
-        is AggregateInstruction.ArrayLenS -> context.arrayLen(i.addressSlot, i.type, i.destinationSlot)
-        is AggregateInstruction.ArrayCopyIii ->
-            context.arrayCopy(i.destinationAddressSlot, immediate(i.destinationOffset), i.sourceAddressSlot, immediate(i.sourceOffset), immediate(i.elementsToCopy))
-        is AggregateInstruction.ArrayCopyIis ->
-            context.arrayCopy(i.destinationAddressSlot, slot(i.destinationOffsetSlot), i.sourceAddressSlot, immediate(i.sourceOffset), immediate(i.elementsToCopy))
-        is AggregateInstruction.ArrayCopyIsi ->
-            context.arrayCopy(i.destinationAddressSlot, immediate(i.destinationOffset), i.sourceAddressSlot, slot(i.sourceOffsetSlot), immediate(i.elementsToCopy))
-        is AggregateInstruction.ArrayCopyIss ->
-            context.arrayCopy(i.destinationAddressSlot, slot(i.destinationOffsetSlot), i.sourceAddressSlot, slot(i.sourceOffsetSlot), immediate(i.elementsToCopy))
-        is AggregateInstruction.ArrayCopySii ->
-            context.arrayCopy(i.destinationAddressSlot, immediate(i.destinationOffset), i.sourceAddressSlot, immediate(i.sourceOffset), slot(i.elementsToCopySlot))
-        is AggregateInstruction.ArrayCopySis ->
-            context.arrayCopy(i.destinationAddressSlot, slot(i.destinationOffsetSlot), i.sourceAddressSlot, immediate(i.sourceOffset), slot(i.elementsToCopySlot))
-        is AggregateInstruction.ArrayCopySsi ->
-            context.arrayCopy(i.destinationAddressSlot, immediate(i.destinationOffset), i.sourceAddressSlot, slot(i.sourceOffsetSlot), slot(i.elementsToCopySlot))
-        is AggregateInstruction.ArrayCopySss ->
-            context.arrayCopy(i.destinationAddressSlot, slot(i.destinationOffsetSlot), i.sourceAddressSlot, slot(i.sourceOffsetSlot), slot(i.elementsToCopySlot))
-        is AggregateInstruction.ArrayFillIii ->
-            context.arrayFill(i.addressSlot, i.type, immediate(i.arrayElementOffset), immediate(i.fillValue), immediate(i.elementsToFill))
-        is AggregateInstruction.ArrayFillIis ->
-            context.arrayFill(i.addressSlot, i.type, slot(i.arrayElementOffsetSlot), immediate(i.fillValue), immediate(i.elementsToFill))
-        is AggregateInstruction.ArrayFillIsi ->
-            context.arrayFill(i.addressSlot, i.type, immediate(i.arrayElementOffset), slot(i.fillValueSlot), immediate(i.elementsToFill))
-        is AggregateInstruction.ArrayFillIss ->
-            context.arrayFill(i.addressSlot, i.type, slot(i.arrayElementOffsetSlot), slot(i.fillValueSlot), immediate(i.elementsToFill))
-        is AggregateInstruction.ArrayFillSii ->
-            context.arrayFill(i.addressSlot, i.type, immediate(i.arrayElementOffset), immediate(i.fillValue), slot(i.elementsToFillSlot))
-        is AggregateInstruction.ArrayFillSis ->
-            context.arrayFill(i.addressSlot, i.type, slot(i.arrayElementOffsetSlot), immediate(i.fillValue), slot(i.elementsToFillSlot))
-        is AggregateInstruction.ArrayFillSsi ->
-            context.arrayFill(i.addressSlot, i.type, immediate(i.arrayElementOffset), slot(i.fillValueSlot), slot(i.elementsToFillSlot))
-        is AggregateInstruction.ArrayFillSss ->
-            context.arrayFill(i.addressSlot, i.type, slot(i.arrayElementOffsetSlot), slot(i.fillValueSlot), slot(i.elementsToFillSlot))
-        is AggregateInstruction.ArrayInitDataIii ->
-            context.arrayInitData(i.addressSlot, immediate(i.destinationOffset), i.data.index, immediate(i.sourceOffset), immediate(i.elementsToCopy), i.fieldWidthInBytes)
-        is AggregateInstruction.ArrayInitDataIis ->
-            context.arrayInitData(i.addressSlot, slot(i.destinationOffsetSlot), i.data.index, immediate(i.sourceOffset), immediate(i.elementsToCopy), i.fieldWidthInBytes)
-        is AggregateInstruction.ArrayInitDataIsi ->
-            context.arrayInitData(i.addressSlot, immediate(i.destinationOffset), i.data.index, slot(i.sourceOffsetSlot), immediate(i.elementsToCopy), i.fieldWidthInBytes)
-        is AggregateInstruction.ArrayInitDataIss ->
-            context.arrayInitData(i.addressSlot, slot(i.destinationOffsetSlot), i.data.index, slot(i.sourceOffsetSlot), immediate(i.elementsToCopy), i.fieldWidthInBytes)
-        is AggregateInstruction.ArrayInitDataSii ->
-            context.arrayInitData(i.addressSlot, immediate(i.destinationOffset), i.data.index, immediate(i.sourceOffset), slot(i.elementsToCopySlot), i.fieldWidthInBytes)
-        is AggregateInstruction.ArrayInitDataSis ->
-            context.arrayInitData(i.addressSlot, slot(i.destinationOffsetSlot), i.data.index, immediate(i.sourceOffset), slot(i.elementsToCopySlot), i.fieldWidthInBytes)
-        is AggregateInstruction.ArrayInitDataSsi ->
-            context.arrayInitData(i.addressSlot, immediate(i.destinationOffset), i.data.index, slot(i.sourceOffsetSlot), slot(i.elementsToCopySlot), i.fieldWidthInBytes)
-        is AggregateInstruction.ArrayInitDataSss ->
-            context.arrayInitData(i.addressSlot, slot(i.destinationOffsetSlot), i.data.index, slot(i.sourceOffsetSlot), slot(i.elementsToCopySlot), i.fieldWidthInBytes)
-        is AggregateInstruction.ArrayInitElementIii ->
-            context.arrayInitElement(i.addressSlot, immediate(i.destinationOffset), i.element.index, immediate(i.sourceOffset), immediate(i.elementsToCopy))
-        is AggregateInstruction.ArrayInitElementIis ->
-            context.arrayInitElement(i.addressSlot, slot(i.destinationOffsetSlot), i.element.index, immediate(i.sourceOffset), immediate(i.elementsToCopy))
-        is AggregateInstruction.ArrayInitElementIsi ->
-            context.arrayInitElement(i.addressSlot, immediate(i.destinationOffset), i.element.index, slot(i.sourceOffsetSlot), immediate(i.elementsToCopy))
-        is AggregateInstruction.ArrayInitElementIss ->
-            context.arrayInitElement(i.addressSlot, slot(i.destinationOffsetSlot), i.element.index, slot(i.sourceOffsetSlot), immediate(i.elementsToCopy))
-        is AggregateInstruction.ArrayInitElementSii ->
-            context.arrayInitElement(i.addressSlot, immediate(i.destinationOffset), i.element.index, immediate(i.sourceOffset), slot(i.elementsToCopySlot))
-        is AggregateInstruction.ArrayInitElementSis ->
-            context.arrayInitElement(i.addressSlot, slot(i.destinationOffsetSlot), i.element.index, immediate(i.sourceOffset), slot(i.elementsToCopySlot))
-        is AggregateInstruction.ArrayInitElementSsi ->
-            context.arrayInitElement(i.addressSlot, immediate(i.destinationOffset), i.element.index, slot(i.sourceOffsetSlot), slot(i.elementsToCopySlot))
-        is AggregateInstruction.ArrayInitElementSss ->
-            context.arrayInitElement(i.addressSlot, slot(i.destinationOffsetSlot), i.element.index, slot(i.sourceOffsetSlot), slot(i.elementsToCopySlot))
-        is AggregateInstruction.RefI31I -> context.refI31(immediate(i.value), i.destinationSlot)
-        is AggregateInstruction.RefI31S -> context.refI31(slot(i.valueSlot), i.destinationSlot)
-        is AggregateInstruction.I31GetSignedS -> context.i31Get(i.valueSlot, i.destinationSlot, signed = true)
-        is AggregateInstruction.I31GetUnsignedS -> context.i31Get(i.valueSlot, i.destinationSlot, signed = false)
-        is AggregateInstruction.AnyConvertExternS -> context.copyToSlot(i.destinationSlot, slot(i.valueSlot))
-        is AggregateInstruction.ExternConvertAnyS -> context.copyToSlot(i.destinationSlot, slot(i.valueSlot))
+        is AggregateForm.ArrayNew -> context.arrayNew(form.type, form.size, form.value, form.destination)
+        is AggregateForm.ArrayNewFixed -> context.arrayNewFixed(form.type, form.firstElementSlot, form.size, form.destination)
+        is AggregateForm.ArrayGet -> context.arrayGet(form.address, form.type, form.index, form.destination, extension(form.signed))
+        is AggregateForm.ArraySet -> context.arraySet(form.address, form.type, form.index, form.value)
+        is AggregateForm.ArrayLen -> context.arrayLen(form.address, form.type, form.destination)
+        is AggregateForm.RefI31 -> context.refI31(form.value, form.destination)
+        is AggregateForm.I31Get -> context.i31Get(form.value, form.destination, form.signed)
+        is AggregateForm.ConvertReference -> context.copyToSlot(form.destination, slot(form.source))
+        is AggregateForm.ArrayCopy -> context.arrayCopy(form.destinationAddress, form.destinationOffset, form.sourceAddress, form.sourceOffset, form.count)
+        is AggregateForm.ArrayFill -> context.arrayFill(form.address, form.type, form.offset, form.value, form.count)
+        is AggregateForm.ArrayNewData -> context.arrayNewData(form.type, form.data, form.fieldWidth, form.sourceOffset, form.length, form.destination)
+        is AggregateForm.ArrayNewElements -> context.arrayNewElement(form.type, form.element, form.sourceOffset, form.length, form.destination)
+        is AggregateForm.ArrayInitData -> context.arrayInitData(form.address, form.destinationOffset, form.data, form.sourceOffset, form.count, form.fieldWidth)
+        is AggregateForm.ArrayInitElements -> context.arrayInitElement(form.address, form.destinationOffset, form.element, form.sourceOffset, form.count)
     }
+}
+
+private fun extension(signed: Boolean?): Extension {
+    return when (signed) {
+        null -> Extension.None
+        true -> Extension.Signed
+        false -> Extension.Unsigned
+    }
+}
+
+private fun LowerContext.receiverProven(): Boolean {
+    return facts.plan.aggregates.receiverProvenNonNull(position)
 }
 
 private fun LowerContext.structNew(
@@ -205,9 +124,10 @@ private fun LowerContext.structGet(
     fieldIndex: Int,
     destination: Int,
     extension: Extension,
+    receiverProvenNonNull: Boolean = false,
 ) {
     val storage = module.storagePlans.struct(type.index)
-    readField(locals.objectSlot(addressSlot), storage, storage.fields[fieldIndex], destination, extension)
+    readField(locals.objectSlot(addressSlot), storage, storage.fields[fieldIndex], destination, extension, receiverProvenNonNull)
 }
 
 private fun LowerContext.structSet(
@@ -219,7 +139,7 @@ private fun LowerContext.structSet(
 
     val storage = module.storagePlans.struct(type.index)
 
-    pushReceiver(addressSlot, storage.className)
+    pushReceiver(addressSlot, storage.className, receiverProven())
     putField(storage, storage.fields[fieldIndex], value)
 }
 
@@ -243,7 +163,7 @@ private fun LowerContext.structGetStructGet(instruction: AggregateInstruction.St
 
     val first = module.storagePlans.struct(instruction.firstType.index)
     val lane = first.fields[instruction.firstFieldIndex].lanes.single()
-    pushReceiver(instruction.addressSlot, first.className)
+    pushReceiver(instruction.addressSlot, first.className, receiverProven())
     emit.visit {
         getLane(module.storagePlans, first, lane)
     }
@@ -259,10 +179,11 @@ private fun LowerContext.readField(
     field: FieldStorage,
     destination: Int,
     extension: Extension,
+    receiverProvenNonNull: Boolean = false,
 ) {
 
     val lanes = field.lanes
-    pushCheckedReceiver(receiver, storage.className)
+    pushCheckedReceiver(receiver, storage.className, receiverProvenNonNull)
 
     if (lanes.size == 2) {
         emit.insn(Opcodes.DUP)
@@ -272,14 +193,14 @@ private fun LowerContext.readField(
         emit.insn(Opcodes.I2L)
         emit.long(LOW_HALF)
         emit.insn(Opcodes.LAND)
-        emit.store(Opcodes.LSTORE, locals.scratchLong[0])
+        emit.store(Opcodes.LSTORE, locals.scratchLong(0))
         emit.visit {
             getLane(module.storagePlans, storage, lanes[1])
         }
         emit.insn(Opcodes.I2L)
         emit.int(HALF_BITS)
         emit.insn(Opcodes.LSHL)
-        emit.load(Opcodes.LLOAD, locals.scratchLong[0])
+        emit.load(Opcodes.LLOAD, locals.scratchLong(0))
         emit.insn(Opcodes.LOR)
         storeLong(destination)
         return
@@ -314,7 +235,7 @@ private fun LowerContext.putField(
     val lane = field.lanes.first()
 
     emit.visit {
-        putField(module.storagePlans, storage, field, locals.scratchLong[0]) {
+        putField(module.storagePlans, storage, field, locals.scratchLong(0)) {
             when {
                 field.lanes.size == 2 -> pushLong(value)
                 lane.kind == LaneKind.REFERENCE -> pushObject(value)
@@ -586,15 +507,18 @@ private fun LowerContext.checkedElements(
 
     val className = module.storagePlans.array(type.index).className
     val data = locals.storageArrayScratch(element.kind.arrayDescriptor)
-    pushReceiver(addressSlot, className)
+    pushReceiver(addressSlot, className, receiverProven())
     emit.getField(className, STORAGE_ARRAY_DATA_FIELD, element.kind.arrayDescriptor)
     emit.store(Opcodes.ASTORE, data)
-
-    val outOfBounds = trapLabel(ARRAY_OUT_OF_BOUNDS)
-    if (index is Operand.Slot && locals.kind(index.slot) != SlotKinds.INT) {
+    if (index is Operand.Slot && locals.kind(index.slot) != SlotKindFlow.INT) {
         pushInt(index)
         emit.store(Opcodes.ISTORE, locals.scratchInt)
     }
+    if (facts.plan.aggregates.indexProvenInBounds(position)) {
+        return data
+    }
+
+    val outOfBounds = trapLabel(ARRAY_OUT_OF_BOUNDS)
     if (index !is Operand.Immediate || index.bits.toInt() < 0) {
         pushIndex(index)
         emit.jump(Opcodes.IFLT, outOfBounds)
@@ -608,7 +532,7 @@ private fun LowerContext.checkedElements(
 }
 
 private fun LowerContext.pushIndex(index: Operand) {
-    if (index is Operand.Slot && locals.kind(index.slot) != SlotKinds.INT) {
+    if (index is Operand.Slot && locals.kind(index.slot) != SlotKindFlow.INT) {
         emit.load(Opcodes.ILOAD, locals.scratchInt)
     } else {
         pushInt(index)
@@ -622,14 +546,14 @@ private fun LowerContext.arrayLen(
 ) {
 
     if (type == null) {
-        pushReceiver(addressSlot, MANAGED_ARRAY)
+        pushReceiver(addressSlot, MANAGED_ARRAY, receiverProven())
         emit.invokeStatic(ARRAY_LENGTH)
         storeInt(destination)
         return
     }
 
     val className = module.storagePlans.array(type.index).className
-    pushReceiver(addressSlot, className)
+    pushReceiver(addressSlot, className, receiverProven())
     emit.getField(className, STORAGE_ARRAY_DATA_FIELD, arrayElement(type).kind.arrayDescriptor)
     emit.insn(Opcodes.ARRAYLENGTH)
     storeInt(destination)
@@ -702,11 +626,18 @@ private fun LowerContext.refI31(
     value: Operand,
     destination: Int,
 ) {
-    chargeAllocation(I31_BYTES)
-    emit.type(Opcodes.NEW, I31_REFERENCE)
-    emit.insn(Opcodes.DUP)
-    pushInt(value)
-    emit.invokeSpecial(MethodRef(I31_REFERENCE, CONSTRUCTOR, listOf("I"), "V"))
+
+    if (module.gcHeapLimit == null) {
+        pushInt(value)
+        emit.invokeStatic(I31)
+    } else {
+        chargeAllocation(I31_BYTES)
+        emit.type(Opcodes.NEW, I31_REFERENCE)
+        emit.insn(Opcodes.DUP)
+        pushInt(value)
+        emit.invokeSpecial(I31_CONSTRUCTOR)
+    }
+
     storeObject(destination)
 }
 
@@ -716,8 +647,8 @@ private fun LowerContext.i31Get(
     signed: Boolean,
 ) {
 
-    pushReceiver(valueSlot, I31_REFERENCE)
-    emit.getField(I31_REFERENCE, I31_VALUE_FIELD, "I")
+    pushReceiver(valueSlot, I31_REFERENCE, receiverProven())
+    emit.getField(I31_VALUE)
 
     if (signed) {
         emit.int(1)

@@ -24,6 +24,7 @@ class ModuleCompiledFramesTest {
             chunkStarts = { null },
             originalLine = { _, _, line -> line },
             entryClass = Any::class,
+            mapsFaults = false,
         )
     }
 }

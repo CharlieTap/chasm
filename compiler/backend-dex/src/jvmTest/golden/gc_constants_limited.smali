@@ -1,3 +1,16 @@
+.class final Lchasm/dex/WasmModule$Binding;
+.super Ljava/lang/Object;
+
+
+# direct methods
+.method constructor <init>(Lio/github/charlietap/chasm/runtime/compiled/CodeInstallation;)V
+    .registers 3
+
+    invoke-direct {p0}, Ljava/lang/Object;-><init>()V
+
+    return-void
+.end method
+
 .class final Lchasm/dex/WasmModule$Constants;
 .super Ljava/lang/Object;
 
@@ -124,15 +137,11 @@
 
     move v13, v4
 
+    move v4, v13
+
     const-wide/16 v2, 0x10
 
     invoke-virtual {v11, v2, v3}, Lio/github/charlietap/chasm/runtime/compiled/CodeInstallation;->chargeAllocation(J)V
-
-    move v4, v13
-
-    shl-int/lit8 v4, v4, 0x1
-
-    ushr-int/lit8 v4, v4, 0x1
 
     new-instance v7, Lio/github/charlietap/chasm/reference/I31Reference;
 
@@ -205,8 +214,8 @@
     return-void
 .end method
 
-.method static initialize(Lio/github/charlietap/chasm/runtime/compiled/CodeInstallation;[Ljava/lang/Object;)V
-    .registers 2
+.method static initialize(Lio/github/charlietap/chasm/runtime/compiled/CodeInstallation;)V
+    .registers 1
 
     invoke-static {p0}, Lchasm/dex/WasmModule$Constants;->global0(Lio/github/charlietap/chasm/runtime/compiled/CodeInstallation;)V
 
@@ -438,9 +447,6 @@
     return-void
 .end method
 
-.class final Lchasm/dex/WasmModule$Install;
-.super Ljava/lang/Object;
-
 .class final Lchasm/dex/WasmModule$Structs0;
 .super Ljava/lang/Object;
 
@@ -507,7 +513,7 @@
 
     const/4 v0, 0x0
 
-    const-string v1, "chasm.dex.WasmModule$Install"
+    const-string v1, "chasm.dex.WasmModule$Binding"
 
     aput-object v1, p0, v0
 
@@ -595,21 +601,13 @@
 .end method
 
 .method public install(Lio/github/charlietap/chasm/runtime/compiled/CodeInstallation;)V
-    .registers 5
+    .registers 4
 
-    const/4 v0, 0x1
+    new-instance v1, Lchasm/dex/WasmModule$Binding;
 
-    new-array v1, v0, [Ljava/lang/Object;
+    invoke-direct {v1, p1}, Lchasm/dex/WasmModule$Binding;-><init>(Lio/github/charlietap/chasm/runtime/compiled/CodeInstallation;)V
 
-    const/4 v0, 0x0
-
-    new-array v2, v0, [J
-
-    const/4 v0, 0x0
-
-    aput-object v2, v1, v0
-
-    invoke-static {p1, v1}, Lchasm/dex/WasmModule$Constants;->initialize(Lio/github/charlietap/chasm/runtime/compiled/CodeInstallation;[Ljava/lang/Object;)V
+    invoke-static {p1}, Lchasm/dex/WasmModule$Constants;->initialize(Lio/github/charlietap/chasm/runtime/compiled/CodeInstallation;)V
 
     return-void
 .end method
@@ -628,6 +626,14 @@
     const-wide/16 v0, -0x1
 
     return-wide v0
+.end method
+
+.method public mapsFaults()Z
+    .registers 3
+
+    const/4 v0, 0x1
+
+    return v0
 .end method
 
 .method public newStruct(ILjava/lang/Object;)Ljava/lang/Object;
@@ -671,7 +677,7 @@
 .method public runtimeAbi()I
     .registers 3
 
-    const/4 v0, 0x6
+    const/4 v0, 0x7
 
     return v0
 .end method

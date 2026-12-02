@@ -1,67 +1,31 @@
 package io.github.charlietap.chasm.compiler.backend.dex.analysis
 
-import io.github.charlietap.chasm.cir.CirFunction
-import io.github.charlietap.chasm.cir.ControlInstruction
-import io.github.charlietap.chasm.compiler.backend.analysis.FrameFacts
-import io.github.charlietap.chasm.compiler.backend.analysis.InstructionTable
-import io.github.charlietap.chasm.compiler.backend.analysis.form.InstructionForms
-import io.github.charlietap.chasm.compiler.backend.analysis.frameFacts
-import io.github.charlietap.chasm.compiler.backend.analysis.indirectCallTypeIndex
-import io.github.charlietap.chasm.compiler.backend.analysis.instructionTable
-import io.github.charlietap.chasm.compiler.backend.analysis.isLeaf
-import io.github.charlietap.chasm.compiler.backend.dex.ModuleLowering
+import io.github.charlietap.chasm.compiler.backend.dex.DexWorkerState
 import io.github.charlietap.chasm.compiler.backend.dex.abi.FunctionSignature
+import io.github.charlietap.chasm.compiler.backend.function.CallKind
+import io.github.charlietap.chasm.compiler.backend.function.FunctionPlan
+import io.github.charlietap.chasm.compiler.backend.function.LanePlan
 
-internal data class FunctionFacts(
-    val table: InstructionTable,
-    val frame: FrameFacts,
-    val memoryMode: MemoryMode,
-    val typedSignatures: Array<String?>,
+internal class FunctionFacts(
+    val plan: FunctionPlan,
     val callsDirectly: Boolean,
     val window: CallWindow,
+    val lanes: LanePlan,
     val signature: FunctionSignature,
-    val isLeaf: Boolean,
 )
 
 internal fun functionFacts(
-    module: ModuleLowering,
-    function: CirFunction,
+    worker: DexWorkerState,
+    plan: FunctionPlan,
 ): FunctionFacts {
 
-    val declarations = module.declarations
-    val forms = InstructionForms(function, declarations, module.workspace.forms)
-    val frame = frameFacts(forms)
-    val instructions = function.instructions
-    val table = instructionTable(forms, module.workspace.table, objectReferences = true)
-    val inlineMemory = module.inlineMemory
-    val memoryMode = when {
-        inlineMemory == null || !table.accesses.usesMemory(0, instructions.size, inlineMemory.index) -> MemoryMode.Helper
-        module.options.byteArrayBaseOffset != null -> MemoryMode.Unsafe
-        else -> MemoryMode.ByteArray
-    }
-
-    val typedSignatures = module.workspace.typedSignatures(instructions.size)
-    var callsIndirectlyTyped = false
-    for (position in instructions.indices) {
-        val signature = instructions[position].indirectCallTypeIndex()?.let(module::signatureClass)
-        typedSignatures[position] = signature
-        if (signature != null) callsIndirectlyTyped = true
-    }
-    val callsDirectly = callsIndirectlyTyped || instructions.any { instruction ->
-        when (instruction) {
-            is ControlInstruction.Call -> !declarations.isImported(instruction.function)
-            else -> false
-        }
-    }
+    val calls = plan.calls
 
     return FunctionFacts(
-        table = table,
-        frame = frame,
-        memoryMode = memoryMode,
-        typedSignatures = typedSignatures,
-        callsDirectly = callsDirectly,
-        window = analyzeCallWindow(module, forms, typedSignatures),
-        signature = module.functionSignature(function.type),
-        isLeaf = function.isLeaf(),
+        plan = plan,
+        callsDirectly = calls.any(CallKind.Direct) || calls.any(CallKind.TypedIndirect) || calls.any(CallKind.TypedReference),
+        window = analyzeCallWindow(worker, plan),
+        lanes = worker.lanePlanner.plan(plan),
+        signature = worker.functionSignature(plan.function.type),
     )
 }

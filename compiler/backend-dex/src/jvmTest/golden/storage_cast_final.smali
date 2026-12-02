@@ -1,4 +1,4 @@
-.method public static f5([Ljava/lang/Object;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;ILjava/lang/Object;)Ljava/lang/Object;
+.method public static f5(Lchasm/dex/WasmModule$Binding;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;ILjava/lang/Object;)Ljava/lang/Object;
     .registers 26
 
     move-object/from16 v14, p1
@@ -13,11 +13,11 @@
 
     move-object/from16 v12, v18
 
-    if-eqz v12, :cond_1f
+    if-eqz v12, :cond_1d
 
     instance-of v8, v12, Lio/github/charlietap/chasm/runtime/compiled/gc/CompiledStruct;
 
-    if-eqz v8, :cond_1f
+    if-eqz v8, :cond_1d
 
     move-object v11, v12
 
@@ -25,22 +25,20 @@
 
     iget-object v11, v11, Lio/github/charlietap/chasm/runtime/compiled/gc/CompiledStruct;->rtt:Lio/github/charlietap/chasm/runtime/compiled/gc/Rtt;
 
-    const/16 v9, 0x9
+    move-object/from16 v10, v16
 
-    aget-object v10, v16, v9
+    iget-object v10, v10, Lchasm/dex/WasmModule$Binding;->rtt6:Lio/github/charlietap/chasm/runtime/compiled/gc/Rtt;
 
-    check-cast v10, Lio/github/charlietap/chasm/runtime/compiled/gc/Rtt;
+    if-eq v11, v10, :cond_22
 
-    if-eq v11, v10, :cond_24
-
-    :cond_1f
+    :cond_1d
     invoke-static {}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->castFailed()Ljava/lang/Void;
 
     const/4 v12, 0x0
 
     return-object v12
 
-    :cond_24
+    :cond_22
     move-object/from16 v17, v12
 
     move-object/from16 v12, v17

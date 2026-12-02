@@ -2,19 +2,30 @@ package io.github.charlietap.chasm.compiler.backend.jvm.lower
 
 import io.github.charlietap.chasm.compiler.backend.abi.MethodRef
 import io.github.charlietap.chasm.compiler.backend.abi.OBJECT_TYPE
+import io.github.charlietap.chasm.compiler.backend.abi.RuntimeField
 import io.github.charlietap.chasm.compiler.backend.abi.internalName
 import io.github.charlietap.chasm.compiler.backend.jvm.removeDeadStores
 import org.objectweb.asm.Label
 import org.objectweb.asm.MethodVisitor
 import org.objectweb.asm.Opcodes
+import org.objectweb.asm.tree.AbstractInsnNode
+import org.objectweb.asm.tree.FrameNode
+import org.objectweb.asm.tree.InsnList
+import org.objectweb.asm.tree.InsnNode
+import org.objectweb.asm.tree.IntInsnNode
+import org.objectweb.asm.tree.LabelNode
+import org.objectweb.asm.tree.LdcInsnNode
 import org.objectweb.asm.tree.MethodNode
 
 internal class Emitter(
     private val visitor: MethodNode,
-    private val frameLocals: Array<Any>,
 ) {
 
     private var framed = false
+
+    private var firstFrame: FrameNode? = null
+
+    private var frameLocals: Array<Any> = emptyArray()
 
     private var codeSinceFrame = true
 
@@ -30,7 +41,8 @@ internal class Emitter(
         val stackItems: Array<Any> = if (stack == null) emptyArray() else arrayOf(stack)
         if (!framed) {
             framed = true
-            visitor.visitFrame(Opcodes.F_FULL, frameLocals.size, frameLocals, stackItems.size, stackItems)
+            visitor.visitFrame(Opcodes.F_FULL, 0, emptyArray(), stackItems.size, stackItems)
+            firstFrame = visitor.instructions.last as FrameNode
         } else if (stack == null) {
             visitor.visitFrame(Opcodes.F_SAME, 0, null, 0, null)
         } else {
@@ -40,6 +52,37 @@ internal class Emitter(
 
     fun placeWithoutFrame(label: Label) {
         visitor.visitLabel(label)
+    }
+
+    fun patchableInt(value: Int): AbstractInsnNode {
+        visitor.visitLdcInsn(value)
+        codeSinceFrame = true
+        return visitor.instructions.last
+    }
+
+    fun patchInt(
+        node: AbstractInsnNode,
+        value: Int,
+    ) {
+        val replacement = when (value) {
+            in -1..5 -> InsnNode(Opcodes.ICONST_0 + value)
+            in Byte.MIN_VALUE..Byte.MAX_VALUE -> IntInsnNode(Opcodes.BIPUSH, value)
+            in Short.MIN_VALUE..Short.MAX_VALUE -> IntInsnNode(Opcodes.SIPUSH, value)
+            else -> LdcInsnNode(value)
+        }
+        visitor.instructions.set(node, replacement)
+    }
+
+    fun spliceAfter(
+        marker: Label,
+        instructions: InsnList,
+    ) {
+        visitor.instructions.insert(marker.info as LabelNode, instructions)
+    }
+
+    fun finishFrame(types: Array<Any>) {
+        frameLocals = types
+        firstFrame?.local = types.toMutableList()
     }
 
     fun fallsThrough(): Boolean {
@@ -63,13 +106,6 @@ internal class Emitter(
         opcode: Int,
         local: Int,
     ) = code { visitor.visitVarInsn(opcode, local) }
-
-    fun fixedWidthInt(
-        value: Int,
-    ) = code {
-        require(value in 0..Short.MAX_VALUE) { "$value does not fit a fixed-width push" }
-        visitor.visitIntInsn(Opcodes.SIPUSH, value)
-    }
 
     fun int(
         value: Int,
@@ -148,6 +184,14 @@ internal class Emitter(
     ) = code {
         visitor.visitMethodInsn(Opcodes.INVOKESPECIAL, internalName(method.owner), method.name, method.descriptor, false)
     }
+
+    fun getField(
+        field: RuntimeField,
+    ) = getField(field.owner, field.name, field.descriptor)
+
+    fun putField(
+        field: RuntimeField,
+    ) = putField(field.owner, field.name, field.descriptor)
 
     fun getField(
         owner: String,

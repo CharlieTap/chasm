@@ -6,9 +6,12 @@ import io.github.charlietap.chasm.compiler.backend.abi.MAX_UNCHARGED_LEAF_FRAME_
 import io.github.charlietap.chasm.compiler.backend.abi.OBJECT_TYPE
 import io.github.charlietap.chasm.compiler.backend.abi.SAVE_STACK
 import io.github.charlietap.chasm.compiler.backend.abi.STACK_LIMIT_FIELD
-import io.github.charlietap.chasm.compiler.backend.analysis.SlotKinds
 import io.github.charlietap.chasm.compiler.backend.analysis.form.Operand
+import io.github.charlietap.chasm.compiler.backend.function.SlotKindFlow
 import org.objectweb.asm.Opcodes
+import org.objectweb.asm.tree.InsnList
+import org.objectweb.asm.tree.InsnNode
+import org.objectweb.asm.tree.VarInsnNode
 
 internal fun LowerContext.lowerPrologue(
     frameCost: Int,
@@ -58,7 +61,7 @@ internal fun LowerContext.lowerPrologue(
         emit.invokeStatic(SAVE_STACK)
         emit.store(Opcodes.LSTORE, locals.stackSaved)
     }
-    if (!facts.isLeaf || frameCost > MAX_UNCHARGED_LEAF_FRAME_COST) {
+    if (!facts.plan.isLeaf || frameCost > MAX_UNCHARGED_LEAF_FRAME_COST) {
         chargeStackBudget(frameCost)
     }
 }
@@ -83,7 +86,7 @@ private fun LowerContext.storeArgument(
 internal fun LowerContext.chargeStackBudget(frameCost: Int) {
 
     emit.load(Opcodes.ILOAD, Locals.DEPTH)
-    emit.int(frameCost)
+    stackCharges += emit.patchableInt(frameCost) to frameCost
     emit.insn(Opcodes.IADD)
     emit.insn(Opcodes.DUP)
     emit.store(Opcodes.ISTORE, Locals.DEPTH)
@@ -97,28 +100,49 @@ internal fun LowerContext.chargeStackBudget(frameCost: Int) {
 }
 
 internal fun LowerContext.initializeScratch() {
-    locals.scratchLong.forEach { local ->
-        emit.long(0L)
-        emit.store(Opcodes.LSTORE, local)
-    }
-    emit.int(0)
-    emit.store(Opcodes.ISTORE, locals.scratchInt)
-    emit.int(0)
-    emit.store(Opcodes.ISTORE, locals.scratchValue)
-    emit.int(0)
-    emit.store(Opcodes.ISTORE, locals.exitPosition)
-    emit.long(0L)
-    emit.store(Opcodes.LSTORE, locals.stackSaved)
-    listOf(locals.scratchValues, locals.scratchReferences, locals.scratchObject, locals.scratchRtt, locals.objectFrame).forEach { local ->
+    emit.placeWithoutFrame(scratchMarker)
+    if (locals.callLane >= 0) {
         emit.insn(Opcodes.ACONST_NULL)
-        emit.store(Opcodes.ASTORE, local)
-    }
-    locals.storageArrayScratches.forEach { local ->
-        emit.insn(Opcodes.ACONST_NULL)
-        emit.store(Opcodes.ASTORE, local)
+        emit.store(Opcodes.ASTORE, locals.callLane)
     }
     initializeMemory()
 }
+
+internal fun LowerContext.finishLocals() {
+
+    val initialisers = InsnList()
+    for (local in locals.scratchLocals) {
+        when (locals.type(local)) {
+            Opcodes.LONG -> {
+                initialisers.add(InsnNode(Opcodes.LCONST_0))
+                initialisers.add(VarInsnNode(Opcodes.LSTORE, local))
+            }
+            Opcodes.INTEGER -> {
+                initialisers.add(InsnNode(Opcodes.ICONST_0))
+                initialisers.add(VarInsnNode(Opcodes.ISTORE, local))
+            }
+            else -> {
+                initialisers.add(InsnNode(Opcodes.ACONST_NULL))
+                initialisers.add(VarInsnNode(Opcodes.ASTORE, local))
+            }
+        }
+    }
+    emit.spliceAfter(scratchMarker, initialisers)
+
+    val unclaimed = frameCost(locals.upperBound) - frameCost(locals.size)
+    stackCharges.forEach { (node, charged) -> emit.patchInt(node, charged - unclaimed) }
+    emit.finishFrame(locals.frameTypes)
+}
+
+internal fun frameCost(words: Int): Int {
+    return (words * LOCAL_BYTES + FRAME_OVERHEAD_BYTES + UNIT_BYTES - 1) / UNIT_BYTES
+}
+
+private const val LOCAL_BYTES = 8
+
+private const val FRAME_OVERHEAD_BYTES = 256
+
+private const val UNIT_BYTES = 32
 
 internal fun LowerContext.initialize(
     slot: Int,
@@ -133,15 +157,15 @@ internal fun LowerContext.initialize(
     }
     val local = locals.slot(slot)
     when (locals.kind(slot)) {
-        SlotKinds.INT -> {
+        SlotKindFlow.INT -> {
             emit.int(bits.toInt())
             emit.store(Opcodes.ISTORE, local)
         }
-        SlotKinds.FLOAT -> {
+        SlotKindFlow.FLOAT -> {
             emit.float(bits.toInt())
             emit.store(Opcodes.FSTORE, local)
         }
-        SlotKinds.DOUBLE -> {
+        SlotKindFlow.DOUBLE -> {
             emit.double(bits)
             emit.store(Opcodes.DSTORE, local)
         }

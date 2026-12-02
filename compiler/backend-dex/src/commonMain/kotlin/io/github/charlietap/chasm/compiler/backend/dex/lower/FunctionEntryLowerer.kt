@@ -6,9 +6,9 @@ import io.github.charlietap.chasm.compiler.backend.abi.MAX_UNCHARGED_LEAF_FRAME_
 import io.github.charlietap.chasm.compiler.backend.abi.OBJECT_TYPE
 import io.github.charlietap.chasm.compiler.backend.abi.Resource
 import io.github.charlietap.chasm.compiler.backend.abi.STACK_LIMIT_FIELD
-import io.github.charlietap.chasm.compiler.backend.abi.UNSAFE_TYPE
 import io.github.charlietap.chasm.compiler.backend.abi.takesReferenceArray
-import io.github.charlietap.chasm.compiler.backend.analysis.SlotKindFlow
+import io.github.charlietap.chasm.compiler.backend.function.FrameEntry
+import io.github.charlietap.chasm.compiler.backend.function.SlotKindFlow
 import io.github.charlietap.chasm.type.ValueType
 import io.github.charlietap.dexter.ArrayKind
 import io.github.charlietap.dexter.BinaryOp
@@ -20,31 +20,32 @@ internal fun LowerContext.lowerPrologue() {
     emit.move(Registers.DEPTH, registers.depthParameter)
     emit.moveObject(registers.binding, registers.bindingParameter)
     refreshMemory()
-    val memory = module.inlineMemory
+    val memory = worker.inlineMemory
     val cachedMemory = if (memory != null && analysis.usesInlineMemory) cachedConstantIndex[Resource.Memory(memory.index)] else null
     if (cachedMemory != null) {
         emit.moveObject(registers.cachedConstant(cachedMemory), MEMORY_INSTANCE_REGISTER)
     }
     if (analysis.unsafeMemory) {
-        loadObject(registers.unsafe, Resource.Unsafe, UNSAFE_TYPE)
-        emit.constWide(registers.byteArrayBase, checkNotNull(module.options.byteArrayBaseOffset))
-        module.emittedByteArrayBase = true
+        loadObject(Registers.OBJECT, Resource.Unsafe)
+        emit.moveObject(registers.unsafe, Registers.OBJECT)
+        emit.constWide(registers.byteArrayBase, checkNotNull(worker.options.byteArrayBaseOffset))
+        worker.emissionFacts.embedByteArrayBase()
     }
-    if (!facts.isLeaf || frameCost(registers) > MAX_UNCHARGED_LEAF_FRAME_COST) {
+    if (!facts.plan.isLeaf || frameCost(registers) > MAX_UNCHARGED_LEAF_FRAME_COST) {
         chargeStackBudget()
     }
     analysis.cachedConstants.forEachIndexed { index, constant ->
         if (index == cachedMemory) {
             return@forEachIndexed
         }
-        loadCachedConstant(constant)
+        loadObject(Registers.OBJECT, constant)
         emit.moveObject(registers.cachedConstant(index), Registers.OBJECT)
     }
     cachesLoaded = true
     openWindow()
     receiveParameters()
     initializeLocals()
-    if (facts.window.callBufferWords > 0) {
+    if (facts.lanes.valueWords > 0) {
         emit.const(Registers.I0, 0)
         emit.moveObject(registers.callBuffer, Registers.I0)
     }
@@ -73,8 +74,8 @@ internal fun LowerContext.chargeStackBudget(
 
 private fun LowerContext.receiveParameters() {
     if (argumentArray) {
-        val types = facts.frame.type.params.types
-        val referenceArray = takesReferenceArray(facts.frame.type, module.referenceDescriptor)
+        val types = facts.plan.frame.type.params.types
+        val referenceArray = takesReferenceArray(facts.plan.frame.type, worker.referenceDescriptor)
         for (index in 0 until parameterCount) {
             if (referenceArray && types[index] is ValueType.Reference) {
                 emit.moveObject(Registers.SECOND_OBJECT, registers.parameter(1))
@@ -95,29 +96,29 @@ private fun LowerContext.receiveParameters() {
         val kind = kinds.writeKind(index)
         when (parameterDescriptors[index]) {
             "I" -> if (kind == SlotKindFlow.INT) {
-                emit.move(registers.home(index, kind), parameter)
+                emit.move(registers.home(index, kind, position), parameter)
             } else {
                 emit.move(Registers.I0, parameter)
                 storeInt(index, Registers.I0)
             }
             "F" -> if (kind == SlotKindFlow.FLOAT) {
-                emit.move(registers.home(index, kind), parameter)
+                emit.move(registers.home(index, kind, position), parameter)
             } else {
                 emit.move(Registers.I0, parameter)
                 storeFloat(index, Registers.I0)
             }
             "D" -> if (kind == SlotKindFlow.DOUBLE) {
-                emit.moveWide(registers.home(index, kind), parameter)
+                emit.moveWide(registers.home(index, kind, position), parameter)
             } else {
                 emit.moveWide(Registers.W0, parameter)
                 storeDouble(index, Registers.W0)
             }
-            OBJECT_TYPE -> emit.moveObject(registers.home(index, kinds.readKind(index, SlotKindFlow.OBJECT)), parameter)
+            OBJECT_TYPE -> emit.moveObject(registers.home(index, kinds.readKind(index, SlotKindFlow.OBJECT), position), parameter)
             else -> if (kind != SlotKindFlow.LONG) {
                 emit.moveWide(Registers.W0, parameter)
                 store(index, Registers.W0)
             } else {
-                emit.moveWide(registers.home(index, kind), parameter)
+                emit.moveWide(registers.home(index, kind, position), parameter)
             }
         }
     }
@@ -125,13 +126,13 @@ private fun LowerContext.receiveParameters() {
 
 internal fun LowerContext.initializeLocals() {
 
-    val initial = facts.frame.initialValues
-    val firstTemporary = if (module.analysis.usesExceptions) frameSlots else facts.frame.firstTemporary
+    val initial = facts.plan.frame.initialValues
+    val initialised = facts.plan.initialised(FrameEntry.Fresh)
 
     var zeroed = false
     for (slot in parameterCount until frameSlots) {
 
-        if (slot >= firstTemporary || kinds.homeMask(slot) == 0) {
+        if (!initialised[slot] || kinds.homeMask(slot) == 0) {
             continue
         }
         if (!zeroed) {
@@ -142,7 +143,7 @@ internal fun LowerContext.initializeLocals() {
 
         val value = initial[slot]
         forEachHome(slot) { kind ->
-            val home = registers.home(slot, kind)
+            val home = registers.home(slot, kind, position)
             val wide = SlotKindFlow.wide(kind)
             when {
                 kind == SlotKindFlow.OBJECT -> emit.moveObject(home, Registers.NARROW)

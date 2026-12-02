@@ -11,15 +11,11 @@ import io.github.charlietap.chasm.cir.TableIndex
 import io.github.charlietap.chasm.cir.TableInstruction
 import io.github.charlietap.chasm.cir.TypeIndex
 import io.github.charlietap.chasm.compiler.backend.abi.DATA_DROP
-import io.github.charlietap.chasm.compiler.backend.abi.DATA_INSTANCE
-import io.github.charlietap.chasm.compiler.backend.abi.ELEMENT_INSTANCE
 import io.github.charlietap.chasm.compiler.backend.abi.MEMORY_GROW
 import io.github.charlietap.chasm.compiler.backend.abi.MEMORY_INIT
-import io.github.charlietap.chasm.compiler.backend.abi.MEMORY_INSTANCE
 import io.github.charlietap.chasm.compiler.backend.abi.MEMORY_SIZE_PAGES
 import io.github.charlietap.chasm.compiler.backend.abi.MethodRef
 import io.github.charlietap.chasm.compiler.backend.abi.Resource
-import io.github.charlietap.chasm.compiler.backend.abi.TABLE_INSTANCE
 
 @InternalChasmApi
 sealed interface HelperArgument {
@@ -29,7 +25,6 @@ sealed interface HelperArgument {
 
     class Object(
         val resource: Resource,
-        val type: String,
     ) : HelperArgument
 
     class RuntimeType(
@@ -192,19 +187,19 @@ private fun long(
 
 private fun memory(
     index: MemoryIndex,
-) = HelperArgument.Object(Resource.Memory(index.index), MEMORY_INSTANCE)
+) = HelperArgument.Object(Resource.Memory(index.index))
 
 private fun table(
     index: TableIndex,
-) = HelperArgument.Object(Resource.Table(index.index), TABLE_INSTANCE)
+) = HelperArgument.Object(Resource.Table(index.index))
 
 private fun data(
     index: DataIndex,
-) = HelperArgument.Object(Resource.Data(index.index), DATA_INSTANCE)
+) = HelperArgument.Object(Resource.Data(index.index))
 
 private fun element(
     index: ElementIndex,
-) = HelperArgument.Object(Resource.Element(index.index), ELEMENT_INSTANCE)
+) = HelperArgument.Object(Resource.Element(index.index))
 
 private fun memoryGrow(
     memory: MemoryIndex,

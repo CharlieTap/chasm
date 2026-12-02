@@ -3,23 +3,19 @@ package io.github.charlietap.chasm.compiled.script
 import com.github.michaelbull.result.fold
 import io.github.charlietap.chasm.ast.module.typeResolver
 import io.github.charlietap.chasm.compiled.ScriptFailure
+import io.github.charlietap.chasm.compiled.code.GenerationFailed
+import io.github.charlietap.chasm.compiled.code.lowerClasses
 import io.github.charlietap.chasm.compiled.internal.platformTarget
 import io.github.charlietap.chasm.compiled.loadClassFiles
-import io.github.charlietap.chasm.compiler.backend.analysis.UnsupportedFunctions
 import io.github.charlietap.chasm.compiler.backend.jvm.JvmOptions
-import io.github.charlietap.chasm.compiler.backend.jvm.JvmOutput
 import io.github.charlietap.chasm.compiler.backend.jvm.MemoryLowering
-import io.github.charlietap.chasm.compiler.backend.jvm.ModuleLowerer
 import io.github.charlietap.chasm.compiler.frontend.ModuleCompiler
 import io.github.charlietap.chasm.config.ModuleConfig
 import io.github.charlietap.chasm.config.RuntimeConfig
 import io.github.charlietap.chasm.embedding.error.ExecutionError
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.chasm.embedding.shapes.Module
-import io.github.charlietap.chasm.module.ModuleDeclarationsFactory
 import io.github.charlietap.chasm.runtime.execution.CompiledStack
-import java.io.ByteArrayOutputStream
-import java.io.OutputStream
 import java.nio.ByteBuffer
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
@@ -80,14 +76,15 @@ internal object ClassFileCompiler {
             devirtualiseIndirectCalls = !options.stacktraces && !options.meterFuel && !options.interruptible,
         ).fold({ it }) { error -> throw IllegalStateException("cannot compile: $error") }
 
-        val generated = GeneratedClassFiles()
         val lowered = try {
-            ModuleLowerer(module, cir, options, generated, ModuleDeclarationsFactory(module))
-        } catch (unsupported: UnsupportedFunctions) {
-            throw IllegalStateException("AOT: ${unsupported.message}")
+            lowerClasses(module, cir, options)
+        } catch (failure: GenerationFailed) {
+            throw IllegalStateException("AOT: ${failure.message}")
         }
+        val classFiles = lowered.classFiles.associate { file -> file.internalName.replace('/', '.') to file.bytes }
+        val resources = lowered.resources.associate { resource -> resource.path to resource.bytes }
 
-        return when (val loaded = loadClassFiles(generated.classFiles, generated.resources, lowered.moduleClass)) {
+        return when (val loaded = loadClassFiles(classFiles, resources, lowered.moduleClass)) {
             is ChasmResult.Success -> loaded
             is ChasmResult.Error -> ChasmResult.Error(ScriptFailure.Module(loaded.error))
         }
@@ -99,28 +96,3 @@ private data class CompileKey(
     val config: ModuleConfig,
     val options: JvmOptions,
 )
-
-private class GeneratedClassFiles : JvmOutput {
-
-    val classFiles = HashMap<String, ByteArray>()
-    val resources = HashMap<String, ByteArray>()
-
-    override fun classFile(
-        internalName: String,
-        bytes: ByteArray,
-    ) {
-        check(classFiles.put(internalName.replace('/', '.'), bytes) == null) { "class $internalName generated twice" }
-    }
-
-    override fun <T> resource(
-        path: String,
-        write: (OutputStream) -> T,
-    ): T {
-
-        val stream = ByteArrayOutputStream()
-        val result = write(stream)
-        check(resources.put(path, stream.toByteArray()) == null) { "resource $path generated twice" }
-
-        return result
-    }
-}

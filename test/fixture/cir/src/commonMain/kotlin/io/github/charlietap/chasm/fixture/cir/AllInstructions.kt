@@ -697,7 +697,7 @@ val allInstructions: List<Instruction> = listOf(
     VariableInstruction.GlobalSetI(value = 2215L, global = GlobalIndex(2216)),
     VariableInstruction.GlobalSetS(sourceSlot = 2217, global = GlobalIndex(2218)),
     ReferenceInstruction.RefCastS(referenceSlot = 2219, destinationSlot = 2220, typeTest = ReferenceType(nullable = true, heapType = HeapType.Concrete(TypeIndex(2221)))),
-    ReferenceInstruction.RefEqSs(reference1Slot = 2222, reference2Slot = 2223, destinationSlot = 2224),
+    ReferenceInstruction.RefEqSs(reference1Slot = 2222, reference2Slot = 2223, destinationSlot = 2224, mayBeI31 = true),
     ReferenceInstruction.RefIsNullS(valueSlot = 2225, destinationSlot = 2226),
     ReferenceInstruction.RefAsNonNullS(valueSlot = 2227, destinationSlot = 2228),
     ReferenceInstruction.RefNullS(heapType = HeapType.Abstract(AbstractHeapType.Func), destinationSlot = 2230),

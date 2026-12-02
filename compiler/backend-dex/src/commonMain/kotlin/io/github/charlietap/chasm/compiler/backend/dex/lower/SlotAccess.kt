@@ -4,9 +4,9 @@ import io.github.charlietap.chasm.compiler.backend.abi.DOUBLE_TO_RAW_LONG_BITS
 import io.github.charlietap.chasm.compiler.backend.abi.FLOAT_TO_RAW_INT_BITS
 import io.github.charlietap.chasm.compiler.backend.abi.INT_BITS_TO_FLOAT
 import io.github.charlietap.chasm.compiler.backend.abi.LONG_BITS_TO_DOUBLE
-import io.github.charlietap.chasm.compiler.backend.analysis.SlotKindFlow
 import io.github.charlietap.chasm.compiler.backend.analysis.form.Operand
 import io.github.charlietap.chasm.compiler.backend.analysis.form.slot
+import io.github.charlietap.chasm.compiler.backend.function.SlotKindFlow
 import io.github.charlietap.dexter.Conversion
 
 internal fun LowerContext.readsInt(slot: Int): Boolean {
@@ -81,7 +81,7 @@ internal fun LowerContext.loadReference(
     register: Int,
     slot: Int,
 ) {
-    emit.moveObject(register, registers.home(slot, kinds.readKind(slot, SlotKindFlow.OBJECT)))
+    emit.moveObject(register, registers.home(slot, kinds.readKind(slot, SlotKindFlow.OBJECT), position))
 }
 
 internal fun LowerContext.referenceSource(
@@ -90,7 +90,7 @@ internal fun LowerContext.referenceSource(
 ): Int {
 
     if (operand is Operand.Slot) {
-        val home = registers.home(operand.slot, kinds.readKind(operand.slot, SlotKindFlow.OBJECT))
+        val home = registers.home(operand.slot, kinds.readKind(operand.slot, SlotKindFlow.OBJECT), position)
         if (home < 16) {
             return home
         }
@@ -106,7 +106,7 @@ internal fun LowerContext.storeReference(
 ) {
     when (val kind = kinds.writeKind(slot)) {
         SlotKindFlow.UNDEFINED -> Unit
-        SlotKindFlow.OBJECT -> emit.moveObject(registers.home(slot, kind), register)
+        SlotKindFlow.OBJECT -> emit.moveObject(registers.home(slot, kind, position), register)
         else -> throw Unsupported("slot $slot is written with a reference but holds kind $kind at $position")
     }
 }
@@ -116,7 +116,7 @@ internal inline fun LowerContext.writeReference(
     crossinline emission: (Int) -> Unit,
 ) {
 
-    val home = if (kinds.writeKind(slot) == SlotKindFlow.OBJECT) registers.home(slot, SlotKindFlow.OBJECT) else -1
+    val home = if (kinds.writeKind(slot) == SlotKindFlow.OBJECT) registers.home(slot, SlotKindFlow.OBJECT, position) else -1
     val target = if (home in 0 until 16) home else Registers.OBJECT
     emission(target)
 
@@ -172,7 +172,7 @@ internal fun LowerContext.loadEncoded(
         throw Unsupported("slot $slot holds a reference where a number is read by ${function.instructions.getOrNull(position)?.let { it::class.simpleName }}")
     }
 
-    val home = registers.home(slot, kind)
+    val home = registers.home(slot, kind, position)
     when (kind) {
         SlotKindFlow.INT -> {
             emit.move(pair, home)
@@ -221,7 +221,7 @@ internal fun LowerContext.decodeInto(
         throw Unsupported("slot $slot holds a reference where a number is written by ${function.instructions.getOrNull(position)?.let { it::class.simpleName }}")
     }
 
-    val home = registers.home(slot, kind)
+    val home = registers.home(slot, kind, position)
     when (kind) {
         SlotKindFlow.INT -> {
             emit.convert(Conversion.LongToInt, Registers.NARROW, pair)
@@ -246,7 +246,7 @@ internal fun LowerContext.wideSource(
 ): Int {
 
     if (operand is Operand.Slot && readsLong(operand.slot)) {
-        val home = registers.home(operand.slot, SlotKindFlow.LONG)
+        val home = registers.home(operand.slot, SlotKindFlow.LONG, position)
         if (home < 256) {
             return home
         }
@@ -262,7 +262,7 @@ internal fun LowerContext.narrowSource(
 ): Int {
 
     if (operand is Operand.Slot && readsInt(operand.slot)) {
-        val home = registers.home(operand.slot, SlotKindFlow.INT)
+        val home = registers.home(operand.slot, SlotKindFlow.INT, position)
         if (home < 256) {
             return home
         }
@@ -278,7 +278,7 @@ internal fun LowerContext.floatSource(
 ): Int {
 
     if (operand is Operand.Slot && readsFloat(operand.slot)) {
-        val home = registers.home(operand.slot, SlotKindFlow.FLOAT)
+        val home = registers.home(operand.slot, SlotKindFlow.FLOAT, position)
         if (home < 256) {
             return home
         }
@@ -294,7 +294,7 @@ internal fun LowerContext.doubleSource(
 ): Int {
 
     if (operand is Operand.Slot && readsDouble(operand.slot)) {
-        val home = registers.home(operand.slot, SlotKindFlow.DOUBLE)
+        val home = registers.home(operand.slot, SlotKindFlow.DOUBLE, position)
         if (home < 256) {
             return home
         }
@@ -310,7 +310,7 @@ internal fun LowerContext.writeTarget(
 ): Int {
 
     if (kinds.writeKind(slot) == kind) {
-        val home = registers.home(slot, kind)
+        val home = registers.home(slot, kind, position)
         if (home < 256) {
             return home
         }
@@ -421,7 +421,7 @@ private fun LowerContext.copyAs(
     kind: Byte,
     source: Operand,
 ) {
-    val target = registers.home(destination, kind)
+    val target = registers.home(destination, kind, position)
     if (kind == SlotKindFlow.OBJECT) {
         return copyReference(target, source)
     }
@@ -452,7 +452,7 @@ private fun LowerContext.copyAs(
                 return
             }
 
-            val origin = registers.home(source.slot, kind)
+            val origin = registers.home(source.slot, kind, position)
             if (!SlotKindFlow.wide(kind)) {
                 emit.move(target, origin)
                 return
@@ -468,7 +468,7 @@ private fun LowerContext.copyReference(
     source: Operand,
 ) {
     when (source) {
-        is Operand.Slot -> emit.moveObject(target, registers.home(source.slot, kinds.readKind(source.slot, SlotKindFlow.OBJECT)))
+        is Operand.Slot -> emit.moveObject(target, registers.home(source.slot, kinds.readKind(source.slot, SlotKindFlow.OBJECT), position))
         is Operand.Immediate -> if (target < 256) {
             emit.const(target, 0)
         } else {
@@ -503,9 +503,9 @@ internal fun LowerContext.loadInt(
 ) {
     when (operand) {
         is Operand.Slot -> when (val kind = kinds.readKind(operand.slot, SlotKindFlow.INT)) {
-            SlotKindFlow.INT -> emit.move(register, registers.home(operand.slot, kind))
+            SlotKindFlow.INT -> emit.move(register, registers.home(operand.slot, kind, position))
             SlotKindFlow.FLOAT -> {
-                emit.move(register, registers.home(operand.slot, kind))
+                emit.move(register, registers.home(operand.slot, kind, position))
                 emit.invoke(FLOAT_TO_RAW_INT_BITS, register)
                 emit.moveResult(register)
             }
@@ -524,10 +524,10 @@ internal fun LowerContext.storeInt(
     pair: Int = Registers.W0,
 ) {
     when (val kind = kinds.writeKind(slot)) {
-        SlotKindFlow.INT -> emit.move(registers.home(slot, kind), register)
+        SlotKindFlow.INT -> emit.move(registers.home(slot, kind, position), register)
         SlotKindFlow.FLOAT -> {
             emit.invoke(INT_BITS_TO_FLOAT, register)
-            moveResultTo(registers.home(slot, kind))
+            moveResultTo(registers.home(slot, kind, position))
         }
         else -> {
             emit.convert(Conversion.IntToLong, pair, register)
@@ -543,7 +543,7 @@ internal fun LowerContext.loadFloat(
 ) {
     when {
         operand is Operand.Immediate -> emit.const(register, operand.bits.toInt())
-        operand is Operand.Slot && readsFloat(operand.slot) -> emit.move(register, registers.home(operand.slot, SlotKindFlow.FLOAT))
+        operand is Operand.Slot && readsFloat(operand.slot) -> emit.move(register, registers.home(operand.slot, SlotKindFlow.FLOAT, position))
         else -> {
             loadInt(register, pair, operand)
             emit.invoke(INT_BITS_TO_FLOAT, register)
@@ -557,7 +557,7 @@ internal fun LowerContext.storeFloat(
     register: Int,
 ) {
     if (kinds.writeKind(slot) == SlotKindFlow.FLOAT) {
-        emit.move(registers.home(slot, SlotKindFlow.FLOAT), register)
+        emit.move(registers.home(slot, SlotKindFlow.FLOAT, position), register)
         return
     }
     emit.invoke(FLOAT_TO_RAW_INT_BITS, register)
@@ -571,7 +571,7 @@ internal fun LowerContext.loadDouble(
 ) {
     when {
         operand is Operand.Immediate -> emit.constWide(pair, operand.bits)
-        operand is Operand.Slot && readsDouble(operand.slot) -> emit.moveWide(pair, registers.home(operand.slot, SlotKindFlow.DOUBLE))
+        operand is Operand.Slot && readsDouble(operand.slot) -> emit.moveWide(pair, registers.home(operand.slot, SlotKindFlow.DOUBLE, position))
         else -> {
             loadWide(pair, operand)
             emit.invoke(LONG_BITS_TO_DOUBLE, pair, pair + 1)
@@ -587,7 +587,7 @@ internal fun LowerContext.storeDouble(
 
     val kind = kinds.writeKind(slot)
     if (kind == SlotKindFlow.DOUBLE) {
-        emit.moveWide(registers.home(slot, kind), pair)
+        emit.moveWide(registers.home(slot, kind, position), pair)
         return
     }
 
@@ -616,7 +616,7 @@ internal fun LowerContext.parallelCopy(
         val kind = kinds.writeKind(destinations[index])
 
         if (canCopyDirectly(source.slot, kind)) {
-            val home = registers.home(source.slot, kind)
+            val home = registers.home(source.slot, kind, position)
             if (kind == SlotKindFlow.OBJECT) {
                 emit.moveObject(register, home)
             } else if (SlotKindFlow.wide(kind)) {
@@ -645,7 +645,7 @@ internal fun LowerContext.parallelCopy(
             return@forEachIndexed storeEncoded(destination, kind, Registers.W0)
         }
 
-        val home = registers.home(destination, kind)
+        val home = registers.home(destination, kind, position)
         if (kind == SlotKindFlow.OBJECT) {
             return@forEachIndexed emit.moveObject(home, register)
         }

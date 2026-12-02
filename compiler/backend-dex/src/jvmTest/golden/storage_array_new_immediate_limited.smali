@@ -1,4 +1,4 @@
-.method public static f9([Ljava/lang/Object;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;II)Ljava/lang/Object;
+.method public static f9(Lchasm/dex/WasmModule$Binding;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;II)Ljava/lang/Object;
     .registers 26
 
     move-object/from16 v14, p1
@@ -24,11 +24,9 @@
 
     new-array v10, v9, [B
 
-    const/16 v9, 0xa
+    move-object/from16 v11, v16
 
-    aget-object v11, v16, v9
-
-    check-cast v11, Lio/github/charlietap/chasm/runtime/compiled/gc/Rtt;
+    iget-object v11, v11, Lchasm/dex/WasmModule$Binding;->rtt7:Lio/github/charlietap/chasm/runtime/compiled/gc/Rtt;
 
     new-instance v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/I8Array;
 

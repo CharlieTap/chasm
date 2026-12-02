@@ -15,14 +15,3 @@ interface JvmOutput {
         write: (OutputStream) -> T,
     ): T
 }
-
-@InternalChasmApi
-class JvmModule(
-    val moduleClass: String,
-)
-
-@InternalChasmApi
-class ClassTooLarge(
-    message: String,
-    cause: Throwable,
-) : IllegalArgumentException(message, cause)

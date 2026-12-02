@@ -95,4 +95,11 @@
         (br_if $done (i32.eqz (local.get $n)))
         (local.set $p (i32.add (local.get $p) (i32.const 4)))
         (br $again)))
-    (local.get $sum)))
+    (local.get $sum))
+
+  (func (param $p i32) (param $v i32) (result i32)
+    (local $copy i32)
+    (local $other i32)
+    (local.set $copy (local.get $v))
+    (local.set $other (local.get $copy))
+    (i32.add (i32.load (local.get $p)) (local.get $other))))

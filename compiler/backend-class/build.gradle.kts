@@ -18,6 +18,7 @@ kotlin {
 
         implementation(projects.runtime.compiledFormat)
 
+        testImplementation(projects.compiler.driver)
         testImplementation(projects.compiler.frontend)
         testImplementation(projects.decoder)
         testImplementation(projects.module)
@@ -25,6 +26,7 @@ kotlin {
         testImplementation(projects.validator)
         testImplementation(libs.asm.analysis)
         testImplementation(libs.result)
+        testImplementation(libs.kotlinx.coroutines.core)
     }
 }
 

@@ -1,5 +1,6 @@
 package io.github.charlietap.chasm.jvm
 
+import io.github.charlietap.chasm.compiled.format.DATA_EXTENSION
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
@@ -28,7 +29,7 @@ internal class JarClassOutput(
         path: String,
         bytes: ByteArray,
     ) {
-        entry(path, bytes, stored = path.endsWith(".chasmdata"))
+        entry(path, bytes, stored = path.endsWith(".$DATA_EXTENSION"))
     }
 
     override fun commit() {

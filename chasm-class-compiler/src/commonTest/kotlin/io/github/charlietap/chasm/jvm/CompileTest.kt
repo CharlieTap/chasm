@@ -1,5 +1,8 @@
 package io.github.charlietap.chasm.jvm
 
+import com.github.michaelbull.result.Ok
+import com.github.michaelbull.result.Result
+import io.github.charlietap.chasm.ast.module.Module
 import io.github.charlietap.chasm.compiled.CompiledModule
 import io.github.charlietap.chasm.compiled.format.COMPILED_RUNTIME_ABI
 import io.github.charlietap.chasm.compiled.format.TARGET_ART
@@ -9,16 +12,21 @@ import io.github.charlietap.chasm.compiled.format.UNPINNED_OFFSET
 import io.github.charlietap.chasm.compiled.format.UNSET_LONG
 import io.github.charlietap.chasm.compiled.format.readTrapSites
 import io.github.charlietap.chasm.compiled.format.trapSitesResource
-import io.github.charlietap.chasm.compiler.backend.jvm.JvmModule
-import io.github.charlietap.chasm.compiler.backend.jvm.JvmOutput
-import io.github.charlietap.chasm.compiler.backend.jvm.ModuleLowerer
-import io.github.charlietap.chasm.compiler.backend.jvm.size.DexUnitEstimate
+import io.github.charlietap.chasm.compiler.backend.jvm.ClassBackend
+import io.github.charlietap.chasm.compiler.backend.jvm.size.DexUnitSizeCounter
+import io.github.charlietap.chasm.compiler.backend.module.EntryGroup
+import io.github.charlietap.chasm.compiler.backend.module.ModulePlan
+import io.github.charlietap.chasm.compiler.backend.module.TypePlan
+import io.github.charlietap.chasm.compiler.backend.shape.StagedClass
+import io.github.charlietap.chasm.compiler.backend.shape.StagedCode
+import io.github.charlietap.chasm.compiler.backend.target.EmissionFailure
+import io.github.charlietap.chasm.compiler.backend.target.FunctionOutcomes
+import io.github.charlietap.chasm.compiler.backend.target.ModuleEmitter
+import io.github.charlietap.chasm.compiler.backend.target.SealedModule
+import io.github.charlietap.chasm.compiler.backend.target.SourceFacts
+import io.github.charlietap.chasm.compiler.backend.target.TargetBackend
 import io.github.charlietap.chasm.compiler.driver.ClassNames
-import io.github.charlietap.chasm.compiler.driver.ModuleSources
-import io.github.charlietap.chasm.compiler.driver.TrapSiteSource
-import io.github.charlietap.chasm.compiler.frontend.ModuleCompiler
-import io.github.charlietap.chasm.compiler.frontend.UncompilableFunctions
-import io.github.charlietap.chasm.compiler.frontend.diagnostic.TrapSiteTables
+import io.github.charlietap.chasm.compiler.driver.ModuleInput
 import io.github.charlietap.chasm.config.CpuLimits
 import io.github.charlietap.chasm.config.GrowthFailureStrategy
 import io.github.charlietap.chasm.config.KB
@@ -29,17 +37,15 @@ import io.github.charlietap.chasm.config.RuntimeConfig
 import io.github.charlietap.chasm.config.bytes
 import io.github.charlietap.chasm.config.fuel
 import io.github.charlietap.chasm.config.pages
-import io.github.charlietap.chasm.decoder.WasmFunctionBodyOffsets
-import io.github.charlietap.chasm.decoder.WasmModuleDecoder
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.chasm.embedding.shapes.expect
 import io.github.charlietap.chasm.jvm.CompileError.Stage
-import io.github.charlietap.chasm.module.ModuleDeclarationsFactory
-import io.github.charlietap.chasm.validator.WasmModuleValidator
+import io.github.charlietap.chasm.parallel.ParallelTaskExecutor
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.test.runTest
 import org.objectweb.asm.ClassReader
 import org.objectweb.asm.ClassWriter
@@ -53,7 +59,6 @@ import java.net.URLClassLoader
 import java.nio.file.Files
 import java.nio.file.Path
 import java.security.MessageDigest
-import java.util.concurrent.CountDownLatch
 import java.util.jar.JarFile
 import java.util.zip.ZipEntry
 import kotlin.test.Test
@@ -132,11 +137,11 @@ class CompileTest {
         val androidMethods = functionMethods(android)
         assertTrue(jvmMethods.size > 1 && androidMethods.size > 1, "the function was not split")
         assertTrue(jvmMethods.maxOf { (_, length) -> length } <= 8_000)
-        assertTrue(androidMethods.maxOf { (method, length) -> DexUnitEstimate().of(method, length) } <= 5_150)
+        assertTrue(androidMethods.maxOf { (method, length) -> DexUnitSizeCounter().exact(method, length) } <= 5_150)
     }
 
     @Test
-    fun `a function needing more chunks than one dispatcher holds fails generation`() {
+    fun `a function needing more chunks than one dispatcher holds fails generation`() = runTest {
 
         val limits = listOf(CompileTarget.ART to "5150 estimated DEX code units", CompileTarget.HOTSPOT to "32767 bytes")
 
@@ -173,6 +178,17 @@ class CompileTest {
         val simd = assertIs<ChasmResult.Error<CompileError>>(cases.single { (_, stage) -> stage == Stage.GENERATION }.first)
         assertEquals(listOf(2), simd.error.functions, simd.error.toString())
         assertTrue("Simd" in simd.error.message, simd.error.toString())
+    }
+
+    @Test
+    fun `a generation error lists ten functions and counts the rest`() = runTest {
+
+        val result = compile(module("many_simd"), ClassOutput.memory(), CompileConfig("test.many.Module"))
+
+        val error = assertIs<ChasmResult.Error<CompileError>>(result).error
+        assertEquals((0 until 12).toList(), error.functions)
+        assertTrue(error.message.endsWith(" and 2 more"), error.message)
+        assertFalse("10 (" in error.message, error.message)
     }
 
     @Test
@@ -393,7 +409,7 @@ class CompileTest {
     }
 
     @Test
-    fun `a caller's own output is told nothing more after a failure`() {
+    fun `a caller's own output receives nothing from a compilation that fails`() = runTest {
 
         val output = RecordingClassOutput()
 
@@ -401,8 +417,8 @@ class CompileTest {
 
         assertIs<ChasmResult.Error<CompileError>>(result)
         assertEquals(Stage.GENERATION, result.error.stage)
-        assertTrue(output.classFiles.isNotEmpty())
-        assertTrue(output.resources.none { path -> path.startsWith("META-INF/") })
+        assertTrue(output.classFiles.isEmpty())
+        assertTrue(output.resources.isEmpty())
     }
 
     @Test
@@ -420,7 +436,7 @@ class CompileTest {
     }
 
     @Test
-    fun `a module too large for one jar fails and points at a directory`() {
+    fun `a module too large for one jar fails and points at a directory`() = runTest {
 
         val directory = Files.createTempDirectory("compile")
         val full = directory.resolve("full.jar")
@@ -448,10 +464,8 @@ class CompileTest {
         assertEquals(listOf(full), Files.list(directory).use { files -> files.toList() })
         Files.delete(full)
 
-        val result = compileWith(ClassOutput.jar(directory.resolve("module.jar")), CompileConfig("test.large.Module")) { jvmOutput ->
-            repeat(65_535) { index ->
-                jvmOutput.classFile("test/large/Module\$C$index", byteArrayOf(0))
-            }
+        val result = compileWith(ClassOutput.jar(directory.resolve("module.jar")), CompileConfig("test.large.Module")) {
+            sealed("test.large.Module", List(65_535) { index -> StagedClass("test/large/Module\$C$index", byteArrayOf(0)) })
         }
 
         assertIs<ChasmResult.Error<CompileError>>(result)
@@ -504,7 +518,7 @@ class CompileTest {
         assertEquals(decoded.exports, fromBytes.exports)
         assertEquals(sha256, fromBytes.sourceHash)
         assertEquals(sha256, fromFile.sourceHash)
-        assertEquals(6, fromBytes.runtimeAbi)
+        assertEquals(7, fromBytes.runtimeAbi)
         assertTrue(fromBytes.compilerVersion.isNotBlank())
         assertEquals(null, fromBytes.diagnostics)
         assertEquals(Diagnostics("test/info/traced/Module.sites", "test/info/traced/Module.lines"), traced.diagnostics)
@@ -587,15 +601,14 @@ class CompileTest {
     }
 
     @Test
-    fun `a lowerer that throws leaves no temporary file behind`() {
+    fun `a lowerer that throws leaves no temporary file behind`() = runTest {
 
         val directory = Files.createTempDirectory("compile")
         val outputs = listOf(ClassOutput.jar(directory.resolve("module.jar")), ClassOutput.directory(directory.resolve("classes")))
 
         outputs.forEach { output ->
             assertFailsWith<IllegalStateException> {
-                compileWith(output, CompileConfig("test.thrown.Module")) { jvmOutput ->
-                    jvmOutput.classFile("test/thrown/Module", byteArrayOf(0))
+                compileWith(output, CompileConfig("test.thrown.Module")) {
                     throw IllegalStateException("lowering failed")
                 }
             }
@@ -631,7 +644,7 @@ class CompileTest {
     }
 
     @Test
-    fun `a stock output drops what a compilation wrote before it failed`() {
+    fun `a stock output drops what a compilation wrote before it failed`() = runTest {
 
         val directory = Files.createTempDirectory("compile")
         val jar = directory.resolve("module.jar")
@@ -756,40 +769,18 @@ class CompileTest {
         val outputs = listOf(ClassOutput.jar(directory.resolve("module.jar")), memory, ClassOutput.directory(directory.resolve("classes")))
 
         outputs.forEach { output ->
-            val started = CountDownLatch(1)
+            val started = CompletableDeferred<Unit>()
             val compilation = launch(Dispatchers.Default) {
-                runInterruptible {
-                    compileWith(output, CompileConfig("test.cancelled.Module")) { jvmOutput ->
-                        jvmOutput.classFile("test/cancelled/Module", byteArrayOf(0))
-                        started.countDown()
-                        Thread.sleep(Long.MAX_VALUE)
-                    }
+                compileWith(output, CompileConfig("test.cancelled.Module")) {
+                    started.complete(Unit)
+                    awaitCancellation()
                 }
             }
-            runInterruptible(Dispatchers.IO) { started.await() }
+            started.await()
             compilation.cancelAndJoin()
         }
 
         assertEquals(emptyList(), Files.walk(directory).use { files -> files.filter(Files::isRegularFile).toList() })
-        assertTrue(memory.classFiles.isEmpty())
-    }
-
-    @Test
-    fun `a compilation whose thread was interrupted commits nothing`() {
-
-        val memory = ClassOutput.memory()
-
-        Thread.currentThread().interrupt()
-        try {
-            assertFailsWith<InterruptedException> {
-                compileWith(memory, CompileConfig("test.interrupted.Module")) { jvmOutput ->
-                    jvmOutput.classFile("test/interrupted/Module", byteArrayOf(0))
-                }
-            }
-        } finally {
-            Thread.interrupted()
-        }
-
         assertTrue(memory.classFiles.isEmpty())
     }
 
@@ -802,49 +793,80 @@ class CompileTest {
         return RuntimeConfig(limits = Limits(memory = memory))
     }
 
-    private fun refusedDispatcher(
+    private suspend fun refusedDispatcher(
         output: ClassOutput,
         config: CompileConfig,
     ): ChasmResult<CompiledModuleInfo, CompileError> {
 
-        val bytes = longFunctionModule(REFUSED_STEPS)
+        val compilation = ClassCompilation(ClassNames()) { options ->
+            val backend = ClassBackend(options.copy(splitInstructions = 1))
+            moduleCompilation(backend, backend.typePlanner(), backend.linkPlanner())
+        }
 
-        return compile(
-            output = output,
-            config = config,
-            classNames = ClassNames(),
-            sources = ModuleSources(::WasmModuleDecoder, ::WasmModuleDecoder, ::WasmModuleValidator),
-            read = { sources -> sources.read(bytes, MemoryLimits()) },
-            moduleCompiler = { module, types -> ModuleCompiler(module, types, recordProvenance = false, devirtualiseIndirectCalls = true) },
-            uncompilableFunctions = ::UncompilableFunctions,
-            declarationsFactory = ::ModuleDeclarationsFactory,
-            trapSiteSource = TrapSiteSource(::WasmFunctionBodyOffsets, ::TrapSiteTables),
-            moduleLowerer = { module, code, options, jvmOutput, declarations, sites ->
-                ModuleLowerer(module, code, options.copy(splitInstructions = 1), jvmOutput, declarations, sites)
-            },
-        )
+        return compilation.compile(ModuleInput.Bytes(longFunctionModule(REFUSED_STEPS)), output, config)
     }
 
-    private fun compileWith(
+    private suspend fun compileWith(
         output: ClassOutput,
         config: CompileConfig,
-        lower: (JvmOutput) -> Unit,
+        seal: suspend () -> SealedModule,
     ): ChasmResult<CompiledModuleInfo, CompileError> {
-        return compile(
-            output = output,
-            config = config,
-            classNames = ClassNames(),
-            sources = ModuleSources(::WasmModuleDecoder, ::WasmModuleDecoder, ::WasmModuleValidator),
-            read = { sources -> sources.read(EMPTY_MODULE, MemoryLimits()) },
-            moduleCompiler = { module, types -> ModuleCompiler(module, types, recordProvenance = false, devirtualiseIndirectCalls = true) },
-            uncompilableFunctions = ::UncompilableFunctions,
-            declarationsFactory = ::ModuleDeclarationsFactory,
-            trapSiteSource = TrapSiteSource(::WasmFunctionBodyOffsets, ::TrapSiteTables),
-            moduleLowerer = { _, _, _, jvmOutput, _, _ ->
-                lower(jvmOutput)
-                JvmModule(config.className)
-            },
-        )
+
+        val compilation = ClassCompilation(ClassNames()) { options ->
+            val backend = ClassBackend(options)
+            moduleCompilation(SealingBackend(backend, seal), backend.typePlanner(), backend.linkPlanner())
+        }
+
+        return compilation.compile(ModuleInput.Bytes(EMPTY_MODULE), output, config)
+    }
+
+    private class SealingBackend(
+        backend: ClassBackend,
+        seal: suspend () -> SealedModule,
+    ) : TargetBackend<Nothing> by backend {
+
+        override val moduleEmitter: ModuleEmitter<Nothing> = SealingEmitter(seal, backend.moduleEmitter)
+    }
+
+    private class SealingEmitter(
+        private val seal: suspend () -> SealedModule,
+        private val emitter: ModuleEmitter<Nothing>,
+    ) : ModuleEmitter<Nothing> {
+
+        override fun typeClasses(
+            module: Module,
+            types: TypePlan,
+        ): Result<StagedCode<Nothing>, EmissionFailure> {
+            return emitter.typeClasses(module, types)
+        }
+
+        override fun signatures(plan: ModulePlan): Result<StagedCode<Nothing>, EmissionFailure> {
+            return emitter.signatures(plan)
+        }
+
+        override fun entries(
+            plan: ModulePlan,
+            groups: List<EntryGroup>,
+        ): Result<StagedCode<Nothing>, EmissionFailure> {
+            return emitter.entries(plan, groups)
+        }
+
+        override suspend fun seal(
+            plan: ModulePlan,
+            typeClasses: StagedCode<Nothing>,
+            outcomes: FunctionOutcomes<Nothing>,
+            source: SourceFacts,
+            executor: ParallelTaskExecutor,
+        ): Result<SealedModule, EmissionFailure> {
+            return Ok(seal())
+        }
+    }
+
+    private fun sealed(
+        className: String,
+        classFiles: List<StagedClass>,
+    ): SealedModule {
+        return SealedModule(className, classFiles.map { generated -> generated.internalName.replace('/', '.') }, classFiles, emptyList(), emptyList())
     }
 
     private fun functionMethods(output: MemoryClassOutput): List<Pair<MethodNode, Int>> {

@@ -6,11 +6,8 @@ import dalvik.system.InMemoryDexClassLoader
 import io.github.charlietap.chasm.ast.module.typeResolver
 import io.github.charlietap.chasm.cir.CirModule
 import io.github.charlietap.chasm.compiler.backend.dex.DexOptions
-import io.github.charlietap.chasm.compiler.backend.dex.DexResources
-import io.github.charlietap.chasm.compiler.backend.dex.ParallelModuleLowerer
-import io.github.charlietap.chasm.compiler.backend.dex.PoolLimits
 import io.github.charlietap.chasm.compiler.backend.dex.abi.ART_BYTE_ARRAY_BASE_OFFSET
-import io.github.charlietap.chasm.compiler.backend.dex.lowerWithSeparateMetadata
+import io.github.charlietap.chasm.compiler.driver.compileExecutor
 import io.github.charlietap.chasm.compiler.frontend.ModuleCompiler
 import io.github.charlietap.chasm.config.ModuleConfig
 import io.github.charlietap.chasm.config.RuntimeConfig
@@ -28,15 +25,13 @@ import io.github.charlietap.chasm.embedding.shapes.Store
 import io.github.charlietap.chasm.embedding.shapes.expect
 import io.github.charlietap.chasm.embedding.value.NumberValue.I32
 import io.github.charlietap.chasm.embedding.value.NumberValue.I64
-import io.github.charlietap.chasm.module.ModuleDeclarationsFactory
 import io.github.charlietap.chasm.parallel.coroutines.CallerParticipatingParallelTaskExecutor
 import io.github.charlietap.chasm.validator.WasmModuleValidator
+import io.github.charlietap.dexter.DexterOptions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Semaphore
 import org.junit.Assume.assumeTrue
-import java.io.ByteArrayOutputStream
-import java.io.OutputStream
 import java.nio.ByteBuffer
 import java.nio.file.Files
 import java.nio.file.Path
@@ -183,11 +178,10 @@ class DexInputTest {
         val className = dexClassName()
         val bytes = resourceBytes(SPLIT_METADATA)
         val wasm = decode(bytes)
-        val resources = CollectedResources()
-        val options = DexOptions(entryClass = className, runtime = RuntimeConfig(), byteArrayBaseOffset = ART_BYTE_ARRAY_BASE_OFFSET)
-        val dex = lowerWithSeparateMetadata(wasm, frontend(wasm), options, ModuleDeclarationsFactory(wasm), resources, TINY_POOLS)
+        val options = DexOptions(entryClass = className, runtime = RuntimeConfig(), byteArrayBaseOffset = ART_BYTE_ARRAY_BASE_OFFSET, dexterLimits = TINY_POOLS)
+        val dex = lowerDex(wasm, frontend(wasm), options, emptyMap(), compileExecutor)
 
-        val loaded = module(DexInput.memory(dex.dex, resources.resources), className).expect("loads")
+        val loaded = module(DexInput.memory(dex.dex, dex.resources), className).expect("loads")
         val instance = runBlocking { instance(store(loaded), loaded) }.expect("instantiates")
 
         assertTrue(dex.dex.size > MIN_SPLIT_FILES, "${dex.dex.size} DEX files")
@@ -272,15 +266,10 @@ class DexInputTest {
 
         val module = decode(bytes)
         val code = frontend(module)
-        val resources = CollectedResources()
         val executor = CallerParticipatingParallelTaskExecutor(Dispatchers.Default, Semaphore(LOWERING_WORKERS))
         val options = DexOptions(entryClass = className, runtime = RuntimeConfig(), byteArrayBaseOffset = offset)
 
-        val dex = runBlocking {
-            ParallelModuleLowerer(module, code, options, ModuleDeclarationsFactory(module), emptyMap(), resources, executor)
-        }
-
-        return LoweredDex(dex.dex, resources.resources)
+        return lowerDex(module, code, options, emptyMap(), executor)
     }
 
     private fun decode(bytes: ByteArray): WasmModule {
@@ -294,28 +283,6 @@ class DexInputTest {
     private fun frontend(module: WasmModule): CirModule {
         return ModuleCompiler(module, module.typeResolver(), recordProvenance = false, devirtualiseIndirectCalls = false)
             .getOrElse { failure -> error("$failure") }
-    }
-
-    private data class LoweredDex(
-        val dex: List<ByteArray>,
-        val resources: Map<String, ByteArray>,
-    )
-
-    private class CollectedResources : DexResources {
-
-        val resources = HashMap<String, ByteArray>()
-
-        override fun <T> resource(
-            path: String,
-            write: (OutputStream) -> T,
-        ): T {
-
-            val stream = ByteArrayOutputStream()
-            val result = write(stream)
-            resources[path] = stream.toByteArray()
-
-            return result
-        }
     }
 
     private companion object {
@@ -332,6 +299,11 @@ class DexInputTest {
         const val SPLIT_FIXED = 8
         const val MIN_SPLIT_FILES = 3
         val TRACED = RuntimeConfig(stacktraces = true)
-        val TINY_POOLS = PoolLimits(strings = 72, types = 32, fields = 32, methods = 32)
+        val TINY_POOLS: DexterOptions.() -> Unit = {
+            maxStrings = 72
+            maxTypes = 32
+            maxFieldReferences = 32
+            maxMethodReferences = 32
+        }
     }
 }

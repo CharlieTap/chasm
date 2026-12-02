@@ -22,88 +22,112 @@ import org.objectweb.asm.Label
 import org.objectweb.asm.MethodVisitor
 import org.objectweb.asm.Opcodes
 
-internal typealias SignatureLowerer = (String, MethodRef) -> ByteArray
+internal interface SignatureLowerer {
 
-internal fun SignatureLowerer(
-    signature: String,
-    typed: MethodRef,
-): ByteArray {
-
-    val writer = supportClassWriter()
-    writer.visit(CLASS_FILE_VERSION, Opcodes.ACC_ABSTRACT or Opcodes.ACC_SUPER, internalName(signature), null, internalName(OBJECT_ENTRY), null)
-
-    writer.visitMethod(0, "<init>", "()V", null, null).apply {
-        visitCode()
-        visitVarInsn(Opcodes.ALOAD, 0)
-        visitMethodInsn(Opcodes.INVOKESPECIAL, internalName(OBJECT_ENTRY), "<init>", "()V", false)
-        visitInsn(Opcodes.RETURN)
-        visitMaxs(0, 0)
-        visitEnd()
-    }
-    writer.visitMethod(Opcodes.ACC_PUBLIC or Opcodes.ACC_ABSTRACT, typed.name, typed.descriptor, null, null).visitEnd()
-    writer.visitEnd()
-
-    return writer.toByteArray()
+    fun lower(
+        signature: String,
+        typed: MethodRef,
+    ): ByteArray
 }
 
-internal typealias EntryLowerer = (ModuleLowering, String, List<MethodRef>, EntryShape, String) -> ByteArray
+internal class SignatureClassLowerer : SignatureLowerer {
 
-internal fun EntryLowerer(
-    module: ModuleLowering,
-    entry: String,
-    methods: List<MethodRef>,
-    shape: EntryShape,
-    signature: String,
-): ByteArray {
+    override fun lower(
+        signature: String,
+        typed: MethodRef,
+    ): ByteArray {
 
-    val writer = supportClassWriter()
-    val owner = internalName(entry)
-    val grouped = methods.size > 1
-    val call = EntryCall(owner, module.bindingType, methods, shape)
-    writer.visit(CLASS_FILE_VERSION, Opcodes.ACC_FINAL or Opcodes.ACC_SUPER, owner, null, internalName(signature), null)
-    writer.visitField(Opcodes.ACC_PRIVATE or Opcodes.ACC_FINAL, BINDING_FIELD, module.bindingType, null, null).visitEnd()
-    if (grouped) {
-        writer.visitField(Opcodes.ACC_PRIVATE or Opcodes.ACC_FINAL, ID_FIELD, "I", null, null).visitEnd()
-    }
+        val writer = supportClassWriter()
+        writer.visit(CLASS_FILE_VERSION, Opcodes.ACC_ABSTRACT or Opcodes.ACC_SUPER, internalName(signature), null, internalName(OBJECT_ENTRY), null)
 
-    writer.visitMethod(0, "<init>", entryConstructor(module.bindingType, grouped), null, null).apply {
-        visitCode()
-        visitVarInsn(Opcodes.ALOAD, 0)
-        visitMethodInsn(Opcodes.INVOKESPECIAL, internalName(signature), "<init>", "()V", false)
-        visitVarInsn(Opcodes.ALOAD, 0)
-        visitVarInsn(Opcodes.ALOAD, 1)
-        visitFieldInsn(Opcodes.PUTFIELD, owner, BINDING_FIELD, module.bindingType)
-        if (grouped) {
+        writer.visitMethod(0, "<init>", "()V", null, null).apply {
+            visitCode()
             visitVarInsn(Opcodes.ALOAD, 0)
-            visitVarInsn(Opcodes.ILOAD, 2)
-            visitFieldInsn(Opcodes.PUTFIELD, owner, ID_FIELD, "I")
+            visitMethodInsn(Opcodes.INVOKESPECIAL, internalName(OBJECT_ENTRY), "<init>", "()V", false)
+            visitInsn(Opcodes.RETURN)
+            visitMaxs(0, 0)
+            visitEnd()
         }
-        visitInsn(Opcodes.RETURN)
-        visitMaxs(0, 0)
-        visitEnd()
-    }
+        writer.visitMethod(Opcodes.ACC_PUBLIC or Opcodes.ACC_ABSTRACT, typed.name, typed.descriptor, null, null).visitEnd()
+        writer.visitEnd()
 
-    val typed = shape.typedCall(signature)
-    writer.method(typed) {
-        visitVarInsn(Opcodes.ALOAD, 0)
-        visitFieldInsn(Opcodes.GETFIELD, owner, BINDING_FIELD, module.bindingType)
-        var local = 1
-        typed.parameters.forEach { descriptor ->
-            visitVarInsn(loadOpcode(descriptor), local)
-            local += descriptorWords(descriptor)
+        return writer.toByteArray()
+    }
+}
+
+internal interface EntryLowerer {
+
+    fun lower(
+        module: ClassModuleContext,
+        entry: String,
+        methods: List<MethodRef>,
+        shape: EntryShape,
+        signature: String?,
+    ): ByteArray
+}
+
+internal class EntryClassLowerer : EntryLowerer {
+
+    override fun lower(
+        module: ClassModuleContext,
+        entry: String,
+        methods: List<MethodRef>,
+        shape: EntryShape,
+        signature: String?,
+    ): ByteArray {
+
+        val writer = supportClassWriter()
+        val owner = internalName(entry)
+        val grouped = methods.size > 1
+        val call = EntryCall(owner, module.bindingType, methods, shape)
+        val superclass = internalName(signature ?: OBJECT_ENTRY)
+        writer.visit(CLASS_FILE_VERSION, Opcodes.ACC_FINAL or Opcodes.ACC_SUPER, owner, null, superclass, null)
+        writer.visitField(Opcodes.ACC_PRIVATE or Opcodes.ACC_FINAL, BINDING_FIELD, module.bindingType, null, null).visitEnd()
+        if (grouped) {
+            writer.visitField(Opcodes.ACC_PRIVATE or Opcodes.ACC_FINAL, ID_FIELD, "I", null, null).visitEnd()
         }
-        call.invokeFunction(this)
-        visitInsn(returnOpcode(typed.returns))
-    }
 
-    writer.method(ENTRY_CALL_OBJECTS) {
-        guarded {
-            call.emitCallObjects(this)
+        writer.visitMethod(0, "<init>", entryConstructor(module.bindingType, grouped), null, null).apply {
+            visitCode()
+            visitVarInsn(Opcodes.ALOAD, 0)
+            visitMethodInsn(Opcodes.INVOKESPECIAL, superclass, "<init>", "()V", false)
+            visitVarInsn(Opcodes.ALOAD, 0)
+            visitVarInsn(Opcodes.ALOAD, 1)
+            visitFieldInsn(Opcodes.PUTFIELD, owner, BINDING_FIELD, module.bindingType)
+            if (grouped) {
+                visitVarInsn(Opcodes.ALOAD, 0)
+                visitVarInsn(Opcodes.ILOAD, 2)
+                visitFieldInsn(Opcodes.PUTFIELD, owner, ID_FIELD, "I")
+            }
+            visitInsn(Opcodes.RETURN)
+            visitMaxs(0, 0)
+            visitEnd()
         }
-    }
-    writer.visitEnd()
 
-    return writer.toByteArray()
+        if (signature != null) {
+            val typed = shape.typedCall(signature)
+            writer.method(typed) {
+                visitVarInsn(Opcodes.ALOAD, 0)
+                visitFieldInsn(Opcodes.GETFIELD, owner, BINDING_FIELD, module.bindingType)
+                var local = 1
+                typed.parameters.forEach { descriptor ->
+                    visitVarInsn(loadOpcode(descriptor), local)
+                    local += descriptorWords(descriptor)
+                }
+                call.invokeFunction(this)
+                visitInsn(returnOpcode(typed.returns))
+            }
+        }
+
+        writer.method(ENTRY_CALL_OBJECTS) {
+            guarded {
+                call.emitCallObjects(this)
+            }
+        }
+        writer.visitEnd()
+
+        return writer.toByteArray()
+    }
 }
 
 private const val BINDING_FIELD = "binding"
@@ -363,5 +387,5 @@ internal fun supportClassWriter(): ClassWriter = object : ClassWriter(COMPUTE_FR
     override fun getCommonSuperClass(
         type1: String,
         type2: String,
-    ): String = ModuleLowering.OBJECT
+    ): String = ClassModuleContext.OBJECT
 }

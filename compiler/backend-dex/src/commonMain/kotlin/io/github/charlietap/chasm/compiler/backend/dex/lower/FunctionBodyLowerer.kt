@@ -27,9 +27,10 @@ internal fun LowerContext.lowerPositions(
 
     for (position in start until end) {
 
+        counter?.enter(position, emit.codeUnits)
         emit.place(label(position))
         val reached = enterInstruction(position)
-        if (module.options.stacktraces) emit.line(line(position))
+        if (worker.options.stacktraces) emit.line(line(position))
 
         if (reached) {
             lowerInstruction(function.instructions[position], this)
@@ -39,6 +40,7 @@ internal fun LowerContext.lowerPositions(
 
         kinds.commit()
     }
+    counter?.enter(end, emit.codeUnits)
 }
 
 internal fun LowerContext.lowerOutOfLine() {

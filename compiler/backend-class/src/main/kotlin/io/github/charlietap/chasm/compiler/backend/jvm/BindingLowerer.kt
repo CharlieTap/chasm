@@ -2,58 +2,73 @@ package io.github.charlietap.chasm.compiler.backend.jvm
 
 import io.github.charlietap.chasm.compiler.backend.abi.BYTE_ARRAY_BASE
 import io.github.charlietap.chasm.compiler.backend.abi.CODE_INSTALLATION
+import io.github.charlietap.chasm.compiler.backend.abi.GeneratedClassNames
 import io.github.charlietap.chasm.compiler.backend.abi.INSTALLATION_INSTANCE
 import io.github.charlietap.chasm.compiler.backend.abi.MethodRef
 import io.github.charlietap.chasm.compiler.backend.abi.Resource
-import io.github.charlietap.chasm.compiler.backend.abi.UNPACK_LONGS
 import io.github.charlietap.chasm.compiler.backend.abi.UNSAFE_INSTANCE
 import io.github.charlietap.chasm.compiler.backend.abi.UNSAFE_TYPE
 import io.github.charlietap.chasm.compiler.backend.abi.installationAccessor
 import io.github.charlietap.chasm.compiler.backend.abi.installationIndex
 import io.github.charlietap.chasm.compiler.backend.abi.internalName
-import io.github.charlietap.chasm.compiler.backend.abi.packLongs
 import io.github.charlietap.chasm.compiler.backend.jvm.abi.CLASS_FILE_VERSION
-import io.github.charlietap.chasm.compiler.backend.jvm.binding.bindingDescriptor
-import io.github.charlietap.chasm.compiler.backend.jvm.binding.bindingPartField
-import io.github.charlietap.chasm.compiler.backend.jvm.binding.bindingPartType
+import io.github.charlietap.chasm.compiler.backend.jvm.abi.bindingPartField
+import io.github.charlietap.chasm.compiler.backend.module.BoundField
+import io.github.charlietap.chasm.compiler.backend.module.UsedBindings
 import org.objectweb.asm.MethodVisitor
 import org.objectweb.asm.Opcodes
 
-internal typealias BindingLowerer = (ModuleLowering, JvmOutput) -> Unit
+internal interface BindingLowerer {
 
-internal fun BindingLowerer(
-    module: ModuleLowering,
-    output: JvmOutput,
-) {
-    for (part in 0 until module.layout.classes) {
-        val type = bindingPartType(module.bindingType, part)
-        output.classFile(internalName(type), bindingClass(module, type, part))
+    fun lower(
+        module: ClassModuleContext,
+        used: UsedBindings,
+        output: JvmOutput,
+    )
+}
+
+internal class BindingClassLowerer : BindingLowerer {
+
+    override fun lower(
+        module: ClassModuleContext,
+        used: UsedBindings,
+        output: JvmOutput,
+    ) {
+
+        val binding = module.plan.binding
+        val fieldsByPart = used.ordinals().map { ordinal -> binding.field(binding.resource(ordinal)) }.groupBy(BoundField::part)
+        val parts = (fieldsByPart.keys + GeneratedClassNames.ROOT_BINDING_PART).distinct().sorted()
+        val heldParts = parts.filter { part -> part != GeneratedClassNames.ROOT_BINDING_PART }
+
+        parts.forEach { part ->
+            val type = module.names.binding(part)
+            val held = if (part == GeneratedClassNames.ROOT_BINDING_PART) heldParts else emptyList()
+            output.classFile(internalName(type), bindingClass(module, type, fieldsByPart[part].orEmpty(), held))
+        }
     }
 }
 
 private fun bindingClass(
-    module: ModuleLowering,
+    module: ClassModuleContext,
     type: String,
-    part: Int,
+    fields: List<BoundField>,
+    heldParts: List<Int>,
 ): ByteArray {
+
     val writer = supportClassWriter()
     val owner = internalName(type)
-    writer.visit(CLASS_FILE_VERSION, Opcodes.ACC_PUBLIC or Opcodes.ACC_FINAL or Opcodes.ACC_SUPER, owner, null, ModuleLowering.OBJECT, null)
-    val resources = module.layout.resourcesOf(part)
-    resources.forEach { resource ->
-        val field = module.layout.fieldOf(resource)
-        writer.visitField(0, field.name, field.descriptor, null, null).visitEnd()
-    }
-    val parts = if (part == 0) 1 until module.layout.classes else IntRange.EMPTY
-    parts.forEach { held -> writer.visitField(0, bindingPartField(held), bindingPartType(module.bindingType, held), null, null).visitEnd() }
-    val chunks = resources.chunked(FIELDS_PER_METHOD)
+    writer.visit(CLASS_FILE_VERSION, Opcodes.ACC_PUBLIC or Opcodes.ACC_FINAL or Opcodes.ACC_SUPER, owner, null, ClassModuleContext.OBJECT, null)
+    fields.forEach { field -> writer.visitField(0, field.name, field.descriptor, null, null).visitEnd() }
+    heldParts.forEach { held -> writer.visitField(0, bindingPartField(held), module.names.binding(held), null, null).visitEnd() }
+
+    val chunks = fields.chunked(module.plan.binding.limits.fieldsPerMethod)
     val chunkDescriptor = "($type$CODE_INSTALLATION)V"
     writer.visitMethod(Opcodes.ACC_PUBLIC, "<init>", "($CODE_INSTALLATION)V", null, null).apply {
         visitCode()
         visitVarInsn(Opcodes.ALOAD, 0)
-        visitMethodInsn(Opcodes.INVOKESPECIAL, ModuleLowering.OBJECT, "<init>", "()V", false)
-        parts.forEach { held ->
-            val heldType = bindingPartType(module.bindingType, held)
+        visitMethodInsn(Opcodes.INVOKESPECIAL, ClassModuleContext.OBJECT, "<init>", "()V", false)
+        heldParts.forEach { held ->
+            val heldType = module.names.binding(held)
             visitVarInsn(Opcodes.ALOAD, 0)
             visitTypeInsn(Opcodes.NEW, internalName(heldType))
             visitInsn(Opcodes.DUP)
@@ -70,13 +85,12 @@ private fun bindingClass(
         visitMaxs(0, 0)
         visitEnd()
     }
-    chunks.forEachIndexed { chunk, chunkResources ->
+    chunks.forEachIndexed { chunk, chunkFields ->
         writer.visitMethod(Opcodes.ACC_PRIVATE or Opcodes.ACC_STATIC, "bind$chunk", chunkDescriptor, null, null).apply {
             visitCode()
-            chunkResources.forEach { resource ->
-                val field = module.layout.fieldOf(resource)
+            chunkFields.forEach { field ->
                 visitVarInsn(Opcodes.ALOAD, 0)
-                loadResource(resource)
+                loadInstalled(module.plan.binding.resource(field.ordinal), field.descriptor, INSTALLATION_PARAMETER)
                 visitFieldInsn(Opcodes.PUTFIELD, owner, field.name, field.descriptor)
             }
             visitInsn(Opcodes.RETURN)
@@ -85,15 +99,15 @@ private fun bindingClass(
         }
     }
     writer.visitEnd()
+
     return writer.toByteArray()
 }
 
-private const val FIELDS_PER_METHOD = 200
-
-private fun MethodVisitor.loadResource(
+internal fun MethodVisitor.loadInstalled(
     resource: Resource,
+    descriptor: String,
+    installationLocal: Int,
 ) {
-    if (resource is Resource.Longs) return pushLongs(resource.values)
     when (resource) {
         Resource.Unsafe -> {
             visitMethodInsn(Opcodes.INVOKESTATIC, internalName(UNSAFE_INSTANCE.owner), UNSAFE_INSTANCE.name, UNSAFE_INSTANCE.descriptor, false)
@@ -108,7 +122,7 @@ private fun MethodVisitor.loadResource(
         )
         else -> Unit
     }
-    visitVarInsn(Opcodes.ALOAD, 1)
+    visitVarInsn(Opcodes.ALOAD, installationLocal)
     val accessor = when (resource) {
         Resource.Instance -> return installation(INSTALLATION_INSTANCE)
         else -> {
@@ -118,7 +132,6 @@ private fun MethodVisitor.loadResource(
         }
     }
     installation(accessor)
-    val descriptor = bindingDescriptor(resource)
     if (accessor.returns != descriptor) {
         visitTypeInsn(Opcodes.CHECKCAST, internalName(descriptor))
     }
@@ -128,30 +141,4 @@ private fun MethodVisitor.installation(
     accessor: MethodRef,
 ) = visitMethodInsn(Opcodes.INVOKEVIRTUAL, internalName(accessor.owner), accessor.name, accessor.descriptor, false)
 
-internal fun MethodVisitor.pushLongs(
-    values: LongArray,
-) {
-    if (values.size > INLINE_LONGS) {
-        val parts = packLongs(values)
-        pushInt(parts.size)
-        visitTypeInsn(Opcodes.ANEWARRAY, "java/lang/String")
-        parts.forEachIndexed { index, part ->
-            visitInsn(Opcodes.DUP)
-            pushInt(index)
-            visitLdcInsn(part)
-            visitInsn(Opcodes.AASTORE)
-        }
-        return visitMethodInsn(Opcodes.INVOKESTATIC, internalName(UNPACK_LONGS.owner), UNPACK_LONGS.name, UNPACK_LONGS.descriptor, false)
-    }
-    pushInt(values.size)
-    visitIntInsn(Opcodes.NEWARRAY, Opcodes.T_LONG)
-    values.forEachIndexed { index, value ->
-        if (value == 0L) return@forEachIndexed
-        visitInsn(Opcodes.DUP)
-        pushInt(index)
-        visitLdcInsn(value)
-        visitInsn(Opcodes.LASTORE)
-    }
-}
-
-private const val INLINE_LONGS = 16
+private const val INSTALLATION_PARAMETER = 1

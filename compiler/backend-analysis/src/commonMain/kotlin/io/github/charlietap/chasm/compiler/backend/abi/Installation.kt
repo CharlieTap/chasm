@@ -11,6 +11,9 @@ const val CODE_INSTALLATION = "Lio/github/charlietap/chasm/runtime/compiled/Code
 const val OBJECT_ENTRY = "Lio/github/charlietap/chasm/runtime/compiled/ObjectEntry;"
 
 @InternalChasmApi
+val OBJECT_ENTRY_CONSTRUCTOR = MethodRef(OBJECT_ENTRY, "<init>", emptyList(), "V")
+
+@InternalChasmApi
 val ENTRY_CALL_OBJECTS = MethodRef(OBJECT_ENTRY, "callObjects", listOf(CONTEXT_TYPE, "[J", "[Ljava/lang/Object;", "I"), "V")
 
 @InternalChasmApi

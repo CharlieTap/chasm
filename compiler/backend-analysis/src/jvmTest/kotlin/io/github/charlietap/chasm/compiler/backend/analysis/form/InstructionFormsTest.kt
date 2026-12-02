@@ -63,6 +63,29 @@ class InstructionFormsTest {
         assertSame(call, forms.helperCall(position))
     }
 
+    @Test
+    fun `forms prepared for sharing give concurrent readers every decoded form`() {
+
+        val function = function("helpers")
+        val expected = function.instructions.indices.map { position -> function.instructions[position].helperCall() != null }
+
+        repeat(SHARING_ROUNDS) {
+            val forms = InstructionForms(function, declarations)
+            forms.prepareForSharing()
+            val readers = List(SHARING_READERS) { reader ->
+                Thread {
+                    val positions = if (reader % 2 == 0) function.instructions.indices else function.instructions.indices.reversed()
+                    positions.forEach { position -> assertEquals(expected[position], forms.helperCall(position) != null) }
+                }
+            }
+            val failures = ArrayList<Throwable>()
+            readers.forEach { reader -> reader.setUncaughtExceptionHandler { _, failure -> synchronized(failures) { failures += failure } } }
+            readers.forEach(Thread::start)
+            readers.forEach(Thread::join)
+            assertEquals(emptyList(), failures)
+        }
+    }
+
     private fun function(name: String): CirFunction {
         val export = module.exports.single { export -> export.name.name == name }
         val index = (export.descriptor as Export.Descriptor.Function).functionIndex.idx.toInt()
@@ -77,5 +100,10 @@ class InstructionFormsTest {
         val config = ModuleConfig()
         val module = WasmModuleDecoder(config, bytes).getOrThrow { error -> IllegalStateException(error.toString()) }
         return WasmModuleValidator(config, module).getOrThrow { error -> IllegalStateException(error.toString()) }
+    }
+
+    private companion object {
+        const val SHARING_ROUNDS = 200
+        const val SHARING_READERS = 4
     }
 }

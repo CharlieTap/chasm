@@ -9,7 +9,6 @@ import io.github.charlietap.chasm.compiler.backend.abi.MethodRef
 import io.github.charlietap.chasm.compiler.backend.abi.OBJECT_TYPE
 import io.github.charlietap.chasm.compiler.backend.abi.OPEN_FRAME
 import io.github.charlietap.chasm.compiler.backend.abi.RESULT_REFERENCES
-import io.github.charlietap.chasm.compiler.backend.abi.Resource
 import io.github.charlietap.chasm.compiler.backend.abi.UNREACHABLE
 import io.github.charlietap.chasm.compiler.backend.abi.takesReferenceArray
 import io.github.charlietap.chasm.type.ValueType
@@ -94,10 +93,10 @@ private fun LowerContext.storeParameters() {
         frameIndex(Registers.I2, 0)
         emit.const(Registers.I3, parameterCount)
         emit.invoke(ARRAYCOPY, Registers.W1, Registers.I0, Registers.OBJECT, Registers.I2, Registers.I3)
-        if (!takesReferenceArray(facts.frame.type, module.referenceDescriptor)) return
+        if (!takesReferenceArray(facts.plan.frame.type, worker.referenceDescriptor)) return
         emit.moveObject(Registers.W1, registers.parameter(1))
         emit.moveObject(Registers.SECOND_OBJECT, registers.objectFrame)
-        facts.frame.type.params.types.forEachIndexed { index, type ->
+        facts.plan.frame.type.params.types.forEachIndexed { index, type ->
             if (type !is ValueType.Reference) return@forEachIndexed
             emit.const(Registers.I1, index)
             emit.arrayGet(ArrayKind.Object, Registers.THIRD_OBJECT, Registers.W1, Registers.I1)
@@ -161,7 +160,7 @@ private fun LowerContext.returnFromFrame() {
     emit.newArray(Registers.W2, Registers.I3, "[J")
     emit.const(Registers.I0, 0)
     emit.invoke(ARRAYCOPY, Registers.OBJECT, Registers.I2, Registers.W2, Registers.I0, Registers.I3)
-    val types = facts.frame.type.results.types
+    val types = facts.plan.frame.type.results.types
     if (types.any { type -> type is ValueType.Reference }) {
         emit.const(Registers.I0, resultCount)
         emit.invoke(RESULT_REFERENCES, Registers.CONTEXT, Registers.I0)

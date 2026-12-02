@@ -18,7 +18,7 @@ internal fun lowerInstruction(
     when (instruction) {
         is NumericInstruction -> lowerNumericInstruction(context)
         is MemoryInstruction -> lowerMemoryInstruction(instruction, context)
-        is AggregateInstruction -> lowerManagedAggregateInstruction(instruction, context)
+        is AggregateInstruction -> lowerManagedAggregateInstruction(context)
         is ReferenceInstruction -> lowerManagedReferenceInstruction(instruction, context)
         is VariableInstruction -> lowerVariableInstruction(instruction, context)
         is ParametricInstruction -> lowerParametricInstruction(instruction, context)

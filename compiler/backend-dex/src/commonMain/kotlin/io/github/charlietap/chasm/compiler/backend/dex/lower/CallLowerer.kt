@@ -10,11 +10,11 @@ import io.github.charlietap.chasm.compiler.backend.abi.CONTEXT_TYPE
 import io.github.charlietap.chasm.compiler.backend.abi.FUNCTION_INSTANCE
 import io.github.charlietap.chasm.compiler.backend.abi.INT_BITS_TO_FLOAT
 import io.github.charlietap.chasm.compiler.backend.abi.LONG_BITS_TO_DOUBLE
-import io.github.charlietap.chasm.compiler.backend.abi.MANAGED_INDIRECT_ENTRY
-import io.github.charlietap.chasm.compiler.backend.abi.MODULE_INSTANCE
+import io.github.charlietap.chasm.compiler.backend.abi.MANAGED_FUNCTION_ENTRY
+import io.github.charlietap.chasm.compiler.backend.abi.MANAGED_FUNCTION_INSTANCE
+import io.github.charlietap.chasm.compiler.backend.abi.MANAGED_INDIRECT_FUNCTION
 import io.github.charlietap.chasm.compiler.backend.abi.OBJECT_TYPE
 import io.github.charlietap.chasm.compiler.backend.abi.PENDING_TAIL_FIELD
-import io.github.charlietap.chasm.compiler.backend.abi.REFERENCE_TABLE
 import io.github.charlietap.chasm.compiler.backend.abi.REFERENCE_TARGET
 import io.github.charlietap.chasm.compiler.backend.abi.RESULT_REFERENCES
 import io.github.charlietap.chasm.compiler.backend.abi.Resource
@@ -24,9 +24,10 @@ import io.github.charlietap.chasm.compiler.backend.abi.takesArgumentArray
 import io.github.charlietap.chasm.compiler.backend.abi.takesReferenceArray
 import io.github.charlietap.chasm.compiler.backend.abi.typedCall
 import io.github.charlietap.chasm.compiler.backend.abi.valueDescriptor
-import io.github.charlietap.chasm.compiler.backend.analysis.SlotKindFlow
 import io.github.charlietap.chasm.compiler.backend.analysis.form.CallSite
 import io.github.charlietap.chasm.compiler.backend.analysis.form.Operand
+import io.github.charlietap.chasm.compiler.backend.function.CallKind
+import io.github.charlietap.chasm.compiler.backend.function.SlotKindFlow
 import io.github.charlietap.chasm.type.FunctionType
 import io.github.charlietap.chasm.type.ValueType
 import io.github.charlietap.dexter.ArrayKind
@@ -38,14 +39,18 @@ internal fun LowerContext.lowerCall(
     instruction: ControlInstruction,
 ) {
     val call = checkNotNull(forms.callSite(position))
-    val signature = facts.typedSignatures[position]
-    when {
-        instruction is ControlInstruction.Call && !declarations.isImported(instruction.function) -> directCall(instruction.function, call)
-        signature != null -> typedIndirectCall(instruction, call, signature)
+    val calls = facts.plan.calls
+    when (calls.kind(position)) {
+        CallKind.Direct -> directCall(calls.callee(position), call)
+        CallKind.TypedIndirect -> typedIndirectCall(instruction, call, signatureClass())
+        CallKind.TypedReference -> typedReferenceCall(instruction, call, signatureClass())
         else -> bridgeCall(instruction, call)
     }
-    val callee = (instruction as? ControlInstruction.Call)?.function
-    if (callee == null || declarations.isImported(callee) || module.analysis.mayGrowMemory[callee.index]) refreshMemory()
+    if (calls.aftermath(position).refreshesMemory) refreshMemory()
+}
+
+private fun LowerContext.signatureClass(): String {
+    return worker.plan.signatures.signatureClass(facts.plan.calls.signature(position))
 }
 
 private fun LowerContext.directCall(
@@ -54,16 +59,16 @@ private fun LowerContext.directCall(
 ) {
 
     val words = loadWindow(call.type, call.arguments())
-    val method = module.functionMethod(callee)
-    emit.invokeRange(module.functionInvocation(callee), registers.window, 3 + words)
+    val method = worker.functionMethod(callee)
+    emit.invokeRange(worker.functionInvocation(callee), registers.window, 3 + words)
 
-    val analysis = module.analysis
+    val aftermath = facts.plan.calls.aftermath(position)
     finishCall(
         returns = method.returns,
         call = call,
         restoreBinding = false,
-        checksUnwinding = analysis.usesExceptions && analysis.mayUnwind[callee.index],
-        checksPendingTailCall = analysis.hasTailCalls && analysis.requestsTailCall[callee.index],
+        checksUnwinding = aftermath.pollsUnwinding,
+        checksPendingTailCall = aftermath.pollsTailCall,
     )
 }
 
@@ -73,28 +78,49 @@ private fun LowerContext.typedIndirectCall(
     signature: String,
 ) {
 
-    val bridge = emit.freshLabel()
+    val miss = emit.freshLabel()
     val done = emit.freshLabel()
 
     when (instruction) {
         is ControlInstruction.CallIndirectS -> {
-            loadValueInt(Registers.I2, Resource.RuntimeType(instruction.type.index))
+            loadBoundInt(Registers.I2, Resource.RuntimeType(instruction.type.index))
             loadIndirectTable(Registers.W1, instruction.table.index)
             loadInt(Registers.I0, Registers.W0, Operand.Slot(instruction.elementIndexSlot))
-            emit.invoke(MANAGED_INDIRECT_ENTRY, Registers.CONTEXT, Registers.W1, Registers.I2, Registers.I0)
         }
         is ControlInstruction.CallIndirectI -> {
-            loadValueInt(Registers.I2, Resource.RuntimeType(instruction.type.index))
+            loadBoundInt(Registers.I2, Resource.RuntimeType(instruction.type.index))
             loadIndirectTable(Registers.W1, instruction.table.index)
             emit.const(Registers.I0, instruction.elementIndex)
-            emit.invoke(MANAGED_INDIRECT_ENTRY, Registers.CONTEXT, Registers.W1, Registers.I2, Registers.I0)
-        }
-        is ControlInstruction.CallRefS -> {
-            loadReference(Registers.OBJECT, instruction.functionSlot)
-            emit.invoke(REFERENCE_TARGET, Registers.OBJECT)
         }
         else -> throw Unsupported(instruction::class.simpleName ?: "call")
     }
+    emit.invoke(MANAGED_INDIRECT_FUNCTION, Registers.CONTEXT, Registers.W1, Registers.I2, Registers.I0)
+    emit.moveResultObject(Registers.SECOND_OBJECT)
+    emit.getField(Registers.OBJECT, Registers.SECOND_OBJECT, MANAGED_FUNCTION_ENTRY)
+    conformingTarget(signature, miss)
+    invokeTypedTarget(call, signature, done)
+
+    emit.place(miss)
+    emit.getField(Registers.OBJECT, Registers.SECOND_OBJECT, MANAGED_FUNCTION_INSTANCE)
+    emit.moveObject(registers.window + 1 + CALLEE_REGISTER, Registers.OBJECT)
+    bridgeCall(instruction, call, resolved = true)
+    emit.place(done)
+}
+
+private fun LowerContext.typedReferenceCall(
+    instruction: ControlInstruction,
+    call: CallSite,
+    signature: String,
+) {
+
+    val bridge = emit.freshLabel()
+    val done = emit.freshLabel()
+
+    if (instruction !is ControlInstruction.CallRefS) {
+        throw Unsupported(instruction::class.simpleName ?: "call")
+    }
+    loadReference(Registers.OBJECT, instruction.functionSlot)
+    emit.invoke(REFERENCE_TARGET, Registers.OBJECT)
     emit.moveResultObject(Registers.OBJECT)
     conformingTarget(signature, bridge)
     invokeTypedTarget(call, signature, done)
@@ -113,14 +139,14 @@ private fun LowerContext.invokeTypedTarget(
     emit.moveObject(registers.window, Registers.OBJECT)
     loadWindow(call.type, call.arguments())
     emit.move(registers.window + 2, Registers.DEPTH)
-    emit.invokeInterfaceRange(typedCall(signature, call.type, module.referenceDescriptor), registers.window)
+    emit.invokeInterfaceRange(typedCall(signature, call.type, worker.referenceDescriptor), registers.window)
 
     finishCall(
-        returns = returnDescriptor(call.type, module.referenceDescriptor),
+        returns = returnDescriptor(call.type, worker.referenceDescriptor),
         call = call,
         restoreBinding = true,
-        checksUnwinding = module.analysis.usesExceptions,
-        checksPendingTailCall = module.analysis.hasTailCalls,
+        checksUnwinding = facts.plan.calls.aftermath(position).pollsUnwinding,
+        checksPendingTailCall = facts.plan.calls.aftermath(position).pollsTailCall,
     )
     emit.gotoLabel(done)
 }
@@ -280,7 +306,7 @@ private fun LowerContext.loadCallBuffer() {
     val ready = emit.freshLabel()
     emit.moveObject(Registers.OBJECT, registers.callBuffer)
     emit.branchZero(Cond.Ne, Registers.OBJECT, ready)
-    emit.const(Registers.I0, facts.window.callBufferWords)
+    emit.const(Registers.I0, facts.lanes.valueWords)
     emit.newArray(Registers.OBJECT, Registers.I0, "[J")
     emit.moveObject(registers.callBuffer, Registers.OBJECT)
     emit.place(ready)
@@ -292,7 +318,7 @@ internal fun LowerContext.loadWindow(
 ): Int {
     val window = registers.window
     if (takesArgumentArray(type)) {
-        val referenceArray = takesReferenceArray(type, module.referenceDescriptor)
+        val referenceArray = takesReferenceArray(type, worker.referenceDescriptor)
         emit.const(Registers.I0, arguments.size)
         emit.newArray(Registers.OBJECT, Registers.I0, "[J")
         arguments.forEachIndexed { index, argument ->
@@ -316,7 +342,7 @@ internal fun LowerContext.loadWindow(
     }
     var words = 0
     arguments.forEachIndexed { index, argument ->
-        val descriptor = valueDescriptor(type.params.types[index], module.referenceDescriptor)
+        val descriptor = valueDescriptor(type.params.types[index], worker.referenceDescriptor)
         loadArgument(window + 3 + words, argument, descriptor)
         words += descriptorWords(descriptor)
     }
@@ -331,9 +357,9 @@ internal fun LowerContext.loadArgument(
     when (descriptor) {
         "I", "F" -> when {
             argument is Operand.Slot && descriptor == "I" && readsInt(argument.slot) ->
-                emit.move(register, registers.home(argument.slot, SlotKindFlow.INT))
+                emit.move(register, registers.home(argument.slot, SlotKindFlow.INT, position))
             argument is Operand.Slot && descriptor == "F" && readsFloat(argument.slot) ->
-                emit.move(register, registers.home(argument.slot, SlotKindFlow.FLOAT))
+                emit.move(register, registers.home(argument.slot, SlotKindFlow.FLOAT, position))
             argument is Operand.Immediate && register < 256 -> emit.const(register, argument.bits.toInt())
             else -> {
                 if (descriptor == "I") loadInt(Registers.I0, Registers.W0, argument) else loadFloat(Registers.I0, Registers.W0, argument)
@@ -341,7 +367,7 @@ internal fun LowerContext.loadArgument(
             }
         }
         "D" -> when {
-            argument is Operand.Slot && readsDouble(argument.slot) -> emit.moveWide(register, registers.home(argument.slot, SlotKindFlow.DOUBLE))
+            argument is Operand.Slot && readsDouble(argument.slot) -> emit.moveWide(register, registers.home(argument.slot, SlotKindFlow.DOUBLE, position))
             argument is Operand.Immediate && register < 256 -> emit.constWide(register, argument.bits)
             else -> {
                 loadDouble(Registers.W0, argument)
@@ -350,7 +376,7 @@ internal fun LowerContext.loadArgument(
         }
         OBJECT_TYPE -> loadReference(register, argument)
         else -> when {
-            argument is Operand.Slot && readsLong(argument.slot) -> emit.moveWide(register, registers.home(argument.slot, SlotKindFlow.LONG))
+            argument is Operand.Slot && readsLong(argument.slot) -> emit.moveWide(register, registers.home(argument.slot, SlotKindFlow.LONG, position))
             argument is Operand.Immediate && register < 256 -> emit.constWide(register, argument.bits)
             else -> {
                 loadWide(Registers.W0, argument)
@@ -363,6 +389,7 @@ internal fun LowerContext.loadArgument(
 private fun LowerContext.bridgeCall(
     instruction: ControlInstruction,
     call: CallSite,
+    resolved: Boolean = false,
 ) {
 
     val parameters = call.type.params.types
@@ -389,29 +416,33 @@ private fun LowerContext.bridgeCall(
 
     val window = registers.window + 1
     emit.moveObject(window, Registers.CONTEXT)
-    loadObject(Registers.OBJECT, Resource.Instance, MODULE_INSTANCE)
+    loadObject(Registers.OBJECT, Resource.Instance)
     emit.moveObject(window + 1, Registers.OBJECT)
-    when (instruction) {
-        is ControlInstruction.Call -> {
-            loadObject(Registers.OBJECT, Resource.Function(instruction.function.index), FUNCTION_INSTANCE)
+    when {
+        resolved -> {
+            objectLane(window + 3)
+            emit.invokeRange(CALL_OBJECTS, window, CALL_OBJECTS.words)
+        }
+        instruction is ControlInstruction.Call -> {
+            loadObject(Registers.OBJECT, Resource.Function(instruction.function.index))
             emit.moveObject(window + 2, Registers.OBJECT)
             objectLane(window + 3)
             emit.invokeRange(CALL_OBJECTS, window, CALL_OBJECTS.words)
         }
-        is ControlInstruction.CallIndirectI, is ControlInstruction.CallIndirectS -> {
+        instruction is ControlInstruction.CallIndirectI || instruction is ControlInstruction.CallIndirectS -> {
             val table = if (instruction is ControlInstruction.CallIndirectI) instruction.table.index else (instruction as ControlInstruction.CallIndirectS).table.index
             val type = if (instruction is ControlInstruction.CallIndirectI) instruction.type.index else (instruction as ControlInstruction.CallIndirectS).type.index
             val element = if (instruction is ControlInstruction.CallIndirectI) Operand.Immediate(instruction.elementIndex.toLong()) else Operand.Slot((instruction as ControlInstruction.CallIndirectS).elementIndexSlot)
-            loadObject(Registers.OBJECT, Resource.ReferenceTable(table), REFERENCE_TABLE)
+            loadObject(Registers.OBJECT, Resource.ReferenceTable(table))
             emit.moveObject(window + 2, Registers.OBJECT)
-            loadValueInt(Registers.I0, Resource.RuntimeType(type))
+            loadBoundInt(Registers.I0, Resource.RuntimeType(type))
             emit.move(window + 3, Registers.I0)
             loadInt(Registers.I0, Registers.W0, element)
             emit.move(window + 4, Registers.I0)
             objectLane(window + 5)
             emit.invokeRange(CALL_INDIRECT_OBJECTS, window, CALL_INDIRECT_OBJECTS.words)
         }
-        is ControlInstruction.CallRefS -> {
+        instruction is ControlInstruction.CallRefS -> {
             loadReference(window + 2, instruction.functionSlot)
             objectLane(window + 3)
             emit.invokeRange(CALL_REFERENCE_OBJECTS, window, CALL_REFERENCE_OBJECTS.words)
@@ -437,7 +468,7 @@ private fun LowerContext.loadIndirectTable(
     register: Int,
     table: Int,
 ) {
-    loadObject(register, Resource.ReferenceTable(table), REFERENCE_TABLE)
+    loadObject(register, Resource.ReferenceTable(table))
 }
 
 private fun LowerContext.objectLane(first: Int) {
@@ -447,3 +478,5 @@ private fun LowerContext.objectLane(first: Int) {
 }
 
 private const val OBJECT_ARRAY = "[Ljava/lang/Object;"
+
+private const val CALLEE_REGISTER = 2

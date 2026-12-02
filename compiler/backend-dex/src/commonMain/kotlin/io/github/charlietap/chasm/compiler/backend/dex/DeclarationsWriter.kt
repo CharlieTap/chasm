@@ -1,5 +1,6 @@
 package io.github.charlietap.chasm.compiler.backend.dex
 
+import io.github.charlietap.chasm.compiler.backend.abi.DECLARATIONS_BUILDER_TYPE
 import io.github.charlietap.chasm.compiler.backend.abi.GeneratedClassNames
 import io.github.charlietap.chasm.compiler.backend.analysis.declarations.BuilderCall
 import io.github.charlietap.dexter.ClassAccess
@@ -16,13 +17,17 @@ internal class DeclarationsWriter(
     private val names: GeneratedClassNames,
 ) {
 
+    fun owners(calls: List<BuilderCall>): List<String> {
+        return batches(calls).indices.map(names::declare)
+    }
+
     fun write(
-        files: MetadataFiles,
+        destination: MetadataClasses,
         calls: List<BuilderCall>,
     ): List<String> {
         return batches(calls).mapIndexed { index, batch ->
             val owner = names.declare(index)
-            files.write { file -> writeClass(file, owner, batch) }
+            destination.write { file -> writeClass(file, owner, batch) }
             owner
         }
     }
@@ -109,7 +114,7 @@ internal class DeclarationsWriter(
     }
 }
 
-internal val DECLARATIONS_BUILDER = ClassType("Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;")
+internal val DECLARATIONS_BUILDER = ClassType(DECLARATIONS_BUILDER_TYPE)
 
 internal fun declareMethod(owner: String): DexMethod {
     return DexMethod(ClassType(owner), DECLARE, DexType.Void, DECLARATIONS_BUILDER)

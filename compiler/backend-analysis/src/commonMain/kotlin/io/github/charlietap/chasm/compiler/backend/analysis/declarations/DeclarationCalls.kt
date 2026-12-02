@@ -44,17 +44,9 @@ class BuilderCall(
     val arguments: List<Any>,
 )
 
-@InternalChasmApi
-typealias DeclarationCallGenerator = (ModuleDeclarations, OutputStream) -> List<BuilderCall>
-
-@InternalChasmApi
-fun DeclarationCallGenerator(
-    declarations: ModuleDeclarations,
-    payloads: OutputStream,
-): List<BuilderCall> = DeclarationCallWriter(declarations, payloads).write()
-
-private class DeclarationCallWriter(
+internal class DeclarationCallWriter(
     private val declarations: ModuleDeclarations,
+    private val keys: RttKeys,
     private val payloads: OutputStream,
 ) {
     private val calls = ArrayList<BuilderCall>()
@@ -150,7 +142,6 @@ private class DeclarationCallWriter(
                 "type $index is out of its group's order"
             }
         }
-        val keys = RttKeys(declarations.definedTypes)
         groups.forEach { group -> call("group", group.subTypes.size) }
         groups.forEachIndexed { index, group ->
             group.subTypes.forEach(::subType)

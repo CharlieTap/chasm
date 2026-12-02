@@ -6,11 +6,13 @@ import io.github.charlietap.chasm.cir.CirFunction
 import io.github.charlietap.chasm.cir.ExceptionCatch
 import io.github.charlietap.chasm.cir.Instruction
 import io.github.charlietap.chasm.cir.InstructionIndex
-import io.github.charlietap.chasm.compiler.backend.analysis.DataflowSlotKindAnalyzer
-import io.github.charlietap.chasm.compiler.backend.analysis.SlotKindFlow
-import io.github.charlietap.chasm.compiler.backend.dex.analysis.functionFacts
 import io.github.charlietap.chasm.compiler.backend.dex.lower.RegisterHomes
+import io.github.charlietap.chasm.compiler.backend.dex.lower.SlotKindCursor
+import io.github.charlietap.chasm.compiler.backend.function.DataflowSlotKindAnalyzer
+import io.github.charlietap.chasm.compiler.backend.function.FrameEntry
+import io.github.charlietap.chasm.compiler.backend.function.SlotKindFlow
 import io.github.charlietap.chasm.compiler.frontend.ModuleCompiler
+import io.github.charlietap.chasm.module.ModuleDeclarationsFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -20,7 +22,11 @@ class SlotKindFlowTest {
 
     private val module = decodeModule(fixture("slot_kinds"))
     private val code = ModuleCompiler(module).getOrThrow { error -> IllegalStateException(error.toString()) }
-    private val lowering = ModuleLowering(module, code, DexOptions())
+    private val lowering = DexWorkerState(module, code, DexOptions(), ModuleDeclarationsFactory(module))
+
+    private val exceptionModule = decodeModule(fixture("exception_liveness"))
+    private val exceptionCode = ModuleCompiler(exceptionModule).getOrThrow { error -> IllegalStateException(error.toString()) }
+    private val exceptionLowering = DexWorkerState(exceptionModule, exceptionCode, DexOptions(), ModuleDeclarationsFactory(exceptionModule))
 
     @Test
     fun `a slot written as an int on both paths reads as an int where they join, though it held a float before`() {
@@ -123,34 +129,83 @@ class SlotKindFlowTest {
     }
 
     @Test
-    fun `pinning a slot for one lowering attempt leaves the analysed kinds untouched and stops reuse`() {
+    fun `register homes read the analysed pins and homes and are reused only for the same initialised slots`() {
 
         val flow = flow(CONDITIONAL)
         val initialised = BooleanArray(frameSlots(CONDITIONAL)) { true }
-        val attempt = RegisterHomes(flow, initialised)
-        assertTrue(attempt.reusableFor(initialised))
-        assertFalse(attempt.reusableFor(BooleanArray(initialised.size)))
+        val homes = RegisterHomes(flow, initialised)
 
-        attempt.pinConflict(4)
-
-        assertEquals(SlotKindFlow.LONG, attempt.pin(4))
-        assertEquals(homes(SlotKindFlow.LONG), attempt.mask(4))
-        assertEquals(homes(SlotKindFlow.FLOAT), attempt.mask(2))
-        assertEquals(SlotKindFlow.UNDEFINED, flow.pin(4))
-        assertEquals(homes(SlotKindFlow.LONG, SlotKindFlow.FLOAT), flow.homeMask(4))
-        assertFalse(attempt.reusableFor(initialised))
+        assertTrue(homes.reusableFor(initialised))
+        assertFalse(homes.reusableFor(BooleanArray(initialised.size)))
+        assertEquals(flow.pin(4), homes.pin(4))
+        assertEquals(flow.homeMask(4), homes.mask(4))
     }
 
     @Test
-    fun `pinning a narrow slot keeps its narrow home and the analysis pins`() {
+    fun `every home the cursor resolves for a read, a write or a delivery is one the flow allows`() {
 
-        val attempt = RegisterHomes(flow(CONFLICT), BooleanArray(frameSlots(CONFLICT)) { true })
+        listOf(code, exceptionCode).forEach { module ->
+            module.functions.forEach { function -> assertHomesContainResolved(function) }
+        }
+    }
 
-        attempt.pinConflict(0)
+    @Test
+    fun `a narrow join of raw bits and a float is pinned to an int home before any emission`() {
 
-        assertEquals(SlotKindFlow.INT, attempt.pin(0))
-        assertEquals(homes(SlotKindFlow.INT), attempt.mask(0))
-        assertEquals(SlotKindFlow.LONG, attempt.pin(4))
+        listOf(BITS_FIRST, BITS_LAST, UNKNOWN_READ, LOOP_CARRIED).forEach { function ->
+            assertEquals(listOf(SlotKindFlow.INT), pins(function), "f$function")
+        }
+    }
+
+    @Test
+    fun `a wide join of raw bits and a double is pinned to a long home before any emission`() {
+
+        listOf(WIDE_BITS_FIRST, WIDE_BITS_LAST).forEach { function ->
+            assertEquals(listOf(SlotKindFlow.LONG), pins(function), "f$function")
+        }
+    }
+
+    @Test
+    fun `the float payload of the pinned payload fixture is delivered into a slot pinned to an int home`() {
+
+        val function = exceptionCode.functions[PINNED_PAYLOAD]
+        val handler = checkNotNull(function.exceptions).regions.single().catches.single()
+        val flow = exceptionLowering.functionPlanner.plan(function).kinds(FrameEntry.Restored)
+
+        assertEquals(SlotKindFlow.INT, flow.pin(handler.payloadSlots.single()))
+    }
+
+    @Test
+    fun `the pinned object fixture pins a slot that also has a reference home`() {
+
+        val plan = lowering.functionPlanner.plan(code.functions[PINNED_OBJECT])
+        val flow = plan.kinds(FrameEntry.Restored)
+
+        assertTrue(
+            (0 until plan.frame.frameSlots).any { slot ->
+                flow.pin(slot) != SlotKindFlow.UNDEFINED && flow.homeMask(slot) and SlotKindFlow.homeBit(SlotKindFlow.OBJECT) != 0
+            },
+        )
+    }
+
+    @Test
+    fun `a definite kind in a pinned slot may only use the pinned home`() {
+
+        val flow = flow(CONFLICT)
+
+        assertEquals(SlotKindFlow.homeBit(SlotKindFlow.LONG), flow.homes(4, SlotKindFlow.DOUBLE))
+        assertEquals(flow.homeMask(4), flow.homes(4, SlotKindFlow.CONFLICT_WIDE))
+        assertEquals(SlotKindFlow.homeBit(SlotKindFlow.OBJECT), flow.homes(4, SlotKindFlow.OBJECT))
+    }
+
+    @Test
+    fun `a definite kind in an unpinned slot uses its own home and an indefinite one any of the slot's homes`() {
+
+        val flow = flow(MERGE)
+
+        assertEquals(SlotKindFlow.UNDEFINED, flow.pin(3))
+        assertEquals(SlotKindFlow.homeBit(SlotKindFlow.FLOAT), flow.homes(3, SlotKindFlow.FLOAT))
+        assertEquals(flow.homeMask(3), flow.homes(3, SlotKindFlow.ANY_NARROW))
     }
 
     @Test
@@ -227,8 +282,76 @@ class SlotKindFlowTest {
         return base.copy(frame = base.frame.copy(frameSlots = slot + 1), instructions = instructions.toTypedArray())
     }
 
+    private fun assertHomesContainResolved(function: CirFunction) {
+
+        val planner = if (function in exceptionCode.functions) exceptionLowering.functionPlanner else lowering.functionPlanner
+        val plan = planner.plan(function)
+        val flow = plan.kinds(FrameEntry.Restored)
+        val cursor = SlotKindCursor(RegisterHomes(flow, plan.initialised(FrameEntry.Restored)), plan.frame.frameSlots)
+        val reads = plan.table.reads
+        val writes = plan.table.writes
+        val name = "f${function.index.index}"
+
+        for (position in function.instructions.indices) {
+
+            if (!cursor.moveTo(position)) {
+                continue
+            }
+            for (index in reads.start[position] until reads.end(position)) {
+                val slot = reads.slots[index]
+                val kind = cursor.state(slot)
+                val natural = naturalKind(kind) ?: continue
+                val resolved = cursor.readKind(slot, natural)
+                assertContained(flow.homes(slot, kind), resolved, "$name read of slot $slot at $position")
+            }
+            for (index in writes.start[position] until writes.end(position)) {
+                val slot = writes.slots[index]
+                val resolved = cursor.writeKind(slot)
+                assertContained(flow.homes(slot, flow.written(position, slot)), resolved, "$name write of slot $slot at $position")
+            }
+            cursor.commit()
+        }
+
+        plan.edges.handlers.forEach { handler ->
+            handler.payloadSlots.forEachIndexed { field, slot ->
+                val kind = handler.payloadKinds[field]
+                assertContained(flow.homes(slot, kind), cursor.representation(slot, kind), "$name delivery into slot $slot")
+            }
+            if (handler.carriesException) {
+                val slot = handler.referenceSlot
+                assertContained(flow.homes(slot, SlotKindFlow.OBJECT), cursor.representation(slot, SlotKindFlow.OBJECT), "$name delivery of the reference into slot $slot")
+            }
+        }
+    }
+
+    private fun pins(function: Int): List<Byte> {
+
+        val plan = lowering.functionPlanner.plan(code.functions[function])
+        val flow = plan.kinds(FrameEntry.Restored)
+
+        return (0 until plan.frame.frameSlots).map(flow::pin).filter { pin -> pin != SlotKindFlow.UNDEFINED }.distinct()
+    }
+
+    private fun naturalKind(kind: Byte): Byte? {
+        return when {
+            SlotKindFlow.definite(kind) -> kind
+            kind == SlotKindFlow.ANY_NARROW || kind == SlotKindFlow.CONFLICT_NARROW -> SlotKindFlow.INT
+            kind == SlotKindFlow.ANY_WIDE || kind == SlotKindFlow.CONFLICT_WIDE -> SlotKindFlow.LONG
+            else -> null
+        }
+    }
+
+    private fun assertContained(
+        homes: Int,
+        resolved: Byte,
+        message: String,
+    ) {
+        val used = if (resolved == SlotKindFlow.ANY_NARROW || resolved == SlotKindFlow.ANY_WIDE) homes else SlotKindFlow.homeBit(resolved)
+        assertTrue(used != 0 && used and homes == used, "$message resolved to $resolved outside $homes")
+    }
+
     private fun frameSlots(function: Int): Int {
-        return functionFacts(lowering, code.functions[function]).frame.frameSlots
+        return lowering.functionPlanner.plan(code.functions[function]).frame.frameSlots
     }
 
     private fun handler(function: Int): ExceptionCatch {
@@ -241,9 +364,9 @@ class SlotKindFlowTest {
 
     private fun analyze(function: CirFunction): SlotKindFlow {
 
-        val facts = functionFacts(lowering, function)
+        val plan = lowering.functionPlanner.plan(function)
 
-        return DataflowSlotKindAnalyzer().analyze(function, facts.table, facts.frame, BooleanArray(facts.frame.frameSlots) { true })
+        return DataflowSlotKindAnalyzer().analyze(function, plan.table, plan.frame, BooleanArray(plan.frame.frameSlots) { true }, plan.edges)
     }
 
     private fun SlotKindFlow.kindBefore(
@@ -281,5 +404,21 @@ private const val PAYLOAD = 6
 private const val PAYLOAD_FALLTHROUGH = 7
 
 private const val PAYLOAD_BRANCH = 8
+
+private const val BITS_FIRST = 10
+
+private const val BITS_LAST = 11
+
+private const val WIDE_BITS_FIRST = 12
+
+private const val WIDE_BITS_LAST = 13
+
+private const val UNKNOWN_READ = 14
+
+private const val LOOP_CARRIED = 15
+
+private const val PINNED_OBJECT = 17
+
+private const val PINNED_PAYLOAD = 10
 
 private const val LINKS = 8

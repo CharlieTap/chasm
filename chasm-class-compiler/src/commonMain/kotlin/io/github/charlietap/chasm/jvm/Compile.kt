@@ -1,42 +1,45 @@
 package io.github.charlietap.chasm.jvm
 
-import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.getOrElse
-import io.github.charlietap.chasm.ast.module.typeResolver
 import io.github.charlietap.chasm.compiled.format.ArtifactTarget
 import io.github.charlietap.chasm.compiled.format.COMPILED_RUNTIME_ABI
 import io.github.charlietap.chasm.compiled.format.trapLinesResource
 import io.github.charlietap.chasm.compiled.format.trapSitesResource
-import io.github.charlietap.chasm.compiler.backend.analysis.UnsupportedFunctions
-import io.github.charlietap.chasm.compiler.backend.jvm.ClassTooLarge
+import io.github.charlietap.chasm.compiler.backend.jvm.ClassBackend
 import io.github.charlietap.chasm.compiler.backend.jvm.JvmOptions
-import io.github.charlietap.chasm.compiler.backend.jvm.JvmOutput
 import io.github.charlietap.chasm.compiler.backend.jvm.MemoryLowering
-import io.github.charlietap.chasm.compiler.backend.jvm.ModuleLowerer
-import io.github.charlietap.chasm.compiler.backend.jvm.size.BytecodeSize
-import io.github.charlietap.chasm.compiler.backend.jvm.size.DexUnitEstimate
+import io.github.charlietap.chasm.compiler.backend.jvm.size.BytecodeSizeCounter
+import io.github.charlietap.chasm.compiler.backend.jvm.size.DexUnitSizeCounter
+import io.github.charlietap.chasm.compiler.backend.module.LinkPlanner
+import io.github.charlietap.chasm.compiler.backend.module.TypePlanner
+import io.github.charlietap.chasm.compiler.backend.shape.SilentShapeLedger
+import io.github.charlietap.chasm.compiler.backend.shape.StagedResource
+import io.github.charlietap.chasm.compiler.backend.target.TargetBackend
+import io.github.charlietap.chasm.compiler.driver.ArtifactDestination
 import io.github.charlietap.chasm.compiler.driver.ClassNames
+import io.github.charlietap.chasm.compiler.driver.CompileFailure
+import io.github.charlietap.chasm.compiler.driver.CompileFailureMessages
+import io.github.charlietap.chasm.compiler.driver.CompileSchedule
+import io.github.charlietap.chasm.compiler.driver.FailureStage
+import io.github.charlietap.chasm.compiler.driver.ModuleCompilation
+import io.github.charlietap.chasm.compiler.driver.ModuleInput
+import io.github.charlietap.chasm.compiler.driver.ModulePreparation
 import io.github.charlietap.chasm.compiler.driver.ModuleSources
-import io.github.charlietap.chasm.compiler.driver.SourceFailure
-import io.github.charlietap.chasm.compiler.driver.SourceModule
+import io.github.charlietap.chasm.compiler.driver.StagedArtifact
+import io.github.charlietap.chasm.compiler.driver.StagedFile
 import io.github.charlietap.chasm.compiler.driver.TrapSiteSource
-import io.github.charlietap.chasm.compiler.frontend.ModuleCompiler
-import io.github.charlietap.chasm.compiler.frontend.UncompilableFunctions
+import io.github.charlietap.chasm.compiler.driver.compileExecutor
 import io.github.charlietap.chasm.compiler.frontend.diagnostic.TrapSiteTables
-import io.github.charlietap.chasm.config.CpuLimits
 import io.github.charlietap.chasm.declarations.moduleInfo
 import io.github.charlietap.chasm.decoder.WasmFunctionBodyOffsets
 import io.github.charlietap.chasm.decoder.WasmModuleDecoder
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.chasm.jvm.CompileError.Stage
-import io.github.charlietap.chasm.module.ModuleDeclarationsFactory
 import io.github.charlietap.chasm.validator.WasmModuleValidator
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.runInterruptible
-import java.io.ByteArrayOutputStream
-import java.io.IOException
-import java.io.OutputStream
-import java.io.UncheckedIOException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import java.nio.file.Path
 
 suspend fun compile(
@@ -44,8 +47,8 @@ suspend fun compile(
     output: ClassOutput,
     config: CompileConfig,
 ): ChasmResult<CompiledModuleInfo, CompileError> {
-    return runInterruptible(Dispatchers.Default) {
-        compile(output, config) { sources -> sources.read(input, config.runtime.stacktraces, config.runtime.limits.memory) }
+    return withContext(Dispatchers.Default) {
+        classCompilation().compile(ModuleInput.File(input), output, config)
     }
 }
 
@@ -54,137 +57,111 @@ suspend fun compile(
     output: ClassOutput,
     config: CompileConfig,
 ): ChasmResult<CompiledModuleInfo, CompileError> {
-    return runInterruptible(Dispatchers.Default) {
-        compile(output, config) { sources -> sources.read(input, config.runtime.limits.memory) }
+    return withContext(Dispatchers.Default) {
+        classCompilation().compile(ModuleInput.Bytes(input), output, config)
     }
 }
 
-private inline fun compile(
-    output: ClassOutput,
-    config: CompileConfig,
-    crossinline read: (ModuleSources) -> Result<SourceModule, SourceFailure>,
-): ChasmResult<CompiledModuleInfo, CompileError> {
-    return compile(
-        output = output,
-        config = config,
-        classNames = ClassNames(),
+internal fun classCompilation(): ClassCompilation {
+    return ClassCompilation(ClassNames()) { options ->
+        val backend = ClassBackend(options)
+        moduleCompilation(backend, backend.typePlanner(), backend.linkPlanner())
+    }
+}
+
+internal fun <F> moduleCompilation(
+    backend: TargetBackend<F>,
+    typePlanner: TypePlanner,
+    linkPlanner: LinkPlanner,
+): ModuleCompilation<F> {
+
+    val trapSites = TrapSiteSource(::WasmFunctionBodyOffsets, ::TrapSiteTables)
+
+    return ModuleCompilation(
         sources = ModuleSources(::WasmModuleDecoder, ::WasmModuleDecoder, ::WasmModuleValidator),
-        read = read,
-        moduleCompiler = { module, types ->
-            val runtime = config.runtime
-            ModuleCompiler(
-                module = module,
-                types = types,
-                recordProvenance = runtime.stacktraces,
-                devirtualiseIndirectCalls = !runtime.stacktraces && runtime.limits.cpu !is CpuLimits.Metered && !runtime.interrupts,
-            )
-        },
-        uncompilableFunctions = ::UncompilableFunctions,
-        declarationsFactory = ::ModuleDeclarationsFactory,
-        trapSiteSource = TrapSiteSource(::WasmFunctionBodyOffsets, ::TrapSiteTables),
-        moduleLowerer = ::ModuleLowerer,
+        trapSites = trapSites,
+        preparation = ModulePreparation(compileExecutor, typePlanner, backend.moduleEmitter, trapSites),
+        linkPlanner = linkPlanner,
+        schedule = CompileSchedule(compileExecutor, SilentShapeLedger(), backend),
+        emitter = backend.moduleEmitter,
+        executor = compileExecutor,
     )
 }
 
-internal inline fun compile(
-    output: ClassOutput,
-    config: CompileConfig,
-    classNames: ClassNames,
-    sources: ModuleSources,
-    crossinline read: (ModuleSources) -> Result<SourceModule, SourceFailure>,
-    crossinline moduleCompiler: ModuleCompiler,
-    crossinline uncompilableFunctions: UncompilableFunctions,
-    crossinline declarationsFactory: ModuleDeclarationsFactory,
-    trapSiteSource: TrapSiteSource,
-    crossinline moduleLowerer: ModuleLowerer,
-): ChasmResult<CompiledModuleInfo, CompileError> {
+internal class ClassCompilation(
+    private val classNames: ClassNames,
+    private val compilation: (JvmOptions) -> ModuleCompilation<*>,
+) {
 
-    if (!classNames.valid(config.className)) {
-        return error(Stage.CONFIGURATION, "\"${config.className}\" is not a Java class name")
-    }
+    suspend fun compile(
+        input: ModuleInput,
+        output: ClassOutput,
+        config: CompileConfig,
+    ): ChasmResult<CompiledModuleInfo, CompileError> {
 
-    val source = read(sources).getOrElse { failure -> return error(stage(failure), failure.message) }
-    val options = jvmOptions(config)
-    val staged = when (output) {
-        is MemoryClassOutput -> output.staging
-        is StagedClassOutput -> output
-        else -> null
-    }
-
-    val result: ChasmResult<CompiledModuleInfo, CompileError> = try {
-
-        val module = source.module
-        val types = module.typeResolver()
-        val code = moduleCompiler(module, types).getOrElse { failure ->
-            val functions = uncompilableFunctions(module, types)
-            val reasons = functions.entries.joinToString { (index, reason) -> "$index ($reason)" }
-            return error(Stage.GENERATION, "cannot compile functions: ${reasons.ifEmpty { failure.toString() }}", functions.keys.toList())
+        if (!classNames.valid(config.className)) {
+            return error(Stage.CONFIGURATION, "\"${config.className}\" is not a Java class name")
         }
 
-        val sites = if (config.runtime.stacktraces) {
-            trapSiteSource.sites(source, code)
-        } else {
-            emptyMap()
+        return try {
+            write(input, output, config)
+        } catch (limit: JarEntryLimitExceeded) {
+            error(Stage.OUTPUT, "the module needs more than 65,534 jar entries, which one jar cannot hold: write it with ClassOutput.directory(...)")
         }
-        val declarations = declarationsFactory(module)
-        val adapter = ClassOutputAdapter(output)
-        val _ = moduleLowerer(module, code, options, adapter, declarations, sites)
+    }
 
+    private suspend fun write(
+        input: ModuleInput,
+        output: ClassOutput,
+        config: CompileConfig,
+    ): ChasmResult<CompiledModuleInfo, CompileError> {
+
+        val artifact = compilation(jvmOptions(config)).compile(input, config.runtime).getOrElse { failure -> return error(failure) }
+        currentCoroutineContext().ensureActive()
+
+        val sealed = artifact.module
         val rules = shrinkerRules(config)
-        if (rules.isNotEmpty()) {
-            adapter.resource("META-INF/proguard/${config.className}.pro") { stream -> stream.write(rules.encodeToByteArray()) }
-        }
-        if (Thread.currentThread().isInterrupted) {
-            throw InterruptedException("the compilation was cancelled")
-        }
-        guardOutput { staged?.commit() }
+        val rulesResource = if (rules.isNotEmpty()) listOf(StagedResource("META-INF/proguard/${config.className}.pro", rules.encodeToByteArray())) else emptyList()
+        val staged = StagedArtifact(sealed.classFiles.map { generated -> StagedFile(generated.internalName.replace('/', '.'), generated.bytes) }, sealed.resources + rulesResource)
+        val classes = staged.fileNames
+        val resources = staged.resourcePaths
+        currentCoroutineContext().ensureActive()
+        staged.commit(ClassArtifactDestination(output)).getOrElse { failure -> return error(Stage.OUTPUT, "cannot write the compiled module: ${failure.message}") }
 
-        val info = moduleInfo(declarations)
+        val info = moduleInfo(artifact.declarations)
         val resourceRoot = config.className.replace('.', '/')
-        ChasmResult.Success(
+        return ChasmResult.Success(
             CompiledModuleInfo(
                 config = config,
                 imports = info.imports,
                 exports = info.exports,
                 runtimeAbi = COMPILED_RUNTIME_ABI,
                 compilerVersion = BuildConfig.VERSION,
-                sourceHash = source.hash,
+                sourceHash = artifact.sourceHash,
                 diagnostics = if (config.runtime.stacktraces) {
                     Diagnostics(trapSitesResource(resourceRoot), trapLinesResource(resourceRoot))
                 } else {
                     null
                 },
-                classes = adapter.classes.toList(),
-                resources = adapter.resources.toList(),
+                classes = classes,
+                resources = resources,
                 shrinkerRules = rules,
             ),
         )
-    } catch (limit: JarEntryLimitExceeded) {
-        error(Stage.OUTPUT, "the module needs more than 65,534 jar entries, which one jar cannot hold: write it with ClassOutput.directory(...)")
-    } catch (unsupported: UnsupportedFunctions) {
-        error(Stage.GENERATION, unsupported.message.orEmpty(), unsupported.reasons.keys.toList())
-    } catch (tooLarge: ClassTooLarge) {
-        error(Stage.GENERATION, tooLarge.message.orEmpty())
-    } catch (failure: OutputFailure) {
-        error(Stage.OUTPUT, "cannot write the compiled module: ${failure.cause?.message}")
-    } catch (failure: Throwable) {
-        staged?.discard()
-        throw failure
     }
 
-    if (result is ChasmResult.Error) {
-        staged?.discard()
-    }
-    return result
-}
+    private fun error(failure: CompileFailure): ChasmResult.Error<CompileError> {
 
-private fun stage(failure: SourceFailure): Stage {
-    return when (failure) {
-        is SourceFailure.Unreadable -> Stage.INPUT
-        is SourceFailure.Undecodable -> Stage.DECODE
-        is SourceFailure.Invalid -> Stage.VALIDATION
-        is SourceFailure.OverLimit -> Stage.CONFIGURATION
-        is SourceFailure.Unsupported -> Stage.GENERATION
+        val text = CompileFailureMessages().of(failure)
+        val stage = when (text.stage) {
+            FailureStage.INPUT -> Stage.INPUT
+            FailureStage.DECODE -> Stage.DECODE
+            FailureStage.VALIDATION -> Stage.VALIDATION
+            FailureStage.CONFIGURATION -> Stage.CONFIGURATION
+            FailureStage.GENERATION -> Stage.GENERATION
+        }
+
+        return error(stage, text.message, text.functions)
     }
 }
 
@@ -194,66 +171,36 @@ private fun jvmOptions(config: CompileConfig): JvmOptions {
             entryClass = config.className,
             runtime = config.runtime,
             memory = MemoryLowering.BYTE_BUFFER,
-            methodSize = BytecodeSize(),
+            sizeCounter = BytecodeSizeCounter(),
             target = ArtifactTarget.HOTSPOT,
         )
         CompileTarget.ART -> JvmOptions(
             entryClass = config.className,
             runtime = config.runtime,
             memory = MemoryLowering.UNSAFE,
-            methodSize = DexUnitEstimate(),
+            sizeCounter = DexUnitSizeCounter(),
             target = ArtifactTarget.ART,
         )
     }
 }
 
-internal class ClassOutputAdapter(
+internal class ClassArtifactDestination(
     private val output: ClassOutput,
-) : JvmOutput {
+) : ArtifactDestination {
 
-    val classes = ArrayList<String>()
-    val resources = ArrayList<String>()
-
-    override fun classFile(
-        internalName: String,
-        bytes: ByteArray,
+    override fun write(
+        files: List<StagedFile>,
+        resources: List<StagedResource>,
     ) {
-
-        val className = internalName.replace('/', '.')
-        guardOutput { output.classFile(className, bytes) }
-
-        classes += className
+        files.forEach { file -> output.classFile(file.name, file.bytes) }
+        resources.forEach { resource -> output.resource(resource.path, resource.bytes) }
+        (output as? StagedClassOutput)?.commit()
     }
 
-    override fun <T> resource(
-        path: String,
-        write: (OutputStream) -> T,
-    ): T {
-
-        val buffer = ByteArrayOutputStream()
-        val result = guardOutput { write(buffer) }
-        guardOutput { output.resource(path, buffer.toByteArray()) }
-
-        resources += path
-        return result
+    override fun discard() {
+        (output as? StagedClassOutput)?.discard()
     }
 }
-
-internal inline fun <T> guardOutput(
-    block: () -> T,
-): T = try {
-    block()
-} catch (failure: OutputFailure) {
-    throw failure
-} catch (failure: IOException) {
-    throw OutputFailure(failure)
-} catch (failure: UncheckedIOException) {
-    throw OutputFailure(failure)
-}
-
-internal class OutputFailure(
-    cause: Throwable,
-) : RuntimeException(cause)
 
 private fun error(
     stage: Stage,

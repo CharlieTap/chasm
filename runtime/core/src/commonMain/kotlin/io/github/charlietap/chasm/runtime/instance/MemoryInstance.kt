@@ -16,8 +16,8 @@ data class MemoryInstance(
     var data: LinearMemory,
     val maximumPages: Int = declaredMaximumPages(type),
 ) {
+    @JvmField
     var size: Int = size()
-        private set
 
     var bounds: IntRange = bounds()
         private set

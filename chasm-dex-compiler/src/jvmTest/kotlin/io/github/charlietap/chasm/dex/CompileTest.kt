@@ -4,24 +4,34 @@ import com.android.tools.smali.dexlib2.Opcodes
 import com.android.tools.smali.dexlib2.dexbacked.DexBackedClassDef
 import com.android.tools.smali.dexlib2.dexbacked.DexBackedDexFile
 import com.android.tools.smali.dexlib2.iface.instruction.WideLiteralInstruction
+import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.getError
+import io.github.charlietap.chasm.ast.module.Module
 import io.github.charlietap.chasm.compiled.format.COMPILED_RUNTIME_ABI
 import io.github.charlietap.chasm.compiled.format.UNPINNED_OFFSET
-import io.github.charlietap.chasm.compiler.backend.dex.ParallelModuleLowerer
+import io.github.charlietap.chasm.compiler.backend.dex.DexBackend
 import io.github.charlietap.chasm.compiler.backend.dex.abi.ART_BYTE_ARRAY_BASE_OFFSET
+import io.github.charlietap.chasm.compiler.backend.module.EntryGroup
+import io.github.charlietap.chasm.compiler.backend.module.ModulePlan
+import io.github.charlietap.chasm.compiler.backend.module.TypePlan
+import io.github.charlietap.chasm.compiler.backend.shape.StagedCode
+import io.github.charlietap.chasm.compiler.backend.shape.StagedResource
+import io.github.charlietap.chasm.compiler.backend.target.EmissionFailure
+import io.github.charlietap.chasm.compiler.backend.target.FunctionOutcomes
+import io.github.charlietap.chasm.compiler.backend.target.ModuleEmitter
+import io.github.charlietap.chasm.compiler.backend.target.SealedModule
+import io.github.charlietap.chasm.compiler.backend.target.SourceFacts
+import io.github.charlietap.chasm.compiler.backend.target.TargetBackend
 import io.github.charlietap.chasm.compiler.driver.ClassNames
-import io.github.charlietap.chasm.compiler.driver.ModuleSources
-import io.github.charlietap.chasm.compiler.driver.TrapSiteSource
-import io.github.charlietap.chasm.compiler.frontend.UncompilableFunctions
-import io.github.charlietap.chasm.compiler.frontend.diagnostic.TrapSiteTables
+import io.github.charlietap.chasm.compiler.driver.ModuleInput
+import io.github.charlietap.chasm.compiler.driver.StagedArtifact
+import io.github.charlietap.chasm.compiler.driver.StagedFile
 import io.github.charlietap.chasm.config.RuntimeConfig
-import io.github.charlietap.chasm.decoder.WasmFunctionBodyOffsets
-import io.github.charlietap.chasm.decoder.WasmModuleDecoder
 import io.github.charlietap.chasm.dex.CompileError.Stage
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.chasm.embedding.shapes.expect
-import io.github.charlietap.chasm.module.ModuleDeclarationsFactory
-import io.github.charlietap.chasm.validator.WasmModuleValidator
+import io.github.charlietap.chasm.parallel.ParallelTaskExecutor
+import io.github.charlietap.dexter.DexFragment
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
@@ -260,11 +270,9 @@ class CompileTest {
     fun `a directory write that fails part way removes what it wrote`() = runTest {
 
         val classes = directory.resolve("classes")
-        val staged = StagedDexOutput(DexOutput.directory(classes))
-        staged.dexFile("classes.dex", byteArrayOf(1))
-        staged.resource("classes.dex/Module.chasmdata") { stream -> stream.write(2) }
+        val staged = StagedArtifact(listOf(StagedFile("classes.dex", byteArrayOf(1))), listOf(StagedResource("classes.dex/Module.chasmdata", byteArrayOf(2))))
 
-        val failure = staged.commit().getError()
+        val failure = staged.commit(DexArtifactDestination(DexOutput.directory(classes))).getError()
 
         assertIs<IOException>(failure)
         assertFalse(Files.exists(classes))
@@ -334,27 +342,16 @@ class CompileTest {
     fun `cancelling a compile stops it and writes nothing`() = runTest {
 
         val output = DexOutput.memory()
-        val lowering = CompletableDeferred<Unit>()
-        val lowerer: ParallelModuleLowerer = { _, _, _, _, _, resources, _ ->
-            resources.resource("test/cancelled/Module.chasmdata") { stream -> stream.write(1) }
-            lowering.complete(Unit)
-            awaitCancellation()
+        val sealing = CompletableDeferred<Unit>()
+        val compilation = DexCompilation(ClassNames()) { options ->
+            val backend = DexBackend(options)
+            moduleCompilation(BlockingBackend(backend, sealing), backend.typePlanner(), backend.linkPlanner())
         }
-        val compilation = DexCompilation(
-            sources = ModuleSources(::WasmModuleDecoder, ::WasmModuleDecoder, ::WasmModuleValidator),
-            classNames = ClassNames(),
-            frontend = ::DexFrontend,
-            uncompilableFunctions = ::UncompilableFunctions,
-            declarationsFactory = ::ModuleDeclarationsFactory,
-            trapSites = TrapSiteSource(::WasmFunctionBodyOffsets, ::TrapSiteTables),
-            lowerer = lowerer,
-            executor = compileExecutor,
-        )
 
         val job = launch(Dispatchers.Default) {
-            compilation.compile(Input.Bytes(module("declarations")), output, CompileConfig("test.cancelled.Module"))
+            compilation.compile(ModuleInput.Bytes(module("declarations")), output, CompileConfig("test.cancelled.Module"))
         }
-        lowering.await()
+        sealing.await()
         job.cancelAndJoin()
 
         assertTrue(job.isCancelled)
@@ -395,5 +392,48 @@ class CompileTest {
         const val MIN_API = 27
         val EMPTY_MODULE = byteArrayOf(0x00, 0x61, 0x73, 0x6D, 0x01, 0x00, 0x00, 0x00)
         val UNREAD_MEMORY = byteArrayOf(0x00, 0x61, 0x73, 0x6D, 0x01, 0x00, 0x00, 0x00, 0x05, 0x03, 0x01, 0x00, 0x01)
+    }
+
+    private class BlockingBackend(
+        backend: DexBackend,
+        private val sealing: CompletableDeferred<Unit>,
+    ) : TargetBackend<DexFragment> by backend {
+
+        override val moduleEmitter: ModuleEmitter<DexFragment> = BlockingEmitter(sealing, backend.moduleEmitter)
+    }
+
+    private class BlockingEmitter(
+        private val sealing: CompletableDeferred<Unit>,
+        private val emitter: ModuleEmitter<DexFragment>,
+    ) : ModuleEmitter<DexFragment> {
+
+        override fun typeClasses(
+            module: Module,
+            types: TypePlan,
+        ): Result<StagedCode<DexFragment>, EmissionFailure> {
+            return emitter.typeClasses(module, types)
+        }
+
+        override fun signatures(plan: ModulePlan): Result<StagedCode<DexFragment>, EmissionFailure> {
+            return emitter.signatures(plan)
+        }
+
+        override fun entries(
+            plan: ModulePlan,
+            groups: List<EntryGroup>,
+        ): Result<StagedCode<DexFragment>, EmissionFailure> {
+            return emitter.entries(plan, groups)
+        }
+
+        override suspend fun seal(
+            plan: ModulePlan,
+            typeClasses: StagedCode<DexFragment>,
+            outcomes: FunctionOutcomes<DexFragment>,
+            source: SourceFacts,
+            executor: ParallelTaskExecutor,
+        ): Result<SealedModule, EmissionFailure> {
+            sealing.complete(Unit)
+            awaitCancellation()
+        }
     }
 }

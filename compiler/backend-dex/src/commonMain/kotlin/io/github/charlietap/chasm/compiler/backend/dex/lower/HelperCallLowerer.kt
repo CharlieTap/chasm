@@ -14,11 +14,11 @@ internal fun LowerContext.lowerHelperCall(
         when (argument) {
             HelperArgument.Context -> emit.moveObject(window + word, Registers.CONTEXT)
             is HelperArgument.Object -> {
-                loadObject(Registers.W1, argument.resource, argument.type)
+                loadObject(Registers.W1, argument.resource)
                 emit.moveObject(window + word, Registers.W1)
             }
             is HelperArgument.RuntimeType -> {
-                loadValueInt(Registers.I0, Resource.RuntimeType(argument.type.index))
+                loadBoundInt(Registers.I0, Resource.RuntimeType(argument.type.index))
                 emit.move(window + word, Registers.I0)
             }
             is HelperArgument.I32 -> loadArgument(window + word, argument.operand, "I")

@@ -11,7 +11,7 @@ import kotlin.test.assertTrue
 
 class DexUnitEstimateTest {
 
-    private val estimate = DexUnitEstimate()
+    private val estimate = DexUnitSizeCounter()
 
     @Test
     fun `each instruction counts the DEX units it becomes`() {
@@ -70,7 +70,7 @@ class DexUnitEstimateTest {
             Row("arraylength", 1) { visitInsn(Opcodes.ARRAYLENGTH) },
         )
 
-        rows.forEach { row -> assertEquals(row.units, estimate.of(probeMethod(row.emit), 0), row.name) }
+        rows.forEach { row -> assertEquals(row.units, estimate.exact(probeMethod(row.emit), 0), row.name) }
     }
 
     @Test
@@ -89,13 +89,13 @@ class DexUnitEstimateTest {
             visitInsn(Opcodes.NOP)
         }
 
-        assertEquals(0, estimate.of(node, 0))
+        assertEquals(0, estimate.exact(node, 0))
     }
 
     @Test
     fun `a method over the short-branch byte limit is over the unit limit`() {
-        assertEquals(estimate.limit, estimate.of(probeMethod {}, 32_767))
-        assertTrue(estimate.of(probeMethod {}, 32_768) > estimate.limit)
+        assertEquals(estimate.limit, estimate.exact(probeMethod {}, 32_767))
+        assertTrue(estimate.exact(probeMethod {}, 32_768) > estimate.limit)
     }
 
     @Test
@@ -112,7 +112,7 @@ class DexUnitEstimateTest {
         }
         resolveOffsets(node)
 
-        val before = estimate.before(node, 2) { position -> labels[position] }
+        val before = estimate.count(node, 2) { position: Int -> labels[position] }.before
 
         assertContentEquals(intArrayOf(0, 1, 5), before)
     }
@@ -133,7 +133,7 @@ class DexUnitEstimateTest {
         }
         resolveOffsets(node)
 
-        val before = estimate.before(node, 1) { position -> labels[position] }
+        val before = estimate.count(node, 1) { position: Int -> labels[position] }.before
 
         assertContentEquals(intArrayOf(0, 315), before)
     }

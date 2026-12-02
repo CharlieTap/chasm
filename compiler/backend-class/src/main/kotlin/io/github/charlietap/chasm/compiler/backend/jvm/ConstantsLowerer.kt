@@ -12,35 +12,33 @@ import io.github.charlietap.chasm.cir.GlobalIndex
 import io.github.charlietap.chasm.cir.TypeIndex
 import io.github.charlietap.chasm.compiler.backend.abi.CHECK_ARRAY_LENGTH_WITHIN
 import io.github.charlietap.chasm.compiler.backend.abi.CODE_INSTALLATION
-import io.github.charlietap.chasm.compiler.backend.abi.GLOBAL_GET
+import io.github.charlietap.chasm.compiler.backend.abi.GLOBAL_VALUE
 import io.github.charlietap.chasm.compiler.backend.abi.GUEST_HEAP_EXHAUSTED
+import io.github.charlietap.chasm.compiler.backend.abi.I31
+import io.github.charlietap.chasm.compiler.backend.abi.I31_CONSTRUCTOR
 import io.github.charlietap.chasm.compiler.backend.abi.I31_REFERENCE
 import io.github.charlietap.chasm.compiler.backend.abi.INSTALLATION_CHARGE_ALLOCATION
 import io.github.charlietap.chasm.compiler.backend.abi.INSTALLATION_CHARGE_ARRAY
 import io.github.charlietap.chasm.compiler.backend.abi.INT_BITS_TO_FLOAT
 import io.github.charlietap.chasm.compiler.backend.abi.LONG_BITS_TO_DOUBLE
 import io.github.charlietap.chasm.compiler.backend.abi.MethodRef
-import io.github.charlietap.chasm.compiler.backend.abi.OBJECT_TYPE
-import io.github.charlietap.chasm.compiler.backend.abi.REFERENCE_GLOBAL
 import io.github.charlietap.chasm.compiler.backend.abi.REFERENCE_GLOBAL_VALUE
 import io.github.charlietap.chasm.compiler.backend.abi.REFERENCE_SEGMENT
 import io.github.charlietap.chasm.compiler.backend.abi.REFERENCE_STORAGE_ELEMENTS
 import io.github.charlietap.chasm.compiler.backend.abi.REFERENCE_TABLE
 import io.github.charlietap.chasm.compiler.backend.abi.RTT_TYPE
 import io.github.charlietap.chasm.compiler.backend.abi.Resource
+import io.github.charlietap.chasm.compiler.backend.abi.RuntimeField
 import io.github.charlietap.chasm.compiler.backend.abi.internalName
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.LaneKind
 import io.github.charlietap.chasm.compiler.backend.jvm.abi.CLASS_FILE_VERSION
 import io.github.charlietap.chasm.compiler.backend.jvm.abi.INITIALIZE_CONSTANTS
-import io.github.charlietap.chasm.compiler.backend.jvm.binding.FIELD_PLACEHOLDER
-import io.github.charlietap.chasm.compiler.backend.jvm.binding.PART_PLACEHOLDER
-import io.github.charlietap.chasm.compiler.backend.jvm.binding.PENDING_OWNER
-import io.github.charlietap.chasm.compiler.backend.jvm.binding.bindingDescriptor
 import io.github.charlietap.chasm.compiler.backend.jvm.gc.OBJECT_CLASS
 import io.github.charlietap.chasm.compiler.backend.jvm.gc.StorageElement
 import io.github.charlietap.chasm.compiler.backend.jvm.gc.allocateStruct
 import io.github.charlietap.chasm.compiler.backend.jvm.gc.putField
 import io.github.charlietap.chasm.compiler.backend.jvm.gc.storageElement
+import io.github.charlietap.chasm.compiler.backend.module.bindingDescriptor
 import io.github.charlietap.chasm.runtime.execution.I31_BYTES
 import io.github.charlietap.chasm.runtime.execution.arrayBytes
 import io.github.charlietap.chasm.runtime.execution.maximumArrayLength
@@ -50,46 +48,54 @@ import org.objectweb.asm.MethodVisitor
 import org.objectweb.asm.Opcodes
 import org.objectweb.asm.tree.MethodNode
 
-internal typealias ConstantsLowerer = (ModuleLowering, Module, JvmOutput) -> Unit
+internal interface ConstantsLowerer {
 
-internal fun ConstantsLowerer(
-    lowering: ModuleLowering,
-    module: Module,
-    output: JvmOutput,
-) {
+    fun lower(
+        lowering: ClassTypeContext,
+        module: Module,
+        output: JvmOutput,
+    )
+}
 
-    val expressions = lowering.constants
-    if (!expressions.needed) {
-        return
+internal class ConstantsClassLowerer : ConstantsLowerer {
+
+    override fun lower(
+        lowering: ClassTypeContext,
+        module: Module,
+        output: JvmOutput,
+    ) {
+
+        val expressions = lowering.constants
+        if (!expressions.needed) {
+            return
+        }
+
+        val owner = internalName(lowering.names.constants())
+        val writer = ConstantsWriter(lowering, owner)
+        val importedGlobals = module.imports.count { import -> import.descriptor is Import.Descriptor.Global }
+        val importedTables = module.imports.count { import -> import.descriptor is Import.Descriptor.Table }
+
+        expressions.globals.forEach { defined ->
+            writer.global(importedGlobals + defined, module.globals[defined].initExpression)
+        }
+        expressions.tables.forEach { defined ->
+            writer.table(importedTables + defined, module.tables[defined].initExpression)
+        }
+        expressions.elements.forEach { index ->
+            writer.element(index, module.elementSegments[index].initExpressions)
+        }
+
+        output.classFile(owner, writer.write())
     }
-
-    val owner = internalName(lowering.names.constants())
-    val writer = ConstantsWriter(lowering, owner)
-    val importedGlobals = module.imports.count { import -> import.descriptor is Import.Descriptor.Global }
-    val importedTables = module.imports.count { import -> import.descriptor is Import.Descriptor.Table }
-
-    expressions.globals.forEach { defined ->
-        writer.global(importedGlobals + defined, module.globals[defined].initExpression)
-    }
-    expressions.tables.forEach { defined ->
-        writer.table(importedTables + defined, module.tables[defined].initExpression)
-    }
-    expressions.elements.forEach { index ->
-        writer.element(index, module.elementSegments[index].initExpressions)
-    }
-
-    output.classFile(owner, writer.write())
 }
 
 private class ConstantsWriter(
-    private val lowering: ModuleLowering,
+    private val lowering: ClassTypeContext,
     private val owner: String,
 ) {
 
     private val methods = ArrayList<MethodNode>()
     private val initializers = ArrayList<String>()
-    private val resources = ArrayList<Resource>()
-    private val resourceIds = HashMap<Resource, Int>()
     private val initializerDescriptor = "($CODE_INSTALLATION${lowering.bindingType})V"
     private val chunkDescriptor = "($CODE_INSTALLATION${lowering.bindingType}$OBJECT_ARRAY)V"
 
@@ -101,7 +107,7 @@ private class ConstantsWriter(
             Evaluator(this).evaluate(expression)
             pushResource(Resource.ReferenceGlobal(global))
             visitVarInsn(Opcodes.ALOAD, FIRST_SLOT)
-            visitFieldInsn(Opcodes.PUTFIELD, internalName(REFERENCE_GLOBAL), REFERENCE_GLOBAL_VALUE, OBJECT_TYPE)
+            field(Opcodes.PUTFIELD, REFERENCE_GLOBAL_VALUE)
         }
     }
 
@@ -166,10 +172,8 @@ private class ConstantsWriter(
             groups.forEach { group -> invokeInitializer(group) }
         }
 
-        lowering.layout.resolve(methods, resources, lowering.bindingType)
-
         val writer = supportClassWriter()
-        writer.visit(CLASS_FILE_VERSION, Opcodes.ACC_PUBLIC or Opcodes.ACC_FINAL or Opcodes.ACC_SUPER, owner, null, ModuleLowering.OBJECT, null)
+        writer.visit(CLASS_FILE_VERSION, Opcodes.ACC_PUBLIC or Opcodes.ACC_FINAL or Opcodes.ACC_SUPER, owner, null, ClassModuleContext.OBJECT, null)
         methods.forEach { method -> method.accept(writer) }
         writer.visitEnd()
 
@@ -208,12 +212,7 @@ private class ConstantsWriter(
     }
 
     fun MethodVisitor.pushResource(resource: Resource) {
-
-        val id = resourceIds.getOrPut(resource) { resources.size.also { resources += resource } }
-
-        visitVarInsn(Opcodes.ALOAD, BINDING_LOCAL)
-        visitFieldInsn(Opcodes.GETFIELD, PENDING_OWNER, "$PART_PLACEHOLDER$id", OBJECT_TYPE)
-        visitFieldInsn(Opcodes.GETFIELD, PENDING_OWNER, "$FIELD_PLACEHOLDER$id", bindingDescriptor(resource))
+        loadInstalled(resource, bindingDescriptor(resource), INSTALLATION_LOCAL)
     }
 
     private inner class Evaluator(
@@ -260,7 +259,7 @@ private class ConstantsWriter(
             if (type is ValueType.Reference) {
                 push(StackValueKind.OBJECT) {
                     method.pushResource(Resource.ReferenceGlobal(global))
-                    method.visitFieldInsn(Opcodes.GETFIELD, internalName(REFERENCE_GLOBAL), REFERENCE_GLOBAL_VALUE, OBJECT_TYPE)
+                    method.field(Opcodes.GETFIELD, REFERENCE_GLOBAL_VALUE)
                 }
                 return
             }
@@ -269,7 +268,7 @@ private class ConstantsWriter(
             val kind = if (number == NumberType.I32 || number == NumberType.F32) StackValueKind.NARROW else StackValueKind.WIDE
             push(kind) {
                 method.pushResource(Resource.Global(global))
-                method.invoke(GLOBAL_GET, Opcodes.INVOKEVIRTUAL)
+                method.field(Opcodes.GETFIELD, GLOBAL_VALUE)
                 if (kind == StackValueKind.NARROW) {
                     method.visitInsn(Opcodes.L2I)
                 }
@@ -409,13 +408,18 @@ private class ConstantsWriter(
 
         private fun refI31() {
 
-            chargeAllocation(I31_BYTES)
-
             val first = stackKinds.size - 1
-            method.visitTypeInsn(Opcodes.NEW, internalName(I31_REFERENCE))
-            method.visitInsn(Opcodes.DUP)
-            method.visitVarInsn(Opcodes.ILOAD, slot(first))
-            method.visitMethodInsn(Opcodes.INVOKESPECIAL, internalName(I31_REFERENCE), "<init>", "(I)V", false)
+
+            if (lowering.gcHeapLimit == null) {
+                method.visitVarInsn(Opcodes.ILOAD, slot(first))
+                method.invoke(I31, Opcodes.INVOKESTATIC)
+            } else {
+                chargeAllocation(I31_BYTES)
+                method.visitTypeInsn(Opcodes.NEW, internalName(I31_REFERENCE))
+                method.visitInsn(Opcodes.DUP)
+                method.visitVarInsn(Opcodes.ILOAD, slot(first))
+                method.invoke(I31_CONSTRUCTOR, Opcodes.INVOKESPECIAL)
+            }
 
             replace(first)
         }
@@ -501,6 +505,13 @@ private class ConstantsWriter(
         opcode: Int,
     ) {
         visitMethodInsn(opcode, internalName(method.owner), method.name, method.descriptor, false)
+    }
+
+    private fun MethodVisitor.field(
+        opcode: Int,
+        field: RuntimeField,
+    ) {
+        visitFieldInsn(opcode, internalName(field.owner), field.name, field.descriptor)
     }
 
     private companion object {

@@ -1,21 +1,34 @@
 package io.github.charlietap.chasm.compiler.backend.jvm.lower
 
+import io.github.charlietap.chasm.compiler.backend.abi.GeneratedClassNames
 import io.github.charlietap.chasm.compiler.backend.abi.Resource
-import io.github.charlietap.chasm.compiler.backend.jvm.binding.FIELD_PLACEHOLDER
-import io.github.charlietap.chasm.compiler.backend.jvm.binding.PART_PLACEHOLDER
-import io.github.charlietap.chasm.compiler.backend.jvm.binding.PENDING_OWNER_TYPE
-import io.github.charlietap.chasm.compiler.backend.jvm.binding.bindingDescriptor
+import io.github.charlietap.chasm.compiler.backend.jvm.abi.bindingPartField
 import org.objectweb.asm.Opcodes
 
 internal fun LowerContext.pushResource(
     resource: Resource,
 ) {
-    val id = facts.resourceId(resource)
+
+    val binding = module.plan.binding
+    val field = boundFields.getOrPut(binding.ordinal(resource)) { binding.field(resource) }
+
     emit.load(Opcodes.ALOAD, Locals.BINDING)
-    emit.getField(PENDING_OWNER_TYPE, "$PART_PLACEHOLDER$id", OBJECT_DESCRIPTOR)
-    emit.getField(PENDING_OWNER_TYPE, "$FIELD_PLACEHOLDER$id", bindingDescriptor(resource))
+    if (field.part != GeneratedClassNames.ROOT_BINDING_PART) {
+        emit.getField(module.bindingType, bindingPartField(field.part), module.names.binding(field.part))
+    }
+    emit.getField(module.names.binding(field.part), field.name, field.descriptor)
 }
 
-private const val OBJECT_DESCRIPTOR = "Ljava/lang/Object;"
+internal fun LowerContext.pushLongs(
+    values: LongArray,
+) {
+
+    val field = facts.constants.field(values)
+    longsFields[field.name] = field
+
+    emit.getStatic(owner, field.name, LONGS_DESCRIPTOR)
+}
+
+private const val LONGS_DESCRIPTOR = "[J"
 
 internal fun LowerContext.pushContext() = emit.load(Opcodes.ALOAD, Locals.CONTEXT)

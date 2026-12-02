@@ -6,7 +6,7 @@ import io.github.charlietap.chasm.compiler.backend.abi.FRAME
 import io.github.charlietap.chasm.compiler.backend.abi.INT_BITS_TO_FLOAT
 import io.github.charlietap.chasm.compiler.backend.abi.LONG_BITS_TO_DOUBLE
 import io.github.charlietap.chasm.compiler.backend.abi.UNREACHABLE
-import io.github.charlietap.chasm.compiler.backend.analysis.SlotKinds
+import io.github.charlietap.chasm.compiler.backend.function.SlotKindFlow
 import org.objectweb.asm.Opcodes
 
 internal val CHUNK_ARGUMENTS = listOf("I", "I", "[Ljava/lang/Object;")
@@ -33,7 +33,7 @@ internal fun LowerContext.lowerChunkBody() {
         emit.insn(Opcodes.ACONST_NULL)
     }
     emit.store(Opcodes.ASTORE, locals.frameArray)
-    if (function.exceptions != null) {
+    if (chunk.protects) {
         emit.load(Opcodes.ILOAD, locals.frameBase)
         emit.insn(Opcodes.I2L)
         emit.int(32)
@@ -49,12 +49,7 @@ internal fun LowerContext.lowerChunkBody() {
     val entries = chunk.entries
     val unknown = emit.label()
     emit.load(Opcodes.ILOAD, locals.argumentLocals[1])
-    val continuationIds = chunk.continuationIds
-    if (continuationIds == null) {
-        emit.lookupSwitch(unknown, entries, Array(entries.size) { index -> placement(entries[index]) })
-    } else {
-        emit.tableSwitch(continuationIds[entries.first()], unknown, Array(entries.size) { index -> placement(entries[index]) })
-    }
+    emit.tableSwitch(0, unknown, Array(entries.size) { index -> placement(entries[index]) })
     emit.place(unknown)
     trap(UNREACHABLE)
 
@@ -73,10 +68,6 @@ internal fun LowerContext.lowerChunkBody() {
 
 private fun LowerContext.reloadedSlots(chunk: Chunk): List<Int> {
 
-    if (locals.isRecording) {
-        return emptyList()
-    }
-
     val reloads = chunk.reloads
     return locals.heldSlots.filter { slot -> reloads == null || reloads[slot] }
 }
@@ -85,8 +76,6 @@ private fun LowerContext.loadSlots(
     chunk: Chunk,
     reloaded: List<Int>,
 ) {
-
-    if (locals.isRecording) return
 
     val reloads = chunk.reloads
     locals.heldSlots.forEach { slot -> if (reloads != null && !reloads[slot]) initialize(slot, frame.initialValues[slot]) }
@@ -106,16 +95,16 @@ private fun LowerContext.loadSlots(
         emit.insn(Opcodes.LALOAD)
         val local = locals.slot(slot)
         when (locals.kind(slot)) {
-            SlotKinds.INT -> {
+            SlotKindFlow.INT -> {
                 emit.insn(Opcodes.L2I)
                 emit.store(Opcodes.ISTORE, local)
             }
-            SlotKinds.FLOAT -> {
+            SlotKindFlow.FLOAT -> {
                 emit.insn(Opcodes.L2I)
                 emit.invokeStatic(INT_BITS_TO_FLOAT)
                 emit.store(Opcodes.FSTORE, local)
             }
-            SlotKinds.DOUBLE -> {
+            SlotKindFlow.DOUBLE -> {
                 emit.invokeStatic(LONG_BITS_TO_DOUBLE)
                 emit.store(Opcodes.DSTORE, local)
             }
@@ -129,11 +118,11 @@ private fun LowerContext.lowerExits() {
     val chunk = checkNotNull(chunk)
     chunk.exits.forEach { (target, label) ->
         emit.place(label)
-        emit.fixedWidthInt(chunk.continuation(target))
+        emit.int(chunk.continuation(target))
         emit.store(Opcodes.ISTORE, locals.exitPosition)
         emit.jump(Opcodes.GOTO, chunk.spill)
     }
-    if ((chunk.exits.isEmpty() && !chunk.leavesAnywhere) || locals.isRecording) return
+    if (chunk.exits.isEmpty() && !chunk.leavesAnywhere) return
     emit.place(chunk.spill)
     val spills = chunk.spills
     val spilled = locals.heldSlots.filter { slot -> spills == null || spills[slot] }
@@ -156,16 +145,16 @@ private fun LowerContext.lowerExits() {
         frameIndex(slot)
         val local = locals.slot(slot)
         when (locals.kind(slot)) {
-            SlotKinds.INT -> {
+            SlotKindFlow.INT -> {
                 emit.load(Opcodes.ILOAD, local)
                 emit.insn(Opcodes.I2L)
             }
-            SlotKinds.FLOAT -> {
+            SlotKindFlow.FLOAT -> {
                 emit.load(Opcodes.FLOAD, local)
                 emit.invokeStatic(FLOAT_TO_RAW_INT_BITS)
                 emit.insn(Opcodes.I2L)
             }
-            SlotKinds.DOUBLE -> {
+            SlotKindFlow.DOUBLE -> {
                 emit.load(Opcodes.DLOAD, local)
                 emit.invokeStatic(DOUBLE_TO_RAW_LONG_BITS)
             }

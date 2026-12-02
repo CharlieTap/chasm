@@ -24,6 +24,17 @@ internal class LongList {
         return values[index]
     }
 
+    operator fun set(
+        index: Int,
+        value: Long,
+    ) {
+        values[index] = value
+    }
+
+    fun truncate(length: Int) {
+        size = length
+    }
+
     fun toSortedArray(): LongArray {
         return values.copyOf(size).also { sorted -> sorted.sort() }
     }

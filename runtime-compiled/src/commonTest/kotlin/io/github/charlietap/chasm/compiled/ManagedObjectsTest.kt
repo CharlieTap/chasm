@@ -61,7 +61,7 @@ class ManagedObjectsTest {
     }
 
     @Test
-    fun `a host allocated struct with spilled, packed and wide fields is read by the guest`() {
+    fun `a host allocated struct with spilled and packed and wide fields is read by the guest`() {
 
         val fields = LongArray(WIDE_FIELDS)
         fields[LONG_FIELD] = LONG_BITS
@@ -78,7 +78,7 @@ class ManagedObjectsTest {
     }
 
     @Test
-    fun `a guest allocated struct with spilled, packed and wide fields is read and written by the host`() {
+    fun `a guest allocated struct with spilled and packed and wide fields is read and written by the host`() {
 
         val wide = assertIs<ReferenceValue.Struct>(fixture.call("make_wide", I64(LONG_BITS), I32(0x1AB), F64(1.5)).single())
 

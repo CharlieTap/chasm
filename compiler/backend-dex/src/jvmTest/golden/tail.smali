@@ -1,10 +1,93 @@
+.class final Lchasm/dex/WasmModule$Binding;
+.super Ljava/lang/Object;
+
+
+# instance fields
+.field function1:Lio/github/charlietap/chasm/runtime/instance/FunctionInstance;
+
+.field function2:Lio/github/charlietap/chasm/runtime/instance/FunctionInstance;
+
+.field function6:Lio/github/charlietap/chasm/runtime/instance/FunctionInstance;
+
+.field instance:Lio/github/charlietap/chasm/runtime/instance/ModuleInstance;
+
+.field referenceTable0:Lio/github/charlietap/chasm/runtime/compiled/gc/ReferenceTable;
+
+.field type0:I
+
+
+# direct methods
+.method constructor <init>(Lio/github/charlietap/chasm/runtime/compiled/CodeInstallation;)V
+    .registers 3
+
+    invoke-direct {p0}, Ljava/lang/Object;-><init>()V
+
+    invoke-static {p0, p1}, Lchasm/dex/WasmModule$Binding;->bind0(Lchasm/dex/WasmModule$Binding;Lio/github/charlietap/chasm/runtime/compiled/CodeInstallation;)V
+
+    return-void
+.end method
+
+.method private static bind0(Lchasm/dex/WasmModule$Binding;Lio/github/charlietap/chasm/runtime/compiled/CodeInstallation;)V
+    .registers 5
+
+    invoke-virtual {p1}, Lio/github/charlietap/chasm/runtime/compiled/CodeInstallation;->getInstance()Lio/github/charlietap/chasm/runtime/instance/ModuleInstance;
+
+    move-result-object v0
+
+    iput-object v0, p0, Lchasm/dex/WasmModule$Binding;->instance:Lio/github/charlietap/chasm/runtime/instance/ModuleInstance;
+
+    const/4 v2, 0x1
+
+    invoke-virtual {p1, v2}, Lio/github/charlietap/chasm/runtime/compiled/CodeInstallation;->function(I)Lio/github/charlietap/chasm/runtime/instance/FunctionInstance;
+
+    move-result-object v0
+
+    iput-object v0, p0, Lchasm/dex/WasmModule$Binding;->function1:Lio/github/charlietap/chasm/runtime/instance/FunctionInstance;
+
+    const/4 v2, 0x2
+
+    invoke-virtual {p1, v2}, Lio/github/charlietap/chasm/runtime/compiled/CodeInstallation;->function(I)Lio/github/charlietap/chasm/runtime/instance/FunctionInstance;
+
+    move-result-object v0
+
+    iput-object v0, p0, Lchasm/dex/WasmModule$Binding;->function2:Lio/github/charlietap/chasm/runtime/instance/FunctionInstance;
+
+    const/4 v2, 0x6
+
+    invoke-virtual {p1, v2}, Lio/github/charlietap/chasm/runtime/compiled/CodeInstallation;->function(I)Lio/github/charlietap/chasm/runtime/instance/FunctionInstance;
+
+    move-result-object v0
+
+    iput-object v0, p0, Lchasm/dex/WasmModule$Binding;->function6:Lio/github/charlietap/chasm/runtime/instance/FunctionInstance;
+
+    const/4 v2, 0x0
+
+    invoke-virtual {p1, v2}, Lio/github/charlietap/chasm/runtime/compiled/CodeInstallation;->referenceTable(I)Ljava/lang/Object;
+
+    move-result-object v0
+
+    check-cast v0, Lio/github/charlietap/chasm/runtime/compiled/gc/ReferenceTable;
+
+    iput-object v0, p0, Lchasm/dex/WasmModule$Binding;->referenceTable0:Lio/github/charlietap/chasm/runtime/compiled/gc/ReferenceTable;
+
+    const/4 v2, 0x0
+
+    invoke-virtual {p1, v2}, Lio/github/charlietap/chasm/runtime/compiled/CodeInstallation;->runtimeType(I)I
+
+    move-result v0
+
+    iput v0, p0, Lchasm/dex/WasmModule$Binding;->type0:I
+
+    return-void
+.end method
+
 .class public final Lchasm/dex/WasmModule$Code0;
 .super Ljava/lang/Object;
 .source "module.wasm"
 
 
 # direct methods
-.method public static f0([Ljava/lang/Object;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;IJJ)J
+.method public static f0(Lchasm/dex/WasmModule$Binding;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;IJJ)J
     .registers 39
 
     move-object/from16 v14, p1
@@ -77,7 +160,7 @@
     return-wide v0
 .end method
 
-.method public static f1([Ljava/lang/Object;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;IJ)J
+.method public static f1(Lchasm/dex/WasmModule$Binding;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;IJ)J
     .registers 35
 
     move-object/from16 v14, p1
@@ -114,7 +197,7 @@
     const-wide/16 v19, 0x1
 
     .line 4
-    goto/16 :goto_46
+    goto/16 :goto_44
 
     .line 5
     :cond_1f
@@ -147,17 +230,13 @@
 
     aput-wide v0, v10, v9
 
-    const/4 v9, 0x1
+    move-object/from16 v2, v16
 
-    aget-object v2, v16, v9
+    iget-object v2, v2, Lchasm/dex/WasmModule$Binding;->instance:Lio/github/charlietap/chasm/runtime/instance/ModuleInstance;
 
-    check-cast v2, Lio/github/charlietap/chasm/runtime/instance/ModuleInstance;
+    move-object/from16 v3, v16
 
-    const/4 v9, 0x6
-
-    aget-object v3, v16, v9
-
-    check-cast v3, Lio/github/charlietap/chasm/runtime/instance/FunctionInstance;
+    iget-object v3, v3, Lchasm/dex/WasmModule$Binding;->function2:Lio/github/charlietap/chasm/runtime/instance/FunctionInstance;
 
     invoke-static {v14, v2, v3, v10, v11}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->requestTailObjects(Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;Lio/github/charlietap/chasm/runtime/instance/ModuleInstance;Lio/github/charlietap/chasm/runtime/instance/FunctionInstance;[J[Ljava/lang/Object;)V
 
@@ -166,7 +245,7 @@
     return-wide v0
 
     .line 7
-    :goto_46
+    :goto_44
     move-wide/from16 v0, v19
 
     return-wide v0
@@ -176,7 +255,7 @@
     return-wide v0
 .end method
 
-.method public static f2([Ljava/lang/Object;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;IJJI)J
+.method public static f2(Lchasm/dex/WasmModule$Binding;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;IJJI)J
     .registers 37
 
     move-object/from16 v14, p1
@@ -217,7 +296,7 @@
     const-wide/16 v22, 0x2
 
     .line 4
-    goto/16 :goto_40
+    goto/16 :goto_3e
 
     .line 5
     :cond_23
@@ -238,17 +317,13 @@
 
     aput-wide v0, v10, v9
 
-    const/4 v9, 0x1
+    move-object/from16 v2, v16
 
-    aget-object v2, v16, v9
+    iget-object v2, v2, Lchasm/dex/WasmModule$Binding;->instance:Lio/github/charlietap/chasm/runtime/instance/ModuleInstance;
 
-    check-cast v2, Lio/github/charlietap/chasm/runtime/instance/ModuleInstance;
+    move-object/from16 v3, v16
 
-    const/4 v9, 0x5
-
-    aget-object v3, v16, v9
-
-    check-cast v3, Lio/github/charlietap/chasm/runtime/instance/FunctionInstance;
+    iget-object v3, v3, Lchasm/dex/WasmModule$Binding;->function1:Lio/github/charlietap/chasm/runtime/instance/FunctionInstance;
 
     invoke-static {v14, v2, v3, v10, v11}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->requestTailObjects(Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;Lio/github/charlietap/chasm/runtime/instance/ModuleInstance;Lio/github/charlietap/chasm/runtime/instance/FunctionInstance;[J[Ljava/lang/Object;)V
 
@@ -257,7 +332,7 @@
     return-wide v0
 
     .line 7
-    :goto_40
+    :goto_3e
     move-wide/from16 v0, v22
 
     return-wide v0
@@ -267,7 +342,7 @@
     return-wide v0
 .end method
 
-.method public static f3([Ljava/lang/Object;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;IJJ)J
+.method public static f3(Lchasm/dex/WasmModule$Binding;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;IJJ)J
     .registers 41
 
     move-object/from16 v14, p1
@@ -306,7 +381,7 @@
     move-wide/from16 v21, v19
 
     .line 4
-    goto/16 :goto_60
+    goto/16 :goto_58
 
     .line 5
     :cond_21
@@ -344,33 +419,21 @@
 
     move-object/from16 v32, v11
 
-    const/4 v9, 0x0
+    move-object/from16 v8, v16
 
-    aget-object v12, v16, v9
-
-    check-cast v12, [J
-
-    const/4 v9, 0x0
-
-    aget-wide v4, v12, v9
-
-    long-to-int v8, v4
+    iget v8, v8, Lchasm/dex/WasmModule$Binding;->type0:I
 
     move/from16 v29, v8
 
-    const/4 v9, 0x1
+    move-object/from16 v2, v16
 
-    aget-object v2, v16, v9
-
-    check-cast v2, Lio/github/charlietap/chasm/runtime/instance/ModuleInstance;
+    iget-object v2, v2, Lchasm/dex/WasmModule$Binding;->instance:Lio/github/charlietap/chasm/runtime/instance/ModuleInstance;
 
     move-object/from16 v27, v2
 
-    const/16 v9, 0xb
+    move-object/from16 v2, v16
 
-    aget-object v2, v16, v9
-
-    check-cast v2, Lio/github/charlietap/chasm/runtime/compiled/gc/ReferenceTable;
+    iget-object v2, v2, Lchasm/dex/WasmModule$Binding;->referenceTable0:Lio/github/charlietap/chasm/runtime/compiled/gc/ReferenceTable;
 
     move-object/from16 v28, v2
 
@@ -385,7 +448,7 @@
     return-wide v0
 
     .line 8
-    :goto_60
+    :goto_58
     move-wide/from16 v0, v21
 
     return-wide v0
@@ -395,7 +458,7 @@
     return-wide v0
 .end method
 
-.method public static f4([Ljava/lang/Object;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;IJJ)J
+.method public static f4(Lchasm/dex/WasmModule$Binding;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;IJJ)J
     .registers 39
 
     move-object/from16 v14, p1
@@ -434,7 +497,7 @@
     move-wide/from16 v21, v19
 
     .line 4
-    goto/16 :goto_5c
+    goto/16 :goto_54
 
     .line 5
     :cond_21
@@ -467,33 +530,21 @@
 
     move-object/from16 v30, v11
 
-    const/4 v9, 0x0
+    move-object/from16 v8, v16
 
-    aget-object v12, v16, v9
-
-    check-cast v12, [J
-
-    const/4 v9, 0x0
-
-    aget-wide v4, v12, v9
-
-    long-to-int v8, v4
+    iget v8, v8, Lchasm/dex/WasmModule$Binding;->type0:I
 
     move/from16 v27, v8
 
-    const/4 v9, 0x1
+    move-object/from16 v2, v16
 
-    aget-object v2, v16, v9
-
-    check-cast v2, Lio/github/charlietap/chasm/runtime/instance/ModuleInstance;
+    iget-object v2, v2, Lchasm/dex/WasmModule$Binding;->instance:Lio/github/charlietap/chasm/runtime/instance/ModuleInstance;
 
     move-object/from16 v25, v2
 
-    const/16 v9, 0xb
+    move-object/from16 v2, v16
 
-    aget-object v2, v16, v9
-
-    check-cast v2, Lio/github/charlietap/chasm/runtime/compiled/gc/ReferenceTable;
+    iget-object v2, v2, Lchasm/dex/WasmModule$Binding;->referenceTable0:Lio/github/charlietap/chasm/runtime/compiled/gc/ReferenceTable;
 
     move-object/from16 v26, v2
 
@@ -508,7 +559,7 @@
     return-wide v0
 
     .line 7
-    :goto_5c
+    :goto_54
     move-wide/from16 v0, v21
 
     return-wide v0
@@ -518,7 +569,7 @@
     return-wide v0
 .end method
 
-.method public static f5([Ljava/lang/Object;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;IJ)J
+.method public static f5(Lchasm/dex/WasmModule$Binding;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;IJ)J
     .registers 33
 
     move-object/from16 v14, p1
@@ -555,7 +606,7 @@
 
     const-wide/16 v26, 0x0
 
-    invoke-static/range {v21 .. v27}, Lchasm/dex/WasmModule$Code0;->f3([Ljava/lang/Object;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;IJJ)J
+    invoke-static/range {v21 .. v27}, Lchasm/dex/WasmModule$Code0;->f3(Lchasm/dex/WasmModule$Binding;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;IJJ)J
 
     move-result-wide v0
 
@@ -595,7 +646,7 @@
     return-wide v0
 .end method
 
-.method public static f6([Ljava/lang/Object;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;III)[J
+.method public static f6(Lchasm/dex/WasmModule$Binding;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;III)[J
     .registers 27
 
     move-object/from16 v14, p1
@@ -636,7 +687,7 @@
     return-object v8
 .end method
 
-.method public static f7([Ljava/lang/Object;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;III)[J
+.method public static f7(Lchasm/dex/WasmModule$Binding;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;III)[J
     .registers 33
 
     move-object/from16 v14, p1
@@ -666,7 +717,7 @@
 
     .line 2
     :goto_16
-    if-nez v17, :cond_36
+    if-nez v17, :cond_34
 
     .line 3
     const/4 v8, 0x2
@@ -689,17 +740,13 @@
 
     aput-wide v0, v10, v9
 
-    const/4 v9, 0x1
+    move-object/from16 v2, v16
 
-    aget-object v2, v16, v9
+    iget-object v2, v2, Lchasm/dex/WasmModule$Binding;->instance:Lio/github/charlietap/chasm/runtime/instance/ModuleInstance;
 
-    check-cast v2, Lio/github/charlietap/chasm/runtime/instance/ModuleInstance;
+    move-object/from16 v3, v16
 
-    const/4 v9, 0x7
-
-    aget-object v3, v16, v9
-
-    check-cast v3, Lio/github/charlietap/chasm/runtime/instance/FunctionInstance;
+    iget-object v3, v3, Lchasm/dex/WasmModule$Binding;->function6:Lio/github/charlietap/chasm/runtime/instance/FunctionInstance;
 
     invoke-static {v14, v2, v3, v10, v11}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->requestTailObjects(Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;Lio/github/charlietap/chasm/runtime/instance/ModuleInstance;Lio/github/charlietap/chasm/runtime/instance/FunctionInstance;[J[Ljava/lang/Object;)V
 
@@ -708,7 +755,7 @@
     return-object v8
 
     .line 4
-    :cond_36
+    :cond_34
     add-int/lit8 v19, v17, -0x1
 
     .line 5
@@ -730,7 +777,7 @@
     return-object v8
 .end method
 
-.method public static f8([Ljava/lang/Object;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;II)I
+.method public static f8(Lchasm/dex/WasmModule$Binding;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;II)I
     .registers 29
 
     move-object/from16 v14, p1
@@ -767,7 +814,7 @@
 
     const/16 v24, 0x0
 
-    invoke-static/range {v20 .. v24}, Lchasm/dex/WasmModule$Code0;->f7([Ljava/lang/Object;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;III)[J
+    invoke-static/range {v20 .. v24}, Lchasm/dex/WasmModule$Code0;->f7(Lchasm/dex/WasmModule$Binding;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;III)[J
 
     move-result-object v12
 
@@ -822,7 +869,7 @@
     return v8
 .end method
 
-.method public static f9([Ljava/lang/Object;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;IJ)J
+.method public static f9(Lchasm/dex/WasmModule$Binding;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;IJ)J
     .registers 31
 
     move-object/from16 v14, p1
@@ -857,7 +904,7 @@
     .line 2
     move-wide/from16 v24, v17
 
-    invoke-static/range {v21 .. v25}, Lchasm/dex/WasmModule$Code0;->f1([Ljava/lang/Object;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;IJ)J
+    invoke-static/range {v21 .. v25}, Lchasm/dex/WasmModule$Code0;->f1(Lchasm/dex/WasmModule$Binding;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;IJ)J
 
     move-result-wide v0
 
@@ -1258,14 +1305,24 @@
 .end method
 
 .class public final Lchasm/dex/WasmModule$Entry0;
-.super Lio/github/charlietap/chasm/runtime/compiled/BindingEntry;
+.super Lio/github/charlietap/chasm/runtime/compiled/ObjectEntry;
+
+
+# instance fields
+.field private final binding:Lchasm/dex/WasmModule$Binding;
+
+.field private final id:I
 
 
 # direct methods
-.method public constructor <init>([Ljava/lang/Object;I)V
+.method public constructor <init>(Lchasm/dex/WasmModule$Binding;I)V
     .registers 3
 
-    invoke-direct {p0, p1, p2}, Lio/github/charlietap/chasm/runtime/compiled/BindingEntry;-><init>([Ljava/lang/Object;I)V
+    invoke-direct {p0}, Lio/github/charlietap/chasm/runtime/compiled/ObjectEntry;-><init>()V
+
+    iput-object p1, p0, Lchasm/dex/WasmModule$Entry0;->binding:Lchasm/dex/WasmModule$Binding;
+
+    iput p2, p0, Lchasm/dex/WasmModule$Entry0;->id:I
 
     return-void
 .end method
@@ -1278,9 +1335,9 @@
     :try_start_0
     move-object v2, p0
 
-    iget v4, v2, Lio/github/charlietap/chasm/runtime/compiled/BindingEntry;->id:I
+    iget v4, v2, Lchasm/dex/WasmModule$Entry0;->id:I
 
-    iget-object v5, v2, Lio/github/charlietap/chasm/runtime/compiled/BindingEntry;->binding:[Ljava/lang/Object;
+    iget-object v5, v2, Lchasm/dex/WasmModule$Entry0;->binding:Lchasm/dex/WasmModule$Binding;
 
     move-object v6, p1
 
@@ -1302,21 +1359,21 @@
 
     :goto_16
     :pswitch_16
-    invoke-static/range {v5 .. v11}, Lchasm/dex/WasmModule$Code0;->f0([Ljava/lang/Object;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;IJJ)J
+    invoke-static/range {v5 .. v11}, Lchasm/dex/WasmModule$Code0;->f0(Lchasm/dex/WasmModule$Binding;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;IJJ)J
 
     move-result-wide v0
 
     goto/16 :goto_28
 
     :pswitch_1c
-    invoke-static/range {v5 .. v11}, Lchasm/dex/WasmModule$Code0;->f3([Ljava/lang/Object;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;IJJ)J
+    invoke-static/range {v5 .. v11}, Lchasm/dex/WasmModule$Code0;->f3(Lchasm/dex/WasmModule$Binding;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;IJJ)J
 
     move-result-wide v0
 
     goto/16 :goto_28
 
     :pswitch_22
-    invoke-static/range {v5 .. v11}, Lchasm/dex/WasmModule$Code0;->f4([Ljava/lang/Object;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;IJJ)J
+    invoke-static/range {v5 .. v11}, Lchasm/dex/WasmModule$Code0;->f4(Lchasm/dex/WasmModule$Binding;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;IJJ)J
 
     move-result-wide v0
 
@@ -1351,14 +1408,24 @@
 .end method
 
 .class public final Lchasm/dex/WasmModule$Entry1;
-.super Lio/github/charlietap/chasm/runtime/compiled/BindingEntry;
+.super Lio/github/charlietap/chasm/runtime/compiled/ObjectEntry;
+
+
+# instance fields
+.field private final binding:Lchasm/dex/WasmModule$Binding;
+
+.field private final id:I
 
 
 # direct methods
-.method public constructor <init>([Ljava/lang/Object;I)V
+.method public constructor <init>(Lchasm/dex/WasmModule$Binding;I)V
     .registers 3
 
-    invoke-direct {p0, p1, p2}, Lio/github/charlietap/chasm/runtime/compiled/BindingEntry;-><init>([Ljava/lang/Object;I)V
+    invoke-direct {p0}, Lio/github/charlietap/chasm/runtime/compiled/ObjectEntry;-><init>()V
+
+    iput-object p1, p0, Lchasm/dex/WasmModule$Entry1;->binding:Lchasm/dex/WasmModule$Binding;
+
+    iput p2, p0, Lchasm/dex/WasmModule$Entry1;->id:I
 
     return-void
 .end method
@@ -1371,9 +1438,9 @@
     :try_start_0
     move-object v2, p0
 
-    iget v4, v2, Lio/github/charlietap/chasm/runtime/compiled/BindingEntry;->id:I
+    iget v4, v2, Lchasm/dex/WasmModule$Entry1;->id:I
 
-    iget-object v5, v2, Lio/github/charlietap/chasm/runtime/compiled/BindingEntry;->binding:[Ljava/lang/Object;
+    iget-object v5, v2, Lchasm/dex/WasmModule$Entry1;->binding:Lchasm/dex/WasmModule$Binding;
 
     move-object v6, p1
 
@@ -1391,21 +1458,21 @@
 
     :goto_12
     :pswitch_12
-    invoke-static/range {v5 .. v9}, Lchasm/dex/WasmModule$Code0;->f1([Ljava/lang/Object;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;IJ)J
+    invoke-static/range {v5 .. v9}, Lchasm/dex/WasmModule$Code0;->f1(Lchasm/dex/WasmModule$Binding;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;IJ)J
 
     move-result-wide v0
 
     goto/16 :goto_24
 
     :pswitch_18
-    invoke-static/range {v5 .. v9}, Lchasm/dex/WasmModule$Code0;->f5([Ljava/lang/Object;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;IJ)J
+    invoke-static/range {v5 .. v9}, Lchasm/dex/WasmModule$Code0;->f5(Lchasm/dex/WasmModule$Binding;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;IJ)J
 
     move-result-wide v0
 
     goto/16 :goto_24
 
     :pswitch_1e
-    invoke-static/range {v5 .. v9}, Lchasm/dex/WasmModule$Code0;->f9([Ljava/lang/Object;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;IJ)J
+    invoke-static/range {v5 .. v9}, Lchasm/dex/WasmModule$Code0;->f9(Lchasm/dex/WasmModule$Binding;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;IJ)J
 
     move-result-wide v0
 
@@ -1440,14 +1507,24 @@
 .end method
 
 .class public final Lchasm/dex/WasmModule$Entry2;
-.super Lio/github/charlietap/chasm/runtime/compiled/BindingEntry;
+.super Lio/github/charlietap/chasm/runtime/compiled/ObjectEntry;
+
+
+# instance fields
+.field private final binding:Lchasm/dex/WasmModule$Binding;
+
+.field private final id:I
 
 
 # direct methods
-.method public constructor <init>([Ljava/lang/Object;I)V
+.method public constructor <init>(Lchasm/dex/WasmModule$Binding;I)V
     .registers 3
 
-    invoke-direct {p0, p1, p2}, Lio/github/charlietap/chasm/runtime/compiled/BindingEntry;-><init>([Ljava/lang/Object;I)V
+    invoke-direct {p0}, Lio/github/charlietap/chasm/runtime/compiled/ObjectEntry;-><init>()V
+
+    iput-object p1, p0, Lchasm/dex/WasmModule$Entry2;->binding:Lchasm/dex/WasmModule$Binding;
+
+    iput p2, p0, Lchasm/dex/WasmModule$Entry2;->id:I
 
     return-void
 .end method
@@ -1460,7 +1537,7 @@
     :try_start_0
     move-object v2, p0
 
-    iget-object v5, v2, Lio/github/charlietap/chasm/runtime/compiled/BindingEntry;->binding:[Ljava/lang/Object;
+    iget-object v5, v2, Lchasm/dex/WasmModule$Entry2;->binding:Lchasm/dex/WasmModule$Binding;
 
     move-object v6, p1
 
@@ -1482,7 +1559,7 @@
 
     move v12, v2
 
-    invoke-static/range {v5 .. v12}, Lchasm/dex/WasmModule$Code0;->f2([Ljava/lang/Object;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;IJJI)J
+    invoke-static/range {v5 .. v12}, Lchasm/dex/WasmModule$Code0;->f2(Lchasm/dex/WasmModule$Binding;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;IJJI)J
 
     move-result-wide v0
 
@@ -1507,14 +1584,24 @@
 .end method
 
 .class public final Lchasm/dex/WasmModule$Entry3;
-.super Lio/github/charlietap/chasm/runtime/compiled/BindingEntry;
+.super Lio/github/charlietap/chasm/runtime/compiled/ObjectEntry;
+
+
+# instance fields
+.field private final binding:Lchasm/dex/WasmModule$Binding;
+
+.field private final id:I
 
 
 # direct methods
-.method public constructor <init>([Ljava/lang/Object;I)V
+.method public constructor <init>(Lchasm/dex/WasmModule$Binding;I)V
     .registers 3
 
-    invoke-direct {p0, p1, p2}, Lio/github/charlietap/chasm/runtime/compiled/BindingEntry;-><init>([Ljava/lang/Object;I)V
+    invoke-direct {p0}, Lio/github/charlietap/chasm/runtime/compiled/ObjectEntry;-><init>()V
+
+    iput-object p1, p0, Lchasm/dex/WasmModule$Entry3;->binding:Lchasm/dex/WasmModule$Binding;
+
+    iput p2, p0, Lchasm/dex/WasmModule$Entry3;->id:I
 
     return-void
 .end method
@@ -1527,9 +1614,9 @@
     :try_start_0
     move-object v2, p0
 
-    iget v4, v2, Lio/github/charlietap/chasm/runtime/compiled/BindingEntry;->id:I
+    iget v4, v2, Lchasm/dex/WasmModule$Entry3;->id:I
 
-    iget-object v5, v2, Lio/github/charlietap/chasm/runtime/compiled/BindingEntry;->binding:[Ljava/lang/Object;
+    iget-object v5, v2, Lchasm/dex/WasmModule$Entry3;->binding:Lchasm/dex/WasmModule$Binding;
 
     move-object v6, p1
 
@@ -1559,14 +1646,14 @@
 
     :goto_19
     :pswitch_19
-    invoke-static/range {v5 .. v9}, Lchasm/dex/WasmModule$Code0;->f6([Ljava/lang/Object;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;III)[J
+    invoke-static/range {v5 .. v9}, Lchasm/dex/WasmModule$Code0;->f6(Lchasm/dex/WasmModule$Binding;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;III)[J
 
     move-result-object v2
 
     goto/16 :goto_25
 
     :pswitch_1f
-    invoke-static/range {v5 .. v9}, Lchasm/dex/WasmModule$Code0;->f7([Ljava/lang/Object;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;III)[J
+    invoke-static/range {v5 .. v9}, Lchasm/dex/WasmModule$Code0;->f7(Lchasm/dex/WasmModule$Binding;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;III)[J
 
     move-result-object v2
 
@@ -1611,14 +1698,24 @@
 .end method
 
 .class public final Lchasm/dex/WasmModule$Entry4;
-.super Lio/github/charlietap/chasm/runtime/compiled/BindingEntry;
+.super Lio/github/charlietap/chasm/runtime/compiled/ObjectEntry;
+
+
+# instance fields
+.field private final binding:Lchasm/dex/WasmModule$Binding;
+
+.field private final id:I
 
 
 # direct methods
-.method public constructor <init>([Ljava/lang/Object;I)V
+.method public constructor <init>(Lchasm/dex/WasmModule$Binding;I)V
     .registers 3
 
-    invoke-direct {p0, p1, p2}, Lio/github/charlietap/chasm/runtime/compiled/BindingEntry;-><init>([Ljava/lang/Object;I)V
+    invoke-direct {p0}, Lio/github/charlietap/chasm/runtime/compiled/ObjectEntry;-><init>()V
+
+    iput-object p1, p0, Lchasm/dex/WasmModule$Entry4;->binding:Lchasm/dex/WasmModule$Binding;
+
+    iput p2, p0, Lchasm/dex/WasmModule$Entry4;->id:I
 
     return-void
 .end method
@@ -1631,7 +1728,7 @@
     :try_start_0
     move-object v2, p0
 
-    iget-object v5, v2, Lio/github/charlietap/chasm/runtime/compiled/BindingEntry;->binding:[Ljava/lang/Object;
+    iget-object v5, v2, Lchasm/dex/WasmModule$Entry4;->binding:Lchasm/dex/WasmModule$Binding;
 
     move-object v6, p1
 
@@ -1645,7 +1742,7 @@
 
     move v8, v2
 
-    invoke-static/range {v5 .. v8}, Lchasm/dex/WasmModule$Code0;->f8([Ljava/lang/Object;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;II)I
+    invoke-static/range {v5 .. v8}, Lchasm/dex/WasmModule$Code0;->f8(Lchasm/dex/WasmModule$Binding;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;II)I
 
     move-result v2
 
@@ -1671,110 +1768,27 @@
     return-void
 .end method
 
-.class final Lchasm/dex/WasmModule$Install;
-.super Ljava/lang/Object;
-
-
-# direct methods
-.method static bindObjects0(Lio/github/charlietap/chasm/runtime/compiled/CodeInstallation;[Ljava/lang/Object;)V
-    .registers 8
-
-    invoke-virtual {p0}, Lio/github/charlietap/chasm/runtime/compiled/CodeInstallation;->getInstance()Lio/github/charlietap/chasm/runtime/instance/ModuleInstance;
-
-    move-result-object v4
-
-    const/4 v2, 0x1
-
-    aput-object v4, p1, v2
-
-    const/4 v2, 0x1
-
-    invoke-virtual {p0, v2}, Lio/github/charlietap/chasm/runtime/compiled/CodeInstallation;->function(I)Lio/github/charlietap/chasm/runtime/instance/FunctionInstance;
-
-    move-result-object v4
-
-    const/4 v2, 0x5
-
-    aput-object v4, p1, v2
-
-    const/4 v2, 0x2
-
-    invoke-virtual {p0, v2}, Lio/github/charlietap/chasm/runtime/compiled/CodeInstallation;->function(I)Lio/github/charlietap/chasm/runtime/instance/FunctionInstance;
-
-    move-result-object v4
-
-    const/4 v2, 0x6
-
-    aput-object v4, p1, v2
-
-    const/4 v2, 0x6
-
-    invoke-virtual {p0, v2}, Lio/github/charlietap/chasm/runtime/compiled/CodeInstallation;->function(I)Lio/github/charlietap/chasm/runtime/instance/FunctionInstance;
-
-    move-result-object v4
-
-    const/4 v2, 0x7
-
-    aput-object v4, p1, v2
-
-    const/4 v2, 0x0
-
-    invoke-virtual {p0, v2}, Lio/github/charlietap/chasm/runtime/compiled/CodeInstallation;->referenceTable(I)Ljava/lang/Object;
-
-    move-result-object v4
-
-    const/16 v2, 0xb
-
-    aput-object v4, p1, v2
-
-    return-void
-.end method
-
-.method static bindValues0(Lio/github/charlietap/chasm/runtime/compiled/CodeInstallation;[Ljava/lang/Object;)V
-    .registers 8
-
-    const/4 v2, 0x0
-
-    aget-object v5, p1, v2
-
-    check-cast v5, [J
-
-    const/4 v2, 0x0
-
-    invoke-virtual {p0, v2}, Lio/github/charlietap/chasm/runtime/compiled/CodeInstallation;->runtimeType(I)I
-
-    move-result v3
-
-    int-to-long v0, v3
-
-    const/4 v2, 0x0
-
-    aput-wide v0, v5, v2
-
-    return-void
-.end method
-
 .class final Lchasm/dex/WasmModule$InstallEntries0;
 .super Ljava/lang/Object;
 
 
 # direct methods
-.method static installEntries0(Lio/github/charlietap/chasm/runtime/compiled/CodeInstallation;[Ljava/lang/Object;)V
+.method static installEntries0(Lio/github/charlietap/chasm/runtime/compiled/CodeInstallation;Lchasm/dex/WasmModule$Binding;)V
     .registers 8
 
-    invoke-static {p0, p1}, Lchasm/dex/WasmModule$InstallEntries0;->installEntries1(Lio/github/charlietap/chasm/runtime/compiled/CodeInstallation;[Ljava/lang/Object;)V
+    invoke-static {p0, p1}, Lchasm/dex/WasmModule$InstallEntries0;->installEntries1(Lio/github/charlietap/chasm/runtime/compiled/CodeInstallation;Lchasm/dex/WasmModule$Binding;)V
 
     return-void
 .end method
 
-.method private static installEntries1(Lio/github/charlietap/chasm/runtime/compiled/CodeInstallation;[Ljava/lang/Object;)V
+.method private static installEntries1(Lio/github/charlietap/chasm/runtime/compiled/CodeInstallation;Lchasm/dex/WasmModule$Binding;)V
     .registers 8
 
     new-instance v4, Lchasm/dex/WasmModule$Entry0;
 
     const/4 v3, 0x0
 
-    invoke-direct {v4, p1, v3}, Lchasm/dex/WasmModule$Entry0;-><init>([Ljava/lang/Object;I)V
+    invoke-direct {v4, p1, v3}, Lchasm/dex/WasmModule$Entry0;-><init>(Lchasm/dex/WasmModule$Binding;I)V
 
     const/4 v2, 0x0
 
@@ -1784,7 +1798,7 @@
 
     const/4 v3, 0x0
 
-    invoke-direct {v4, p1, v3}, Lchasm/dex/WasmModule$Entry1;-><init>([Ljava/lang/Object;I)V
+    invoke-direct {v4, p1, v3}, Lchasm/dex/WasmModule$Entry1;-><init>(Lchasm/dex/WasmModule$Binding;I)V
 
     const/4 v2, 0x1
 
@@ -1794,7 +1808,7 @@
 
     const/4 v3, 0x0
 
-    invoke-direct {v4, p1, v3}, Lchasm/dex/WasmModule$Entry2;-><init>([Ljava/lang/Object;I)V
+    invoke-direct {v4, p1, v3}, Lchasm/dex/WasmModule$Entry2;-><init>(Lchasm/dex/WasmModule$Binding;I)V
 
     const/4 v2, 0x2
 
@@ -1804,7 +1818,7 @@
 
     const/4 v3, 0x1
 
-    invoke-direct {v4, p1, v3}, Lchasm/dex/WasmModule$Entry0;-><init>([Ljava/lang/Object;I)V
+    invoke-direct {v4, p1, v3}, Lchasm/dex/WasmModule$Entry0;-><init>(Lchasm/dex/WasmModule$Binding;I)V
 
     const/4 v2, 0x3
 
@@ -1814,7 +1828,7 @@
 
     const/4 v3, 0x2
 
-    invoke-direct {v4, p1, v3}, Lchasm/dex/WasmModule$Entry0;-><init>([Ljava/lang/Object;I)V
+    invoke-direct {v4, p1, v3}, Lchasm/dex/WasmModule$Entry0;-><init>(Lchasm/dex/WasmModule$Binding;I)V
 
     const/4 v2, 0x4
 
@@ -1824,7 +1838,7 @@
 
     const/4 v3, 0x1
 
-    invoke-direct {v4, p1, v3}, Lchasm/dex/WasmModule$Entry1;-><init>([Ljava/lang/Object;I)V
+    invoke-direct {v4, p1, v3}, Lchasm/dex/WasmModule$Entry1;-><init>(Lchasm/dex/WasmModule$Binding;I)V
 
     const/4 v2, 0x5
 
@@ -1834,7 +1848,7 @@
 
     const/4 v3, 0x0
 
-    invoke-direct {v4, p1, v3}, Lchasm/dex/WasmModule$Entry3;-><init>([Ljava/lang/Object;I)V
+    invoke-direct {v4, p1, v3}, Lchasm/dex/WasmModule$Entry3;-><init>(Lchasm/dex/WasmModule$Binding;I)V
 
     const/4 v2, 0x6
 
@@ -1844,7 +1858,7 @@
 
     const/4 v3, 0x1
 
-    invoke-direct {v4, p1, v3}, Lchasm/dex/WasmModule$Entry3;-><init>([Ljava/lang/Object;I)V
+    invoke-direct {v4, p1, v3}, Lchasm/dex/WasmModule$Entry3;-><init>(Lchasm/dex/WasmModule$Binding;I)V
 
     const/4 v2, 0x7
 
@@ -1854,7 +1868,7 @@
 
     const/4 v3, 0x0
 
-    invoke-direct {v4, p1, v3}, Lchasm/dex/WasmModule$Entry4;-><init>([Ljava/lang/Object;I)V
+    invoke-direct {v4, p1, v3}, Lchasm/dex/WasmModule$Entry4;-><init>(Lchasm/dex/WasmModule$Binding;I)V
 
     const/16 v2, 0x8
 
@@ -1864,7 +1878,7 @@
 
     const/4 v3, 0x2
 
-    invoke-direct {v4, p1, v3}, Lchasm/dex/WasmModule$Entry1;-><init>([Ljava/lang/Object;I)V
+    invoke-direct {v4, p1, v3}, Lchasm/dex/WasmModule$Entry1;-><init>(Lchasm/dex/WasmModule$Binding;I)V
 
     const/16 v2, 0x9
 
@@ -1952,7 +1966,7 @@
 
     const/4 v0, 0x7
 
-    const-string v1, "chasm.dex.WasmModule$Install"
+    const-string v1, "chasm.dex.WasmModule$Binding"
 
     aput-object v1, p0, v0
 
@@ -2028,25 +2042,13 @@
 .end method
 
 .method public install(Lio/github/charlietap/chasm/runtime/compiled/CodeInstallation;)V
-    .registers 5
+    .registers 4
 
-    const/16 v0, 0xc
+    new-instance v1, Lchasm/dex/WasmModule$Binding;
 
-    new-array v1, v0, [Ljava/lang/Object;
+    invoke-direct {v1, p1}, Lchasm/dex/WasmModule$Binding;-><init>(Lio/github/charlietap/chasm/runtime/compiled/CodeInstallation;)V
 
-    const/4 v0, 0x1
-
-    new-array v2, v0, [J
-
-    const/4 v0, 0x0
-
-    aput-object v2, v1, v0
-
-    invoke-static {p1, v1}, Lchasm/dex/WasmModule$Install;->bindObjects0(Lio/github/charlietap/chasm/runtime/compiled/CodeInstallation;[Ljava/lang/Object;)V
-
-    invoke-static {p1, v1}, Lchasm/dex/WasmModule$Install;->bindValues0(Lio/github/charlietap/chasm/runtime/compiled/CodeInstallation;[Ljava/lang/Object;)V
-
-    invoke-static {p1, v1}, Lchasm/dex/WasmModule$InstallEntries0;->installEntries0(Lio/github/charlietap/chasm/runtime/compiled/CodeInstallation;[Ljava/lang/Object;)V
+    invoke-static {p1, v1}, Lchasm/dex/WasmModule$InstallEntries0;->installEntries0(Lio/github/charlietap/chasm/runtime/compiled/CodeInstallation;Lchasm/dex/WasmModule$Binding;)V
 
     return-void
 .end method
@@ -2065,6 +2067,14 @@
     const-wide/16 v0, -0x1
 
     return-wide v0
+.end method
+
+.method public mapsFaults()Z
+    .registers 3
+
+    const/4 v0, 0x1
+
+    return v0
 .end method
 
 .method public newStruct(ILjava/lang/Object;)Ljava/lang/Object;
@@ -2088,7 +2098,7 @@
 .method public runtimeAbi()I
     .registers 3
 
-    const/4 v0, 0x6
+    const/4 v0, 0x7
 
     return v0
 .end method

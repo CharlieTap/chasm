@@ -2,8 +2,8 @@ package io.github.charlietap.chasm.compiler.backend.jvm
 
 import io.github.charlietap.chasm.InternalChasmApi
 import io.github.charlietap.chasm.compiled.format.ArtifactTarget
-import io.github.charlietap.chasm.compiler.backend.jvm.size.BytecodeSize
-import io.github.charlietap.chasm.compiler.backend.jvm.size.MethodSize
+import io.github.charlietap.chasm.compiler.backend.jvm.size.BytecodeSizeCounter
+import io.github.charlietap.chasm.compiler.backend.jvm.size.SizeCounter
 import io.github.charlietap.chasm.config.CpuLimits
 import io.github.charlietap.chasm.config.RuntimeConfig
 
@@ -13,8 +13,10 @@ data class JvmOptions(
     val runtime: RuntimeConfig = RuntimeConfig(),
     val memory: MemoryLowering = MemoryLowering.HELPERS,
     val splitInstructions: Int? = null,
-    val methodSize: MethodSize = BytecodeSize(),
+    val overflowingChunks: Set<Int> = emptySet(),
+    val sizeCounter: SizeCounter = BytecodeSizeCounter(),
     val target: ArtifactTarget = ArtifactTarget.HOTSPOT,
+    val calledTypeEntryGroup: Int = CALLED_TYPE_ENTRY_GROUP,
 ) {
     val meterFuel: Boolean = runtime.limits.cpu is CpuLimits.Metered
 
@@ -27,9 +29,9 @@ data class JvmOptions(
 enum class MemoryLowering {
     HELPERS,
 
-    BYTE_ARRAY,
-
     BYTE_BUFFER,
 
     UNSAFE,
 }
+
+internal const val CALLED_TYPE_ENTRY_GROUP = 24

@@ -43,7 +43,8 @@ fun storageLayouts(module: ByteArray): ChasmResult<StorageLayouts, ModuleError> 
 }
 
 fun storageLayouts(types: List<DefinedType>): StorageLayouts {
-    return StorageLayouts(types, StoragePlans(types, STORAGE_FAMILY), RttKeys(types))
+    val keys = RttKeys(types)
+    return StorageLayouts(types, StoragePlans(types, keys, STORAGE_FAMILY), keys)
 }
 
 class StorageLayouts internal constructor(

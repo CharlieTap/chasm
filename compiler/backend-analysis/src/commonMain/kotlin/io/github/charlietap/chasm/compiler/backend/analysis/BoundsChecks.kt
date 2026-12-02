@@ -333,22 +333,22 @@ private class ForwardBranchProofs(
     }
 }
 
-private fun pack(
+internal fun pack(
     high: Int,
     low: Int,
 ): Long {
-    return (high.toLong() shl 32) or low.toLong()
+    return (high.toLong() shl 32) or (low.toLong() and LOW_MASK)
 }
 
-private fun high(packed: Long): Int {
+internal fun high(packed: Long): Int {
     return (packed ushr 32).toInt()
 }
 
-private fun low(packed: Long): Int {
+internal fun low(packed: Long): Int {
     return packed.toInt()
 }
 
-private class BoundsCheckIndex(
+internal class BoundsCheckIndex(
     function: CirFunction,
     table: InstructionTable,
     checked: Int,
@@ -376,6 +376,7 @@ private class BoundsCheckIndex(
 
         collectAccesses(table.accesses)
         collectJumpsAndProofCopies(table.jumps, table.writes)
+        keepCopiesReachingAddresses(table.writes)
 
         val writes = table.writes
         var highest = -1
@@ -443,6 +444,39 @@ private class BoundsCheckIndex(
         }
     }
 
+    private fun keepCopiesReachingAddresses(writes: SlotWriteTable) {
+
+        var highest = -1
+        for (index in 0 until accesses) highest = maxOf(highest, accessSlots[index])
+        for (index in 0 until proofCopies.size) {
+            highest = maxOf(highest, low(proofCopies[index]), writes.slots[writes.start[high(proofCopies[index])]])
+        }
+        val reaches = BooleanArray(highest + 1)
+        for (index in 0 until accesses) reaches[accessSlots[index]] = true
+
+        var changed = true
+        while (changed) {
+            changed = false
+            for (index in 0 until proofCopies.size) {
+                val source = low(proofCopies[index])
+                val destination = writes.slots[writes.start[high(proofCopies[index])]]
+                if (reaches[destination] && source >= 0 && !reaches[source]) {
+                    reaches[source] = true
+                    changed = true
+                }
+            }
+        }
+
+        var kept = 0
+        for (index in 0 until proofCopies.size) {
+            val destination = writes.slots[writes.start[high(proofCopies[index])]]
+            if (reaches[destination]) {
+                proofCopies[kept++] = proofCopies[index]
+            }
+        }
+        proofCopies.truncate(kept)
+    }
+
     private fun collectAccesses(table: MemoryAccessTable) {
         var access = 0
         for (index in 0 until table.count) {
@@ -487,6 +521,8 @@ private class BoundsCheckIndex(
 }
 
 private const val NO_LOOP = -1
+
+private const val LOW_MASK = 0xFFFF_FFFFL
 
 private fun handlerEntries(function: CirFunction): IntArray {
 

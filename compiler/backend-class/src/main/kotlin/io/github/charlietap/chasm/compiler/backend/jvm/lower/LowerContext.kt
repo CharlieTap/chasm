@@ -4,57 +4,58 @@ import io.github.charlietap.chasm.cir.CirFunction
 import io.github.charlietap.chasm.cir.InstructionIndex
 import io.github.charlietap.chasm.compiler.backend.abi.MethodRef
 import io.github.charlietap.chasm.compiler.backend.abi.OBJECT_TYPE
-import io.github.charlietap.chasm.compiler.backend.abi.Resource
 import io.github.charlietap.chasm.compiler.backend.abi.returnDescriptor
 import io.github.charlietap.chasm.compiler.backend.abi.takesArgumentArray
 import io.github.charlietap.chasm.compiler.backend.abi.takesReferenceArray
 import io.github.charlietap.chasm.compiler.backend.abi.valueDescriptor
 import io.github.charlietap.chasm.compiler.backend.analysis.FrameFacts
 import io.github.charlietap.chasm.compiler.backend.analysis.ModuleIndexSpaces
-import io.github.charlietap.chasm.compiler.backend.analysis.SlotKindFlow
-import io.github.charlietap.chasm.compiler.backend.analysis.SlotKinds
-import io.github.charlietap.chasm.compiler.backend.analysis.innermostRegions
-import io.github.charlietap.chasm.compiler.backend.analysis.isLeaf
-import io.github.charlietap.chasm.compiler.backend.jvm.ModuleLowering
+import io.github.charlietap.chasm.compiler.backend.analysis.form.InstructionForms
+import io.github.charlietap.chasm.compiler.backend.function.FrameEntry
+import io.github.charlietap.chasm.compiler.backend.function.FunctionPlan
+import io.github.charlietap.chasm.compiler.backend.function.LanePlan
+import io.github.charlietap.chasm.compiler.backend.function.LanePlanner
+import io.github.charlietap.chasm.compiler.backend.function.SlotKindFlow
+import io.github.charlietap.chasm.compiler.backend.jvm.ClassModuleContext
+import io.github.charlietap.chasm.compiler.backend.jvm.abi.functionName
+import io.github.charlietap.chasm.compiler.backend.jvm.binding.FunctionConstants
+import io.github.charlietap.chasm.compiler.backend.jvm.binding.LongsField
+import io.github.charlietap.chasm.compiler.backend.module.BoundField
 import io.github.charlietap.chasm.type.FunctionType
 import org.objectweb.asm.Label
+import org.objectweb.asm.tree.AbstractInsnNode
 
 internal class Unsupported(
     reason: String,
 ) : Exception(reason)
 
 internal class FunctionFacts(
-    val module: ModuleLowering,
-    val function: CirFunction,
-    val frame: FrameFacts,
-    val slotKindFlow: SlotKindFlow,
-    val checkedAccesses: BooleanArray,
+    val module: ClassModuleContext,
+    val plan: FunctionPlan,
 ) {
-    val innermostRegion = innermostRegions(function.exceptions?.regions.orEmpty(), function.instructions.size)
+    val lanes: LanePlan = LanePlanner().plan(plan)
 
-    val isLeaf = function.isLeaf()
-
-    val resources = ArrayList<Resource>()
-    private val resourceIds = HashMap<Resource, Int>()
-
-    fun resourceId(
-        resource: Resource,
-    ): Int = resourceIds.getOrPut(resource) { resources.size.also { resources += resource } }
+    val constants = FunctionConstants(functionName(plan.function.index.index))
 }
 
 internal class LowerContext(
     val facts: FunctionFacts,
-    val slotKinds: SlotKinds,
+    val slotKinds: LocalKinds,
     val locals: Locals,
     val emit: Emitter,
+    val owner: String,
     val chunk: Chunk? = null,
 ) {
-    val module: ModuleLowering get() = facts.module
-    val function: CirFunction get() = facts.function
-    val frame: FrameFacts get() = facts.frame
-    val slotKindFlow: SlotKindFlow get() = facts.slotKindFlow
-    val checkedAccesses: BooleanArray get() = facts.checkedAccesses
+    val module: ClassModuleContext get() = facts.module
+
+    val boundFields = LinkedHashMap<Int, BoundField>()
+
+    val longsFields = LinkedHashMap<String, LongsField>()
+    val function: CirFunction get() = facts.plan.function
+    val frame: FrameFacts get() = facts.plan.frame
+    val slotKindFlow: SlotKindFlow get() = facts.plan.kinds(FrameEntry.Restored)
     val declarations: ModuleIndexSpaces get() = module.declarations
+    val forms: InstructionForms get() = facts.plan.table.forms
     val type: FunctionType get() = frame.type
     val parameterCount = type.params.types.size
     val resultCount = type.results.types.size
@@ -66,11 +67,15 @@ internal class LowerContext(
 
     val resultDescriptor = returnDescriptor(type, OBJECT_TYPE)
 
-    var position = SlotKinds.PROLOGUE
+    var position = PROLOGUE
         private set
 
+    val scratchMarker = Label()
+
+    val stackCharges = ArrayList<Pair<AbstractInsnNode, Int>>()
+
     fun enterPrologue() {
-        position = SlotKinds.PROLOGUE
+        position = PROLOGUE
     }
 
     fun enterInstruction(position: Int) {
@@ -91,7 +96,7 @@ internal class LowerContext(
 
     fun regionAt(
         position: Int,
-    ): Int = if (position < 0) -1 else facts.innermostRegion[position]
+    ): Int = if (position < 0) -1 else facts.plan.regionAt(position)
 
     fun label(
         position: Int,
@@ -127,8 +132,9 @@ internal class LowerContext(
         emit.line(if (line <= MAX_LINE) line else UNKNOWN_LINE, label)
     }
 
-    private companion object {
-        const val MAX_LINE = 0xFFFF
-        const val UNKNOWN_LINE = 0
+    companion object {
+        const val PROLOGUE = -1
+        private const val MAX_LINE = 0xFFFF
+        private const val UNKNOWN_LINE = 0
     }
 }

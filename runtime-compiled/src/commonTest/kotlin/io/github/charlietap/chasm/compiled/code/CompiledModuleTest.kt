@@ -9,7 +9,6 @@ import io.github.charlietap.chasm.compiled.format.writeTrapLines
 import io.github.charlietap.chasm.compiled.internal.CompiledModulePayload
 import io.github.charlietap.chasm.compiled.module
 import io.github.charlietap.chasm.compiled.store
-import io.github.charlietap.chasm.compiler.backend.jvm.JvmModule
 import io.github.charlietap.chasm.compiler.backend.jvm.JvmOptions
 import io.github.charlietap.chasm.config.RuntimeConfig
 import io.github.charlietap.chasm.embedding.error.ExecutionError
@@ -79,7 +78,7 @@ class CompiledModuleTest {
     }
 
     @Test
-    fun `each instance reads the data resource, and a missing one fails at module()`() = runBlocking<Unit> {
+    fun `each instance reads the data resource and a missing one fails at module()`() = runBlocking<Unit> {
         val generated = generate(fixture("declarations"))
         val present = CountingLoader(generated, generated.resources.getValue(generated.dataPath()))
         val missing = CountingLoader(generated, null)
@@ -290,7 +289,7 @@ class CompiledModuleTest {
         generated.resources[data] = generated.resources.getValue(data).copyOf(1)
 
         withJarLoader(listOf(generated), stored = true) { loader ->
-            val compiled = loader.loadClass(generated.module.moduleClass).getField("COMPILED").get(null) as CompiledModule
+            val compiled = loader.loadClass(generated.moduleClass).getField("COMPILED").get(null) as CompiledModule
 
             val result = module(compiled)
 
@@ -307,7 +306,7 @@ class CompiledModuleTest {
         withJarLoader(modules, stored) { loader ->
             block(
                 modules.map { generated ->
-                    module(loader.loadClass(generated.module.moduleClass).getField("COMPILED").get(null) as CompiledModule).expect("loads")
+                    module(loader.loadClass(generated.moduleClass).getField("COMPILED").get(null) as CompiledModule).expect("loads")
                 },
             )
         }
@@ -326,7 +325,7 @@ class CompiledModuleTest {
             }
         }
         try {
-            URLClassLoader(arrayOf(jar.toUri().toURL()), JvmModule::class.java.classLoader).use { loader ->
+            URLClassLoader(arrayOf(jar.toUri().toURL()), JvmOptions::class.java.classLoader).use { loader ->
                 block(loader)
             }
         } finally {
@@ -335,7 +334,7 @@ class CompiledModuleTest {
     }
 
     private fun Generated.dataPath(): String {
-        return dataResource(module.moduleClass.replace('.', '/'))
+        return dataResource(moduleClass.replace('.', '/'))
     }
 
     @Test
@@ -402,9 +401,9 @@ class CompiledModuleTest {
     private class CountingLoader(
         generated: Generated,
         private val data: ByteArray?,
-    ) : ClassLoader(JvmModule::class.java.classLoader) {
+    ) : ClassLoader(JvmOptions::class.java.classLoader) {
         private val classes = GeneratedClassLoader(generated)
-        private val moduleClass = generated.module.moduleClass
+        private val moduleClass = generated.moduleClass
         private val counter = AtomicInteger()
         val reads: Int get() = counter.get()
 

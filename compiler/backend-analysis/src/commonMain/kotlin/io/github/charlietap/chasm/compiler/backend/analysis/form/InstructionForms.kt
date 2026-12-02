@@ -20,6 +20,8 @@ class InstructionForms(
     private var memoryAccesses: Array<MemoryAccess?>? = null
     private var helperCalls: Array<HelperCall?>? = null
     private var callSites: Array<CallSite?>? = null
+    private var bulkOperations: Array<BulkMemory?>? = null
+    private var tailCalls: Array<List<Operand>?>? = null
 
     val size: Int get() = instructions.size
 
@@ -60,6 +62,35 @@ class InstructionForms(
         return sites[position]
     }
 
+    fun bulk(position: Int): BulkMemory? {
+        val operations = bulkOperations ?: storage.bulkOperations(size).also { created -> bulkOperations = created }
+        if (isFirstRequest(position, BULK)) {
+            operations[position] = (instructions[position] as? MemoryInstruction)?.bulk()
+        }
+        return operations[position]
+    }
+
+    fun tailCallArguments(position: Int): List<Operand>? {
+        val arguments = tailCalls ?: storage.tailCalls(size).also { created -> tailCalls = created }
+        if (isFirstRequest(position, TAIL_CALL)) {
+            arguments[position] = (instructions[position] as? ControlInstruction)?.tailCallArguments()
+        }
+        return arguments[position]
+    }
+
+    fun prepareForSharing() {
+        for (position in 0 until size) {
+            if (instructions[position] is NumericInstruction) {
+                numeric(position)
+            }
+            access(position)
+            helperCall(position)
+            callSite(position)
+            bulk(position)
+            tailCallArguments(position)
+        }
+    }
+
     private fun isFirstRequest(
         position: Int,
         form: Int,
@@ -80,10 +111,14 @@ class InstructionFormStorage {
     private var memoryAccesses = arrayOfNulls<MemoryAccess>(0)
     private var helperCalls = arrayOfNulls<HelperCall>(0)
     private var callSites = arrayOfNulls<CallSite>(0)
+    private var bulkOperations = arrayOfNulls<BulkMemory>(0)
+    private var tailCalls = arrayOfNulls<List<Operand>>(0)
     private var numericUsed = 0
     private var accessUsed = 0
     private var helperUsed = 0
     private var callUsed = 0
+    private var bulkUsed = 0
+    private var tailCallUsed = 0
 
     internal fun decoded(size: Int): ByteArray {
         if (!fitsCapacity(decoded.size, size)) decoded = ByteArray(size)
@@ -92,10 +127,14 @@ class InstructionFormStorage {
         memoryAccesses.fill(null, 0, accessUsed)
         helperCalls.fill(null, 0, helperUsed)
         callSites.fill(null, 0, callUsed)
+        bulkOperations.fill(null, 0, bulkUsed)
+        tailCalls.fill(null, 0, tailCallUsed)
         numericUsed = 0
         accessUsed = 0
         helperUsed = 0
         callUsed = 0
+        bulkUsed = 0
+        tailCallUsed = 0
         return decoded
     }
 
@@ -123,6 +162,18 @@ class InstructionFormStorage {
         return callSites
     }
 
+    internal fun bulkOperations(size: Int): Array<BulkMemory?> {
+        if (!fitsCapacity(bulkOperations.size, size)) bulkOperations = arrayOfNulls(size)
+        bulkUsed = size
+        return bulkOperations
+    }
+
+    internal fun tailCalls(size: Int): Array<List<Operand>?> {
+        if (!fitsCapacity(tailCalls.size, size)) tailCalls = arrayOfNulls(size)
+        tailCallUsed = size
+        return tailCalls
+    }
+
     private fun fitsCapacity(
         capacity: Int,
         size: Int,
@@ -143,3 +194,7 @@ private const val ACCESS = 2
 private const val HELPER = 4
 
 private const val CALL = 8
+
+private const val BULK = 16
+
+private const val TAIL_CALL = 32

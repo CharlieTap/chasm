@@ -45,6 +45,7 @@ enum class MemoryOperation(
     val type: NumberType,
     val width: Int,
     val signed: Boolean = false,
+    val isStore: Boolean = false,
 ) {
     I32Load(NumberType.I32, 4),
     I64Load(NumberType.I64, 8),
@@ -60,15 +61,15 @@ enum class MemoryOperation(
     I64Load16U(NumberType.I64, 2),
     I64Load32S(NumberType.I64, 4, signed = true),
     I64Load32U(NumberType.I64, 4),
-    I32Store(NumberType.I32, 4),
-    I64Store(NumberType.I64, 8),
-    F32Store(NumberType.F32, 4),
-    F64Store(NumberType.F64, 8),
-    I32Store8(NumberType.I32, 1),
-    I32Store16(NumberType.I32, 2),
-    I64Store8(NumberType.I64, 1),
-    I64Store16(NumberType.I64, 2),
-    I64Store32(NumberType.I64, 4),
+    I32Store(NumberType.I32, 4, isStore = true),
+    I64Store(NumberType.I64, 8, isStore = true),
+    F32Store(NumberType.F32, 4, isStore = true),
+    F64Store(NumberType.F64, 8, isStore = true),
+    I32Store8(NumberType.I32, 1, isStore = true),
+    I32Store16(NumberType.I32, 2, isStore = true),
+    I64Store8(NumberType.I64, 1, isStore = true),
+    I64Store16(NumberType.I64, 2, isStore = true),
+    I64Store32(NumberType.I64, 4, isStore = true),
     ;
 
     val helperName: String = name.replaceFirstChar { it.lowercase() }
@@ -161,5 +162,77 @@ private fun store(
     offset: Int,
 ) =
     MemoryAccess(operation, address, value, NO_DESTINATION, memory, offset)
+
+internal fun MemoryInstruction.accessedMemory(): Int {
+    return when (val i = this) {
+        is MemoryInstruction.I32LoadI -> i.memory.index
+        is MemoryInstruction.I32LoadS -> i.memory.index
+        is MemoryInstruction.I64LoadI -> i.memory.index
+        is MemoryInstruction.I64LoadS -> i.memory.index
+        is MemoryInstruction.F32LoadI -> i.memory.index
+        is MemoryInstruction.F32LoadS -> i.memory.index
+        is MemoryInstruction.F64LoadI -> i.memory.index
+        is MemoryInstruction.F64LoadS -> i.memory.index
+        is MemoryInstruction.I32Load8SI -> i.memory.index
+        is MemoryInstruction.I32Load8SS -> i.memory.index
+        is MemoryInstruction.I32Load8UI -> i.memory.index
+        is MemoryInstruction.I32Load8US -> i.memory.index
+        is MemoryInstruction.I32Load16SI -> i.memory.index
+        is MemoryInstruction.I32Load16SS -> i.memory.index
+        is MemoryInstruction.I32Load16UI -> i.memory.index
+        is MemoryInstruction.I32Load16US -> i.memory.index
+        is MemoryInstruction.I64Load8SI -> i.memory.index
+        is MemoryInstruction.I64Load8SS -> i.memory.index
+        is MemoryInstruction.I64Load8UI -> i.memory.index
+        is MemoryInstruction.I64Load8US -> i.memory.index
+        is MemoryInstruction.I64Load16SI -> i.memory.index
+        is MemoryInstruction.I64Load16SS -> i.memory.index
+        is MemoryInstruction.I64Load16UI -> i.memory.index
+        is MemoryInstruction.I64Load16US -> i.memory.index
+        is MemoryInstruction.I64Load32SI -> i.memory.index
+        is MemoryInstruction.I64Load32SS -> i.memory.index
+        is MemoryInstruction.I64Load32UI -> i.memory.index
+        is MemoryInstruction.I64Load32US -> i.memory.index
+        is MemoryInstruction.I32StoreIi -> i.memory.index
+        is MemoryInstruction.I32StoreIs -> i.memory.index
+        is MemoryInstruction.I32StoreSi -> i.memory.index
+        is MemoryInstruction.I32StoreSs -> i.memory.index
+        is MemoryInstruction.I64StoreIi -> i.memory.index
+        is MemoryInstruction.I64StoreIs -> i.memory.index
+        is MemoryInstruction.I64StoreSi -> i.memory.index
+        is MemoryInstruction.I64StoreSs -> i.memory.index
+        is MemoryInstruction.F32StoreIi -> i.memory.index
+        is MemoryInstruction.F32StoreIs -> i.memory.index
+        is MemoryInstruction.F32StoreSi -> i.memory.index
+        is MemoryInstruction.F32StoreSs -> i.memory.index
+        is MemoryInstruction.F64StoreIi -> i.memory.index
+        is MemoryInstruction.F64StoreIs -> i.memory.index
+        is MemoryInstruction.F64StoreSi -> i.memory.index
+        is MemoryInstruction.F64StoreSs -> i.memory.index
+        is MemoryInstruction.I32Store8Ii -> i.memory.index
+        is MemoryInstruction.I32Store8Is -> i.memory.index
+        is MemoryInstruction.I32Store8Si -> i.memory.index
+        is MemoryInstruction.I32Store8Ss -> i.memory.index
+        is MemoryInstruction.I32Store16Ii -> i.memory.index
+        is MemoryInstruction.I32Store16Is -> i.memory.index
+        is MemoryInstruction.I32Store16Si -> i.memory.index
+        is MemoryInstruction.I32Store16Ss -> i.memory.index
+        is MemoryInstruction.I64Store8Ii -> i.memory.index
+        is MemoryInstruction.I64Store8Is -> i.memory.index
+        is MemoryInstruction.I64Store8Si -> i.memory.index
+        is MemoryInstruction.I64Store8Ss -> i.memory.index
+        is MemoryInstruction.I64Store16Ii -> i.memory.index
+        is MemoryInstruction.I64Store16Is -> i.memory.index
+        is MemoryInstruction.I64Store16Si -> i.memory.index
+        is MemoryInstruction.I64Store16Ss -> i.memory.index
+        is MemoryInstruction.I64Store32Ii -> i.memory.index
+        is MemoryInstruction.I64Store32Is -> i.memory.index
+        is MemoryInstruction.I64Store32Si -> i.memory.index
+        is MemoryInstruction.I64Store32Ss -> i.memory.index
+        else -> NO_ACCESSED_MEMORY
+    }
+}
+
+internal const val NO_ACCESSED_MEMORY = -1
 
 private const val NO_DESTINATION = -1

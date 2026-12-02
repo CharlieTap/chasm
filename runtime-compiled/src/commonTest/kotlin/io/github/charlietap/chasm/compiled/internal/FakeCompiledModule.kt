@@ -69,6 +69,10 @@ internal class FakeCompiledModule(
         return false
     }
 
+    override fun mapsFaults(): Boolean {
+        return false
+    }
+
     override fun resourceRoot(): String {
         return RESOURCE_ROOT
     }

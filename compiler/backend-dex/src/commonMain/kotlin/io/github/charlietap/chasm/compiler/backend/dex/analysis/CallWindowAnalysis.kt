@@ -6,8 +6,9 @@ import io.github.charlietap.chasm.cir.ControlInstruction
 import io.github.charlietap.chasm.compiler.backend.abi.CALL_INDIRECT_OBJECTS
 import io.github.charlietap.chasm.compiler.backend.abi.CALL_REFERENCE_OBJECTS
 import io.github.charlietap.chasm.compiler.backend.abi.REQUEST_TAIL_INDIRECT_OBJECTS
-import io.github.charlietap.chasm.compiler.backend.analysis.form.InstructionForms
-import io.github.charlietap.chasm.compiler.backend.dex.ModuleLowering
+import io.github.charlietap.chasm.compiler.backend.dex.DexWorkerState
+import io.github.charlietap.chasm.compiler.backend.function.CallKind
+import io.github.charlietap.chasm.compiler.backend.function.FunctionPlan
 
 private const val TAIL_CALL_INDIRECT_WORDS = 6
 
@@ -18,37 +19,29 @@ private const val ARRAY_NEW_FIXED_WORDS = 4
 private const val ARRAY_COPY_WORDS = 8
 
 internal class CallWindow(
-    val callBufferWords: Int,
     val windowWords: Int,
     val temporaries: Int,
 )
 
 internal fun analyzeCallWindow(
-    module: ModuleLowering,
-    forms: InstructionForms,
-    typedSignatures: Array<String?>,
+    worker: DexWorkerState,
+    plan: FunctionPlan,
 ): CallWindow {
-    val declarations = module.declarations
+    val forms = plan.table.forms
+    val calls = plan.calls
     val instructions = forms.function.instructions
-    var callBufferWords = 0
     var helperWords = 0
     var directWords = 0
     var temporaries = 0
     instructions.forEachIndexed { position, instruction ->
 
         val call = forms.callSite(position)
-        val direct = when (instruction) {
-            is ControlInstruction.Call -> !declarations.isImported(instruction.function)
-            else -> typedSignatures[position] != null
-        }
-
-        val bridges = instruction !is ControlInstruction.Call || !direct
-        if (call != null && bridges) {
-            callBufferWords = maxOf(callBufferWords, call.operands.values.size, call.type.results.types.size, 1)
-        }
+        val kind = calls.kind(position)
+        val direct = kind == CallKind.Direct || kind == CallKind.TypedIndirect || kind == CallKind.TypedReference
+        val bridges = calls.bridges(position)
 
         if (direct && call != null) {
-            directWords = maxOf(directWords, module.functionSignature(call.typeIndex).argumentWords)
+            directWords = maxOf(directWords, worker.functionSignature(call.typeIndex).argumentWords)
         }
 
         val words = when (instruction) {
@@ -79,5 +72,5 @@ internal fun analyzeCallWindow(
         temporaries = maxOf(temporaries, transfer)
     }
     val windowWords = maxOf(3 + directWords, if (helperWords > 0) 1 + helperWords else 0)
-    return CallWindow(callBufferWords, windowWords, temporaries)
+    return CallWindow(windowWords, temporaries)
 }

@@ -123,7 +123,7 @@ class LiveHeapWalkTest {
     }
 
     @Test
-    fun `tables, segments and the pending exception are roots`() {
+    fun `tables and segments and the pending exception are roots`() {
 
         val table = tableInstance()
         val element = elementInstance()

@@ -1,16 +1,16 @@
 package io.github.charlietap.chasm.compiler.backend.dex.lower
 
-import io.github.charlietap.chasm.compiler.backend.analysis.SlotKindFlow
+import io.github.charlietap.chasm.compiler.backend.function.SlotKindFlow
 
 internal class SlotKindConflict(
     val slot: Int,
     val kind: Byte,
     val position: Int,
-) : Exception("slot $slot is read with conflicting kinds")
+) : LoweringRejection("slot $slot is read with conflicting kinds")
 
 internal open class HomeMismatch(
     message: String,
-) : Exception(message) {
+) : LoweringRejection(message) {
     constructor(
         slot: Int,
         position: Int,
@@ -175,6 +175,10 @@ internal class SlotKindCursor(
     fun homeMask(slot: Int): Int {
         val homes = homes ?: return SlotKindFlow.homeBit(SlotKindFlow.LONG)
         return homes.mask(slot)
+    }
+
+    fun pin(slot: Int): Byte {
+        return homes?.pin(slot) ?: SlotKindFlow.UNDEFINED
     }
 
     companion object {

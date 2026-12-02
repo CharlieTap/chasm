@@ -1,10 +1,11 @@
 package io.github.charlietap.chasm.compiler.backend.dex
 
-import io.github.charlietap.chasm.compiler.backend.analysis.UnsupportedFunctions
+import io.github.charlietap.chasm.compiler.driver.CompileFailure
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
 
 class DexFixtureTest {
 
@@ -69,9 +70,9 @@ class DexFixtureTest {
 
     @Test
     fun `a function with more registers than a method can have fails generation`() {
-        val failure = assertFailsWith<UnsupportedFunctions> { generate(decodeModule(fixture("limits"))) }
+        val failure = assertFailsWith<LoweringFailed> { generate(decodeModule(fixture("limits"))) }
 
-        assertEquals(mapOf(2 to "frame too large"), failure.reasons)
+        assertEquals(mapOf(2 to "frame too large"), assertIs<CompileFailure.Functions>(failure.failure).reasons)
     }
 
     @Test

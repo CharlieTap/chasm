@@ -41,6 +41,9 @@ interface CompiledModule {
     fun trapOnGrowthFailure(): Boolean
 
     @InternalChasmApi
+    fun mapsFaults(): Boolean
+
+    @InternalChasmApi
     fun resourceRoot(): String
 
     @InternalChasmApi

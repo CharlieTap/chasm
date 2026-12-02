@@ -72,11 +72,9 @@ private val compiledExceptions = Owner("Lio/github/charlietap/chasm/runtime/comp
 private val compiledOps = Owner("Lio/github/charlietap/chasm/runtime/compiled/CompiledOps;")
 private val compiledNumerics = Owner("Lio/github/charlietap/chasm/runtime/compiled/CompiledNumerics;")
 private val compiledMemory = Owner("Lio/github/charlietap/chasm/runtime/compiled/CompiledMemory;")
-private val memoryInstance = Owner(MEMORY_INSTANCE)
 private val unsafe = Owner(UNSAFE_TYPE)
 private val byteBuffer = Owner(BYTE_BUFFER_TYPE)
 private val compiledBufferMemory = Owner("Lio/github/charlietap/chasm/runtime/compiled/CompiledBufferMemory;")
-private val globalInstance = Owner(GLOBAL_INSTANCE)
 private val javaInteger = Owner("Ljava/lang/Integer;")
 private val javaLong = Owner("Ljava/lang/Long;")
 private val javaFloat = Owner("Ljava/lang/Float;")
@@ -131,9 +129,6 @@ val BYTE_ARRAY_BASE = compiledMemory.method("byteArrayBase", returns = "J")
 
 @InternalChasmApi
 val REQUIRE_BYTE_ARRAY = compiledMemory.method("requireByteArray", MEMORY_INSTANCE, returns = "V")
-
-@InternalChasmApi
-val MEMORY_SIZE = memoryInstance.method("getSize", returns = "I")
 
 @InternalChasmApi
 val UNSAFE_GET_BYTE = unsafe.method("getByte", OBJECT_TYPE, "J", returns = "B")
@@ -291,12 +286,6 @@ val F32_CONVERT_I64_U = compiledNumerics.method("f32ConvertI64U", "J", returns =
 val F64_CONVERT_I64_U = compiledNumerics.method("f64ConvertI64U", "J", returns = "D")
 
 @InternalChasmApi
-val GLOBAL_GET = globalInstance.method("getValue", returns = "J")
-
-@InternalChasmApi
-val GLOBAL_SET = globalInstance.method("setValue", "J", returns = "V")
-
-@InternalChasmApi
 val INT_ROTATE_LEFT = javaInteger.method("rotateLeft", "I", "I", returns = "I")
 
 @InternalChasmApi
@@ -413,6 +402,9 @@ const val ALLOCATION_REMAINING_FIELD = "remaining"
 const val ALLOCATION_REMAINING_TYPE = "J"
 
 @InternalChasmApi
+val I31 = managedOps.method("i31", "I", returns = I31_REFERENCE)
+
+@InternalChasmApi
 val SAME_I31 = managedOps.method("sameI31", OBJECT_TYPE, OBJECT_TYPE, returns = "Z")
 
 @InternalChasmApi
@@ -460,7 +452,7 @@ const val REFERENCE_TABLE = "Lio/github/charlietap/chasm/runtime/compiled/gc/Ref
 const val REFERENCE_SEGMENT = "Lio/github/charlietap/chasm/runtime/compiled/gc/ReferenceSegment;"
 
 @InternalChasmApi
-const val REFERENCE_GLOBAL_VALUE = "value"
+const val REFERENCE_GLOBAL_VALUE_FIELD = "value"
 
 @InternalChasmApi
 const val REFERENCE_STORAGE_ELEMENTS = "elements"
@@ -589,7 +581,108 @@ val MANAGED_TABLE_INIT = managedTables.method("tableInit", REFERENCE_TABLE, REFE
 val MANAGED_ELEMENT_DROP = managedTables.method("elementDrop", REFERENCE_SEGMENT, returns = "V")
 
 @InternalChasmApi
-val MANAGED_INDIRECT_ENTRY = managedTables.method("indirectEntry", CONTEXT_TYPE, REFERENCE_TABLE, "I", "I", returns = OBJECT_TYPE)
+val MANAGED_INDIRECT_FUNCTION = managedTables.method("indirectFunction", CONTEXT_TYPE, REFERENCE_TABLE, "I", "I", returns = MANAGED_FUNCTION)
 
 @InternalChasmApi
 const val COMPILED_MODULE = "Lio/github/charlietap/chasm/compiled/CompiledModule;"
+
+@InternalChasmApi
+val MODULE_STRUCT_LANES = MethodRef(COMPILED_MODULE, "structLanes", emptyList(), "[J")
+
+@InternalChasmApi
+val MODULE_NEW_STRUCT = MethodRef(COMPILED_MODULE, "newStruct", listOf("I", OBJECT_TYPE), OBJECT_TYPE)
+
+@InternalChasmApi
+val I31_CONSTRUCTOR = MethodRef(I31_REFERENCE, "<init>", listOf("I"), "V")
+
+private val javaArrays = Owner("Ljava/util/Arrays;")
+
+@InternalChasmApi
+val ARRAYS_FILL_OBJECTS = javaArrays.method("fill", "[$OBJECT_TYPE", OBJECT_TYPE, returns = "V")
+
+@InternalChasmApi
+val ARRAYS_FILL_OBJECT_RANGE = javaArrays.method("fill", "[$OBJECT_TYPE", "I", "I", OBJECT_TYPE, returns = "V")
+
+@InternalChasmApi
+fun arraysFill(
+    arrayDescriptor: String,
+    valueDescriptor: String,
+): MethodRef {
+    return javaArrays.method("fill", arrayDescriptor, valueDescriptor, returns = "V")
+}
+
+@InternalChasmApi
+val CONTEXT_STACK_LIMIT = RuntimeField(CONTEXT_TYPE, STACK_LIMIT_FIELD, "I")
+
+@InternalChasmApi
+val CONTEXT_CALL_DEPTH = RuntimeField(CONTEXT_TYPE, CALL_DEPTH_FIELD, "I")
+
+@InternalChasmApi
+val CONTEXT_UNWINDING = RuntimeField(CONTEXT_TYPE, UNWINDING_FIELD, "Z")
+
+@InternalChasmApi
+val CONTEXT_PENDING_TAIL = RuntimeField(CONTEXT_TYPE, PENDING_TAIL_FIELD, FUNCTION_INSTANCE)
+
+@InternalChasmApi
+val CONTEXT_ALLOCATION = RuntimeField(CONTEXT_TYPE, ALLOCATION_FIELD, ALLOCATION_METER)
+
+@InternalChasmApi
+val ALLOCATION_REMAINING = RuntimeField(ALLOCATION_METER, ALLOCATION_REMAINING_FIELD, ALLOCATION_REMAINING_TYPE)
+
+@InternalChasmApi
+val GLOBAL_VALUE = RuntimeField(GLOBAL_INSTANCE, "value", "J")
+
+@InternalChasmApi
+val MEMORY_SIZE = RuntimeField(MEMORY_INSTANCE, "size", "I")
+
+@InternalChasmApi
+val MEMORY_BYTE_ARRAY = RuntimeField(MEMORY_INSTANCE, MEMORY_BYTE_ARRAY_FIELD, "[B")
+
+@InternalChasmApi
+val MEMORY_BYTE_BUFFER = RuntimeField(MEMORY_INSTANCE, MEMORY_BYTE_BUFFER_FIELD, OBJECT_TYPE)
+
+@InternalChasmApi
+val REFERENCE_GLOBAL_VALUE = RuntimeField(REFERENCE_GLOBAL, REFERENCE_GLOBAL_VALUE_FIELD, OBJECT_TYPE)
+
+@InternalChasmApi
+val REFERENCE_TABLE_ELEMENTS = RuntimeField(REFERENCE_TABLE, REFERENCE_STORAGE_ELEMENTS, "[$OBJECT_TYPE")
+
+@InternalChasmApi
+val REFERENCE_SEGMENT_ELEMENTS = RuntimeField(REFERENCE_SEGMENT, REFERENCE_STORAGE_ELEMENTS, "[$OBJECT_TYPE")
+
+@InternalChasmApi
+val COMPILED_STRUCT_RTT = RuntimeField(COMPILED_STRUCT, COMPILED_RTT_FIELD, RTT_TYPE)
+
+@InternalChasmApi
+val COMPILED_ARRAY_RTT = RuntimeField(COMPILED_ARRAY, COMPILED_RTT_FIELD, RTT_TYPE)
+
+@InternalChasmApi
+val RTT_SUPERTYPES = RuntimeField(RTT_TYPE, RTT_SUPERTYPES_FIELD, RTT_ARRAY_TYPE)
+
+@InternalChasmApi
+val RTT_DEPTH = RuntimeField(RTT_TYPE, RTT_DEPTH_FIELD, "I")
+
+@InternalChasmApi
+val I31_VALUE = RuntimeField(I31_REFERENCE, I31_VALUE_FIELD, "I")
+
+@InternalChasmApi
+val EXCEPTION_WORDS = RuntimeField(WASM_EXCEPTION_TYPE, WASM_EXCEPTION_WORDS, "[J")
+
+@InternalChasmApi
+val EXCEPTION_REFERENCES = RuntimeField(WASM_EXCEPTION_TYPE, WASM_EXCEPTION_REFERENCES, "[$OBJECT_TYPE")
+
+val MANAGED_FUNCTION_ENTRY = RuntimeField(MANAGED_FUNCTION, "entry", COMPILED_FUNCTION)
+
+val MANAGED_FUNCTION_INSTANCE = RuntimeField(MANAGED_FUNCTION, "instance", FUNCTION_INSTANCE)
+
+@InternalChasmApi
+const val DECLARATIONS_BUILDER_TYPE = "Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;"
+
+@InternalChasmApi
+const val MODULE_DECLARATIONS_TYPE = "Lio/github/charlietap/chasm/declarations/ModuleDeclarations;"
+
+@InternalChasmApi
+const val DATA_SOURCE_TYPE = "Lio/github/charlietap/chasm/declarations/DataSource;"
+
+@InternalChasmApi
+val DECLARATIONS_BUILD = MethodRef(DECLARATIONS_BUILDER_TYPE, "build", listOf(DATA_SOURCE_TYPE), MODULE_DECLARATIONS_TYPE)

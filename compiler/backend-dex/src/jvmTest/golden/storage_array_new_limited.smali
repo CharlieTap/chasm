@@ -1,4 +1,4 @@
-.method public static f7([Ljava/lang/Object;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;II)Ljava/lang/Object;
+.method public static f7(Lchasm/dex/WasmModule$Binding;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;II)Ljava/lang/Object;
     .registers 26
 
     move-object/from16 v14, p1
@@ -12,11 +12,11 @@
     .line 2
     move/from16 v9, v17
 
-    if-ltz v9, :cond_2f
+    if-ltz v9, :cond_2d
 
     const v1, 0xffffe0
 
-    if-gt v9, v1, :cond_2f
+    if-gt v9, v1, :cond_2d
 
     add-int/lit16 v2, v9, 0x20
 
@@ -32,11 +32,9 @@
 
     new-array v10, v9, [B
 
-    const/16 v9, 0xa
+    move-object/from16 v11, v16
 
-    aget-object v11, v16, v9
-
-    check-cast v11, Lio/github/charlietap/chasm/runtime/compiled/gc/Rtt;
+    iget-object v11, v11, Lchasm/dex/WasmModule$Binding;->rtt7:Lio/github/charlietap/chasm/runtime/compiled/gc/Rtt;
 
     new-instance v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/I8Array;
 
@@ -54,7 +52,7 @@
     return-object v12
 
     .line 2
-    :cond_2f
+    :cond_2d
     invoke-static {}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->guestHeapExhausted()Ljava/lang/Void;
 
     const/4 v12, 0x0

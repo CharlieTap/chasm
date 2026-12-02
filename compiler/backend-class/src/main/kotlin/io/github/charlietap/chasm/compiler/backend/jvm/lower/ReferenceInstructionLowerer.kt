@@ -40,10 +40,12 @@ internal fun lowerReferenceInstruction(
             context.pushObject(slot(instruction.reference1Slot))
             context.pushObject(slot(instruction.reference2Slot))
             context.emit.jump(Opcodes.IF_ACMPEQ, holds)
-            context.pushObject(slot(instruction.reference1Slot))
-            context.pushObject(slot(instruction.reference2Slot))
-            context.emit.invokeStatic(SAME_I31)
-            context.emit.jump(Opcodes.IFNE, holds)
+            if (instruction.mayBeI31) {
+                context.pushObject(slot(instruction.reference1Slot))
+                context.pushObject(slot(instruction.reference2Slot))
+                context.emit.invokeStatic(SAME_I31)
+                context.emit.jump(Opcodes.IFNE, holds)
+            }
         }
         is ReferenceInstruction.RefCastS -> context.refCast(instruction.referenceSlot, instruction.typeTest, instruction.destinationSlot)
         is ReferenceInstruction.RefTestS -> context.booleanResult(instruction.destinationSlot) { holds ->

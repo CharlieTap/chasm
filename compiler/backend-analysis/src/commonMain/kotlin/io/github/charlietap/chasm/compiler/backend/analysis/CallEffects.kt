@@ -1,12 +1,10 @@
 package io.github.charlietap.chasm.compiler.backend.analysis
 
+import io.github.charlietap.chasm.InternalChasmApi
 import io.github.charlietap.chasm.cir.CirModule
 
-/**
- * Whether calling each function may grow a memory or unwind: through its own code, an import, an
- * indirect call, or a function it calls directly or in tail position.
- */
-internal class CallEffects(
+@InternalChasmApi
+class CallEffects(
     code: CirModule,
     declarations: ModuleIndexSpaces,
     summaries: List<FunctionSummary>,
@@ -15,22 +13,26 @@ internal class CallEffects(
     val mayUnwind = BooleanArray(declarations.functionCount)
     val requestsTailCall = BooleanArray(declarations.functionCount)
 
+    val hasTailCalls: Boolean
+
+    val usesExceptions: Boolean = summaries.any { summary -> summary.effects.usesExceptions }
+
     init {
         mayGrowMemory.fill(true, 0, declarations.importedFunctionCount)
         mayUnwind.fill(true, 0, declarations.importedFunctionCount)
 
         var calls = 0
-        for (summary in summaries) calls += summary.directCallees.size
+        for (summary in summaries) calls += summary.callees.size
         val callees = IntArray(calls)
         val callers = IntArray(calls)
         calls = 0
 
         summaries.forEachIndexed { function, summary ->
             val caller = code.functions[function].index.index
-            if (summary.requestsTailCall) requestsTailCall[caller] = true
-            if (summary.mayGrowMemory) mayGrowMemory[caller] = true
-            if (summary.mayUnwind) mayUnwind[caller] = true
-            for (callee in summary.directCallees) {
+            if (summary.effects.requestsTailCall) requestsTailCall[caller] = true
+            if (summary.effects.mayGrowMemory) mayGrowMemory[caller] = true
+            if (summary.effects.mayUnwind) mayUnwind[caller] = true
+            for (callee in summary.callees) {
                 callees[calls] = callee
                 callers[calls++] = caller
             }
@@ -39,5 +41,6 @@ internal class CallEffects(
         val graph = PropagationGraph(declarations.functionCount, callees, callers)
         graph.spread(mayGrowMemory)
         graph.spread(mayUnwind)
+        hasTailCalls = requestsTailCall.any { requests -> requests }
     }
 }

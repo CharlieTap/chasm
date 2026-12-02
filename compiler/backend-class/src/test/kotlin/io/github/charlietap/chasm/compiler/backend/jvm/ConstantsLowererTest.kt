@@ -12,7 +12,6 @@ import io.github.charlietap.chasm.config.MB
 import io.github.charlietap.chasm.config.MemoryLimits
 import io.github.charlietap.chasm.config.RuntimeConfig
 import io.github.charlietap.chasm.embedding.engine.Engine
-import io.github.charlietap.chasm.module.ModuleDeclarationsFactory
 import io.github.charlietap.chasm.runtime.compiled.CodeInstallation
 import io.github.charlietap.chasm.runtime.compiled.gc.ReferenceGlobal
 import io.github.charlietap.chasm.runtime.compiled.gc.Rtt
@@ -88,8 +87,7 @@ class ConstantsLowererTest {
     ): Generated {
 
         val code = ModuleCompiler(module).getOrThrow { error -> IllegalStateException(error.toString()) }
-        val generated = Generated()
-        ModuleLowerer(module, code, JvmOptions(entryClass = ENTRY_CLASS, runtime = runtime), generated, ModuleDeclarationsFactory(module))
+        val generated = lowerModule(module, code, JvmOptions(entryClass = ENTRY_CLASS, runtime = runtime)).generated()
         GeneratedClassLoader(generated).verifyEveryClass()
 
         return generated

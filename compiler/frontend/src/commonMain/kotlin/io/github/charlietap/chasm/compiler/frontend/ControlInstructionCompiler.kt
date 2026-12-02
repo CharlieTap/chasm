@@ -243,6 +243,32 @@ internal fun compileIfCondition(
     }
 }
 
+internal fun compileIfNull(
+    state: FunctionCompilationContext,
+    instruction: ControlInstruction.If,
+    operand: OperandSource,
+) {
+    enterIf(state, instruction) { elseTarget ->
+        state.emitBranchOnNull(operand, elseTarget, emptySlotTransfer, onNull = false)
+        BranchOutcome.Dynamic
+    }
+}
+
+internal fun compileBranchIfNull(
+    state: FunctionCompilationContext,
+    instruction: ControlInstruction.BrIf,
+    operand: OperandSource,
+) {
+    val target = state.target(instruction.labelIndex.toInt())
+    state.emitBranchOnNull(
+        operand = operand,
+        target = target.branchTarget,
+        transfer = state.slotTransferTo(target.branchSlots),
+        onNull = true,
+    )
+    target.reachedByBranch = true
+}
+
 private inline fun enterIf(
     state: FunctionCompilationContext,
     instruction: ControlInstruction.If,

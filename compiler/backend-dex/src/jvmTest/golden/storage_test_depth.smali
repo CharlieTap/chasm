@@ -1,4 +1,4 @@
-.method public static f6([Ljava/lang/Object;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;ILjava/lang/Object;)I
+.method public static f6(Lchasm/dex/WasmModule$Binding;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;ILjava/lang/Object;)I
     .registers 27
 
     move-object/from16 v14, p1
@@ -13,11 +13,11 @@
 
     move-object/from16 v12, v19
 
-    if-eqz v12, :cond_2a
+    if-eqz v12, :cond_29
 
     instance-of v8, v12, Lio/github/charlietap/chasm/runtime/compiled/gc/CompiledStruct;
 
-    if-eqz v8, :cond_2a
+    if-eqz v8, :cond_29
 
     move-object v11, v12
 
@@ -25,19 +25,17 @@
 
     iget-object v11, v11, Lio/github/charlietap/chasm/runtime/compiled/gc/CompiledStruct;->rtt:Lio/github/charlietap/chasm/runtime/compiled/gc/Rtt;
 
-    const/4 v9, 0x6
+    move-object/from16 v10, v16
 
-    aget-object v10, v16, v9
+    iget-object v10, v10, Lchasm/dex/WasmModule$Binding;->rtt3:Lio/github/charlietap/chasm/runtime/compiled/gc/Rtt;
 
-    check-cast v10, Lio/github/charlietap/chasm/runtime/compiled/gc/Rtt;
-
-    if-eq v11, v10, :cond_2d
+    if-eq v11, v10, :cond_2c
 
     iget v8, v11, Lio/github/charlietap/chasm/runtime/compiled/gc/Rtt;->depth:I
 
     const/4 v9, 0x2
 
-    if-lt v8, v9, :cond_2a
+    if-lt v8, v9, :cond_29
 
     iget-object v11, v11, Lio/github/charlietap/chasm/runtime/compiled/gc/Rtt;->supertypes:[Lio/github/charlietap/chasm/runtime/compiled/gc/Rtt;
 
@@ -45,17 +43,17 @@
 
     aget-object v11, v11, v9
 
-    if-eq v11, v10, :cond_2d
+    if-eq v11, v10, :cond_2c
 
-    :cond_2a
+    :cond_29
     const/4 v11, 0x0
 
-    goto/16 :goto_2e
+    goto/16 :goto_2d
 
-    :cond_2d
+    :cond_2c
     const/4 v11, 0x1
 
-    :goto_2e
+    :goto_2d
     move/from16 v17, v11
 
     move/from16 v8, v17

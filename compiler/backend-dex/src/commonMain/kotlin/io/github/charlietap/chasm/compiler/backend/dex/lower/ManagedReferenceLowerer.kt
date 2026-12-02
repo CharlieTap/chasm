@@ -28,9 +28,9 @@ internal fun lowerManagedReferenceInstruction(
         is ReferenceInstruction.RefAsNonNullS -> context.refAsNonNull(instruction.valueSlot, instruction.destinationSlot)
         is ReferenceInstruction.RefNullS -> context.writeReference(instruction.destinationSlot) { target -> context.emit.const(target, 0) }
         is ReferenceInstruction.RefFuncS -> context.writeReference(instruction.destinationSlot) { target ->
-            context.loadObject(target, Resource.FunctionObject(instruction.function.index), MANAGED_FUNCTION)
+            context.loadObject(target, Resource.FunctionObject(instruction.function.index))
         }
-        is ReferenceInstruction.RefEqSs -> context.refEq(instruction.reference1Slot, instruction.reference2Slot, instruction.destinationSlot)
+        is ReferenceInstruction.RefEqSs -> context.refEq(instruction.reference1Slot, instruction.reference2Slot, instruction.destinationSlot, instruction.mayBeI31)
         is ReferenceInstruction.RefCastS -> context.refCast(instruction.referenceSlot, instruction.typeTest, instruction.destinationSlot)
         is ReferenceInstruction.RefTestS -> context.refTest(instruction.referenceSlot, instruction.typeTest, instruction.destinationSlot)
     }
@@ -61,6 +61,7 @@ private fun LowerContext.refEq(
     firstSlot: Int,
     secondSlot: Int,
     destination: Int,
+    mayBeI31: Boolean,
 ) {
 
     val first = referenceSource(slot(firstSlot), Registers.OBJECT)
@@ -68,9 +69,11 @@ private fun LowerContext.refEq(
 
     booleanResult(destination) { holds ->
         emit.branchCompare(Cond.Eq, first, second, holds)
-        emit.invoke(SAME_I31, first, second)
-        emit.moveResult(Registers.I0)
-        emit.branchZero(Cond.Ne, Registers.I0, holds)
+        if (mayBeI31) {
+            emit.invoke(SAME_I31, first, second)
+            emit.moveResult(Registers.I0)
+            emit.branchZero(Cond.Ne, Registers.I0, holds)
+        }
     }
 }
 
@@ -109,7 +112,7 @@ internal fun LowerContext.branchOnType(
     val fails = emit.freshLabel()
     emit.branchZero(Cond.Eq, reference, if (type.nullable) matches else fails)
 
-    when (val test = module.referenceTests.test(type.heapType)) {
+    when (val test = worker.referenceTests.test(type.heapType)) {
         ReferenceTest.Always -> emit.gotoLabel(matches)
         ReferenceTest.Never -> Unit
         ReferenceTest.NotFunction -> {
@@ -120,7 +123,7 @@ internal fun LowerContext.branchOnType(
         is ReferenceTest.Defined -> branchOnRtt(reference, test.typeIndex, matches, fails)
         is ReferenceTest.FunctionType -> {
             emit.moveObject(Registers.THIRD_OBJECT, reference)
-            loadValueInt(Registers.I1, Resource.RuntimeType(test.typeIndex))
+            loadBoundInt(Registers.I1, Resource.RuntimeType(test.typeIndex))
             emit.moveObject(reference, Registers.THIRD_OBJECT)
             emit.invoke(FUNCTION_MATCHES, Registers.CONTEXT, reference, Registers.I1)
             emit.moveResult(Registers.I0)
@@ -147,7 +150,7 @@ private fun LowerContext.branchOnRtt(
     fails: Label,
 ) {
 
-    val test = module.rttTests.test(typeIndex)
+    val test = worker.rttTests.test(typeIndex)
 
     emit.instanceOf(Registers.I0, reference, test.baseClass)
     emit.branchZero(Cond.Eq, Registers.I0, fails)
@@ -155,7 +158,7 @@ private fun LowerContext.branchOnRtt(
     emit.moveObject(Registers.THIRD_OBJECT, reference)
     emit.checkCast(Registers.THIRD_OBJECT, test.baseClass)
     emit.getField(Registers.THIRD_OBJECT, Registers.THIRD_OBJECT, test.baseClass, COMPILED_RTT_FIELD, RTT_TYPE)
-    loadObject(Registers.SECOND_OBJECT, Resource.Rtt(typeIndex), RTT_TYPE)
+    loadObject(Registers.SECOND_OBJECT, Resource.Rtt(typeIndex))
     emit.branchCompare(Cond.Eq, Registers.THIRD_OBJECT, Registers.SECOND_OBJECT, matches)
 
     if (test.final) {

@@ -2,6 +2,7 @@ package io.github.charlietap.chasm.compiler.backend.dex.lower
 
 import io.github.charlietap.chasm.compiler.backend.abi.MethodRef
 import io.github.charlietap.chasm.compiler.backend.abi.OBJECT_TYPE
+import io.github.charlietap.chasm.compiler.backend.abi.RuntimeField
 import io.github.charlietap.chasm.compiler.backend.dex.abi.DexReferences
 import io.github.charlietap.chasm.compiler.backend.dex.abi.Invocation
 import io.github.charlietap.chasm.compiler.backend.dex.abi.valueType
@@ -25,13 +26,13 @@ import io.github.charlietap.dexter.UnaryOp
 internal class Emitter(
     private val code: CodeEmitter,
     private val references: DexReferences,
-    private val recording: Boolean = false,
 ) {
 
     private val argumentWords = IntArray(MAX_INVOKE_WORDS)
 
+    val codeUnits: Int get() = code.codeUnits
+
     fun place(label: Label) {
-        if (recording) return
         code.bind(label)
     }
 
@@ -51,7 +52,6 @@ internal class Emitter(
         destination: Int,
         source: Int,
     ) {
-        if (recording) return
         if (destination != source) code.moveWide(Reg(destination), Reg(source))
     }
 
@@ -59,7 +59,6 @@ internal class Emitter(
         destination: Int,
         source: Int,
     ) {
-        if (recording) return
         if (destination != source) code.moveObject(Reg(destination), Reg(source))
     }
 
@@ -67,7 +66,6 @@ internal class Emitter(
         destination: Int,
         source: Int,
     ) {
-        if (recording) return
         if (destination != source) code.move(Reg(destination), Reg(source))
     }
 
@@ -78,8 +76,31 @@ internal class Emitter(
         name: String,
         type: String,
     ) {
-        if (recording) return
         code.getField(Reg(destination), Reg(instance), references.field(owner, name, type))
+    }
+
+    fun getField(
+        destination: Int,
+        instance: Int,
+        field: RuntimeField,
+    ) {
+        getField(destination, instance, field.owner, field.name, field.descriptor)
+    }
+
+    fun putField(
+        source: Int,
+        instance: Int,
+        field: RuntimeField,
+    ) {
+        putField(source, instance, field.owner, field.name, field.descriptor)
+    }
+
+    fun getField(
+        destination: Int,
+        instance: Int,
+        field: DexField,
+    ) {
+        code.getField(Reg(destination), Reg(instance), field)
     }
 
     fun putField(
@@ -89,7 +110,6 @@ internal class Emitter(
         name: String,
         type: String,
     ) {
-        if (recording) return
         code.putField(Reg(source), Reg(instance), references.field(owner, name, type))
     }
 
@@ -97,7 +117,6 @@ internal class Emitter(
         destination: Int,
         field: DexField,
     ) {
-        if (recording) return
         code.getStatic(Reg(destination), field)
     }
 
@@ -105,7 +124,7 @@ internal class Emitter(
         register: Int,
         type: String,
     ) {
-        if (recording || type == OBJECT_TYPE) return
+        if (type == OBJECT_TYPE) return
         code.checkCast(Reg(register), references.reference(type))
     }
 
@@ -114,7 +133,6 @@ internal class Emitter(
         size: Int,
         type: String,
     ) {
-        if (recording) return
         code.newArray(Reg(destination), Reg(size), references.reference(type) as ArrayType)
     }
 
@@ -122,7 +140,6 @@ internal class Emitter(
         destination: Int,
         type: String,
     ) {
-        if (recording) return
         code.newInstance(Reg(destination), references.reference(type) as ClassType)
     }
 
@@ -130,7 +147,6 @@ internal class Emitter(
         owner: String,
         receiver: Int,
     ) {
-        if (recording) return
         code.invokeConstructor(DexConstructor(references.reference(owner) as ClassType), Reg(receiver))
     }
 
@@ -140,7 +156,6 @@ internal class Emitter(
         receiver: Int,
         argument: Int,
     ) {
-        if (recording) return
         code.invokeConstructor(DexConstructor(references.reference(owner) as ClassType, valueType(parameter)), Reg(receiver), Reg(argument))
     }
 
@@ -152,7 +167,6 @@ internal class Emitter(
         firstArgument: Int,
         secondArgument: Int,
     ) {
-        if (recording) return
         code.invokeConstructor(
             DexConstructor(references.reference(owner) as ClassType, valueType(firstParameter), valueType(secondParameter)),
             Reg(receiver),
@@ -165,7 +179,6 @@ internal class Emitter(
         destination: Int,
         value: Long,
     ) {
-        if (recording) return
         code.constWide(Reg(destination), value)
     }
 
@@ -173,7 +186,6 @@ internal class Emitter(
         destination: Int,
         value: Int,
     ) {
-        if (recording) return
         code.const(Reg(destination), value)
     }
 
@@ -182,7 +194,6 @@ internal class Emitter(
         destination: Int,
         source: Int,
     ) {
-        if (recording) return
         code.unary(op, Reg(destination), Reg(source))
     }
 
@@ -191,7 +202,6 @@ internal class Emitter(
         destination: Int,
         source: Int,
     ) {
-        if (recording) return
         code.convert(op, Reg(destination), Reg(source))
     }
 
@@ -201,7 +211,6 @@ internal class Emitter(
         left: Int,
         right: Int,
     ) {
-        if (recording) return
         code.binary(op, Reg(destination), Reg(left), Reg(right))
     }
 
@@ -211,7 +220,6 @@ internal class Emitter(
         source: Int,
         literal: Int,
     ) {
-        if (recording) return
         code.binary(op, Reg(destination), Reg(source), literal)
     }
 
@@ -221,7 +229,6 @@ internal class Emitter(
         left: Int,
         right: Int,
     ) {
-        if (recording) return
         code.compare(op, Reg(destination), Reg(left), Reg(right))
     }
 
@@ -229,7 +236,6 @@ internal class Emitter(
         destination: Int,
         array: Int,
     ) {
-        if (recording) return
         code.arrayLength(Reg(destination), Reg(array))
     }
 
@@ -239,7 +245,6 @@ internal class Emitter(
         array: Int,
         index: Int,
     ) {
-        if (recording) return
         code.arrayGet(kind, Reg(destination), Reg(array), Reg(index))
     }
 
@@ -249,17 +254,14 @@ internal class Emitter(
         array: Int,
         index: Int,
     ) {
-        if (recording) return
         code.arrayPut(kind, Reg(source), Reg(array), Reg(index))
     }
 
     fun returnVoid() {
-        if (recording) return
         code.returnVoid()
     }
 
     fun returnValue(register: Int) {
-        if (recording) return
         code.returnValue(Reg(register))
     }
 
@@ -267,12 +269,10 @@ internal class Emitter(
         handler: HandlerLabel,
         register: Int,
     ) {
-        if (recording) return
         code.bindHandler(handler, Reg(register))
     }
 
     fun gotoLabel(target: Label) {
-        if (recording) return
         code.goto(target)
     }
 
@@ -281,7 +281,6 @@ internal class Emitter(
         register: Int,
         target: Label,
     ) {
-        if (recording) return
         code.branchZero(cond, Reg(register), target)
     }
 
@@ -291,7 +290,6 @@ internal class Emitter(
         right: Int,
         target: Label,
     ) {
-        if (recording) return
         code.branch(cond, Reg(left), Reg(right), target)
     }
 
@@ -300,7 +298,6 @@ internal class Emitter(
         firstKey: Int,
         targets: List<Label>,
     ) {
-        if (recording) return
         val table = code.labelTable(firstKey, targets.size, targets.first())
         targets.forEachIndexed { index, target -> table[index] = target }
         code.packedSwitch(Reg(value), table)
@@ -312,7 +309,6 @@ internal class Emitter(
         end: Label,
         handler: HandlerLabel,
     ) {
-        if (recording) return
         code.catchRange(start, end, ClassType(type), handler)
     }
 
@@ -403,7 +399,6 @@ internal class Emitter(
         register: Int,
         type: String,
     ) {
-        if (recording) return
         code.instanceOf(Reg(destination), Reg(register), references.reference(type))
     }
 
@@ -411,7 +406,6 @@ internal class Emitter(
         method: MethodRef,
         rangeStart: Int,
     ) {
-        if (recording) return
         code.invokeInterfaceRange(references.of(method), Reg(rangeStart))
     }
 
@@ -419,7 +413,6 @@ internal class Emitter(
         method: MethodRef,
         rangeStart: Int,
     ) {
-        if (recording) return
         code.invokeVirtualRange(references.of(method), Reg(rangeStart))
     }
 
@@ -429,7 +422,6 @@ internal class Emitter(
         words: Int,
     ) {
         check(words == method.words) { "${references.of(method)} takes ${method.words} words, not $words" }
-        if (recording) return
         code.invokeStaticRange(references.of(method), Reg(rangeStart))
     }
 
@@ -439,27 +431,22 @@ internal class Emitter(
         words: Int,
     ) {
         check(words == invocation.words) { "${invocation.method} takes ${invocation.words} words, not $words" }
-        if (recording) return
         code.invokeStaticRange(invocation.method, Reg(rangeStart))
     }
 
     fun moveResult(register: Int) {
-        if (recording) return
         code.moveResult(Reg(register))
     }
 
     fun moveResultWide(register: Int) {
-        if (recording) return
         code.moveResult(Reg(register))
     }
 
     fun moveResultObject(register: Int) {
-        if (recording) return
         code.moveResult(Reg(register))
     }
 
     fun line(line: Int) {
-        if (recording) return
         code.line(line)
     }
 
@@ -470,7 +457,6 @@ internal class Emitter(
 
         val invocation = references.invocation(method)
         check(count == invocation.words) { "argument words do not match ${method.parameters}" }
-        if (recording) return
 
         val target = invocation.method
         val offsets = invocation.offsets
@@ -493,7 +479,6 @@ internal class Emitter(
 
         val invocation = references.invocation(method)
         check(count == invocation.words) { "argument words do not match ${method.parameters}" }
-        if (recording) return
 
         val target = invocation.method
         val offsets = invocation.offsets

@@ -116,7 +116,7 @@ class HeapLimitTest {
     }
 
     @Test
-    fun `arguments, results and the escaping exception are roots`() {
+    fun `arguments and results and the escaping exception are roots`() {
 
         val meter = AllocationMeter(40)
         val heapLimit = HeapLimit(40, meter, roots, OwnerOfEveryGuestObject())

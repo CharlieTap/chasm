@@ -29,7 +29,7 @@ class StorageLayoutDigestTest {
     }
 
     private companion object {
-        const val RECORDED_ABI = 6
+        const val RECORDED_ABI = 7
         const val RECORDED_DIGEST = "a97792c40a40cc8fea9aed3e4135d8ccf7923a6c8e265d9adfe1a4e9fda623c8"
     }
 }

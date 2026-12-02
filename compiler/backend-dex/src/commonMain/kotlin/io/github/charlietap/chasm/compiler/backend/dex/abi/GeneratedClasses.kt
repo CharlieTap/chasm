@@ -1,11 +1,16 @@
 package io.github.charlietap.chasm.compiler.backend.dex.abi
 
+import io.github.charlietap.chasm.compiler.backend.abi.GeneratedClassNames
 import io.github.charlietap.chasm.compiler.backend.abi.MethodRef
 import io.github.charlietap.chasm.compiler.backend.abi.returnDescriptor
+import io.github.charlietap.chasm.compiler.backend.abi.staticParameters
+import io.github.charlietap.chasm.compiler.backend.module.BoundField
 import io.github.charlietap.chasm.runtime.compiled.CHUNK_METHOD_SEPARATOR
 import io.github.charlietap.chasm.runtime.compiled.FUNCTION_METHOD_PREFIX
 import io.github.charlietap.chasm.runtime.compiled.TRAP_DIAGNOSTICS_SOURCE_FILE
 import io.github.charlietap.chasm.type.FunctionType
+import io.github.charlietap.dexter.ClassType
+import io.github.charlietap.dexter.DexField
 
 internal fun entryClass(
     entryPath: String,
@@ -14,9 +19,21 @@ internal fun entryClass(
     return "L$entryPath\$Entry$index;"
 }
 
-internal fun installClass(entryPath: String): String {
-    return "L$entryPath\$Install;"
+internal fun bindingField(
+    names: GeneratedClassNames,
+    field: BoundField,
+): DexField {
+    return DexField(ClassType(names.binding(field.part)), field.name, valueType(field.descriptor))
 }
+
+internal fun bindingPartField(
+    names: GeneratedClassNames,
+    part: Int,
+): DexField {
+    return DexField(ClassType(names.rootBinding()), "$BINDING_PART$part", ClassType(names.binding(part)))
+}
+
+private const val BINDING_PART = "part"
 
 internal fun installEntriesClass(
     entryPath: String,
@@ -31,11 +48,12 @@ internal fun functionName(
 
 internal fun functionMethod(
     owner: String,
+    binding: String,
     index: Int,
     type: FunctionType,
     reference: String,
 ) =
-    MethodRef(owner, functionName(index), bindingParameters(type, reference), returnDescriptor(type, reference))
+    MethodRef(owner, functionName(index), staticParameters(type, binding, reference), returnDescriptor(type, reference))
 
 internal const val SOURCE_FILE = TRAP_DIAGNOSTICS_SOURCE_FILE
 

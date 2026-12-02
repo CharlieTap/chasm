@@ -7,12 +7,13 @@ import io.github.charlietap.chasm.compiled.CompiledModule
 import io.github.charlietap.chasm.compiled.internal.platformTarget
 import io.github.charlietap.chasm.compiled.module
 import io.github.charlietap.chasm.compiled.store
-import io.github.charlietap.chasm.compiler.backend.jvm.JvmModule
 import io.github.charlietap.chasm.compiler.backend.jvm.JvmOptions
 import io.github.charlietap.chasm.compiler.backend.jvm.JvmOutput
-import io.github.charlietap.chasm.compiler.backend.jvm.ModuleLowerer
+import io.github.charlietap.chasm.compiler.backend.target.SealedModule
 import io.github.charlietap.chasm.compiler.frontend.ModuleCompiler
+import io.github.charlietap.chasm.compiler.frontend.diagnostic.TrapSiteTables
 import io.github.charlietap.chasm.config.ModuleConfig
+import io.github.charlietap.chasm.decoder.WasmFunctionBodyOffsets
 import io.github.charlietap.chasm.decoder.WasmModuleDecoder
 import io.github.charlietap.chasm.embedding.instance
 import io.github.charlietap.chasm.embedding.invoke
@@ -22,7 +23,7 @@ import io.github.charlietap.chasm.embedding.shapes.Instance
 import io.github.charlietap.chasm.embedding.shapes.Store
 import io.github.charlietap.chasm.embedding.shapes.expect
 import io.github.charlietap.chasm.embedding.value.ExecutionValue
-import io.github.charlietap.chasm.module.ModuleDeclarationsFactory
+import io.github.charlietap.chasm.runtime.diagnostic.FunctionTrapSites
 import io.github.charlietap.chasm.validator.WasmModuleValidator
 import kotlinx.coroutines.runBlocking
 import org.objectweb.asm.ClassReader
@@ -111,7 +112,7 @@ private fun decodeNamedModule(
 internal class Generated : JvmOutput {
     val classes = LinkedHashMap<String, ByteArray>()
     val resources = LinkedHashMap<String, ByteArray>()
-    lateinit var module: JvmModule
+    lateinit var moduleClass: String
 
     override fun classFile(
         internalName: String,
@@ -131,7 +132,7 @@ internal class Generated : JvmOutput {
     }
 
     fun compiledModule(): EmbeddingModule {
-        return module(GeneratedClassLoader(this).loadClass(module.moduleClass).getField("COMPILED").get(null) as CompiledModule).expect("loads")
+        return module(GeneratedClassLoader(this).loadClass(moduleClass).getField("COMPILED").get(null) as CompiledModule).expect("loads")
     }
 }
 
@@ -146,9 +147,31 @@ internal fun generate(
         recordProvenance = false,
         devirtualiseIndirectCalls = !options.stacktraces && !options.meterFuel && !options.interruptible,
     ).getOrThrow { IllegalStateException(it.toString()) }
-    val generated = Generated()
-    generated.module = ModuleLowerer(module, code, options.copy(target = platformTarget()), generated, ModuleDeclarationsFactory(module))
-    return generated
+    return lowerClasses(module, code, options.copy(target = platformTarget())).generated()
+}
+
+internal fun generateWithTrapSites(
+    bytes: ByteArray,
+    options: JvmOptions,
+): Generated {
+    val module = decodeNamedModule(bytes)
+    val code = ModuleCompiler(
+        module = module,
+        types = module.typeResolver(),
+        recordProvenance = true,
+        devirtualiseIndirectCalls = false,
+    ).getOrThrow { IllegalStateException(it.toString()) }
+    val sites = TrapSiteTables(module, code, WasmFunctionBodyOffsets(ModuleConfig(), bytes))
+        .mapValues { (_, table) -> FunctionTrapSites(chunkStarts = IntArray(0), offsets = table.offsets, memories = table.memories) }
+    return lowerClasses(module, code, options.copy(target = platformTarget()), sites).generated()
+}
+
+internal fun SealedModule.generated(): Generated {
+    return Generated().also { generated ->
+        classFiles.forEach { file -> generated.classFile(file.internalName, file.bytes) }
+        resources.forEach { resource -> generated.resource(resource.path) { stream -> stream.write(resource.bytes) } }
+        generated.moduleClass = moduleClass
+    }
 }
 
 internal class GeneratedClassLoader(
@@ -200,10 +223,14 @@ internal class InterpretedFixture(
 }
 
 internal class CompiledFixture(
-    bytes: ByteArray,
-    options: JvmOptions = JvmOptions(),
+    val generated: Generated,
 ) {
-    val generated = generate(bytes, options)
+
+    constructor(
+        bytes: ByteArray,
+        options: JvmOptions = JvmOptions(),
+    ) : this(generate(bytes, options))
+
     val module: EmbeddingModule = generated.compiledModule()
     val store: Store = store(module)
     val instance: Instance = runBlocking { instance(store, module) }.expect("instantiates")

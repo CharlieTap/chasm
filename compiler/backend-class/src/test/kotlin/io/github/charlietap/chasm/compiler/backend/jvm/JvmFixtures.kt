@@ -1,10 +1,36 @@
 package io.github.charlietap.chasm.compiler.backend.jvm
 
+import com.github.michaelbull.result.Err
+import com.github.michaelbull.result.Result
+import com.github.michaelbull.result.getOrElse
 import com.github.michaelbull.result.getOrThrow
+import com.github.michaelbull.result.mapError
 import io.github.charlietap.chasm.ast.module.Module
+import io.github.charlietap.chasm.cir.CirModule
+import io.github.charlietap.chasm.compiler.backend.analysis.FunctionSummarizer
+import io.github.charlietap.chasm.compiler.backend.analysis.ModuleIndexSpaces
+import io.github.charlietap.chasm.compiler.backend.analysis.gc.ReferenceTests
+import io.github.charlietap.chasm.compiler.backend.module.ModulePlan
+import io.github.charlietap.chasm.compiler.backend.shape.ChunkHelpers
+import io.github.charlietap.chasm.compiler.backend.shape.ShapeLedger
+import io.github.charlietap.chasm.compiler.backend.shape.SilentShapeLedger
+import io.github.charlietap.chasm.compiler.backend.shape.StagedCode
+import io.github.charlietap.chasm.compiler.backend.target.EmissionFailure
+import io.github.charlietap.chasm.compiler.backend.target.SealedModule
+import io.github.charlietap.chasm.compiler.backend.target.SourceFacts
+import io.github.charlietap.chasm.compiler.backend.target.TargetBackend
+import io.github.charlietap.chasm.compiler.backend.target.UnitWriter
+import io.github.charlietap.chasm.compiler.backend.target.UnitWriters
+import io.github.charlietap.chasm.compiler.driver.CompileFailure
+import io.github.charlietap.chasm.compiler.driver.CompileSchedule
 import io.github.charlietap.chasm.config.ModuleConfig
 import io.github.charlietap.chasm.decoder.WasmModuleDecoder
+import io.github.charlietap.chasm.module.ModuleDeclarationsFactory
+import io.github.charlietap.chasm.parallel.ParallelTaskExecutor
+import io.github.charlietap.chasm.parallel.ParallelTaskScope
+import io.github.charlietap.chasm.runtime.diagnostic.FunctionTrapSites
 import io.github.charlietap.chasm.validator.WasmModuleValidator
+import kotlinx.coroutines.runBlocking
 import org.objectweb.asm.ClassReader
 import org.objectweb.asm.ClassWriter
 import org.objectweb.asm.tree.ClassNode
@@ -16,7 +42,7 @@ import java.io.OutputStream
 internal fun fixture(
     name: String,
 ): ByteArray =
-    checkNotNull(JvmModule::class.java.classLoader.getResourceAsStream("fixtures/$name.wasm")) { "missing fixture $name" }
+    checkNotNull(JvmOptions::class.java.classLoader.getResourceAsStream("fixtures/$name.wasm")) { "missing fixture $name" }
         .use { it.readBytes() }
 
 internal fun decodeModule(
@@ -25,6 +51,76 @@ internal fun decodeModule(
 ): Module {
     val module = WasmModuleDecoder(config, bytes).getOrThrow { IllegalStateException(it.toString()) }
     return WasmModuleValidator(config, module).getOrThrow { IllegalStateException(it.toString()) }
+}
+
+internal fun lowerModule(
+    module: Module,
+    code: CirModule,
+    options: JvmOptions = JvmOptions(),
+    executor: ParallelTaskExecutor = SerialTaskExecutor(),
+    backend: TargetBackend<Nothing> = ClassBackend(options),
+    trapSites: Map<Int, FunctionTrapSites> = emptyMap(),
+): SealedModule {
+    return lowerResult(module, code, options, executor, backend, trapSites).getOrElse { failure -> throw LoweringFailed(failure) }
+}
+
+internal fun lowerResult(
+    module: Module,
+    code: CirModule,
+    options: JvmOptions = JvmOptions(),
+    executor: ParallelTaskExecutor = SerialTaskExecutor(),
+    backend: TargetBackend<Nothing> = ClassBackend(options),
+    trapSites: Map<Int, FunctionTrapSites> = emptyMap(),
+): Result<SealedModule, CompileFailure> = runBlocking {
+    val planning = ClassBackend(options)
+    val spaces = ModuleIndexSpaces(module)
+    val referenceTests = ReferenceTests(module.definedTypes)
+    val summaries = code.functions.map(FunctionSummarizer(spaces, referenceTests)::summarize)
+    val types = planning.typePlanner().plan(module, ModuleDeclarationsFactory(module), spaces, referenceTests)
+    val plan = planning.linkPlanner().link(types, code, summaries)
+    val typeClasses = backend.moduleEmitter.typeClasses(module, types).getOrElse { failure ->
+        return@runBlocking Err(emissionFailure(failure))
+    }
+    val outcomes = CompileSchedule(executor, SilentShapeLedger(), backend).emit(plan).getOrElse { failure ->
+        return@runBlocking Err(failure)
+    }
+    val rejected = outcomes.rejected()
+    if (rejected.isNotEmpty()) {
+        return@runBlocking Err(CompileFailure.Functions(rejected))
+    }
+    backend.moduleEmitter.seal(plan, typeClasses, outcomes, SourceFacts(module, trapSites), executor).mapError(::emissionFailure)
+}
+
+private fun emissionFailure(failure: EmissionFailure): CompileFailure {
+    return when (failure) {
+        is EmissionFailure.TooLarge -> CompileFailure.OutputTooLarge(failure.message)
+        is EmissionFailure.Unsupported -> CompileFailure.Unsupported(failure.message)
+    }
+}
+
+internal class LoweringFailed(
+    val failure: CompileFailure,
+) : IllegalStateException(
+        when (failure) {
+            is CompileFailure.Functions -> "cannot generate functions: " + failure.reasons.entries.joinToString { (index, reason) -> "$index ($reason)" }
+            is CompileFailure.OutputTooLarge -> failure.message
+            is CompileFailure.Unsupported -> failure.message
+            else -> failure.toString()
+        },
+    )
+
+internal class SerialTaskExecutor : ParallelTaskExecutor {
+
+    override suspend fun <T> execute(tasks: List<ParallelTaskScope.() -> T>): List<T> {
+        return tasks.map { task -> task(ParallelTaskScope {}) }
+    }
+}
+
+internal fun SealedModule.generated(): Generated {
+    return Generated().also { output ->
+        classFiles.forEach { generated -> output.classFile(generated.internalName, generated.bytes) }
+        resources.forEach { resource -> output.resource(resource.path) { stream -> stream.write(resource.bytes) } }
+    }
 }
 
 internal fun decodeNamedModule(
@@ -141,5 +237,30 @@ internal class GeneratedClassLoader(
         generated.classes.keys.forEach { name ->
             Class.forName(name.replace('/', '.'), true, this)
         }
+    }
+}
+
+internal class LoweringBackend(
+    private val backend: ClassBackend,
+    private val lowerer: FunctionLowerer,
+) : TargetBackend<Nothing> by backend {
+
+    override fun unitWriters(
+        plan: ModulePlan,
+        signatures: StagedCode<Nothing>,
+        helpers: ChunkHelpers<Nothing>,
+        ledger: ShapeLedger,
+    ): UnitWriters<Nothing> {
+        return FixedLowererWriters(backend.context(plan), lowerer)
+    }
+}
+
+internal class FixedLowererWriters(
+    private val context: ClassModuleContext,
+    private val lowerer: FunctionLowerer,
+) : UnitWriters<Nothing> {
+
+    override fun create(): UnitWriter<Nothing> {
+        return ClassUnitWriter(context, lowerer)
     }
 }

@@ -17,7 +17,7 @@ internal fun lowerInstruction(
     context: LowerContext,
 ) {
     when (instruction) {
-        is NumericInstruction -> lowerNumericInstruction(instruction, context)
+        is NumericInstruction -> lowerNumericInstruction(context)
         is VariableInstruction -> lowerVariableInstruction(instruction, context)
         is ParametricInstruction -> lowerParametricInstruction(instruction, context)
         is ControlInstruction -> lowerControlInstruction(instruction, context)
@@ -25,7 +25,7 @@ internal fun lowerInstruction(
         is MemoryInstruction -> lowerMemoryInstruction(instruction, context)
         is TableInstruction -> lowerTableInstruction(instruction, context)
         is ReferenceInstruction -> lowerReferenceInstruction(instruction, context)
-        is AggregateInstruction -> lowerAggregateInstruction(instruction, context)
+        is AggregateInstruction -> lowerAggregateInstruction(context)
     }
 }
 

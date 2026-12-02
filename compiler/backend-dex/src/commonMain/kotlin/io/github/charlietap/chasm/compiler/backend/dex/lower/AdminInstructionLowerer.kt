@@ -68,7 +68,7 @@ private fun LowerContext.jump(
 ) = emit.gotoLabel(label(target))
 
 private fun LowerContext.checkpoint() {
-    val options = module.options
+    val options = worker.options
     when {
         options.meterFuel && options.interruptible -> emit.invoke(FUEL_AND_INTERRUPT_CHECK, Registers.CONTEXT)
         options.meterFuel -> emit.invoke(FUEL_CHECK, Registers.CONTEXT)
@@ -83,7 +83,7 @@ private fun LowerContext.jumpTable(
     loadInt(Registers.I0, Registers.W0, Operand.Slot(operandSlot))
     val chunk = chunk
     val cases = targets.copyOf(targets.size - 1)
-    val direct = chunk == null || (cases.size <= LARGE_JUMP_TABLE && cases.count { target -> target !in chunk } <= CHUNK_TABLE_EXITS)
+    val direct = chunk == null || (cases.size <= LARGE_JUMP_TABLE && cases.count { target -> target !in chunk } <= worker.profile.limits.chunkTableExits)
     if (direct) {
         if (cases.isNotEmpty()) emit.packedSwitch(Registers.I0, 0, cases.map(::label))
         return emit.gotoLabel(label(targets.last()))
@@ -112,8 +112,6 @@ private fun LowerContext.jumpTable(
         emit.gotoLabel(spillLabel)
     }
 }
-
-private const val CHUNK_TABLE_EXITS = 16
 
 private const val LARGE_JUMP_TABLE = 1_024
 

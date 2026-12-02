@@ -34,8 +34,9 @@ internal fun FunctionCompilationContext.emitRefEq(
     firstSlot: Int,
     secondSlot: Int,
     destinationSlot: Int,
+    mayBeI31: Boolean,
 ) =
-    emit(ReferenceInstruction.RefEqSs(firstSlot, secondSlot, destinationSlot))
+    emit(ReferenceInstruction.RefEqSs(firstSlot, secondSlot, destinationSlot, mayBeI31))
 
 internal fun FunctionCompilationContext.emitRefTest(
     sourceSlot: Int,

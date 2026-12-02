@@ -156,5 +156,9 @@ class ModuleInfoTest {
         override fun trapOnGrowthFailure(): Boolean {
             return false
         }
+
+        override fun mapsFaults(): Boolean {
+            return false
+        }
     }
 }

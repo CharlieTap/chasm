@@ -2,15 +2,14 @@ package io.github.charlietap.chasm.compiler.backend.jvm.lower
 
 import io.github.charlietap.chasm.cir.ControlInstruction
 import io.github.charlietap.chasm.compiler.backend.abi.ARRAYCOPY
+import io.github.charlietap.chasm.compiler.backend.abi.ARRAYS_FILL_OBJECT_RANGE
 import io.github.charlietap.chasm.compiler.backend.abi.FRAME
 import io.github.charlietap.chasm.compiler.backend.abi.MethodRef
-import io.github.charlietap.chasm.compiler.backend.abi.OBJECT_TYPE
 import io.github.charlietap.chasm.compiler.backend.abi.REQUEST_TAIL_INDIRECT_OBJECTS
 import io.github.charlietap.chasm.compiler.backend.abi.REQUEST_TAIL_OBJECTS
 import io.github.charlietap.chasm.compiler.backend.abi.REQUEST_TAIL_REFERENCE_OBJECTS
 import io.github.charlietap.chasm.compiler.backend.abi.Resource
 import io.github.charlietap.chasm.compiler.backend.analysis.form.Operand
-import io.github.charlietap.chasm.compiler.backend.analysis.form.tailCallArguments
 import io.github.charlietap.chasm.compiler.backend.analysis.isSelfTailCall
 import io.github.charlietap.chasm.type.FunctionType
 import io.github.charlietap.chasm.type.ValueType
@@ -19,7 +18,7 @@ import org.objectweb.asm.Opcodes
 internal fun LowerContext.lowerTailCall(
     instruction: ControlInstruction,
 ) {
-    val arguments = checkNotNull(instruction.tailCallArguments())
+    val arguments = checkNotNull(forms.tailCallArguments(position))
     when (instruction) {
         is ControlInstruction.ReturnCall -> {
             if (instruction.isSelfTailCall(function, regionAt(position))) return selfTailCall(arguments)
@@ -103,7 +102,7 @@ internal fun LowerContext.resetSlots(
 
     if (parameterCount >= this.frame.frameSlots) return
 
-    pushResource(Resource.Longs(this.frame.initialValues.copyOfRange(parameterCount, this.frame.frameSlots)))
+    pushLongs(this.frame.initialValues.copyOfRange(parameterCount, this.frame.frameSlots))
     emit.int(0)
     emit.load(Opcodes.ALOAD, frame)
     emit.load(Opcodes.ILOAD, locals.frameBase)
@@ -117,7 +116,7 @@ internal fun LowerContext.resetSlots(
         emit.int(parameterCount)
         emit.int(this.frame.frameSlots)
         emit.insn(Opcodes.ACONST_NULL)
-        emit.invokeStatic(FILL_OBJECT_RANGE)
+        emit.invokeStatic(ARRAYS_FILL_OBJECT_RANGE)
     }
 }
 
@@ -126,7 +125,7 @@ private inline fun LowerContext.requestTailCall(
     type: FunctionType,
     target: () -> MethodRef,
 ) {
-    packArguments(type, arguments)
+    packOwnedArguments(type, arguments)
     pushContext()
     pushResource(Resource.Instance)
     val method = target()
@@ -135,5 +134,3 @@ private inline fun LowerContext.requestTailCall(
     emit.invokeStatic(method)
     returnNothing()
 }
-
-private val FILL_OBJECT_RANGE = MethodRef("Ljava/util/Arrays;", "fill", listOf("[Ljava/lang/Object;", "I", "I", OBJECT_TYPE), "V")

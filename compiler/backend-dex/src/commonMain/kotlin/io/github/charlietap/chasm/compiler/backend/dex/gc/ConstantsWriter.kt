@@ -8,12 +8,14 @@ import io.github.charlietap.chasm.ast.instruction.ReferenceInstruction
 import io.github.charlietap.chasm.ast.instruction.VariableInstruction
 import io.github.charlietap.chasm.ast.module.Import
 import io.github.charlietap.chasm.ast.module.Module
+import io.github.charlietap.chasm.compiler.backend.abi.ARRAYS_FILL_OBJECTS
 import io.github.charlietap.chasm.compiler.backend.abi.CHECK_ARRAY_LENGTH_WITHIN
 import io.github.charlietap.chasm.compiler.backend.abi.CODE_INSTALLATION
 import io.github.charlietap.chasm.compiler.backend.abi.DOUBLE_TO_RAW_LONG_BITS
 import io.github.charlietap.chasm.compiler.backend.abi.FLOAT_TO_RAW_INT_BITS
-import io.github.charlietap.chasm.compiler.backend.abi.GLOBAL_INSTANCE
+import io.github.charlietap.chasm.compiler.backend.abi.GLOBAL_VALUE
 import io.github.charlietap.chasm.compiler.backend.abi.GUEST_HEAP_EXHAUSTED
+import io.github.charlietap.chasm.compiler.backend.abi.I31
 import io.github.charlietap.chasm.compiler.backend.abi.I31_REFERENCE
 import io.github.charlietap.chasm.compiler.backend.abi.INSTALLATION_CHARGE_ALLOCATION
 import io.github.charlietap.chasm.compiler.backend.abi.INSTALLATION_CHARGE_ARRAY
@@ -26,7 +28,6 @@ import io.github.charlietap.chasm.compiler.backend.abi.INSTALLATION_RTT
 import io.github.charlietap.chasm.compiler.backend.abi.INT_BITS_TO_FLOAT
 import io.github.charlietap.chasm.compiler.backend.abi.LONG_BITS_TO_DOUBLE
 import io.github.charlietap.chasm.compiler.backend.abi.MANAGED_FUNCTION
-import io.github.charlietap.chasm.compiler.backend.abi.MethodRef
 import io.github.charlietap.chasm.compiler.backend.abi.OBJECT_TYPE
 import io.github.charlietap.chasm.compiler.backend.abi.REFERENCE_GLOBAL
 import io.github.charlietap.chasm.compiler.backend.abi.REFERENCE_GLOBAL_VALUE
@@ -34,6 +35,7 @@ import io.github.charlietap.chasm.compiler.backend.abi.REFERENCE_SEGMENT
 import io.github.charlietap.chasm.compiler.backend.abi.REFERENCE_STORAGE_ELEMENTS
 import io.github.charlietap.chasm.compiler.backend.abi.REFERENCE_TABLE
 import io.github.charlietap.chasm.compiler.backend.abi.RTT_TYPE
+import io.github.charlietap.chasm.compiler.backend.abi.arraysFill
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.ArrayElementKind
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.ConstantExpressions
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.FieldStorage
@@ -44,10 +46,10 @@ import io.github.charlietap.chasm.compiler.backend.analysis.gc.StructSizes
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.StructStorage
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.arrayElementKind
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.subType
-import io.github.charlietap.chasm.compiler.backend.dex.MetadataFiles
-import io.github.charlietap.chasm.compiler.backend.dex.abi.BINDING_TYPE
+import io.github.charlietap.chasm.compiler.backend.dex.MetadataClasses
 import io.github.charlietap.chasm.compiler.backend.dex.abi.method
 import io.github.charlietap.chasm.compiler.backend.dex.abi.referenceType
+import io.github.charlietap.chasm.compiler.backend.dex.abi.valueType
 import io.github.charlietap.chasm.compiler.backend.dex.lower.Unsupported
 import io.github.charlietap.chasm.runtime.execution.I31_BYTES
 import io.github.charlietap.chasm.runtime.execution.arrayBytes
@@ -69,7 +71,6 @@ import io.github.charlietap.dexter.DexField
 import io.github.charlietap.dexter.DexFile
 import io.github.charlietap.dexter.DexMethod
 import io.github.charlietap.dexter.DexType
-import io.github.charlietap.dexter.LiteralOp
 import io.github.charlietap.dexter.MemberAccess
 import io.github.charlietap.dexter.Reg
 import io.github.charlietap.chasm.type.FieldType as WasmFieldType
@@ -86,10 +87,10 @@ internal class ConstantsWriter(
     private val globalTypes = importedGlobals.map { type -> type.valueType } + module.globals.map { global -> global.type.valueType }
 
     fun write(
-        files: MetadataFiles,
+        destination: MetadataClasses,
         owner: String,
     ) {
-        files.write { file -> writeClass(file, owner) }
+        destination.write { file -> writeClass(file, owner) }
     }
 
     private fun writeClass(
@@ -111,8 +112,8 @@ internal class ConstantsWriter(
             initializers += elementInitializer(builder, type, index, module.elementSegments[index].initExpressions)
         }
 
-        val initialize = DexMethod(type, INITIALIZE, DexType.Void, INSTALLATION, BINDING)
-        builder.beginStaticMethod(initialize, registerCount = 2, access = MemberAccess.Package).apply {
+        val initialize = DexMethod(type, INITIALIZE, DexType.Void, INSTALLATION)
+        builder.beginStaticMethod(initialize, registerCount = 1, access = MemberAccess.Package).apply {
             val installation = parameter(0)
             initializers.forEach { initializer -> invokeStatic(initializer, installation) }
             returnVoid()
@@ -138,7 +139,7 @@ internal class ConstantsWriter(
         code.moveResult(TARGET)
         code.checkCast(TARGET, REFERENCE_GLOBAL_TYPE)
         code.moveObject(VALUE, value)
-        code.putField(VALUE, TARGET, GLOBAL_VALUE_FIELD)
+        code.putField(VALUE, TARGET, REFERENCE_GLOBAL_VALUE_FIELD)
         code.returnVoid()
         code.finish()
 
@@ -164,7 +165,7 @@ internal class ConstantsWriter(
         code.checkCast(TARGET, REFERENCE_TABLE_TYPE)
         code.getField(STORAGE, TARGET, TABLE_ELEMENTS_FIELD)
         code.moveObject(VALUE, value)
-        code.invokeStatic(FILL_OBJECTS, STORAGE, VALUE)
+        code.invokeStatic(ARRAYS_FILL_OBJECTS.method, STORAGE, VALUE)
         code.returnVoid()
         code.finish()
 
@@ -303,29 +304,26 @@ internal class ConstantsWriter(
                 code.invokeVirtual(INSTALLATION_REFERENCE_GLOBAL.method, installation, INDEX)
                 code.moveResult(TARGET)
                 code.checkCast(TARGET, REFERENCE_GLOBAL_TYPE)
-                return push(Kind.OBJECT) { target -> code.getField(target, TARGET, GLOBAL_VALUE_FIELD) }
+                return push(Kind.OBJECT) { target -> code.getField(target, TARGET, REFERENCE_GLOBAL_VALUE_FIELD) }
             }
 
             code.invokeVirtual(INSTALLATION_GLOBAL.method, installation, INDEX)
             code.moveResult(TARGET)
 
             val number = (type as? ValueType.Number)?.numberType ?: throw Unsupported("global $global of type $type in a constant expression")
-            code.invokeVirtual(GLOBAL_VALUE, TARGET)
+            code.getField(RIGHT_WIDE, TARGET, NUMBER_GLOBAL_VALUE_FIELD)
             when (number) {
                 NumberType.I32 -> push(Kind.NARROW) { target ->
-                    code.moveResult(RIGHT_WIDE)
                     code.convert(Conversion.LongToInt, target, RIGHT_WIDE)
                 }
-                NumberType.I64 -> push(Kind.WIDE) { target -> code.moveResult(target) }
+                NumberType.I64 -> push(Kind.WIDE) { target -> code.moveWide(target, RIGHT_WIDE) }
                 NumberType.F32 -> push(Kind.NARROW) { target ->
-                    code.moveResult(RIGHT_WIDE)
                     code.convert(Conversion.LongToInt, target, RIGHT_WIDE)
                     code.invokeStatic(INT_BITS_TO_FLOAT.method, target)
                     code.moveResult(target)
                 }
                 NumberType.F64 -> push(Kind.WIDE) { target ->
-                    code.moveResult(target)
-                    code.invokeStatic(LONG_BITS_TO_DOUBLE.method, target)
+                    code.invokeStatic(LONG_BITS_TO_DOUBLE.method, RIGHT_WIDE)
                     code.moveResult(target)
                 }
             }
@@ -413,11 +411,9 @@ internal class ConstantsWriter(
 
             val element = arrayElement(type)
             val primitive = element != ArrayElementKind.REFERENCE
-            val fill = MethodRef(
-                ARRAYS,
-                "fill",
-                listOf(if (primitive) element.arrayDescriptor else "[$OBJECT_TYPE", if (primitive) element.descriptor else OBJECT_TYPE),
-                "V",
+            val fill = arraysFill(
+                if (primitive) element.arrayDescriptor else "[$OBJECT_TYPE",
+                if (primitive) element.descriptor else OBJECT_TYPE,
             ).method
 
             code.move(INDEX, slot(kinds.size - 1))
@@ -500,13 +496,16 @@ internal class ConstantsWriter(
 
         private fun refI31() {
 
-            chargeAllocation(I31_BYTES)
-
             code.move(NARROW, slot(kinds.size - 1))
-            code.binary(LiteralOp.ShlInt, NARROW, NARROW, literal = 1)
-            code.binary(LiteralOp.UshrInt, NARROW, NARROW, literal = 1)
-            code.newInstance(TARGET, ClassType(I31_REFERENCE))
-            code.invokeConstructor(DexConstructor(ClassType(I31_REFERENCE), DexType.Int), TARGET, NARROW)
+
+            if (gcHeapLimit == null) {
+                code.invokeStatic(I31.method, NARROW)
+                code.moveResult(TARGET)
+            } else {
+                chargeAllocation(I31_BYTES)
+                code.newInstance(TARGET, ClassType(I31_REFERENCE))
+                code.invokeConstructor(DexConstructor(ClassType(I31_REFERENCE), DexType.Int), TARGET, NARROW)
+            }
 
             replace(kinds.size - 1, TARGET)
         }
@@ -616,20 +615,17 @@ internal class ConstantsWriter(
     }
 
     private companion object {
-        const val ARRAYS = "Ljava/util/Arrays;"
         const val INITIALIZE = "initialize"
         val INSTALLATION = ClassType(CODE_INSTALLATION)
-        val BINDING = referenceType(BINDING_TYPE)
         val RTT = ClassType(RTT_TYPE)
         val OBJECTS = DexType.Object.array()
         val REFERENCE_GLOBAL_TYPE = ClassType(REFERENCE_GLOBAL)
         val REFERENCE_TABLE_TYPE = ClassType(REFERENCE_TABLE)
         val REFERENCE_SEGMENT_TYPE = ClassType(REFERENCE_SEGMENT)
-        val GLOBAL_VALUE_FIELD = DexField(REFERENCE_GLOBAL_TYPE, REFERENCE_GLOBAL_VALUE, DexType.Object)
+        val REFERENCE_GLOBAL_VALUE_FIELD = DexField(REFERENCE_GLOBAL_TYPE, REFERENCE_GLOBAL_VALUE.name, DexType.Object)
+        val NUMBER_GLOBAL_VALUE_FIELD = DexField(ClassType(GLOBAL_VALUE.owner), GLOBAL_VALUE.name, valueType(GLOBAL_VALUE.descriptor))
         val TABLE_ELEMENTS_FIELD = DexField(REFERENCE_TABLE_TYPE, REFERENCE_STORAGE_ELEMENTS, DexType.Object.array())
         val SEGMENT_ELEMENTS_FIELD = DexField(REFERENCE_SEGMENT_TYPE, REFERENCE_STORAGE_ELEMENTS, DexType.Object.array())
-        val GLOBAL_VALUE = MethodRef(GLOBAL_INSTANCE, "getValue", emptyList(), "J").method
-        val FILL_OBJECTS = MethodRef(ARRAYS, "fill", listOf("[$OBJECT_TYPE", OBJECT_TYPE), "V").method
 
         val WIDE = Reg(0)
         val RIGHT_WIDE = Reg(2)

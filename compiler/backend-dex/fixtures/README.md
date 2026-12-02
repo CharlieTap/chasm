@@ -10,3 +10,11 @@ wasm-tools parse /tmp/routes.wat -o compiler/backend-dex/src/jvmTest/resources/f
 python3 compiler/backend-dex/fixtures/routes.py eh > /tmp/routes_eh.wat
 wasm-tools parse /tmp/routes_eh.wat -o compiler/backend-dex/src/jvmTest/resources/fixtures/routes_eh.wasm
 ```
+
+`jump_tables.py` writes `jump_tables.wat`: a function with a 4,000 target jump table whose whole method
+completes just over 10,000 code units, and one whose estimate passes 20,000. Generate its binary with:
+
+```sh
+python3 compiler/backend-dex/fixtures/jump_tables.py > /tmp/jump_tables.wat
+wasm-tools parse /tmp/jump_tables.wat -o compiler/backend-dex/src/jvmTest/resources/fixtures/jump_tables.wasm
+```

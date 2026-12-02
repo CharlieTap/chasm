@@ -3,8 +3,7 @@ package io.github.charlietap.chasm.compiler.backend.dex.lower
 import io.github.charlietap.chasm.compiler.backend.abi.FRAME
 import io.github.charlietap.chasm.compiler.backend.abi.Resource
 import io.github.charlietap.chasm.compiler.backend.abi.UNREACHABLE
-import io.github.charlietap.chasm.compiler.backend.abi.UNSAFE_TYPE
-import io.github.charlietap.chasm.compiler.backend.analysis.SlotKindFlow
+import io.github.charlietap.chasm.compiler.backend.function.SlotKindFlow
 import io.github.charlietap.dexter.ArrayKind
 
 internal fun LowerContext.lowerChunkBody() {
@@ -36,19 +35,20 @@ private fun LowerContext.lowerChunkPrologue(
     emit.moveObject(registers.objectFrame, registers.parameter(2))
     if (chunk.usesMemory) refreshMemory()
     if (chunk.usesMemory && analysis.unsafeMemory) {
-        loadObject(registers.unsafe, Resource.Unsafe, UNSAFE_TYPE)
-        emit.constWide(registers.byteArrayBase, checkNotNull(module.options.byteArrayBaseOffset))
-        module.emittedByteArrayBase = true
+        loadObject(Registers.OBJECT, Resource.Unsafe)
+        emit.moveObject(registers.unsafe, Registers.OBJECT)
+        emit.constWide(registers.byteArrayBase, checkNotNull(worker.options.byteArrayBaseOffset))
+        worker.emissionFacts.embedByteArrayBase()
     }
     analysis.cachedConstants.forEachIndexed { index, constant ->
         if (chunk.constants?.get(index) == false) return@forEachIndexed
-        loadCachedConstant(constant)
+        loadObject(Registers.OBJECT, constant)
         emit.moveObject(registers.cachedConstant(index), Registers.OBJECT)
     }
     cachesLoaded = true
     openWindow()
     reloadSlots()
-    if (facts.window.callBufferWords > 0) {
+    if (facts.lanes.valueWords > 0) {
         emit.const(Registers.I0, 0)
         emit.moveObject(registers.callBuffer, Registers.I0)
     }
@@ -59,9 +59,6 @@ private fun LowerContext.lowerChunkPrologue(
 
 private fun LowerContext.reloadSlots() {
 
-    if (registers.records) {
-        return
-    }
     val reloads = chunk?.reloads
 
     var framed = false
@@ -91,7 +88,7 @@ private fun LowerContext.reloadReference(slot: Int) {
     emit.moveObject(Registers.SECOND_OBJECT, registers.objectFrame)
     emit.const(Registers.I1, slot)
     emit.arrayGet(ArrayKind.Object, Registers.THIRD_OBJECT, Registers.SECOND_OBJECT, Registers.I1)
-    emit.moveObject(registers.home(slot, SlotKindFlow.OBJECT), Registers.THIRD_OBJECT)
+    emit.moveObject(registers.home(slot, SlotKindFlow.OBJECT, position), Registers.THIRD_OBJECT)
 }
 
 internal fun LowerContext.spillReference(
@@ -153,7 +150,7 @@ private fun LowerContext.spill(
     kind: Byte,
 ) {
     if (kind == SlotKindFlow.OBJECT) {
-        emit.moveObject(Registers.THIRD_OBJECT, registers.home(slot, kind))
+        emit.moveObject(Registers.THIRD_OBJECT, registers.home(slot, kind, position))
         return spillReference(slot, Registers.THIRD_OBJECT)
     }
     loadEncoded(Registers.W0, slot, kind)
@@ -165,12 +162,7 @@ internal fun LowerContext.spillMixed(chunk: Chunk) {
     var framed = false
     for (slot in chunk.mixed) {
 
-        val current = kinds.state(slot)
-        val kind = when {
-            SlotKindFlow.definite(current) -> current
-            current == SlotKindFlow.ANY_NARROW || current == SlotKindFlow.ANY_WIDE -> anyHome(registers.heldMask(slot), SlotKindFlow.LONG)
-            else -> SlotKindFlow.NONE
-        }
+        val kind = spillKind(kinds.state(slot), kinds.pin(slot), registers.heldMask(slot))
         if (kind == SlotKindFlow.NONE || !registers.holds(slot, kind)) {
             continue
         }
@@ -182,6 +174,23 @@ internal fun LowerContext.spillMixed(chunk: Chunk) {
         spill(slot, kind)
     }
 }
+
+internal fun spillKind(
+    current: Byte,
+    pin: Byte,
+    held: Int,
+): Byte {
+    return when {
+        current == SlotKindFlow.OBJECT -> current
+        pin != SlotKindFlow.UNDEFINED && current != SlotKindFlow.UNDEFINED && current != SlotKindFlow.CONFLICT -> pin
+        SlotKindFlow.definite(current) -> current
+        current == SlotKindFlow.ANY_NARROW -> anyHome(held, SlotKindFlow.LONG)
+        current == SlotKindFlow.ANY_WIDE -> anyHome(held and WIDE_HOMES, SlotKindFlow.LONG)
+        else -> SlotKindFlow.NONE
+    }
+}
+
+private val WIDE_HOMES = SlotKindFlow.homeBit(SlotKindFlow.LONG) or SlotKindFlow.homeBit(SlotKindFlow.DOUBLE)
 
 private fun LowerContext.lowerExits(
     chunk: Chunk,
@@ -200,22 +209,20 @@ private fun LowerContext.lowerExits(
     emit.place(spillLabel)
     val spills = chunk.spills
     var framed = false
-    if (!registers.records) {
-        for (slot in 0 until frameSlots) {
+    for (slot in 0 until frameSlots) {
 
-            if (!registers.holds(slot) || !hasSingleHome(kinds.homeMask(slot)) || (spills != null && !spills[slot])) {
-                continue
-            }
-            if (!framed) {
-                loadFrameArray()
-                framed = true
-            }
-
-            val held = registers.heldMask(slot)
-            val kind = if (held == SlotKindFlow.homeBit(SlotKindFlow.OBJECT)) SlotKindFlow.OBJECT else anyHome(held, SlotKindFlow.LONG)
-            check(kind != SlotKindFlow.NONE)
-            spill(slot, kind)
+        if (!registers.holds(slot) || !hasSingleHome(kinds.homeMask(slot)) || (spills != null && !spills[slot])) {
+            continue
         }
+        if (!framed) {
+            loadFrameArray()
+            framed = true
+        }
+
+        val held = registers.heldMask(slot)
+        val kind = if (held == SlotKindFlow.homeBit(SlotKindFlow.OBJECT)) SlotKindFlow.OBJECT else anyHome(held, SlotKindFlow.LONG)
+        check(kind != SlotKindFlow.NONE)
+        spill(slot, kind)
     }
 
     emit.returnValue(Registers.I0)

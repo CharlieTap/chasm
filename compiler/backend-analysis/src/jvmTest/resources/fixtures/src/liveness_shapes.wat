@@ -1,0 +1,75 @@
+(module
+  (tag $failure (param i32))
+
+  (func $maybe_throw (param i32)
+    (if (local.get 0) (then (throw $failure (local.get 0)))))
+
+  (func $maybe_throw_value (param i32) (result i32)
+    (if (local.get 0) (then (throw $failure (local.get 0))))
+    (i32.const 100))
+
+  (func (export "result_reuse") (param $x i32) (result i32)
+    (local $value i32)
+    (local.set $value (i32.const 7))
+    (block $caught
+      (try_table (catch_all $caught)
+        (local.set $value (call $maybe_throw_value (local.get $x))))
+      (return (local.get $value)))
+    (local.get $value))
+
+  (func (export "payload_only") (param $x i32) (result i32)
+    (local $payload i32)
+    (block $caught (result i32)
+      (try_table (catch $failure $caught)
+        (call $maybe_throw (local.get $x)))
+      (return (i32.const 0)))
+    (local.set $payload)
+    (local.get $payload))
+
+  (func (export "nested_outer") (param $x i32) (result i32)
+    (local $written i32)
+    (block $outer
+      (try_table (catch_all $outer)
+        (block $inner (result i32)
+          (try_table (catch $failure $inner)
+            (local.set $written (i32.add (local.get $x) (i32.const 3)))
+            (call $maybe_throw (local.get $x)))
+          (return (i32.const 0)))
+        (return)))
+    (local.get $written))
+
+  (func (export "two_raises") (param $x i32) (result i32)
+    (local $written i32)
+    (local.set $written (i32.const 1))
+    (block $caught
+      (try_table (catch_all $caught)
+        (call $maybe_throw (i32.and (local.get $x) (i32.const 2)))
+        (local.set $written (i32.add (local.get $x) (i32.const 20)))
+        (call $maybe_throw (i32.and (local.get $x) (i32.const 1))))
+      (return (i32.const 0)))
+    (local.get $written))
+
+  (func (export "after_region") (param $x i32) (param $y i32) (result i32)
+    (local $kept i32)
+    (local.set $kept (i32.const 5))
+    (block $caught
+      (try_table (catch_all $caught)
+        (call $maybe_throw (local.get $x)))
+      (call $maybe_throw (local.get $y))
+      (local.set $kept (i32.const 0)))
+    (local.get $kept))
+
+  (func (export "conditional_copy") (param i32 i64 f32) (result i64)
+    (block $done (result i64)
+      (f32.neg (local.get 2))
+      (br_if $done (i64.add (local.get 1) (i64.const 1)) (local.get 0))
+      (drop)
+      (drop)
+      (i64.const 9)))
+
+  (func (export "reference_only") (param $x i32) (result i32)
+    (block $caught (result exnref)
+      (try_table (catch_all_ref $caught)
+        (call $maybe_throw (local.get $x)))
+      (return (i32.const 0)))
+    (ref.is_null)))

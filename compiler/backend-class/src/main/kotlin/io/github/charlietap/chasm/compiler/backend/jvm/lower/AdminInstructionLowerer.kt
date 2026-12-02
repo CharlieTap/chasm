@@ -6,7 +6,6 @@ import io.github.charlietap.chasm.cir.ReferenceType
 import io.github.charlietap.chasm.compiler.backend.abi.FUEL_AND_INTERRUPT_CHECK
 import io.github.charlietap.chasm.compiler.backend.abi.FUEL_CHECK
 import io.github.charlietap.chasm.compiler.backend.abi.INTERRUPT_CHECK
-import io.github.charlietap.chasm.compiler.backend.abi.Resource
 import io.github.charlietap.chasm.compiler.backend.analysis.form.Operand
 import io.github.charlietap.chasm.compiler.backend.analysis.form.immediate
 import io.github.charlietap.chasm.compiler.backend.analysis.form.operands
@@ -88,7 +87,7 @@ private fun LowerContext.jumpTable(
     val cases = targets.size - 1
     val chunk = chunk
     val outside = if (chunk == null) 0 else targets.count { it !in chunk }
-    if (cases > LARGE_JUMP_TABLE || outside > CHUNK_TABLE_EXITS) return largeJumpTable(operandSlot, targets)
+    if (cases > LARGE_JUMP_TABLE || outside > module.profile.limits.chunkTableExits) return largeJumpTable(operandSlot, targets)
     pushInt(Operand.Slot(operandSlot))
     emit.tableSwitch(0, default, Array(cases) { index -> label(targets[index]) })
 }
@@ -121,7 +120,7 @@ private fun LowerContext.largeJumpTable(
         val target = targets[index]
         (target.toLong() shl TARGET_POSITION_SHIFT) or switchKeys.getValue(target).toLong()
     }
-    pushResource(Resource.Longs(caseEntries))
+    pushLongs(caseEntries)
     emit.load(Opcodes.ILOAD, locals.scratchInt)
     emit.insn(Opcodes.LALOAD)
     if (chunk == null || targetsOutsideChunk.isEmpty()) {
@@ -130,17 +129,17 @@ private fun LowerContext.largeJumpTable(
         return
     }
 
-    emit.store(Opcodes.LSTORE, locals.scratchLong[0])
+    emit.store(Opcodes.LSTORE, locals.scratchLong(0))
     if (targetsInChunk.isNotEmpty()) {
         val elsewhere = emit.label()
-        emit.load(Opcodes.LLOAD, locals.scratchLong[0])
+        emit.load(Opcodes.LLOAD, locals.scratchLong(0))
         emit.insn(Opcodes.L2I)
         emit.tableSwitch(0, elsewhere, Array(targetsInChunk.size) { key -> label(switchTargets[key]) })
         emit.place(elsewhere)
     }
 
     emit.int(Chunk.DYNAMIC_EXIT_BASE)
-    emit.load(Opcodes.LLOAD, locals.scratchLong[0])
+    emit.load(Opcodes.LLOAD, locals.scratchLong(0))
     emit.int(TARGET_POSITION_SHIFT)
     emit.insn(Opcodes.LUSHR)
     emit.insn(Opcodes.L2I)
@@ -153,8 +152,6 @@ private fun LowerContext.largeJumpTable(
 }
 
 private const val LARGE_JUMP_TABLE = 1_024
-
-private const val CHUNK_TABLE_EXITS = 64
 
 private const val TARGET_POSITION_SHIFT = 32
 

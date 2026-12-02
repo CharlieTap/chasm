@@ -51,20 +51,6 @@ sealed interface Resource {
         override fun hashCode(): Int = hash
     }
 
-    class Longs(
-        val values: LongArray,
-    ) : Resource {
-        private val hash = values.contentHashCode()
-
-        override fun equals(
-            other: Any?,
-        ): Boolean = other === this || other is Longs && other.hash == hash && other.values.contentEquals(values)
-
-        override fun hashCode(): Int = hash
-
-        override fun toString(): String = "Longs(${values.joinToString()})"
-    }
-
     data class FunctionReference(
         val index: Int,
     ) : Resource

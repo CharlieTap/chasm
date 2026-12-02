@@ -237,6 +237,16 @@ private fun compileInstructionChain(
         return true
     }
 
+    if (instruction is ReferenceInstruction.RefIsNull && (nextInstruction is ControlInstruction.BrIf || nextInstruction is ControlInstruction.If)) {
+        cursor.consume()
+        val operand = state.pop()
+        when (nextInstruction) {
+            is ControlInstruction.BrIf -> compileBranchIfNull(state, nextInstruction, operand)
+            is ControlInstruction.If -> compileIfNull(state, nextInstruction, operand)
+        }
+        return true
+    }
+
     val conditionInstruction = instruction as? NumericInstruction.Operator ?: return false
     if (
         (conditionInstruction.opcode.isCondition || conditionInstruction.opcode == NumericOpcode.I32And) &&

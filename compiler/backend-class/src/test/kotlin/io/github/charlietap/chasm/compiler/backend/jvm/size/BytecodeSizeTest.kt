@@ -4,8 +4,14 @@ import org.objectweb.asm.Label
 import org.objectweb.asm.Opcodes
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
+import kotlin.test.assertFailsWith
 
 class BytecodeSizeTest {
+
+    @Test
+    fun `a method size limit beyond short branches is refused`() {
+        assertFailsWith<IllegalArgumentException> { BytecodeSizeCounter(BEYOND_SHORT_BRANCHES) }
+    }
 
     @Test
     fun `the size before a position is its label's bytecode offset`() {
@@ -21,8 +27,12 @@ class BytecodeSizeTest {
         }
         resolveOffsets(node)
 
-        val before = BytecodeSize().before(node, 2) { position -> labels[position] }
+        val before = BytecodeSizeCounter().count(node, 2) { position: Int -> labels[position] }.before
 
         assertContentEquals(intArrayOf(0, 1, 4), before)
+    }
+
+    private companion object {
+        const val BEYOND_SHORT_BRANCHES = 32_768
     }
 }

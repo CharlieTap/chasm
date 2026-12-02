@@ -1,6 +1,5 @@
 package io.github.charlietap.chasm.compiler.backend.jvm.lower
 
-import io.github.charlietap.chasm.cir.NumericInstruction
 import io.github.charlietap.chasm.compiler.backend.abi.DIVIDE_BY_ZERO
 import io.github.charlietap.chasm.compiler.backend.abi.DOUBLE_TO_RAW_LONG_BITS
 import io.github.charlietap.chasm.compiler.backend.abi.F32_TRUNC
@@ -34,15 +33,13 @@ import io.github.charlietap.chasm.compiler.backend.analysis.form.NumericForm
 import io.github.charlietap.chasm.compiler.backend.analysis.form.Operand
 import io.github.charlietap.chasm.compiler.backend.analysis.form.UnaryOperation
 import io.github.charlietap.chasm.compiler.backend.analysis.form.WideOperation
-import io.github.charlietap.chasm.compiler.backend.analysis.form.form
 import io.github.charlietap.chasm.type.NumberType
 import org.objectweb.asm.Opcodes
 
 internal fun lowerNumericInstruction(
-    instruction: NumericInstruction,
     context: LowerContext,
 ) {
-    when (val form = instruction.form()) {
+    when (val form = context.forms.numeric(context.position)) {
         is NumericForm.Constant -> context.copyToSlot(form.destination, Operand.Immediate(form.bits))
         is NumericForm.BitFieldExtract -> context.bitFieldExtract(form)
         is NumericForm.Unary -> context.unary(form)
@@ -420,11 +417,11 @@ private fun LowerContext.copySignDouble() {
     emit.invokeStatic(DOUBLE_TO_RAW_LONG_BITS)
     emit.long(Long.MIN_VALUE)
     emit.insn(Opcodes.LAND)
-    emit.store(Opcodes.LSTORE, locals.scratchLong[0])
+    emit.store(Opcodes.LSTORE, locals.scratchLong(0))
     emit.invokeStatic(DOUBLE_TO_RAW_LONG_BITS)
     emit.long(Long.MAX_VALUE)
     emit.insn(Opcodes.LAND)
-    emit.load(Opcodes.LLOAD, locals.scratchLong[0])
+    emit.load(Opcodes.LLOAD, locals.scratchLong(0))
     emit.insn(Opcodes.LOR)
     emit.invokeStatic(LONG_BITS_TO_DOUBLE)
 }
@@ -444,7 +441,10 @@ private fun LowerContext.compare(form: NumericForm.Compare) {
 private fun LowerContext.wide(
     form: NumericForm.Wide,
 ) {
-    val (a, b, c, d) = locals.scratchLong
+    val a = locals.scratchLong(0)
+    val b = locals.scratchLong(1)
+    val c = locals.scratchLong(2)
+    val d = locals.scratchLong(3)
     when (form.operation) {
         WideOperation.Add128, WideOperation.Sub128 -> {
             val add = form.operation == WideOperation.Add128

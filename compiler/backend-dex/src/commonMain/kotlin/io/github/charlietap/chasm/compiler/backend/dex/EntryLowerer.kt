@@ -9,12 +9,10 @@ import io.github.charlietap.chasm.compiler.backend.abi.FLOAT_TO_RAW_INT_BITS
 import io.github.charlietap.chasm.compiler.backend.abi.GUEST_HEAP_EXHAUSTED
 import io.github.charlietap.chasm.compiler.backend.abi.INT_BITS_TO_FLOAT
 import io.github.charlietap.chasm.compiler.backend.abi.LONG_BITS_TO_DOUBLE
+import io.github.charlietap.chasm.compiler.backend.abi.OBJECT_ENTRY
 import io.github.charlietap.chasm.compiler.backend.abi.RESULT_REFERENCES
 import io.github.charlietap.chasm.compiler.backend.abi.UNREACHABLE
 import io.github.charlietap.chasm.compiler.backend.abi.descriptorWords
-import io.github.charlietap.chasm.compiler.backend.dex.abi.DEX_ENTRY
-import io.github.charlietap.chasm.compiler.backend.dex.abi.ENTRY_BINDING_FIELD
-import io.github.charlietap.chasm.compiler.backend.dex.abi.ENTRY_ID_FIELD
 import io.github.charlietap.chasm.compiler.backend.dex.abi.entryClass
 import io.github.charlietap.chasm.compiler.backend.dex.abi.method
 import io.github.charlietap.dexter.ArrayKind
@@ -40,7 +38,7 @@ internal class LoweredFunction(
     val method: DexMethod,
 )
 
-internal class EntryGroup(
+internal class EntryClassGroup(
     val number: Int,
     val shape: EntryShape,
     val signature: String?,
@@ -48,37 +46,53 @@ internal class EntryGroup(
     val referenceDescriptor: String,
 )
 
-internal typealias EntryLowerer = (DexFile, EntryGroup, String) -> String
-
-internal fun EntryLowerer(
-    file: DexFile,
-    group: EntryGroup,
-    entryPath: String,
-): String {
-    val entry = ClassType(entryClass(entryPath, group.number))
-    val signature = group.signature
-    val builder = if (signature == null) {
-        file.addClass(entry, ENTRY)
-    } else {
-        file.addClass(entry, ENTRY, ClassType(signature))
-    }
-    val constructor = builder.beginConstructor(
-        DexConstructor(entry, DexType.Object.array(), DexType.Int),
-        registerCount = 3,
-        access = ConstructorAccess.Public,
-    )
-    constructor.invokeConstructor(ENTRY_CONSTRUCTOR, constructor.self, constructor.parameter(0), constructor.parameter(1))
-    constructor.returnVoid()
-    constructor.finish()
-    callObjectsMethod(builder, entry, group)
-    if (signature != null) typedMethod(builder, entry, group)
-    return entry.descriptor
+internal fun interface EntryLowerer {
+    fun lower(
+        file: DexFile,
+        group: EntryClassGroup,
+        entryPath: String,
+        bindingClass: String,
+    ): String
 }
 
-private val ENTRY = ClassType(DEX_ENTRY)
-private val ENTRY_BINDING = DexField(ENTRY, ENTRY_BINDING_FIELD, DexType.Object.array())
-private val ENTRY_ID = DexField(ENTRY, ENTRY_ID_FIELD, DexType.Int)
-private val ENTRY_CONSTRUCTOR = DexConstructor(ENTRY, DexType.Object.array(), DexType.Int)
+internal class EntryClassLowerer : EntryLowerer {
+    override fun lower(
+        file: DexFile,
+        group: EntryClassGroup,
+        entryPath: String,
+        bindingClass: String,
+    ): String {
+        val entry = ClassType(entryClass(entryPath, group.number))
+        val binding = DexField(entry, ENTRY_BINDING_FIELD, ClassType(bindingClass))
+        val id = DexField(entry, ENTRY_ID_FIELD, DexType.Int)
+        val signature = group.signature
+        val builder = if (signature == null) {
+            file.addClass(entry, ENTRY)
+        } else {
+            file.addClass(entry, ENTRY, ClassType(signature))
+        }
+        builder.addInstanceField(binding, MemberAccess.Private.final())
+        builder.addInstanceField(id, MemberAccess.Private.final())
+        val constructor = builder.beginConstructor(
+            DexConstructor(entry, binding.type, DexType.Int),
+            registerCount = 3,
+            access = ConstructorAccess.Public,
+        )
+        constructor.invokeConstructor(ENTRY_CONSTRUCTOR, constructor.self)
+        constructor.putField(constructor.parameter(0), constructor.self, binding)
+        constructor.putField(constructor.parameter(1), constructor.self, id)
+        constructor.returnVoid()
+        constructor.finish()
+        callObjectsMethod(builder, entry, group, binding, id)
+        if (signature != null) typedMethod(builder, entry, group, binding, id)
+        return entry.descriptor
+    }
+}
+
+private val ENTRY = ClassType(OBJECT_ENTRY)
+private const val ENTRY_BINDING_FIELD = "binding"
+private const val ENTRY_ID_FIELD = "id"
+private val ENTRY_CONSTRUCTOR = DexConstructor(ENTRY)
 private val STACK_OVERFLOW = ClassType("Ljava/lang/StackOverflowError;")
 private val OUT_OF_MEMORY = ClassType("Ljava/lang/OutOfMemoryError;")
 private val CONTEXT = ClassType(CONTEXT_TYPE)
@@ -92,7 +106,9 @@ private const val WINDOW = 5
 private fun typedMethod(
     builder: ClassBuilder,
     entry: ClassType,
-    group: EntryGroup,
+    group: EntryClassGroup,
+    binding: DexField,
+    id: DexField,
 ) {
     val typed = group.shape.typedCall(entry.descriptor)
     val parameters = typed.parameters
@@ -100,8 +116,8 @@ private fun typedMethod(
     val signature = typed.method
     val code = builder.beginInstanceMethod(signature, access = MemberAccess.Public, registerCount = 3 + parameters.sumOf(::descriptorWords))
     val selector = Reg(1)
-    if (group.members.size > 1) code.getField(selector, code.self, ENTRY_ID)
-    code.getField(Reg(0), code.self, ENTRY_BINDING)
+    if (group.members.size > 1) code.getField(selector, code.self, id)
+    code.getField(Reg(0), code.self, binding)
     code.moveObject(code.self, Reg(0))
     cases(code, group, selector) { method ->
         code.invokeStaticRange(method, code.self)
@@ -118,7 +134,9 @@ private fun typedMethod(
 private fun callObjectsMethod(
     builder: ClassBuilder,
     entry: ClassType,
-    group: EntryGroup,
+    group: EntryClassGroup,
+    binding: DexField,
+    id: DexField,
 ) {
     val shape = group.shape
     val descriptors = shape.arguments
@@ -133,7 +151,7 @@ private fun callObjectsMethod(
     val start = code.boundLabel()
     val end = code.label()
     val overflow = code.handlerLabel()
-    loadBinding(code, Reg(WINDOW), group)
+    loadBinding(code, Reg(WINDOW), group, binding, id)
     code.moveObject(Reg(WINDOW + 1), context)
     code.move(Reg(WINDOW + 2), depth)
     var offset = WINDOW + 3
@@ -183,7 +201,7 @@ private fun callObjectsMethod(
 
 private fun loadResultReferences(
     code: CodeEmitter,
-    group: EntryGroup,
+    group: EntryClassGroup,
 ) {
 
     val referenceResults = group.shape.referenceResults
@@ -198,7 +216,7 @@ private fun loadResultReferences(
 
 private fun dispatch(
     code: CodeEmitter,
-    group: EntryGroup,
+    group: EntryClassGroup,
     returns: String,
 ) {
     val join = code.label()
@@ -216,7 +234,7 @@ private fun dispatch(
 
 private inline fun cases(
     code: CodeEmitter,
-    group: EntryGroup,
+    group: EntryClassGroup,
     selector: Reg,
     body: (DexMethod) -> Unit,
 ) {
@@ -283,11 +301,13 @@ private fun encodeResult(
 private fun loadBinding(
     code: InstanceCodeEmitter,
     target: Reg,
-    group: EntryGroup,
+    group: EntryClassGroup,
+    binding: DexField,
+    id: DexField,
 ) {
     if (code.self != NARROW) code.moveObject(NARROW, code.self)
-    if (group.members.size > 1) code.getField(SELECTOR, NARROW, ENTRY_ID)
-    code.getField(target, NARROW, ENTRY_BINDING)
+    if (group.members.size > 1) code.getField(SELECTOR, NARROW, id)
+    code.getField(target, NARROW, binding)
 }
 
 private fun returnOrOverflow(

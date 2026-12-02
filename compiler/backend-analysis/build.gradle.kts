@@ -18,8 +18,10 @@ kotlin {
                 api(projects.config)
                 api(projects.moduleDeclarations)
                 api(projects.typeSystem)
+                api(projects.runtime.compiledFormat)
+                api(projects.libs.parallel)
+                api(libs.result)
 
-                implementation(projects.runtime.compiledFormat)
                 implementation(projects.runtime.encoding)
             }
         }
@@ -28,9 +30,9 @@ kotlin {
             dependencies {
                 implementation(projects.compiler.frontend)
                 implementation(projects.decoder)
+                implementation(projects.module)
                 implementation(projects.runtimeCompiled)
                 implementation(projects.validator)
-                implementation(libs.result)
             }
         }
     }

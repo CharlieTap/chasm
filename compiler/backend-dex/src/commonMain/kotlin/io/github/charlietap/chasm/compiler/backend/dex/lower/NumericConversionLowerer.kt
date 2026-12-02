@@ -132,7 +132,7 @@ private fun LowerContext.truncate(
     val origin = position
     outOfLine += {
         emit.place(trap)
-        if (module.options.stacktraces) emit.line(line(origin))
+        if (worker.options.stacktraces) emit.line(line(origin))
         if (narrowOperand) {
             emit.invoke(helper, source)
         } else {

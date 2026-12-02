@@ -16,6 +16,12 @@ collection works from embedding code between invocations, with
 `io.github.charlietap.chasm.host`. A collection from a host function keeps the
 references held by every active Wasm frame.
 
+## i31 references
+
+An `i31ref` is a number. Two references to the same number are equal and may
+be the same instance, whether a host function receives them or an export
+returns them, so compare them with `==`, never `===`.
+
 ## Collection
 
 Chasm collects when an allocation needs it; there is no strategy or threshold
@@ -102,3 +108,11 @@ The struct row is the least a struct takes. A struct can also hold unused
 room, and a struct with many fields keeps some of them in side arrays with
 headers of their own, so allow some margin when `gcHeap` is tight.
 
+## Host function stacks
+
+A `HostFunction` reads its parameters from, and writes its results to, the
+`HostStack` it is given. The stack is only valid during the call. Each numeric
+parameter is at its position from `parameters`, and each numeric result must
+be written at its position from `results` before the function returns. Do not
+rely on the stack's length or on any other position, and do not keep the
+stack: Chasm reuses it for later calls.

@@ -4,6 +4,7 @@ import io.github.charlietap.chasm.compiler.backend.dex.DexOptions
 import io.github.charlietap.chasm.compiler.backend.dex.TRACED_WITH_HEAP_LIMIT
 import io.github.charlietap.chasm.compiler.backend.dex.assertGolden
 import io.github.charlietap.chasm.compiler.backend.dex.decodeModule
+import io.github.charlietap.chasm.compiler.backend.dex.dex
 import io.github.charlietap.chasm.compiler.backend.dex.fixture
 import io.github.charlietap.chasm.compiler.backend.dex.generate
 import io.github.charlietap.chasm.compiler.backend.dex.renderSmali
@@ -186,8 +187,8 @@ class ManagedLoweringTest {
         const val ARRAY_NEW_IMMEDIATE = 9
         val PUT_LANE = Regex("iput(-object)? v\\d+, v12, L[^;]+;->[ir]\\d+")
         val GET_INT_LANE = Regex("iget v\\d+, v12, (L[^;]+;)->i\\d+:I")
-        val CHECK_CAST = Regex("check-cast v12, (L[^;]+;)")
-        val RTT_BINDING_LOAD = Regex("check-cast v\\d+, Lio/github/charlietap/chasm/runtime/compiled/gc/Rtt;")
+        val CHECK_CAST = Regex("check-cast v\\d+, (L[^;]+;)")
+        val RTT_BINDING_LOAD = Regex("iget-object v\\d+, v\\d+, Lchasm/dex/WasmModule\\\$Binding;->rtt\\d+:")
         val TINY_HEAP = DexOptions(runtime = RuntimeConfig(limits = Limits(memory = MemoryLimits(gcHeap = Bytes(24)))))
     }
 }

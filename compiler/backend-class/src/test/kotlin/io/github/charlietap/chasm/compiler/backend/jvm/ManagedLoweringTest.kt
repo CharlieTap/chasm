@@ -8,27 +8,34 @@ import io.github.charlietap.chasm.compiled.format.ArtifactTarget
 import io.github.charlietap.chasm.compiler.backend.abi.ALLOCATION_REMAINING_FIELD
 import io.github.charlietap.chasm.compiler.backend.abi.ALLOCATION_REMAINING_TYPE
 import io.github.charlietap.chasm.compiler.backend.abi.ARRAY_OUT_OF_BOUNDS
+import io.github.charlietap.chasm.compiler.backend.abi.CALL_INDIRECT_OBJECTS
+import io.github.charlietap.chasm.compiler.backend.abi.CALL_OBJECTS
 import io.github.charlietap.chasm.compiler.backend.abi.CHECK_ARRAY_LENGTH_WITHIN
 import io.github.charlietap.chasm.compiler.backend.abi.COMPILED_RTT_FIELD
+import io.github.charlietap.chasm.compiler.backend.abi.CREATE_EXCEPTION
 import io.github.charlietap.chasm.compiler.backend.abi.FRAME
 import io.github.charlietap.chasm.compiler.backend.abi.GUEST_HEAP_EXHAUSTED
+import io.github.charlietap.chasm.compiler.backend.abi.MANAGED_INDIRECT_FUNCTION
 import io.github.charlietap.chasm.compiler.backend.abi.MethodRef
 import io.github.charlietap.chasm.compiler.backend.abi.NULL_REFERENCE
 import io.github.charlietap.chasm.compiler.backend.abi.OPEN_FRAME
 import io.github.charlietap.chasm.compiler.backend.abi.RTT_DEPTH_FIELD
 import io.github.charlietap.chasm.compiler.backend.abi.RTT_SUPERTYPES_FIELD
+import io.github.charlietap.chasm.compiler.backend.abi.THROW_EXCEPTION
 import io.github.charlietap.chasm.compiler.backend.abi.internalName
-import io.github.charlietap.chasm.compiler.backend.analysis.DataflowSlotKindAnalyzer
 import io.github.charlietap.chasm.compiler.backend.analysis.ModuleIndexSpaces
-import io.github.charlietap.chasm.compiler.backend.analysis.SlotKindFlow
-import io.github.charlietap.chasm.compiler.backend.analysis.analyzeSlotKinds
-import io.github.charlietap.chasm.compiler.backend.analysis.declarations.DeclarationCallGenerator
 import io.github.charlietap.chasm.compiler.backend.analysis.form.InstructionForms
 import io.github.charlietap.chasm.compiler.backend.analysis.frameFacts
+import io.github.charlietap.chasm.compiler.backend.analysis.gc.RttKeys
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.STORAGE_FAMILY
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.StoragePlans
 import io.github.charlietap.chasm.compiler.backend.analysis.instructionTable
-import io.github.charlietap.chasm.compiler.backend.jvm.declarations.DeclarationsLowerer
+import io.github.charlietap.chasm.compiler.backend.function.DataflowSlotKindAnalyzer
+import io.github.charlietap.chasm.compiler.backend.function.EdgeTransfersBuilder
+import io.github.charlietap.chasm.compiler.backend.function.MemoryMode
+import io.github.charlietap.chasm.compiler.backend.function.SlotKindFlow
+import io.github.charlietap.chasm.compiler.backend.jvm.lower.FlowLocalAssigner
+import io.github.charlietap.chasm.compiler.backend.jvm.lower.LocalKinds
 import io.github.charlietap.chasm.compiler.backend.jvm.lower.Locals
 import io.github.charlietap.chasm.compiler.frontend.ModuleCompiler
 import io.github.charlietap.chasm.config.Bytes
@@ -37,7 +44,6 @@ import io.github.charlietap.chasm.config.MB
 import io.github.charlietap.chasm.config.MemoryLimits
 import io.github.charlietap.chasm.config.RuntimeConfig
 import io.github.charlietap.chasm.declarations.DataSource
-import io.github.charlietap.chasm.module.ModuleDeclarationsFactory
 import io.github.charlietap.chasm.runtime.compiled.CHUNK_METHOD_SEPARATOR
 import org.objectweb.asm.ClassReader
 import org.objectweb.asm.Opcodes
@@ -61,8 +67,38 @@ import kotlin.test.assertTrue
 class ManagedLoweringTest {
 
     private val module = decodeModule(fixture("managed_lowering"))
-    private val plans = StoragePlans(module.definedTypes, STORAGE_FAMILY)
+    private val plans = StoragePlans(module.definedTypes, RttKeys(module.definedTypes), STORAGE_FAMILY)
     private val functions = lowerExports(module, JvmOptions())
+
+    @Test
+    fun `a typed indirect call resolves its target once and never asks the runtime to look it up again`() {
+
+        val typed = decodeModule(fixture("typed_indirect"))
+        val method = lowerExports(typed, JvmOptions()).getValue("call_typed")
+
+        assertEquals(1, method.instructions.count { instruction -> instruction.invokes(MANAGED_INDIRECT_FUNCTION) })
+        assertEquals(0, method.instructions.count { instruction -> instruction.invokes(CALL_INDIRECT_OBJECTS) })
+        assertEquals(1, method.instructions.count { instruction -> instruction.invokes(CALL_OBJECTS) })
+    }
+
+    @Test
+    fun `a throw caught by a local catch all jumps to its handler without raising`() {
+
+        val catches = lowerExports(decodeModule(fixture("local_catches")), JvmOptions())
+
+        assertEquals(0, catches.getValue("by_catch_all").instructions.count { instruction -> instruction.invokes(THROW_EXCEPTION) })
+        assertEquals(0, catches.getValue("by_tag").instructions.count { instruction -> instruction.invokes(THROW_EXCEPTION) })
+        assertEquals(1, catches.getValue("by_tag").instructions.count { instruction -> instruction.invokes(CREATE_EXCEPTION) })
+    }
+
+    @Test
+    fun `a struct get straight after struct new has no null test and one after a call still does`() {
+
+        val proofs = lowerExports(decodeModule(fixture("aggregate_proofs")), JvmOptions())
+
+        assertEquals(0, proofs.getValue("after_new").instructions.count { instruction -> instruction.opcode == Opcodes.IFNULL })
+        assertEquals(1, proofs.getValue("after_call").instructions.count { instruction -> instruction.opcode == Opcodes.IFNULL })
+    }
 
     @Test
     fun `a module without a limit never touches the allocation meter`() {
@@ -156,7 +192,7 @@ class ManagedLoweringTest {
         val forms = InstructionForms(function, ModuleIndexSpaces(module))
         val frame = frameFacts(forms)
         val table = instructionTable(forms, objectReferences = true)
-        val flow = DataflowSlotKindAnalyzer().analyze(function, table, frame, BooleanArray(frame.frameSlots) { true })
+        val flow = DataflowSlotKindAnalyzer().analyze(function, table, frame, BooleanArray(frame.frameSlots) { true }, EdgeTransfersBuilder(ModuleIndexSpaces(module)).build(function, table))
         val objectHome = SlotKindFlow.homeBit(SlotKindFlow.OBJECT)
         val mask = flow.homeMask(0)
 
@@ -200,9 +236,9 @@ class ManagedLoweringTest {
         val forms = InstructionForms(function, ModuleIndexSpaces(module))
         val frame = frameFacts(forms)
         val table = instructionTable(forms, objectReferences = true)
-        val flow = DataflowSlotKindAnalyzer().analyze(function, table, frame, BooleanArray(frame.frameSlots) { true })
-        val kinds = analyzeSlotKinds(forms, frame.type.params.types, frame.frameSlots, frame.localTypes, frame.initialValues)
-        val locals = Locals(BINDING, emptyList(), kinds, flow, frame.frameSlots)
+        val flow = DataflowSlotKindAnalyzer().analyze(function, table, frame, BooleanArray(frame.frameSlots) { true }, EdgeTransfersBuilder(ModuleIndexSpaces(module)).build(function, table))
+        val kinds = LocalKinds(flow)
+        val locals = FlowLocalAssigner(BINDING, kinds, flow, frame.frameSlots).assign(emptyList(), IntArray(frame.frameSlots) { slot -> slot }, MemoryMode.Helper, callLaneWords = 0)
         val objectHome = SlotKindFlow.homeBit(SlotKindFlow.OBJECT)
 
         val mixed = (0 until frame.frameSlots).filter { slot ->
@@ -217,6 +253,28 @@ class ManagedLoweringTest {
             assertNotEquals(locals.slot(slot), locals.objectSlot(slot))
             assertEquals(OBJECT, frameType(locals, locals.objectSlot(slot)))
         }
+    }
+
+    @Test
+    fun `scratch locals exist only once requested and are numbered in request order`() {
+
+        val code = ModuleCompiler(module).getOrThrow { error -> IllegalStateException(error.toString()) }
+        val function = code.functions.single { function -> function.index.index == exportIndex(module, "mixed") }
+        val forms = InstructionForms(function, ModuleIndexSpaces(module))
+        val frame = frameFacts(forms)
+        val table = instructionTable(forms, objectReferences = true)
+        val flow = DataflowSlotKindAnalyzer().analyze(function, table, frame, BooleanArray(frame.frameSlots) { true }, EdgeTransfersBuilder(ModuleIndexSpaces(module)).build(function, table))
+        val locals = FlowLocalAssigner(BINDING, LocalKinds(flow), flow, frame.frameSlots).assign(emptyList(), IntArray(frame.frameSlots) { slot -> slot }, MemoryMode.Helper, callLaneWords = 0)
+        val assigned = locals.size
+
+        assertEquals(emptyList(), locals.scratchLocals)
+        val value = locals.scratchInt
+        val wide = locals.scratchLong(0)
+
+        assertEquals(listOf(assigned, assigned + 1), listOf(value, wide))
+        assertEquals(listOf(value, wide), locals.scratchLocals)
+        assertEquals(value, locals.scratchInt)
+        assertEquals(assigned + LONG_AND_INT_WORDS, locals.size)
     }
 
     private fun frameType(
@@ -271,9 +329,8 @@ class ManagedLoweringTest {
 
         val declarations = decodeModule(fixture("declarations"))
         val code = ModuleCompiler(declarations).getOrThrow { error -> IllegalStateException(error.toString()) }
-        val output = Generated()
-        val lowered = ModuleLowerer(declarations, code, JvmOptions(), output, ModuleDeclarationsFactory(declarations))
-        val compiled = GeneratedClassLoader(output).loadClass(lowered.moduleClass).getField("COMPILED").get(null) as CompiledModule
+        val lowered = lowerModule(declarations, code)
+        val compiled = GeneratedClassLoader(lowered.generated()).loadClass(lowered.moduleClass).getField("COMPILED").get(null) as CompiledModule
         val data = DataSource { error("the data is only handed over") }
 
         val built = compiled.buildDeclarations(data)
@@ -334,24 +391,7 @@ class ManagedLoweringTest {
     ): Map<String, List<MethodNode>> {
 
         val code = ModuleCompiler(module).getOrThrow { error -> IllegalStateException(error.toString()) }
-        val output = Generated()
-        ModuleLowerer(
-            module = module,
-            code = code,
-            options = options,
-            output = output,
-            declarations = ModuleDeclarationsFactory(module),
-            parallelism = 1,
-            functionLowerer = ::FunctionLowerer,
-            signatureLowerer = ::SignatureLowerer,
-            entryLowerer = ::EntryLowerer,
-            constantsLowerer = ::ConstantsLowerer,
-            bindingLowerer = ::BindingLowerer,
-            declarationCallGenerator = ::DeclarationCallGenerator,
-            declarationsLowerer = ::DeclarationsLowerer,
-            moduleClassLowerer = ::ModuleClassLowerer,
-            structsLowerer = ::ModuleStructsLowerer,
-        )
+        val output = lowerModule(module, code, options).generated()
 
         val classes = output.classes.filterKeys { name -> CODE_CLASS in name || CHUNKS_CLASS in name }.values.map { bytes ->
             ClassNode().also { node -> ClassReader(bytes).accept(node, 0) }
@@ -379,6 +419,7 @@ class ManagedLoweringTest {
     }
 
     private companion object {
+        const val LONG_AND_INT_WORDS = 3
         const val SHAPE = 1
         const val CIRCLE = 2
         const val BINDING = "Lcom/example/Mod\$Binding;"

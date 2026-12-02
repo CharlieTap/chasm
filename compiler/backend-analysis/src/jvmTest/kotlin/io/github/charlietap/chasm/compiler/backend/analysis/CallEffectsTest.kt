@@ -3,6 +3,7 @@ package io.github.charlietap.chasm.compiler.backend.analysis
 import com.github.michaelbull.result.getOrThrow
 import io.github.charlietap.chasm.ast.module.Export
 import io.github.charlietap.chasm.ast.module.Module
+import io.github.charlietap.chasm.compiler.backend.analysis.gc.ReferenceTests
 import io.github.charlietap.chasm.compiler.frontend.ModuleCompiler
 import io.github.charlietap.chasm.config.ModuleConfig
 import io.github.charlietap.chasm.decoder.WasmModuleDecoder
@@ -14,7 +15,9 @@ class CallEffectsTest {
 
     private val module = module("call_effects")
     private val code = ModuleCompiler(module).getOrThrow { IllegalStateException(it.toString()) }
-    private val analysis = analyzeModule(code, ModuleIndexSpaces(module))
+    private val spaces = ModuleIndexSpaces(module)
+
+    private val analysis = CallEffects(code, spaces, code.functions.map(FunctionSummarizer(spaces, ReferenceTests(module.definedTypes))::summarize))
 
     @Test
     fun `allocating, reading and rethrowing never grow memory`() {

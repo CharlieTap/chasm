@@ -10,22 +10,19 @@ import io.github.charlietap.chasm.compiler.backend.abi.MethodRef
 import io.github.charlietap.chasm.compiler.backend.abi.OBJECT_TYPE
 import io.github.charlietap.chasm.compiler.backend.abi.OPEN_FRAME
 import io.github.charlietap.chasm.compiler.backend.abi.RESULT_REFERENCES
-import io.github.charlietap.chasm.compiler.backend.abi.Resource
 import io.github.charlietap.chasm.compiler.backend.abi.UNREACHABLE
 import io.github.charlietap.chasm.runtime.compiled.CHUNK_METHOD_SEPARATOR
 import io.github.charlietap.chasm.type.ValueType
 import org.objectweb.asm.Opcodes
 
 internal class ChunkMethod(
-    val start: Int,
-    val end: Int,
     val name: String,
     val owner: String,
-    val entryCount: Int,
 )
 
 internal fun LowerContext.lowerDispatcher(
     chunks: List<ChunkMethod>,
+    table: LongArray,
     frameCost: Int,
     dynamic: Map<Int, Int>,
     resetsSlots: Boolean,
@@ -109,25 +106,21 @@ internal fun LowerContext.lowerDispatcher(
     emit.load(Opcodes.ILOAD, continuation)
     emit.jump(Opcodes.IFLT, negative)
     val calls = chunks.map { emit.label() }
-
-    val entries = chunks.sumOf { chunk -> chunk.entryCount }
-    val chunkOfEntry = LongArray(entries)
-    var entry = 0
-    chunks.forEachIndexed { index, chunk -> repeat(chunk.entryCount) { _ -> chunkOfEntry[entry++] = index.toLong() } }
-
-    if (entries > MAX_DIRECT_DISPATCH_ENTRIES) {
-        emit.load(Opcodes.ILOAD, continuation)
-        emit.int(entries)
-        emit.jump(Opcodes.IF_ICMPGE, unknown)
-        pushResource(Resource.Longs(chunkOfEntry))
-        emit.load(Opcodes.ILOAD, continuation)
-        emit.insn(Opcodes.LALOAD)
-        emit.insn(Opcodes.L2I)
-        emit.tableSwitch(0, unknown, calls.toTypedArray())
-    } else {
-        emit.load(Opcodes.ILOAD, continuation)
-        emit.tableSwitch(0, unknown, Array(entries) { index -> calls[chunkOfEntry[index].toInt()] })
-    }
+    val entry = locals.scratchInt
+    emit.load(Opcodes.ILOAD, continuation)
+    emit.int(table.size)
+    emit.jump(Opcodes.IF_ICMPGE, unknown)
+    pushLongs(table)
+    emit.load(Opcodes.ILOAD, continuation)
+    emit.insn(Opcodes.LALOAD)
+    emit.insn(Opcodes.L2I)
+    emit.insn(Opcodes.DUP)
+    emit.int(ENTRY_MASK)
+    emit.insn(Opcodes.IAND)
+    emit.store(Opcodes.ISTORE, entry)
+    emit.int(ENTRY_BITS)
+    emit.insn(Opcodes.IUSHR)
+    emit.tableSwitch(0, unknown, calls.toTypedArray())
 
     chunks.forEachIndexed { index, chunk ->
         emit.place(calls[index])
@@ -135,7 +128,7 @@ internal fun LowerContext.lowerDispatcher(
         pushContext()
         emit.load(Opcodes.ILOAD, Locals.DEPTH)
         emit.load(Opcodes.ILOAD, locals.frameBase)
-        emit.load(Opcodes.ILOAD, continuation)
+        emit.load(Opcodes.ILOAD, entry)
         emit.load(Opcodes.ALOAD, locals.objectFrame)
         emit.invokeStatic(MethodRef(chunk.owner, chunk.name, listOf(module.bindingType, CONTEXT_TYPE, "I") + CHUNK_ARGUMENTS, "I"))
         emit.store(Opcodes.ISTORE, continuation)
@@ -154,7 +147,7 @@ internal fun LowerContext.lowerDispatcher(
     if (dynamic.isNotEmpty()) {
         val table = LongArray(dynamic.keys.max() + 1) { -1L }
         dynamic.forEach { (position, id) -> table[position] = id.toLong() }
-        pushResource(Resource.Longs(table))
+        pushLongs(table)
         emit.int(Chunk.DYNAMIC_EXIT_BASE)
         emit.load(Opcodes.ILOAD, continuation)
         emit.insn(Opcodes.ISUB)
@@ -266,4 +259,6 @@ internal fun chunkName(
     index: Int,
 ) = "$functionName$CHUNK_METHOD_SEPARATOR$index"
 
-private const val MAX_DIRECT_DISPATCH_ENTRIES = 512
+internal const val ENTRY_BITS = 16
+
+internal const val ENTRY_MASK = 0xFFFF

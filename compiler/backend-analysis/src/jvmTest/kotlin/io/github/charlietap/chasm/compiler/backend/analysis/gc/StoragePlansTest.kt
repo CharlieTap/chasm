@@ -42,8 +42,8 @@ class StoragePlansTest {
         val copyTypes = module("rtt_keys_copy").definedTypes
         val keys = RttKeys(types)
         val copyKeys = RttKeys(copyTypes)
-        val plans = StoragePlans(types, STORAGE_FAMILY)
-        val copyPlans = StoragePlans(copyTypes, STORAGE_FAMILY)
+        val plans = StoragePlans(types, keys, STORAGE_FAMILY)
+        val copyPlans = StoragePlans(copyTypes, copyKeys, STORAGE_FAMILY)
 
         for ((index, copyIndex) in listOf(LEAF to COPIED_LEAF, FIRST to COPIED_FIRST, SECOND to COPIED_SECOND)) {
             assertEquals(keys[index], copyKeys[copyIndex])
@@ -670,7 +670,7 @@ class StoragePlansTest {
         keys: RttKeys?,
     ): String {
 
-        val plans = StoragePlans(types, STORAGE_FAMILY)
+        val plans = StoragePlans(types, RttKeys(types), STORAGE_FAMILY)
         val lines = types.indices.mapNotNull { index ->
             val label = if (keys == null) "$index" else "$index ${keys.key(types[index])}"
             try {
@@ -796,7 +796,7 @@ class StoragePlansTest {
         }
 
         fun plans(): StoragePlans {
-            return StoragePlans(types, STORAGE_FAMILY)
+            return StoragePlans(types, RttKeys(types), STORAGE_FAMILY)
         }
 
         private fun add(subType: SubType): Int {

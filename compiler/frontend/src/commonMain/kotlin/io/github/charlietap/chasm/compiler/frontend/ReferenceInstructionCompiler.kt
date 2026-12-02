@@ -17,6 +17,7 @@ import io.github.charlietap.chasm.compiler.frontend.instruction.emitRefFunc
 import io.github.charlietap.chasm.compiler.frontend.instruction.emitRefIsNull
 import io.github.charlietap.chasm.compiler.frontend.instruction.emitRefNull
 import io.github.charlietap.chasm.compiler.frontend.instruction.emitRefTest
+import io.github.charlietap.chasm.type.AbstractHeapType
 import io.github.charlietap.chasm.type.ConcreteHeapType
 import io.github.charlietap.chasm.type.ReferenceType
 import io.github.charlietap.chasm.type.ValueType
@@ -70,8 +71,9 @@ internal fun compileReferenceInstruction(
             val second = state.pop()
             val first = state.pop()
             resultType = i32Type
+            val mayBeI31 = mayHoldI31(first.type) && mayHoldI31(second.type)
             destination = destination(state, first)
-            state.emitRefEq(state.materialize(first), state.materialize(second), destination.slot)
+            state.emitRefEq(state.materialize(first), state.materialize(second), destination.slot, mayBeI31)
         }
         is ReferenceInstruction.RefTest -> {
             val operand = state.pop()
@@ -96,4 +98,15 @@ internal fun compileReferenceInstruction(
     }
 
     completeDestination(state, resultType, destination)
+}
+
+private fun mayHoldI31(type: ValueType?): Boolean {
+    val reference = type as? ValueType.Reference ?: return true
+    return when (reference.referenceType.heapType) {
+        AbstractHeapType.I31,
+        AbstractHeapType.Eq,
+        AbstractHeapType.Any,
+        -> true
+        else -> false
+    }
 }

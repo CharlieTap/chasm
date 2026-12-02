@@ -19,17 +19,15 @@
 -if class io.github.charlietap.chasm.compiled.internal.RuntimeLoadedCode
 -keep,includedescriptorclasses class io.github.charlietap.chasm.runtime.compiled.ObjectEntry { public *; <init>(...); }
 -if class io.github.charlietap.chasm.compiled.internal.RuntimeLoadedCode
--keep,includedescriptorclasses class io.github.charlietap.chasm.runtime.compiled.BindingEntry { public <fields>; <init>(...); }
--if class io.github.charlietap.chasm.compiled.internal.RuntimeLoadedCode
 -keep,includedescriptorclasses interface io.github.charlietap.chasm.runtime.function.CompiledFunction { *; }
 -if class io.github.charlietap.chasm.compiled.internal.RuntimeLoadedCode
 -keep,includedescriptorclasses class io.github.charlietap.chasm.runtime.execution.ExecutionContext { public <fields>; }
 -if class io.github.charlietap.chasm.compiled.internal.RuntimeLoadedCode
 -keep,includedescriptorclasses class io.github.charlietap.chasm.runtime.execution.AllocationMeter { public <fields>; }
 -if class io.github.charlietap.chasm.compiled.internal.RuntimeLoadedCode
--keep,includedescriptorclasses class io.github.charlietap.chasm.runtime.instance.GlobalInstance { public long getValue(); public void setValue(long); }
+-keep,includedescriptorclasses class io.github.charlietap.chasm.runtime.instance.GlobalInstance { public long value; }
 -if class io.github.charlietap.chasm.compiled.internal.RuntimeLoadedCode
--keep,includedescriptorclasses class io.github.charlietap.chasm.runtime.instance.MemoryInstance { public byte[] byteArray; public java.nio.ByteBuffer byteBuffer; public int getSize(); }
+-keep,includedescriptorclasses class io.github.charlietap.chasm.runtime.instance.MemoryInstance { public byte[] byteArray; public java.lang.Object byteBuffer; public int size; }
 -if class io.github.charlietap.chasm.compiled.internal.RuntimeLoadedCode
 -keepnames class io.github.charlietap.chasm.runtime.instance.**
 -if class io.github.charlietap.chasm.compiled.internal.RuntimeLoadedCode

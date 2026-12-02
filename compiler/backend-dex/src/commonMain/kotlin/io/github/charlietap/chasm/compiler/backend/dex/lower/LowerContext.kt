@@ -6,31 +6,39 @@ import io.github.charlietap.chasm.compiler.backend.abi.MethodRef
 import io.github.charlietap.chasm.compiler.backend.abi.Resource
 import io.github.charlietap.chasm.compiler.backend.analysis.ModuleIndexSpaces
 import io.github.charlietap.chasm.compiler.backend.analysis.form.InstructionForms
-import io.github.charlietap.chasm.compiler.backend.dex.ModuleLowering
+import io.github.charlietap.chasm.compiler.backend.dex.DexWorkerState
 import io.github.charlietap.chasm.compiler.backend.dex.analysis.FunctionAnalysis
 import io.github.charlietap.chasm.compiler.backend.dex.analysis.FunctionFacts
+import io.github.charlietap.chasm.compiler.backend.dex.binding.BatchConstants
 import io.github.charlietap.chasm.type.FunctionType
 import io.github.charlietap.dexter.Label
 import io.github.charlietap.dexter.Labels
 
+internal abstract class LoweringRejection(
+    message: String,
+) : Exception(message)
+
 internal class Unsupported(
     reason: String,
-) : Exception(reason)
+) : LoweringRejection(reason)
 
 internal class LowerContext(
-    val module: ModuleLowering,
+    val worker: DexWorkerState,
     val function: CirFunction,
     val analysis: FunctionAnalysis,
     val registers: Registers,
     homes: RegisterHomes?,
     val emit: Emitter,
     val chunk: Chunk? = null,
+    val counter: UnitCounter? = null,
+    val owner: String = worker.codeClass(function.index),
+    val constants: BatchConstants = worker.constants,
 ) {
-    val declarations: ModuleIndexSpaces get() = module.declarations
+    val declarations: ModuleIndexSpaces get() = worker.declarations
     val facts: FunctionFacts get() = analysis.facts
-    val forms: InstructionForms get() = facts.table.forms
-    val type: FunctionType get() = facts.frame.type
-    val frameSlots: Int get() = facts.frame.frameSlots
+    val forms: InstructionForms get() = facts.plan.table.forms
+    val type: FunctionType get() = facts.plan.frame.type
+    val frameSlots: Int get() = facts.plan.frame.frameSlots
     val parameterCount = type.params.types.size
     val resultCount = type.results.types.size
 
@@ -41,7 +49,7 @@ internal class LowerContext(
 
     val resultDescriptor: String get() = facts.signature.resultDescriptor
 
-    val kinds = SlotKindCursor(homes, facts.frame.frameSlots)
+    val kinds = SlotKindCursor(homes, facts.plan.frame.frameSlots)
 
     val position: Int get() = kinds.position
 
@@ -62,12 +70,10 @@ internal class LowerContext(
     }
 
     fun regionAt(position: Int): Int {
-        return if (position < 0) -1 else facts.table.innermostRegion(position)
+        return if (position < 0) -1 else facts.plan.table.innermostRegion(position)
     }
 
     val cachedConstantIndex: Map<Resource, Int> get() = analysis.cachedConstantIndex
-
-    val cachedValuesIndex: Int? get() = analysis.cachedValuesIndex
 
     var cachesLoaded = false
 

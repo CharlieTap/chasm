@@ -24,7 +24,7 @@ internal fun LowerContext.allocateStruct(
     type: Int,
 ) {
 
-    loadObject(Registers.SECOND_OBJECT, Resource.Rtt(type), RTT_TYPE)
+    loadObject(Registers.SECOND_OBJECT, Resource.Rtt(type))
     emit.newInstance(Registers.OBJECT, storage.className)
     emit.invokeConstructor(storage.className, RTT_TYPE, Registers.OBJECT, Registers.SECOND_OBJECT)
 
@@ -47,7 +47,7 @@ internal fun LowerContext.getLane(
     lane: Lane,
 ) {
 
-    val owner = module.storagePlans.laneOwner(storage, lane)
+    val owner = worker.storagePlans.laneOwner(storage, lane)
 
     when {
         lane.spilled && lane.kind == LaneKind.INT -> {
@@ -72,7 +72,7 @@ internal fun LowerContext.putLane(
     lane: Lane,
 ) {
 
-    val owner = module.storagePlans.laneOwner(storage, lane)
+    val owner = worker.storagePlans.laneOwner(storage, lane)
 
     when {
         lane.spilled && lane.kind == LaneKind.INT -> {

@@ -3,10 +3,9 @@ package io.github.charlietap.chasm.compiler.backend.dex.lower
 import io.github.charlietap.chasm.cir.MemoryIndex
 import io.github.charlietap.chasm.cir.MemoryInstruction
 import io.github.charlietap.chasm.compiler.backend.abi.MEMORY_ACCESS_OUT_OF_BOUNDS
-import io.github.charlietap.chasm.compiler.backend.abi.MEMORY_BYTE_ARRAY_FIELD
+import io.github.charlietap.chasm.compiler.backend.abi.MEMORY_BYTE_ARRAY
 import io.github.charlietap.chasm.compiler.backend.abi.MEMORY_COPY
 import io.github.charlietap.chasm.compiler.backend.abi.MEMORY_FILL
-import io.github.charlietap.chasm.compiler.backend.abi.MEMORY_INSTANCE
 import io.github.charlietap.chasm.compiler.backend.abi.MEMORY_OUT_OF_BOUNDS
 import io.github.charlietap.chasm.compiler.backend.abi.MEMORY_SIZE
 import io.github.charlietap.chasm.compiler.backend.abi.Resource
@@ -15,13 +14,13 @@ import io.github.charlietap.chasm.compiler.backend.abi.UNSAFE_GET_LONG
 import io.github.charlietap.chasm.compiler.backend.abi.UNSAFE_PUT_INT
 import io.github.charlietap.chasm.compiler.backend.abi.UNSAFE_PUT_LONG
 import io.github.charlietap.chasm.compiler.backend.abi.memoryAccess
-import io.github.charlietap.chasm.compiler.backend.analysis.SlotKindFlow
 import io.github.charlietap.chasm.compiler.backend.analysis.form.BulkMemory
 import io.github.charlietap.chasm.compiler.backend.analysis.form.MemoryAccess
 import io.github.charlietap.chasm.compiler.backend.analysis.form.MemoryOperation
 import io.github.charlietap.chasm.compiler.backend.analysis.form.Operand
-import io.github.charlietap.chasm.compiler.backend.analysis.form.bulk
 import io.github.charlietap.chasm.compiler.backend.analysis.form.slot
+import io.github.charlietap.chasm.compiler.backend.function.BoundsCheck
+import io.github.charlietap.chasm.compiler.backend.function.SlotKindFlow
 import io.github.charlietap.chasm.type.NumberType
 import io.github.charlietap.dexter.ArrayKind
 import io.github.charlietap.dexter.BinaryOp
@@ -38,7 +37,7 @@ internal fun lowerMemoryInstruction(
     if (access != null) {
         return context.memoryAccess(access)
     }
-    when (val bulk = instruction.bulk()) {
+    when (val bulk = context.forms.bulk(context.position)) {
         is BulkMemory.Copy -> return context.memoryCopy(bulk.source, bulk.destination, bulk.count, bulk.sourceOffset, bulk.destinationOffset)
         is BulkMemory.Fill -> return context.memoryFill(bulk.memory, bulk.count, bulk.value, bulk.offset)
         null -> Unit
@@ -49,22 +48,22 @@ internal fun lowerMemoryInstruction(
 
 internal fun LowerContext.refreshMemory() {
     if (!analysis.usesInlineMemory) return
-    loadMemory(MEMORY_INSTANCE_REGISTER, checkNotNull(module.inlineMemory))
-    emit.getField(Registers.I0, MEMORY_INSTANCE_REGISTER, MEMORY_INSTANCE, MEMORY_BYTE_ARRAY_FIELD, "[B")
+    loadMemory(MEMORY_INSTANCE_REGISTER, checkNotNull(worker.inlineMemory))
+    emit.getField(Registers.I0, MEMORY_INSTANCE_REGISTER, MEMORY_BYTE_ARRAY)
     emit.moveObject(registers.memoryBytes, Registers.I0)
-    emit.invokeVirtual(MEMORY_SIZE, MEMORY_INSTANCE_REGISTER)
-    emit.moveResult(registers.memorySize)
+    emit.getField(Registers.I0, MEMORY_INSTANCE_REGISTER, MEMORY_SIZE)
+    emit.move(registers.memorySize, Registers.I0)
 }
 
 private fun LowerContext.loadMemory(
     register: Int,
     memory: MemoryIndex,
-) = loadObject(register, Resource.Memory(memory.index), MEMORY_INSTANCE)
+) = loadObject(register, Resource.Memory(memory.index))
 
 private fun LowerContext.memoryAccess(
     access: MemoryAccess,
 ) {
-    if (analysis.usesInlineMemory && access.memory == module.inlineMemory) return inlineAccess(access)
+    if (analysis.usesInlineMemory && access.memory == worker.inlineMemory) return inlineAccess(access)
     val type = descriptor(access.operation.type)
     val name = access.operation.helperName
     loadMemory(Registers.OBJECT, access.memory)
@@ -135,7 +134,7 @@ private fun LowerContext.inlineAccess(
         constantAddressAccess(access, address)
         return
     }
-    if (analysis.checkedAccesses[position]) {
+    if (facts.plan.accesses.check(position) == BoundsCheck.Proven) {
         checkedAccess(access)
         return
     }
@@ -171,7 +170,7 @@ private fun LowerContext.constantAddressAccess(
     }
 
     emit.const(Registers.I0, effective.toInt())
-    if (!analysis.checkedAccesses[position] && effective + width > declarations.memoryMinimumBytes(access.memory)) {
+    if (facts.plan.accesses.check(position) == BoundsCheck.Checked) {
         emit.literal(LiteralOp.AddInt, Registers.I3, registers.memorySize, -width)
         emit.branchCompare(Cond.Gt, Registers.I0, Registers.I3, outOfBounds(access))
     }
@@ -206,7 +205,7 @@ private fun LowerContext.addOffset(
 
 private fun LowerContext.outOfBounds(access: MemoryAccess): Label {
 
-    if (!module.options.stacktraces) {
+    if (!worker.options.stacktraces) {
         return trapLabel(MEMORY_OUT_OF_BOUNDS)
     }
 
@@ -351,7 +350,7 @@ private fun LowerContext.inlineStore(
     if (analysis.unsafeMemory && width >= 4) {
         if (width == 4) {
             if (value is Operand.Slot && readsInt(value.slot)) {
-                emit.move(registers.unsafeValue, registers.home(value.slot, SlotKindFlow.INT))
+                emit.move(registers.unsafeValue, registers.home(value.slot, SlotKindFlow.INT, position))
             } else {
                 loadInt(Registers.I1, Registers.W0, value)
                 emit.move(registers.unsafeValue, Registers.I1)
@@ -361,7 +360,7 @@ private fun LowerContext.inlineStore(
             return
         }
         if (value is Operand.Slot && readsLong(value.slot)) {
-            emit.moveWide(registers.unsafeValue, registers.home(value.slot, SlotKindFlow.LONG))
+            emit.moveWide(registers.unsafeValue, registers.home(value.slot, SlotKindFlow.LONG, position))
         } else {
             loadWide(Registers.W2, value)
             emit.moveWide(registers.unsafeValue, Registers.W2)

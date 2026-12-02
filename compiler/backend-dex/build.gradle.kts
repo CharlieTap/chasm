@@ -20,18 +20,20 @@ kotlin {
                 api(projects.libs.parallel)
 
                 implementation(projects.runtime.compiledFormat)
-                implementation(libs.dexter)
+                api(libs.dexter)
             }
         }
 
         jvmTest {
             dependencies {
+                implementation(projects.compiler.driver)
                 implementation(projects.compiler.frontend)
                 implementation(projects.decoder)
                 implementation(projects.embeddingApi)
                 implementation(projects.module)
                 implementation(projects.validator)
                 implementation(libs.kotlin.test)
+                implementation(libs.kotlinx.coroutines.core)
                 implementation(libs.result)
                 implementation(libs.smali.baksmali)
 

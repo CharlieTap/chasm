@@ -1,6 +1,8 @@
 package io.github.charlietap.chasm.compiler.backend.dex
 
 import io.github.charlietap.chasm.compiler.backend.abi.CODE_INSTALLATION
+import io.github.charlietap.chasm.compiler.backend.analysis.runtimeCatalogue
+import io.github.charlietap.chasm.compiler.backend.dex.abi.ART_BYTE_ARRAY_BASE_OFFSET
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -26,6 +28,20 @@ class RuntimeAbiTest {
     }
 
     @Test
+    fun `generated code names no runtime member outside the runtime catalogue`() {
+
+        val catalogue = runtimeCatalogue()
+        val methods = (catalogue.methods + catalogue.constructors).map { method -> RuntimeMember(method.owner, method.name, method.descriptor) }.toSet()
+        val fields = catalogue.fields.map { field -> RuntimeMember(field.owner, field.name, field.descriptor) }.toSet()
+        val generated = FIXTURES.map(::generatedDex)
+
+        val unlisted = generated.flatMap(::runtimeMethods).filter { member -> member.owner.startsWith(CHASM) && member !in methods && !catalogue.exposes(member.owner) } +
+            generated.flatMap(::runtimeFields).filter { member -> member.owner.startsWith(CHASM) && member !in fields && !catalogue.exposes(member.owner) }
+
+        assertEquals(emptyList(), unlisted.toSortedSet().toList())
+    }
+
+    @Test
     fun `limited constant initializers call the installation's charges`() {
 
         val methods = runtimeMethods(generate(decodeModule(fixture("gc_constants")), TRACED_WITH_HEAP_LIMIT).dex)
@@ -40,7 +56,7 @@ class RuntimeAbiTest {
 
         val module = decodeModule(fixture(name))
 
-        return generate(module, DexOptions()).dex + generate(module, TRACED_WITH_HEAP_LIMIT).dex
+        return generate(module, DexOptions()).dex + generate(module, TRACED_WITH_HEAP_LIMIT).dex + generate(module, UNSAFE_MEMORY).dex
     }
 
     private fun methodExists(
@@ -100,6 +116,8 @@ class RuntimeAbiTest {
     }
 
     private companion object {
-        val FIXTURES = listOf("scalar", "control", "memory", "calls", "gc", "gc_types", "gc_constants", "struct_accessors", "eh", "tail", "wide", "bench_gc", "bench")
+        const val CHASM = "Lio/github/charlietap/chasm/"
+        val FIXTURES = listOf("scalar", "control", "memory", "calls", "bridges", "reference_flow", "gc", "gc_types", "gc_constants", "struct_accessors", "eh", "tail", "wide", "bench_gc", "bench")
+        val UNSAFE_MEMORY = DexOptions(byteArrayBaseOffset = ART_BYTE_ARRAY_BASE_OFFSET)
     }
 }

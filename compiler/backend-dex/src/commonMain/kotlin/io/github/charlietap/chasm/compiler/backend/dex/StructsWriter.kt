@@ -21,15 +21,20 @@ internal class StructsWriter(
     private val lanes: StructLanes,
 ) {
 
-    fun write(files: MetadataFiles): List<String> {
+    fun owners(): List<String> {
+        return groups().keys.map(names::structs)
+    }
 
-        val groups = lanes.structs.keys.groupBy { type -> type / STRUCTS_PER_GROUP }
-
-        return groups.map { (group, types) ->
+    fun write(destination: MetadataClasses): List<String> {
+        return groups().map { (group, types) ->
             val owner = names.structs(group)
-            files.write { file -> writeClass(file, owner, types) }
+            destination.write { file -> writeClass(file, owner, types) }
             owner
         }
+    }
+
+    private fun groups(): Map<Int, List<Int>> {
+        return lanes.structs.keys.groupBy { type -> type / STRUCTS_PER_GROUP }
     }
 
     private fun writeClass(

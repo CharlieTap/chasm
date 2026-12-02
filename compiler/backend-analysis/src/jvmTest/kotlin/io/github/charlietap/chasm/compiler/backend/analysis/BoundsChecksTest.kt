@@ -22,6 +22,27 @@ class BoundsChecksTest {
     }
 
     @Test
+    fun `a copy whose value never reaches an address is not tracked`() {
+
+        val module = module("bounds")
+        val declarations = ModuleIndexSpaces(module)
+        val function = ModuleCompiler(module).getOrThrow { IllegalStateException(it.toString()) }.functions[UNTRACKED_COPIES]
+        val index = BoundsCheckIndex(function, instructionTable(InstructionForms(function, declarations)), 1, BoundsCheckStorage())
+
+        assertEquals(1, index.trackedCount)
+    }
+
+    @Test
+    fun `packing keeps the high half intact for a low half with the sign bit set`() {
+
+        val packed = pack(7, Int.MIN_VALUE)
+
+        assertEquals(7, high(packed))
+        assertEquals(Int.MIN_VALUE, low(packed))
+        assertEquals(7, high(pack(7, -1)))
+    }
+
+    @Test
     fun `a load reaching no further than an earlier one from the same address is not checked again`() {
         assertEquals(listOf(false, true), skipped[0])
     }
@@ -94,5 +115,9 @@ class BoundsChecksTest {
         val config = ModuleConfig()
         val module = WasmModuleDecoder(config, bytes).getOrThrow { IllegalStateException(it.toString()) }
         return WasmModuleValidator(config, module).getOrThrow { IllegalStateException(it.toString()) }
+    }
+
+    private companion object {
+        const val UNTRACKED_COPIES = 13
     }
 }

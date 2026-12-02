@@ -1,55 +1,88 @@
 package io.github.charlietap.chasm.compiler.backend.jvm
 
 import io.github.charlietap.chasm.cir.CirFunction
+import io.github.charlietap.chasm.compiler.backend.abi.CONTEXT_TYPE
 import io.github.charlietap.chasm.compiler.backend.abi.MethodRef
-import io.github.charlietap.chasm.compiler.backend.abi.Resource
-import io.github.charlietap.chasm.compiler.backend.analysis.NarrowHomeMismatch
-import io.github.charlietap.chasm.compiler.backend.analysis.SlotKinds
-import io.github.charlietap.chasm.compiler.backend.analysis.analyzeSlotKinds
-import io.github.charlietap.chasm.compiler.backend.analysis.cheapestCut
-import io.github.charlietap.chasm.compiler.backend.analysis.form.InstructionForms
-import io.github.charlietap.chasm.compiler.backend.analysis.frameFacts
+import io.github.charlietap.chasm.compiler.backend.analysis.FunctionSummarizer
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.UnsupportedShape
-import io.github.charlietap.chasm.compiler.backend.analysis.instructionTable
-import io.github.charlietap.chasm.compiler.backend.analysis.jumpTargets
-import io.github.charlietap.chasm.compiler.backend.analysis.loopCrossings
-import io.github.charlietap.chasm.compiler.backend.analysis.redundantBoundsChecks
-import io.github.charlietap.chasm.compiler.backend.jvm.abi.BATCH_INSTRUCTIONS
+import io.github.charlietap.chasm.compiler.backend.analysis.hasBit
+import io.github.charlietap.chasm.compiler.backend.function.FrameEntry
+import io.github.charlietap.chasm.compiler.backend.function.FunctionPlan
+import io.github.charlietap.chasm.compiler.backend.function.FunctionPlanner
+import io.github.charlietap.chasm.compiler.backend.function.MemoryMode
+import io.github.charlietap.chasm.compiler.backend.function.MethodSizes
 import io.github.charlietap.chasm.compiler.backend.jvm.abi.CLASS_FILE_VERSION
-import io.github.charlietap.chasm.compiler.backend.jvm.abi.MAX_LOCALS
 import io.github.charlietap.chasm.compiler.backend.jvm.abi.MAX_SHORT_BRANCH_METHOD_BYTES
 import io.github.charlietap.chasm.compiler.backend.jvm.abi.chunkClassDescriptor
+import io.github.charlietap.chasm.compiler.backend.jvm.binding.LongsField
 import io.github.charlietap.chasm.compiler.backend.jvm.lower.CHUNK_ARGUMENTS
 import io.github.charlietap.chasm.compiler.backend.jvm.lower.Chunk
 import io.github.charlietap.chasm.compiler.backend.jvm.lower.ChunkMethod
+import io.github.charlietap.chasm.compiler.backend.jvm.lower.ENTRY_BITS
 import io.github.charlietap.chasm.compiler.backend.jvm.lower.Emitter
+import io.github.charlietap.chasm.compiler.backend.jvm.lower.FlowLocalAssigner
 import io.github.charlietap.chasm.compiler.backend.jvm.lower.FunctionFacts
-import io.github.charlietap.chasm.compiler.backend.jvm.lower.InlineMemory
-import io.github.charlietap.chasm.compiler.backend.jvm.lower.Locals
+import io.github.charlietap.chasm.compiler.backend.jvm.lower.LocalAssigner
+import io.github.charlietap.chasm.compiler.backend.jvm.lower.LocalKinds
 import io.github.charlietap.chasm.compiler.backend.jvm.lower.LowerContext
 import io.github.charlietap.chasm.compiler.backend.jvm.lower.Unsupported
 import io.github.charlietap.chasm.compiler.backend.jvm.lower.chunkDescriptor
 import io.github.charlietap.chasm.compiler.backend.jvm.lower.chunkName
+import io.github.charlietap.chasm.compiler.backend.jvm.lower.finishLocals
+import io.github.charlietap.chasm.compiler.backend.jvm.lower.frameCost
 import io.github.charlietap.chasm.compiler.backend.jvm.lower.lowerChunkBody
 import io.github.charlietap.chasm.compiler.backend.jvm.lower.lowerDispatcher
 import io.github.charlietap.chasm.compiler.backend.jvm.lower.lowerFunctionBody
+import io.github.charlietap.chasm.compiler.backend.module.BoundField
+import io.github.charlietap.chasm.compiler.backend.shape.ChunkFramePlanner
+import io.github.charlietap.chasm.compiler.backend.shape.ChunkGroup
+import io.github.charlietap.chasm.compiler.backend.shape.ChunkHelpers
+import io.github.charlietap.chasm.compiler.backend.shape.ChunkNames
+import io.github.charlietap.chasm.compiler.backend.shape.ChunkPlan
+import io.github.charlietap.chasm.compiler.backend.shape.ChunkPlanner
+import io.github.charlietap.chasm.compiler.backend.shape.ChunkResult
+import io.github.charlietap.chasm.compiler.backend.shape.CompletedChunk
+import io.github.charlietap.chasm.compiler.backend.shape.ContinuationIds
+import io.github.charlietap.chasm.compiler.backend.shape.CutRequest
+import io.github.charlietap.chasm.compiler.backend.shape.DispatcherResult
+import io.github.charlietap.chasm.compiler.backend.shape.EmittedMethod
+import io.github.charlietap.chasm.compiler.backend.shape.FunctionEmitter
+import io.github.charlietap.chasm.compiler.backend.shape.FunctionOutcome
+import io.github.charlietap.chasm.compiler.backend.shape.FunctionShaper
+import io.github.charlietap.chasm.compiler.backend.shape.MeasuredCutSizes
+import io.github.charlietap.chasm.compiler.backend.shape.MethodLimits
+import io.github.charlietap.chasm.compiler.backend.shape.NoChunkHelpers
+import io.github.charlietap.chasm.compiler.backend.shape.OwnerChunkCompletion
+import io.github.charlietap.chasm.compiler.backend.shape.PlannedChunk
+import io.github.charlietap.chasm.compiler.backend.shape.Refusal
+import io.github.charlietap.chasm.compiler.backend.shape.Shape
+import io.github.charlietap.chasm.compiler.backend.shape.ShapeLedger
+import io.github.charlietap.chasm.compiler.backend.shape.ShapePolicy
+import io.github.charlietap.chasm.compiler.backend.shape.SilentShapeLedger
+import io.github.charlietap.chasm.compiler.backend.shape.StagedCode
+import io.github.charlietap.chasm.compiler.backend.shape.WholeAttempt
 import org.objectweb.asm.ClassWriter
 import org.objectweb.asm.Label
-import org.objectweb.asm.MethodTooLargeException
 import org.objectweb.asm.Opcodes
-import org.objectweb.asm.tree.IincInsnNode
 import org.objectweb.asm.tree.LabelNode
-import org.objectweb.asm.tree.LookupSwitchInsnNode
 import org.objectweb.asm.tree.MethodNode
-import org.objectweb.asm.tree.TableSwitchInsnNode
-import org.objectweb.asm.tree.VarInsnNode
+import org.objectweb.asm.tree.TryCatchBlockNode
 
-internal typealias FunctionLowerer = (ModuleLowering, CirFunction, MethodRef) -> FunctionResult
+internal fun interface FunctionLowerer {
+    fun lower(
+        module: ClassModuleContext,
+        planner: FunctionPlanner,
+        function: CirFunction,
+        method: MethodRef,
+    ): FunctionResult
+}
 
 internal class GeneratedMethod(
     val owner: String?,
     val node: MethodNode,
-    val chunk: ChunkShape? = null,
+    val chunk: ChunkShape?,
+    val boundFields: Collection<BoundField>,
+    val longsFields: Collection<LongsField>,
 )
 
 internal class ChunkShape(
@@ -64,7 +97,7 @@ internal sealed interface FunctionResult {
 
     class Lowered(
         val methods: List<GeneratedMethod>,
-        val resources: List<Resource>,
+        val outcome: FunctionOutcome.Emitted,
     ) : FunctionResult
 
     class Rejected(
@@ -72,330 +105,314 @@ internal sealed interface FunctionResult {
     ) : FunctionResult
 }
 
-internal fun FunctionLowerer(
-    module: ModuleLowering,
-    function: CirFunction,
-    method: MethodRef,
-): FunctionResult {
+internal class ShapingFunctionLowerer(
+    private val helpers: ChunkHelpers<Nothing> = NoChunkHelpers(),
+    private val ledger: ShapeLedger = SilentShapeLedger(),
+) : FunctionLowerer {
 
-    val lowering = FunctionLowering(module, function, method)
+    override fun lower(
+        module: ClassModuleContext,
+        planner: FunctionPlanner,
+        function: CirFunction,
+        method: MethodRef,
+    ): FunctionResult {
 
-    return try {
-        val methods = try {
-            lowering.lower(narrowSlots = true)
-        } catch (_: NarrowHomeMismatch) {
-            lowering.lower(narrowSlots = false)
+        val limits = module.profile.limits
+        val forced = module.options.splitInstructions
+        val emitter = ClassFunctionEmitter(module, method, limits)
+        val chunkPlanner = ChunkPlanner(limits, ClassChunkNames(module, method), ChunkFramePlanner(limits, FunctionSummarizer(module.declarations, module.referenceTests)), forced)
+        val shaper = FunctionShaper(
+            planner = planner,
+            limits = limits,
+            cutSizes = MeasuredCutSizes(),
+            policy = ClassShapePolicy(limits, forcedSplit = forced != null),
+            chunkPlanner = chunkPlanner,
+            emitter = emitter,
+            completion = OwnerChunkCompletion(chunkPlanner, helpers, ledger),
+            ledger = ledger,
+        )
+
+        return when (val outcome = shaper.shape(function)) {
+            is FunctionOutcome.Rejected -> FunctionResult.Rejected(outcome.reason)
+            is FunctionOutcome.Emitted -> FunctionResult.Lowered(emitter.generated(), outcome)
         }
-        FunctionResult.Lowered(methods, lowering.resources)
-    } catch (unsupported: Unsupported) {
-        FunctionResult.Rejected(unsupported.message ?: "unsupported")
-    } catch (unsupported: UnsupportedShape) {
-        FunctionResult.Rejected(unsupported.message ?: "unsupported")
     }
 }
 
-private class FunctionLowering(
-    private val module: ModuleLowering,
-    private val function: CirFunction,
-    private val method: MethodRef,
-) {
-    private val forms = InstructionForms(function, module.declarations)
+internal class ClassShapePolicy(
+    private val limits: MethodLimits,
+    private val forcedSplit: Boolean,
+) : ShapePolicy {
 
-    private val frame = frameFacts(forms)
+    override fun attemptsWhole(plan: FunctionPlan): Boolean {
+        return true
+    }
+
+    override fun shape(
+        plan: FunctionPlan,
+        sizes: MethodSizes,
+    ): Shape {
+
+        if (forcedSplit) {
+            return Shape.Split
+        }
+
+        return if (sizes.total <= limits.method) Shape.Whole else Shape.Split
+    }
+}
+
+internal class ClassChunkNames(
+    private val module: ClassModuleContext,
+    private val method: MethodRef,
+) : ChunkNames {
+
+    override fun owner(function: CirFunction): String {
+        return method.owner
+    }
+
+    override fun group(
+        function: CirFunction,
+        group: Int,
+    ): String {
+        return chunkClassDescriptor(module.entryPath, function.index.index, group)
+    }
+
+    override fun chunk(
+        owner: String,
+        function: CirFunction,
+        ordinal: Int,
+    ): MethodRef {
+        return MethodRef(owner, chunkName(method.name, ordinal), listOf(module.bindingType, CONTEXT_TYPE, "I") + CHUNK_ARGUMENTS, "I")
+    }
+}
+
+internal class ClassFunctionEmitter(
+    private val module: ClassModuleContext,
+    private val method: MethodRef,
+    private val limits: MethodLimits,
+) : FunctionEmitter<Nothing> {
+
+    private var emission: FunctionEmission? = null
+
+    fun generated(): List<GeneratedMethod> {
+        return checkNotNull(emission).generated()
+    }
+
+    override fun whole(
+        plan: FunctionPlan,
+        memory: MemoryMode,
+    ): WholeAttempt {
+        return emission(plan).whole(memory)
+    }
+
+    override fun chunks(
+        plan: FunctionPlan,
+        chunks: ChunkPlan,
+        group: ChunkGroup,
+    ): ChunkResult<Nothing> {
+        return emission(plan).chunks(chunks, group)
+    }
+
+    override fun dispatcher(
+        plan: FunctionPlan,
+        chunks: ChunkPlan,
+        completed: List<CompletedChunk>,
+        staged: List<StagedCode<Nothing>>,
+    ): DispatcherResult {
+        return emission(plan).dispatcher(chunks, completed)
+    }
+
+    private fun emission(plan: FunctionPlan): FunctionEmission {
+
+        val current = emission
+        if (current != null && current.plan === plan) {
+            return current
+        }
+
+        return FunctionEmission(module, plan, method, limits).also { created -> emission = created }
+    }
+}
+
+private class FunctionEmission(
+    private val module: ClassModuleContext,
+    val plan: FunctionPlan,
+    private val method: MethodRef,
+    private val limits: MethodLimits,
+) {
+
+    private val function = plan.function
+
+    private val frame = plan.frame
+
+    private val table = plan.table
 
     private val parameterCount = frame.type.params.types.size
 
-    private val table = instructionTable(forms, objectReferences = true)
+    private val slotKindFlow = plan.kinds(FrameEntry.Restored)
 
-    private val slotKindFlow = module.slotKindAnalyzer.analyze(function, table, frame, BooleanArray(frame.frameSlots) { true })
+    private val sizeCounter = module.options.sizeCounter
 
-    private val methodSize = module.options.methodSize
+    private val facts = FunctionFacts(module, plan)
 
-    private val limit = methodSize.limit
+    private val functionMemory = plan.memory
 
-    private val inlineMemory = inlineMemory(function.instructions.indices)
+    private val slotKinds = LocalKinds(slotKindFlow)
 
-    private val checkedAccesses = if (inlineMemory == null) {
-        BooleanArray(function.instructions.size)
-    } else {
-        function.redundantBoundsChecks(table)
-    }
-
-    private val facts = FunctionFacts(module, function, frame, slotKindFlow, checkedAccesses)
-
-    private fun inlineMemory(
-        positions: IntRange,
-    ): InlineMemory? {
-        return module.inlineMemory?.takeIf {
-            positions.any { position -> forms.access(position)?.memory?.index == 0 }
-        }
-    }
-
-    val resources: List<Resource> get() = facts.resources
-
-    fun lower(
-        narrowSlots: Boolean,
-    ): List<GeneratedMethod> {
-        recordings.clear()
-        val slotKinds = if (narrowSlots) {
-            analyzeSlotKinds(
-                forms = forms,
-                parameters = frame.type.params.types,
-                frameSlots = frame.frameSlots,
-                localTypes = frame.localTypes,
-                initialValues = frame.initialValues,
-            )
+    private val resetsSlots: Boolean by lazy(LazyThreadSafetyMode.NONE) {
+        val solved = plan.liveness()
+        if (solved == null) {
+            true
         } else {
-            SlotKinds.wide(frame.frameSlots)
+            val live = LongArray(solved.words)
+            solved.addLiveIn(0, live)
+            (parameterCount until frame.frameSlots).any { slot -> live.hasBit(slot) }
         }
-        val whole = whole(slotKinds)
-        val fits = whole?.node?.takeIf { node -> methodSize.of(node, finish(node)) <= limit }
-        if (fits != null && module.options.splitInstructions == null) return listOf(GeneratedMethod(null, fits))
-        val liveness = whole?.takeIf { lowered ->
-            lowered.node.instructions.size().toLong() * ((lowered.locals.size + 63) / 64) <= MAX_LIVENESS_WORDS
-        }?.let { lowered ->
-            slotLiveness(lowered.node, lowered.locals, frame.frameSlots, function.instructions.size, lowered.context::placement)
-        }
-        val before = whole?.let { lowered ->
-            methodSize.before(lowered.node, function.instructions.size, lowered.context::placement)
-        }
-        return split(slotKinds, liveness, before)
     }
 
-    private fun whole(
-        slotKinds: SlotKinds,
-    ): Whole? {
-        val locals = Locals(module.bindingType, method.parameters.drop(3), slotKinds, slotKindFlow, frame.frameSlots, inlineMemory = inlineMemory)
-        if (locals.size > MAX_LOCALS) return null
-        val node = methodNode(method.name, method.descriptor)
-        val context = LowerContext(facts, slotKinds, locals, Emitter(node, locals.frameTypes))
-        context.lowerFunctionBody(frameCost(locals))
-        context.emit.removeDeadStores(locals.firstLocalAfterParameters)
-        return Whole(node, locals, context)
+    private val localAssigner: LocalAssigner = FlowLocalAssigner(module.bindingType, slotKinds, slotKindFlow, frame.frameSlots)
+
+    private val chunkMethods = HashMap<Int, GeneratedMethod>()
+
+    private val chunkDynamicExits = HashMap<Int, IntArray>()
+
+    private var kept: List<GeneratedMethod> = emptyList()
+
+    fun generated(): List<GeneratedMethod> {
+        return kept
     }
 
-    private fun split(
-        slotKinds: SlotKinds,
-        liveness: SlotLiveness?,
-        before: IntArray?,
-    ): List<GeneratedMethod> {
-        val targets = function.jumpTargets()
-        val size = function.instructions.size
-        val crossings = loopCrossings(table.jumps)
-        val live = liveness?.let { slots -> slots::liveCount }
-        val resetsSlots = resetsSlots(liveness)
+    fun whole(memory: MemoryMode): WholeAttempt {
+        return rejecting(WholeAttempt::Rejected) {
+            val locals = localAssigner.assign(method.parameters.drop(3), IntArray(frame.frameSlots) { slot -> slot }, memory, facts.lanes.valueWords)
+            val node = methodNode(method.name, method.descriptor)
+            val context = LowerContext(facts, slotKinds, locals, Emitter(node), method.owner)
+            context.lowerFunctionBody(frameCost(locals.upperBound))
+            if (locals.size > limits.homes) {
+                return WholeAttempt.Refused(Refusal.Homes)
+            }
+            context.finishLocals()
+            context.emit.removeDeadStores(locals.firstLocalAfterParameters)
+            val end = close(node)
+            val counted = sizeCounter.count(node, function.instructions.size, context::placement)
+            val total = settled(node, end, counted.total, limits.method)
+            val generated = GeneratedMethod(null, node, null, context.boundFields.values, context.longsFields.values)
+            WholeAttempt.Emitted(ClassEmittedMethod(generated, MethodSizes(total, counted.before, inlineAccess = 0)))
+        }
+    }
 
-        fun pack(
-            from: Int,
-            until: Int,
-            budget: Int,
-        ): List<Pair<IntRange, LoweredChunk>> {
-            val packed = ArrayList<Pair<IntRange, LoweredChunk>>()
-            var start = from
-            while (start < until) {
-                var farthest = reach(before, start, until, budget)
-                while (true) {
-                    val end = if (farthest == until) until else cheapestCut(crossings, start, farthest, live)
-                    val range = start until end
-                    val entries = range.filter { position -> position == range.first || targets[position] }.toIntArray()
-                    val first = chunk(range, entries, slotKinds, liveness, resetsSlots, budget)
-                    val attempt = if (first.chunk == null && end - start == 1 && budget < limit) {
-                        chunk(range, entries, slotKinds, liveness, resetsSlots, limit)
-                    } else {
-                        first
-                    }
-                    val lowered = attempt.chunk
-                    if (lowered != null) {
-                        packed += range to lowered
-                        start = end
-                        break
-                    }
-                    if (end - start == 1) throw Unsupported("instruction $start too large for a method")
-                    val fitting = if (attempt.length > budget) {
-                        ((end - start).toLong() * budget * 9 / (attempt.length * 10L)).toInt()
-                    } else {
-                        (end - start) / 2
-                    }
-                    farthest = start + fitting.coerceIn(1, end - start - 1)
+    fun chunks(
+        chunks: ChunkPlan,
+        group: ChunkGroup,
+    ): ChunkResult<Nothing> {
+        return rejecting<ChunkResult<Nothing>>({ reason -> ChunkResult.Rejected(reason) }) {
+            val completed = ArrayList<CompletedChunk>()
+            val cuts = ArrayList<CutRequest>()
+            for (planned in group.chunks) {
+                if (chunks.round == 0 && planned.ordinal in module.options.overflowingChunks) {
+                    cuts += CutRequest(planned, measured = 0)
+                    continue
                 }
+                val attempt = chunk(planned, chunks.continuations)
+                val lowered = attempt.chunk
+                if (lowered == null) {
+                    cuts += CutRequest(planned, attempt.length)
+                    continue
+                }
+                lowered.node.name = planned.method.name
+                val owner = if (group.detached) group.owner else null
+                val shape = ChunkShape(planned.start, planned.end, planned.entries, lowered.exits, continuationIds(chunks.continuations))
+                chunkMethods[planned.ordinal] = GeneratedMethod(owner, lowered.node, shape, lowered.boundFields, lowered.longsFields)
+                chunkDynamicExits[planned.ordinal] = lowered.dynamicExits
+                completed += CompletedChunk(planned.ordinal, planned.method, lowered.frameCost)
             }
-            return packed
+            ChunkResult.Emitted(group, completed, cuts, code = null, facts = null)
         }
-
-        val packed = sortedMapOf<Int, Pair<IntRange, LoweredChunk>>()
-        pack(0, size, limit).forEach { piece -> packed[piece.first.first] = piece }
-        val chunks: List<Pair<IntRange, LoweredChunk>>
-        var continuationIds: IntArray
-        while (true) {
-            val entered = BooleanArray(size + 1)
-            packed.values.forEach { (range, chunk) ->
-                entered[range.first] = true
-                chunk.exits.forEach { target -> entered[target] = true }
-            }
-            var next = 0
-            continuationIds = IntArray(size + 1) { position -> if (entered[position]) next++ else -1 }
-            val lowered = packed.values.map { (range, _) ->
-                val entries = range.filter { position -> entered[position] }.toIntArray()
-                range to chunk(range, entries, slotKinds, liveness, resetsSlots, limit, continuationIds).chunk
-            }
-            val outgrown = lowered.filter { (_, chunk) -> chunk == null }.map { (range, _) -> range }
-            if (outgrown.isEmpty()) {
-                chunks = lowered.map { (range, chunk) -> range to checkNotNull(chunk) }
-                break
-            }
-            outgrown.forEach { range ->
-                val first = packed.getValue(range.first).second
-                if (range.count() == 1) throw Unsupported("instruction ${range.first} too large for a method")
-                packed.remove(range.first)
-                pack(range.first, range.last + 1, minOf(limit, first.length) - 1).forEach { piece -> packed[piece.first.first] = piece }
-            }
-        }
-        val largestCost = chunks.maxOf { (_, chunk) -> chunk.frameCost }
-        val owners = chunkOwners(chunks.map { it.first })
-        val methods = chunks.mapIndexed { index, (range, chunk) ->
-            chunk.node.name = chunkName(method.name, index)
-            ChunkMethod(range.first, range.last + 1, chunk.node.name, owners[index] ?: method.owner, chunk.entries.size)
-        }
-        val dynamic = chunks.flatMap { (_, chunk) -> chunk.dynamicExits.asList() }.distinct().associateWith { position -> continuationIds[position] }
-        val locals = Locals(module.bindingType, method.parameters.drop(3), slotKinds, slotKindFlow, frame.frameSlots, slots = IntArray(0))
-        val dispatcher = methodNode(method.name, method.descriptor)
-        val slotFrameCost = (frame.frameSlots * 8 + 31) / 32
-        val context = LowerContext(facts, slotKinds, locals, Emitter(dispatcher, locals.frameTypes))
-        context.lowerDispatcher(methods, frameCost(locals) + largestCost + slotFrameCost, dynamic, resetsSlots)
-        context.emit.removeDeadStores(locals.firstLocalAfterParameters)
-        val dispatcherBytes = finish(dispatcher)
-        if (dispatcherBytes > MAX_SHORT_BRANCH_METHOD_BYTES || methodSize.of(dispatcher, dispatcherBytes) > methodSize.dispatcherLimit) {
-            throw Unsupported("function needs ${chunks.size} chunks, more than one dispatcher of ${methodSize.describe(methodSize.dispatcherLimit)} holds")
-        }
-        val chunkMethods = chunks.mapIndexed { index, (range, chunk) ->
-            val shape = ChunkShape(range.first, range.last + 1, chunk.entries, chunk.exits, continuationIds)
-            GeneratedMethod(owners[index], chunk.node, shape)
-        }
-
-        return chunkMethods + GeneratedMethod(null, dispatcher)
     }
 
-    private fun reach(
-        before: IntArray?,
-        start: Int,
-        until: Int,
-        budget: Int,
-    ): Int {
-        val bound = minOf(until, start + (module.options.splitInstructions ?: until))
-        if (before == null) return minOf(bound, start + CHUNK_INSTRUCTIONS)
-        var low = start + 1
-        var high = bound
-        while (low < high) {
-            val middle = (low + high + 1) / 2
-            if (before[middle] - before[start] + methodSize.chunkOverhead <= budget) {
-                low = middle
-            } else {
-                high = middle - 1
+    fun dispatcher(
+        chunks: ChunkPlan,
+        completed: List<CompletedChunk>,
+    ): DispatcherResult {
+        return rejecting(DispatcherResult::Rejected) {
+            val continuations = chunks.continuations
+            val methods = completed.map { chunk -> ChunkMethod(chunk.method.name, chunk.method.owner) }
+            val dynamic = chunks.chunks.flatMap { chunk -> chunkDynamicExits.getValue(chunk.ordinal).asList() }.distinct()
+                .associateWith { position -> continuations.id(position) }
+            val locals = localAssigner.assign(method.parameters.drop(3), IntArray(0), MemoryMode.Helper, callLaneWords = 0)
+            val dispatcher = methodNode(method.name, method.descriptor)
+            val slotFrameCost = (frame.frameSlots * 8 + 31) / 32
+            val context = LowerContext(facts, slotKinds, locals, Emitter(dispatcher), method.owner)
+            val cost = frameCost(locals.upperBound) + completed.maxOf { chunk -> chunk.frameCost } + slotFrameCost
+            context.lowerDispatcher(methods, dispatchTable(chunks), cost, dynamic, resetsSlots)
+            context.finishLocals()
+            context.emit.removeDeadStores(locals.firstLocalAfterParameters)
+            val dispatcherBytes = codeLength(dispatcher, close(dispatcher))
+            if (dispatcherBytes > MAX_SHORT_BRANCH_METHOD_BYTES || sizeCounter.exact(dispatcher, dispatcherBytes) > limits.dispatcher) {
+                return DispatcherResult.Rejected("function needs ${completed.size} chunks, more than one dispatcher of ${sizeCounter.describe(limits.dispatcher)} holds")
             }
+            kept = chunks.chunks.map { chunk -> chunkMethods.getValue(chunk.ordinal) } +
+                GeneratedMethod(null, dispatcher, null, context.boundFields.values, context.longsFields.values)
+            DispatcherResult.Emitted(method)
         }
-        return low
     }
 
-    private fun chunkOwners(
-        ranges: List<IntRange>,
-    ): List<String?> {
-        if (function.instructions.size <= BATCH_INSTRUCTIONS) return ranges.map { null }
-        var group = 0
-        var instructions = 0
-        return ranges.map { range ->
-            if (instructions > 0 && instructions + range.count() > BATCH_INSTRUCTIONS) {
-                group++
-                instructions = 0
-            }
-            instructions += range.count()
-            chunkClassDescriptor(module.entryPath, function.index.index, group)
+    private inline fun <T> rejecting(
+        rejected: (String) -> T,
+        block: () -> T,
+    ): T {
+        return try {
+            block()
+        } catch (unsupported: Unsupported) {
+            rejected(unsupported.message ?: UNSUPPORTED)
+        } catch (unsupported: UnsupportedShape) {
+            rejected(unsupported.message ?: UNSUPPORTED)
         }
+    }
+
+    private fun continuationIds(continuations: ContinuationIds): IntArray {
+        return IntArray(function.instructions.size + 1) { position -> continuations.id(position) }
+    }
+
+    private fun memoryMode(
+        positions: IntRange,
+    ): MemoryMode {
+
+        val reads = table.accesses.usesMemory(positions.first, positions.last + 1, 0)
+
+        return if (reads) functionMemory else MemoryMode.Helper
     }
 
     private fun chunk(
-        range: IntRange,
-        entries: IntArray,
-        slotKinds: SlotKinds,
-        liveness: SlotLiveness?,
-        resetsSlots: Boolean,
-        budget: Int,
-        continuationIds: IntArray? = null,
+        planned: PlannedChunk,
+        continuations: ContinuationIds,
     ): ChunkAttempt {
-        val inlineMemory = inlineMemory(range)
-        val recorded = recordings.getOrPut(range) { record(range, entries, slotKinds, liveness != null, inlineMemory, resetsSlots) }
-        val used = recorded.used
-        val exits = recorded.exits
-        val slots = used.indices.filter { used[it] }.toIntArray()
-        val locals = Locals(module.bindingType, CHUNK_ARGUMENTS, slotKinds, slotKindFlow, frame.frameSlots, slots = slots, inlineMemory = inlineMemory)
-        if (locals.size > MAX_LOCALS) return ChunkAttempt(null, 0)
-        val reloads = liveness?.let { live ->
-            BooleanArray(frame.frameSlots) { slot -> used[slot] && entries.any { entry -> live.isLive(entry, slot) } }
-        }
-        val spills = liveness?.let { live ->
-            val written = checkNotNull(recorded.written)
-            BooleanArray(frame.frameSlots) { slot -> written[slot] && exits.any { exit -> live.isLive(exit, slot) } }
-        }
+        val chunkFrame = planned.frame
+        val range = planned.start until planned.end
+        val memoryMode = memoryMode(range)
+        val slots = chunkFrame.held.indices.filter { slot -> chunkFrame.held[slot].toInt() != 0 }.toIntArray()
+        val locals = localAssigner.assign(CHUNK_ARGUMENTS, slots, memoryMode, facts.lanes.valueWords)
         val node = methodNode(CHUNK_PLACEHOLDER, chunkDescriptor(module.bindingType))
-        val chunk = Chunk(range.first, range.last + 1, entries, reloads, spills, continuationIds, resetsSlots)
-        val context = LowerContext(facts, slotKinds, locals, Emitter(node, locals.frameTypes), chunk)
+        val chunk = Chunk(planned.start, planned.end, planned.entries, continuations, resetsSlots, chunkFrame.reloads, chunkFrame.spills, chunkFrame.protects)
+        val context = LowerContext(facts, slotKinds, locals, Emitter(node), planned.method.owner, chunk)
         context.lowerChunkBody()
+        if (locals.size > limits.homes) return ChunkAttempt(null, 0)
+        context.finishLocals()
         context.emit.removeDeadStores(locals.firstLocalAfterParameters)
-        val allowance = if (continuationIds == null) {
-            methodSize.switchAllowance * node.instructions.count { instruction -> instruction is TableSwitchInsnNode || instruction is LookupSwitchInsnNode }
-        } else {
-            0
-        }
-        val length = methodSize.of(node, finish(node)) + allowance
-        val lowered = if (length <= budget) {
-            LoweredChunk(node, entries, exits, recorded.dynamicExits, frameCost(locals), length)
+        val end = close(node)
+        val length = settled(node, end, sizeCounter.total(node), limits.chunk)
+        val lowered = if (length <= limits.chunk) {
+            LoweredChunk(
+                node = node,
+                exits = (chunk.exits.keys + chunk.dynamicExits).toIntArray(),
+                dynamicExits = chunk.dynamicExits.toIntArray(),
+                frameCost = frameCost(locals.size),
+                boundFields = context.boundFields.values,
+                longsFields = context.longsFields.values,
+            )
         } else {
             null
         }
         return ChunkAttempt(lowered, length)
-    }
-
-    private fun resetsSlots(liveness: SlotLiveness?): Boolean {
-        return liveness == null || (parameterCount until frame.frameSlots).any { slot -> liveness.isLive(0, slot) }
-    }
-
-    private val recordings = HashMap<IntRange, Recording>()
-
-    private fun record(
-        range: IntRange,
-        entries: IntArray,
-        slotKinds: SlotKinds,
-        withWrites: Boolean,
-        inlineMemory: InlineMemory?,
-        resetsSlots: Boolean,
-    ): Recording {
-        val used = BooleanArray(frame.frameSlots)
-        val recording = Locals(module.bindingType, CHUNK_ARGUMENTS, slotKinds, slotKindFlow, frame.frameSlots, recording = used, inlineMemory = inlineMemory)
-        val node = methodNode("recording", "()V")
-        val chunk = Chunk(range.first, range.last + 1, entries, resetsSlots = resetsSlots)
-        LowerContext(facts, slotKinds, recording, Emitter(node, recording.frameTypes), chunk).lowerChunkBody()
-        return Recording(
-            used = used,
-            exits = (chunk.exits.keys + chunk.dynamicExits).toIntArray(),
-            dynamicExits = chunk.dynamicExits.toIntArray(),
-            written = if (withWrites) writtenSlots(node, recording) else null,
-        )
-    }
-
-    private fun writtenSlots(
-        node: MethodNode,
-        locals: Locals,
-    ): BooleanArray {
-        val written = BooleanArray(frame.frameSlots)
-        node.instructions.forEach { instruction ->
-            val local = when {
-                instruction is VarInsnNode && instruction.opcode in Opcodes.ISTORE..Opcodes.ASTORE -> instruction.`var`
-                instruction is IincInsnNode -> instruction.`var`
-                else -> return@forEach
-            }
-            val slot = locals.slotOf(local)
-            if (slot >= 0) written[slot] = true
-        }
-        return written
     }
 
     private fun methodNode(
@@ -404,15 +421,73 @@ private class FunctionLowering(
     ) =
         MethodNode(Opcodes.ASM9, Opcodes.ACC_PUBLIC or Opcodes.ACC_STATIC, name, descriptor, null, null).apply { visitCode() }
 
-    private fun finish(
+    private fun close(
         node: MethodNode,
-    ): Int {
+    ): Label {
+        node.tryCatchBlocks.removeAll { block -> !protectsCode(block) }
         val end = Label()
         node.visitLabel(end)
         node.visitMaxs(0, 0)
         node.visitEnd()
-        return codeLength(node, end)
+        return end
     }
+
+    private fun settled(
+        node: MethodNode,
+        end: Label,
+        counted: Int,
+        limit: Int,
+    ): Int {
+
+        if (counted <= limit || counted > limit + limits.exactBand) {
+            return counted
+        }
+
+        return sizeCounter.exact(node, codeLength(node, end))
+    }
+
+    private inner class ClassEmittedMethod(
+        private val generated: GeneratedMethod,
+        override val sizes: MethodSizes,
+    ) : EmittedMethod {
+
+        override fun keep(): MethodRef {
+            kept = listOf(generated)
+            return method
+        }
+
+        override fun discard() {
+        }
+    }
+
+    private companion object {
+        const val UNSUPPORTED = "unsupported"
+    }
+}
+
+private fun dispatchTable(chunks: ChunkPlan): LongArray {
+
+    val table = LongArray(chunks.continuations.count) { -1L }
+    for (chunk in chunks.chunks) {
+        chunk.entries.forEachIndexed { local, entry ->
+            table[chunks.continuations.id(entry)] = (chunk.ordinal.toLong() shl ENTRY_BITS) or local.toLong()
+        }
+    }
+
+    return table
+}
+
+private fun protectsCode(
+    block: TryCatchBlockNode,
+): Boolean {
+    var instruction = block.start.next
+    while (instruction != null && instruction !== block.end) {
+        if (instruction.opcode >= 0) {
+            return true
+        }
+        instruction = instruction.next
+    }
+    return false
 }
 
 private fun codeLength(
@@ -426,45 +501,22 @@ private fun codeLength(
     return (end.info as LabelNode).label.offset
 }
 
-private fun frameCost(
-    locals: Locals,
-): Int = (locals.size * 8 + FRAME_OVERHEAD_BYTES + 31) / 32
-
-private const val FRAME_OVERHEAD_BYTES = 256
-
 private const val SINGLE_BYTE_CONSTANT_INDICES = 256
 
 private val CONSTANT_POOL_PADDING = Array(SINGLE_BYTE_CONSTANT_INDICES) { index -> "$index" }
 
-private class Whole(
-    val node: MethodNode,
-    val locals: Locals,
-    val context: LowerContext,
-)
-
 private class LoweredChunk(
     val node: MethodNode,
-    val entries: IntArray,
     val exits: IntArray,
     val dynamicExits: IntArray,
     val frameCost: Int,
-    val length: Int,
-)
-
-private class Recording(
-    val used: BooleanArray,
-    val exits: IntArray,
-    val dynamicExits: IntArray,
-    val written: BooleanArray?,
+    val boundFields: Collection<BoundField>,
+    val longsFields: Collection<LongsField>,
 )
 
 private class ChunkAttempt(
     val chunk: LoweredChunk?,
     val length: Int,
 )
-
-private const val CHUNK_INSTRUCTIONS = 2_000
-
-private const val MAX_LIVENESS_WORDS = 16_000_000L
 
 private const val CHUNK_PLACEHOLDER = "chunk"

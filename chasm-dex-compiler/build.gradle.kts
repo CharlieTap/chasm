@@ -39,7 +39,6 @@ kotlin {
                 implementation(projects.runtime.compiledFormat)
                 implementation(projects.validator)
                 implementation(projects.libs.parallel)
-                implementation(projects.libs.parallelCoroutines)
                 implementation(libs.result)
             }
         }

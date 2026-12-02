@@ -1,15 +1,15 @@
 package io.github.charlietap.chasm.compiler.backend.dex.lower
 
+import io.github.charlietap.chasm.compiler.backend.shape.ContinuationIds
+
 internal class Chunk(
     val start: Int,
     val end: Int,
     val entries: IntArray,
-    private val continuations: IntArray,
-    private val next: Int,
+    private val continuations: ContinuationIds,
     val spills: BooleanArray? = null,
     val constants: BooleanArray? = null,
     val usesMemory: Boolean = true,
-    val protects: Boolean = true,
     val reloads: BooleanArray? = null,
     val mixed: IntArray = NO_SLOTS,
 ) {
@@ -19,13 +19,10 @@ internal class Chunk(
 
     fun continuation(target: Int): Int {
 
-        val id = continuations[target]
-        if (id >= 0) {
-            return id
-        }
+        val id = continuations.id(target)
+        check(id >= 0) { "no continuation for $target" }
 
-        check(target == end) { "no continuation for $target" }
-        return next
+        return id
     }
 
     var leavesAnywhere = false

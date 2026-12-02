@@ -1,11 +1,12 @@
 package io.github.charlietap.chasm.compiler.backend.dex.lower
 
-import io.github.charlietap.chasm.compiler.backend.analysis.SlotKindFlow
+import io.github.charlietap.chasm.compiler.backend.function.SlotKindFlow
 
 internal class MissingHome(
     slot: Int,
     kind: Byte,
-) : HomeMismatch("slot $slot has no home of kind $kind")
+    position: Int,
+) : HomeMismatch("slot $slot has no home of kind $kind at $position")
 
 internal class Registers(
     frameSlots: Int,
@@ -19,9 +20,7 @@ internal class Registers(
     callBuffer: Boolean,
     private val homes: RegisterHomes? = null,
     private val held: ByteArray? = null,
-    private val recording: ByteArray? = null,
     chunk: Boolean = false,
-    private val constantsUsed: BooleanArray? = null,
 ) {
     private var next = SCRATCH
 
@@ -65,8 +64,6 @@ internal class Registers(
         }
     }
 
-    val records: Boolean get() = recording != null
-
     fun heldMask(slot: Int): Int {
         val homes = homes
         val mask = if (homes == null) SlotKindFlow.homeBit(SlotKindFlow.LONG) else homes.mask(slot)
@@ -87,13 +84,11 @@ internal class Registers(
     fun home(
         slot: Int,
         kind: Byte,
+        position: Int,
     ): Int {
 
-        if (recording != null) {
-            recording[slot] = (recording[slot].toInt() or SlotKindFlow.homeBit(kind)).toByte()
-        }
         if (!holds(slot, kind)) {
-            throw MissingHome(slot, kind)
+            throw MissingHome(slot, kind, position)
         }
 
         return homeBase + homeOffsets[slot * HOME_KINDS + SlotKindFlow.homeIndex(kind)]
@@ -116,13 +111,6 @@ internal class Registers(
     fun cachedConstant(
         index: Int,
     ) = cacheBase + index
-
-    fun useCachedConstant(
-        index: Int,
-    ): Int {
-        constantsUsed?.set(index, true)
-        return cachedConstant(index)
-    }
 
     val window = cacheBase + cachedConstants
 

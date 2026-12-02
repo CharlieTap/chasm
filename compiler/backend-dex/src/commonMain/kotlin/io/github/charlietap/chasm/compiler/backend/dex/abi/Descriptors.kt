@@ -6,7 +6,6 @@ import io.github.charlietap.chasm.compiler.backend.abi.argumentWords
 import io.github.charlietap.chasm.compiler.backend.abi.descriptorWords
 import io.github.charlietap.chasm.compiler.backend.abi.returnDescriptor
 import io.github.charlietap.chasm.compiler.backend.abi.signatureKey
-import io.github.charlietap.chasm.compiler.backend.abi.staticParameters
 import io.github.charlietap.chasm.compiler.backend.abi.takesArgumentArray
 import io.github.charlietap.chasm.compiler.backend.abi.valueDescriptor
 import io.github.charlietap.chasm.type.FunctionType
@@ -133,10 +132,3 @@ internal fun referenceType(
     descriptor: String,
 ): ReferenceType =
     if (descriptor.startsWith("[")) valueType(descriptor.substring(1)).array() else ClassType(descriptor)
-
-internal const val BINDING_TYPE = "[Ljava/lang/Object;"
-
-internal fun bindingParameters(
-    type: FunctionType,
-    reference: String,
-): List<String> = staticParameters(type, BINDING_TYPE, reference)

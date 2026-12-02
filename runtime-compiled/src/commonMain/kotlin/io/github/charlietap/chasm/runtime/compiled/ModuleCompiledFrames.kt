@@ -11,6 +11,7 @@ internal class ModuleCompiledFrames(
     private val chunkStarts: (function: Int) -> IntArray?,
     private val originalLine: (className: String, methodName: String, line: Int) -> Int,
     private val entryClass: KClass<*>,
+    val mapsFaults: Boolean,
 ) : CompiledFrames {
 
     override fun function(

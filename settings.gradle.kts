@@ -128,6 +128,12 @@ include(":vm")
 
 includeBuild("tools/sweet")
 includeBuild("tools/corpus")
+// TODO remove once Dexter with the fragments API is published; then set its version in libs.versions.toml
+includeBuild("../dexter") {
+    dependencySubstitution {
+        substitute(module("io.github.charlietap.dexter:dexter")).using(project(":dexter"))
+    }
+}
 
 rootProject.name = "chasm-multiplatform"
 

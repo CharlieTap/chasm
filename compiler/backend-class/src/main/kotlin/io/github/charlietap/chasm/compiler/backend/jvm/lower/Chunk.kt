@@ -1,15 +1,17 @@
 package io.github.charlietap.chasm.compiler.backend.jvm.lower
 
+import io.github.charlietap.chasm.compiler.backend.shape.ContinuationIds
 import org.objectweb.asm.Label
 
 internal class Chunk(
     val start: Int,
     val end: Int,
     val entries: IntArray,
+    private val continuations: ContinuationIds,
+    val resetsSlots: Boolean,
     val reloads: BooleanArray? = null,
     val spills: BooleanArray? = null,
-    val continuationIds: IntArray? = null,
-    val resetsSlots: Boolean,
+    val protects: Boolean = false,
 ) {
     val exits = LinkedHashMap<Int, Label>()
 
@@ -31,7 +33,13 @@ internal class Chunk(
 
     fun continuation(
         position: Int,
-    ): Int = continuationIds?.get(position) ?: 0
+    ): Int {
+
+        val id = continuations.id(position)
+        check(id >= 0) { "no continuation for $position" }
+
+        return id
+    }
 
     companion object {
         const val RETURN = -1

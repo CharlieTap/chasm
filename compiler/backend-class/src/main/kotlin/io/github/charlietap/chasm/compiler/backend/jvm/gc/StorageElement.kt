@@ -1,6 +1,7 @@
 package io.github.charlietap.chasm.compiler.backend.jvm.gc
 
 import io.github.charlietap.chasm.compiler.backend.abi.MethodRef
+import io.github.charlietap.chasm.compiler.backend.abi.arraysFill
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.ArrayElementKind
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.arrayElementKind
 import io.github.charlietap.chasm.type.FieldType
@@ -23,7 +24,7 @@ internal enum class StorageElement(
     REFERENCE(ArrayElementKind.REFERENCE, null, Opcodes.AALOAD, Opcodes.AASTORE, null),
     ;
 
-    val wholeFill: MethodRef = MethodRef(ARRAYS, "fill", listOf(kind.arrayDescriptor, kind.descriptor), "V")
+    val wholeFill: MethodRef = arraysFill(kind.arrayDescriptor, kind.descriptor)
 
     fun newArray(visitor: MethodVisitor) {
 
@@ -55,5 +56,3 @@ internal fun storageElement(type: FieldType): StorageElement {
         ArrayElementKind.REFERENCE -> StorageElement.REFERENCE
     }
 }
-
-private const val ARRAYS = "Ljava/util/Arrays;"

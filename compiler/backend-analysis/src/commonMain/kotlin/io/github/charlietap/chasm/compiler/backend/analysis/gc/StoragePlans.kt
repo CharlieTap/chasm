@@ -41,9 +41,9 @@ data class ArrayStorage(
 @InternalChasmApi
 class StoragePlans(
     private val types: List<DefinedType>,
+    private val keys: RttKeys,
     private val family: StorageFamily,
 ) {
-    private val keys = RttKeys(types)
     private val structsByKey = HashMap<String, StructStorage>()
     private val structsByIndex = arrayOfNulls<StructStorage>(types.size)
     private val arraysByIndex = arrayOfNulls<ArrayStorage>(types.size)

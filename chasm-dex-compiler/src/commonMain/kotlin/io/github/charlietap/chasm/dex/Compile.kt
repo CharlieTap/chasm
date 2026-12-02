@@ -1,39 +1,43 @@
 package io.github.charlietap.chasm.dex
 
-import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.getOrElse
-import io.github.charlietap.chasm.ast.module.typeResolver
 import io.github.charlietap.chasm.compiled.format.COMPILED_RUNTIME_ABI
 import io.github.charlietap.chasm.compiled.format.dexFileName
 import io.github.charlietap.chasm.compiled.format.trapSitesResource
-import io.github.charlietap.chasm.compiler.backend.analysis.UnsupportedFunctions
+import io.github.charlietap.chasm.compiler.backend.dex.DexBackend
 import io.github.charlietap.chasm.compiler.backend.dex.DexOptions
-import io.github.charlietap.chasm.compiler.backend.dex.DexTooLarge
-import io.github.charlietap.chasm.compiler.backend.dex.ParallelModuleLowerer
-import io.github.charlietap.chasm.compiler.backend.dex.UnsupportedModule
 import io.github.charlietap.chasm.compiler.backend.dex.abi.ART_BYTE_ARRAY_BASE_OFFSET
+import io.github.charlietap.chasm.compiler.backend.module.LinkPlanner
+import io.github.charlietap.chasm.compiler.backend.module.TypePlanner
+import io.github.charlietap.chasm.compiler.backend.shape.SilentShapeLedger
+import io.github.charlietap.chasm.compiler.backend.shape.StagedResource
+import io.github.charlietap.chasm.compiler.backend.target.TargetBackend
+import io.github.charlietap.chasm.compiler.driver.ArtifactDestination
 import io.github.charlietap.chasm.compiler.driver.ClassNames
+import io.github.charlietap.chasm.compiler.driver.CompileFailure
+import io.github.charlietap.chasm.compiler.driver.CompileFailureMessages
+import io.github.charlietap.chasm.compiler.driver.CompileSchedule
+import io.github.charlietap.chasm.compiler.driver.FailureStage
+import io.github.charlietap.chasm.compiler.driver.ModuleCompilation
+import io.github.charlietap.chasm.compiler.driver.ModuleInput
+import io.github.charlietap.chasm.compiler.driver.ModulePreparation
 import io.github.charlietap.chasm.compiler.driver.ModuleSources
-import io.github.charlietap.chasm.compiler.driver.SourceFailure
-import io.github.charlietap.chasm.compiler.driver.SourceModule
+import io.github.charlietap.chasm.compiler.driver.StagedArtifact
+import io.github.charlietap.chasm.compiler.driver.StagedFile
 import io.github.charlietap.chasm.compiler.driver.TrapSiteSource
-import io.github.charlietap.chasm.compiler.frontend.UncompilableFunctions
+import io.github.charlietap.chasm.compiler.driver.compileExecutor
 import io.github.charlietap.chasm.compiler.frontend.diagnostic.TrapSiteTables
-import io.github.charlietap.chasm.config.RuntimeConfig
 import io.github.charlietap.chasm.declarations.moduleInfo
 import io.github.charlietap.chasm.decoder.WasmFunctionBodyOffsets
 import io.github.charlietap.chasm.decoder.WasmModuleDecoder
 import io.github.charlietap.chasm.dex.CompileError.Stage
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
-import io.github.charlietap.chasm.module.ModuleDeclarationsFactory
-import io.github.charlietap.chasm.parallel.ParallelTaskExecutor
 import io.github.charlietap.chasm.validator.WasmModuleValidator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.nio.file.Path
-import kotlin.jvm.JvmInline
 
 suspend fun compile(
     input: ByteArray,
@@ -41,7 +45,7 @@ suspend fun compile(
     config: CompileConfig,
 ): ChasmResult<CompiledModuleInfo, CompileError> {
     return withContext(Dispatchers.Default) {
-        dexCompilation().compile(Input.Bytes(input), output, config)
+        dexCompilation().compile(ModuleInput.Bytes(input), output, config)
     }
 }
 
@@ -51,45 +55,43 @@ suspend fun compile(
     config: CompileConfig,
 ): ChasmResult<CompiledModuleInfo, CompileError> {
     return withContext(Dispatchers.Default) {
-        dexCompilation().compile(Input.File(input), output, config)
+        dexCompilation().compile(ModuleInput.File(input), output, config)
     }
 }
 
-internal sealed interface Input {
-
-    @JvmInline
-    value class Bytes(val bytes: ByteArray) : Input
-
-    @JvmInline
-    value class File(val path: Path) : Input
+internal fun dexCompilation(): DexCompilation {
+    return DexCompilation(ClassNames()) { options ->
+        val backend = DexBackend(options)
+        moduleCompilation(backend, backend.typePlanner(), backend.linkPlanner())
+    }
 }
 
-internal fun dexCompilation(): DexCompilation {
-    return DexCompilation(
+internal fun <F> moduleCompilation(
+    backend: TargetBackend<F>,
+    typePlanner: TypePlanner,
+    linkPlanner: LinkPlanner,
+): ModuleCompilation<F> {
+
+    val trapSites = TrapSiteSource(::WasmFunctionBodyOffsets, ::TrapSiteTables)
+
+    return ModuleCompilation(
         sources = ModuleSources(::WasmModuleDecoder, ::WasmModuleDecoder, ::WasmModuleValidator),
-        classNames = ClassNames(),
-        frontend = ::DexFrontend,
-        uncompilableFunctions = ::UncompilableFunctions,
-        declarationsFactory = ::ModuleDeclarationsFactory,
-        trapSites = TrapSiteSource(::WasmFunctionBodyOffsets, ::TrapSiteTables),
-        lowerer = ::ParallelModuleLowerer,
+        trapSites = trapSites,
+        preparation = ModulePreparation(compileExecutor, typePlanner, backend.moduleEmitter, trapSites),
+        linkPlanner = linkPlanner,
+        schedule = CompileSchedule(compileExecutor, SilentShapeLedger(), backend),
+        emitter = backend.moduleEmitter,
         executor = compileExecutor,
     )
 }
 
 internal class DexCompilation(
-    private val sources: ModuleSources,
     private val classNames: ClassNames,
-    private val frontend: DexFrontend,
-    private val uncompilableFunctions: UncompilableFunctions,
-    private val declarationsFactory: ModuleDeclarationsFactory,
-    private val trapSites: TrapSiteSource,
-    private val lowerer: ParallelModuleLowerer,
-    private val executor: ParallelTaskExecutor,
+    private val compilation: (DexOptions) -> ModuleCompilation<*>,
 ) {
 
     suspend fun compile(
-        input: Input,
+        input: ModuleInput,
         output: DexOutput,
         config: CompileConfig,
     ): ChasmResult<CompiledModuleInfo, CompileError> {
@@ -99,48 +101,21 @@ internal class DexCompilation(
         }
 
         val runtime = config.runtime
-        val source = read(input, runtime).getOrElse { failure -> return error(stage(failure), failure.message) }
-        currentCoroutineContext().ensureActive()
-
-        val module = source.module
-        val types = module.typeResolver()
-        val code = frontend(module, types, runtime, executor).getOrElse { failure ->
-            currentCoroutineContext().ensureActive()
-            val functions = uncompilableFunctions(module, types).mapValues { (_, reason) -> reason.toString() }
-            val reasons = functionList(functions).ifEmpty { failure.toString() }
-            return error(Stage.GENERATION, "cannot compile functions: $reasons", functions.keys.toList())
-        }
-        currentCoroutineContext().ensureActive()
-
-        val sites = if (runtime.stacktraces) {
-            trapSites.sites(source, code)
-        } else {
-            emptyMap()
-        }
-        val declarations = declarationsFactory(module)
-        val staged = StagedDexOutput(output)
         val options = DexOptions(
             entryClass = config.className,
             runtime = runtime,
             byteArrayBaseOffset = ART_BYTE_ARRAY_BASE_OFFSET,
         )
-
-        val dex = try {
-            lowerer(module, code, options, declarations, sites, staged, executor)
-        } catch (unsupported: UnsupportedFunctions) {
-            val reasons = unsupported.reasons
-            return error(Stage.GENERATION, "cannot generate functions: ${functionList(reasons)}", reasons.keys.toList())
-        } catch (unsupported: UnsupportedModule) {
-            return error(Stage.GENERATION, unsupported.message.orEmpty())
-        } catch (tooLarge: DexTooLarge) {
-            return error(Stage.GENERATION, tooLarge.message.orEmpty())
-        }
+        val artifact = compilation(options).compile(input, runtime).getOrElse { failure -> return error(failure) }
         currentCoroutineContext().ensureActive()
 
-        val files = dex.dex.mapIndexed { index, bytes -> staged.dexFile(dexFileName(index), bytes) }
-        staged.commit().getOrElse { failure -> return error(Stage.OUTPUT, "cannot write the compiled module: ${failure.message}") }
+        val sealed = artifact.module
+        val staged = StagedArtifact(sealed.dexFiles.mapIndexed { index, bytes -> StagedFile(dexFileName(index), bytes) }, sealed.resources)
+        val files = staged.fileNames
+        val resources = staged.resourcePaths
+        staged.commit(DexArtifactDestination(output)).getOrElse { failure -> return error(Stage.OUTPUT, "cannot write the compiled module: ${failure.message}") }
 
-        val info = moduleInfo(declarations)
+        val info = moduleInfo(artifact.declarations)
 
         return ChasmResult.Success(
             CompiledModuleInfo(
@@ -149,45 +124,31 @@ internal class DexCompilation(
                 exports = info.exports,
                 runtimeAbi = COMPILED_RUNTIME_ABI,
                 compilerVersion = BuildConfig.VERSION,
-                sourceHash = source.hash,
+                sourceHash = artifact.sourceHash,
                 diagnostics = if (runtime.stacktraces) {
                     Diagnostics(trapSitesResource(config.className.replace('.', '/')))
                 } else {
                     null
                 },
-                classes = dex.classes,
+                classes = sealed.classes,
                 dexFiles = files,
-                resources = staged.resources,
+                resources = resources,
             ),
         )
     }
 
-    private fun read(
-        input: Input,
-        runtime: RuntimeConfig,
-    ): Result<SourceModule, SourceFailure> {
-        return when (input) {
-            is Input.Bytes -> sources.read(input.bytes, runtime.limits.memory)
-            is Input.File -> sources.read(input.path, runtime.stacktraces, runtime.limits.memory)
+    private fun error(failure: CompileFailure): ChasmResult.Error<CompileError> {
+
+        val text = CompileFailureMessages().of(failure)
+        val stage = when (text.stage) {
+            FailureStage.INPUT -> Stage.INPUT
+            FailureStage.DECODE -> Stage.DECODE
+            FailureStage.VALIDATION -> Stage.VALIDATION
+            FailureStage.CONFIGURATION -> Stage.CONFIGURATION
+            FailureStage.GENERATION -> Stage.GENERATION
         }
-    }
 
-    private fun stage(failure: SourceFailure): Stage {
-        return when (failure) {
-            is SourceFailure.Unreadable -> Stage.INPUT
-            is SourceFailure.Undecodable -> Stage.DECODE
-            is SourceFailure.Invalid -> Stage.VALIDATION
-            is SourceFailure.OverLimit -> Stage.CONFIGURATION
-            is SourceFailure.Unsupported -> Stage.GENERATION
-        }
-    }
-
-    private fun functionList(reasons: Map<Int, String>): String {
-
-        val listed = reasons.entries.take(LISTED_FUNCTIONS).joinToString { (index, reason) -> "$index ($reason)" }
-        val remaining = reasons.size - LISTED_FUNCTIONS
-
-        return if (remaining > 0) "$listed and $remaining more" else listed
+        return error(stage, text.message, text.functions)
     }
 
     private fun error(
@@ -197,8 +158,22 @@ internal class DexCompilation(
     ): ChasmResult.Error<CompileError> {
         return ChasmResult.Error(CompileError(message, stage, functions))
     }
+}
 
-    private companion object {
-        const val LISTED_FUNCTIONS = 10
+internal class DexArtifactDestination(
+    private val output: DexOutput,
+) : ArtifactDestination {
+
+    override fun write(
+        files: List<StagedFile>,
+        resources: List<StagedResource>,
+    ) {
+        files.forEach { file -> output.dexFile(file.name, file.bytes) }
+        resources.forEach { resource -> output.resource(resource.path, resource.bytes) }
+        (output as? AtomicDexOutput)?.commit()
+    }
+
+    override fun discard() {
+        (output as? AtomicDexOutput)?.discard()
     }
 }

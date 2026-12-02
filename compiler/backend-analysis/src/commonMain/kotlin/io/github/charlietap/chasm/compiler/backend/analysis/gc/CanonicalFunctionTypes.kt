@@ -1,6 +1,7 @@
 package io.github.charlietap.chasm.compiler.backend.analysis.gc
 
 import io.github.charlietap.chasm.InternalChasmApi
+import io.github.charlietap.chasm.type.AbstractHeapType
 import io.github.charlietap.chasm.type.ConcreteHeapType
 import io.github.charlietap.chasm.type.FunctionType
 import io.github.charlietap.chasm.type.ReferenceType
@@ -30,7 +31,8 @@ class CanonicalFunctionTypes(
         val nullability = if (type is ReferenceType.RefNull) "null " else ""
         val heapKey = when (val heapType = type.heapType) {
             is ConcreteHeapType.Defined -> rttKeys.key(heapType.definedType)
-            else -> heapType.toString()
+            is AbstractHeapType -> heapType.toString()
+            is ConcreteHeapType.TypeIndex, is ConcreteHeapType.RecursiveTypeIndex -> error("$heapType was not resolved to its definition")
         }
 
         return nullability + heapKey

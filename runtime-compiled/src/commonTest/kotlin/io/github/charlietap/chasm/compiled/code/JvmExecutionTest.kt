@@ -1,9 +1,8 @@
 package io.github.charlietap.chasm.compiled.code
 
-import io.github.charlietap.chasm.compiler.backend.analysis.UnsupportedFunctions
 import io.github.charlietap.chasm.compiler.backend.jvm.JvmOptions
-import io.github.charlietap.chasm.compiler.backend.jvm.size.BytecodeSize
-import io.github.charlietap.chasm.compiler.backend.jvm.size.DexUnitEstimate
+import io.github.charlietap.chasm.compiler.backend.jvm.size.BytecodeSizeCounter
+import io.github.charlietap.chasm.compiler.backend.jvm.size.DexUnitSizeCounter
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.chasm.embedding.value.NumberValue.F32
 import io.github.charlietap.chasm.embedding.value.NumberValue.F64
@@ -78,7 +77,7 @@ class JvmExecutionTest {
         val bytes = fixture("huge")
         val interpreted = InterpretedFixture(bytes)
         val module = CompiledFixture(bytes)
-        val smaller = CompiledFixture(bytes, options = JvmOptions(methodSize = BytecodeSize(2_000)))
+        val smaller = CompiledFixture(bytes, options = JvmOptions(sizeCounter = BytecodeSizeCounter(2_000)))
 
         assertTrue(chunks(smaller, function = 3) > chunks(module, function = 3))
         listOf(1, 3).forEach { n -> assertEquals(interpreted.call("big", I32(n)), smaller.call("big", I32(n))) }
@@ -86,13 +85,13 @@ class JvmExecutionTest {
 
     @Test
     fun `a function split into as many chunks as one dispatcher holds runs like the interpreter`() {
-        listOf(DexUnitEstimate(), BytecodeSize()).forEach { methodSize ->
-            val options = JvmOptions(methodSize = methodSize, splitInstructions = 1)
+        listOf(DexUnitSizeCounter(), BytecodeSizeCounter()).forEach { sizeCounter ->
+            val options = JvmOptions(sizeCounter = sizeCounter, splitInstructions = 1)
             var lowered = 1
             var refused = REFUSED_STEPS
             while (refused - lowered > 1) {
                 val middle = (lowered + refused) / 2
-                val fits = runCatching { generate(longFunctionModule(middle), options) }.exceptionOrNull() !is UnsupportedFunctions
+                val fits = runCatching { generate(longFunctionModule(middle), options) }.exceptionOrNull() !is GenerationFailed
                 if (fits) {
                     lowered = middle
                 } else {
@@ -104,9 +103,9 @@ class JvmExecutionTest {
             val interpreted = InterpretedFixture(bytes)
             val compiled = CompiledFixture(bytes, options = options)
 
-            assertFailsWith<UnsupportedFunctions> { generate(longFunctionModule(lowered + 1), options) }
+            assertFailsWith<GenerationFailed> { generate(longFunctionModule(lowered + 1), options) }
             listOf(I32(0) to I32(1), I32(-100_000) to I32(1), I32(12_345) to I32(1)).forEach { (n, divisor) ->
-                assertEquals(interpreted.call("run", n, divisor), compiled.call("run", n, divisor), "$methodSize n = $n")
+                assertEquals(interpreted.call("run", n, divisor), compiled.call("run", n, divisor), "$sizeCounter n = $n")
             }
             assertTrap(interpreted.invoke("run", I32(3), I32(0)))
             assertTrap(compiled.invoke("run", I32(3), I32(0)))

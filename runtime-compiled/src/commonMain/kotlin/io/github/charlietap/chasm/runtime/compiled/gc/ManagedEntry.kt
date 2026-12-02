@@ -3,10 +3,14 @@ package io.github.charlietap.chasm.runtime.compiled.gc
 import io.github.charlietap.chasm.executor.invoker.compiled.closeFrame
 import io.github.charlietap.chasm.executor.invoker.compiled.saveStack
 import io.github.charlietap.chasm.executor.invoker.thread.traceableTrap
+import io.github.charlietap.chasm.runtime.compiled.ModuleCompiledFrames
+import io.github.charlietap.chasm.runtime.diagnostic.CompiledFrames
 import io.github.charlietap.chasm.runtime.error.InvocationError
 import io.github.charlietap.chasm.runtime.exception.InvocationException
 import io.github.charlietap.chasm.runtime.execution.ExecutionContext
 import io.github.charlietap.chasm.runtime.instance.FunctionInstance
+import io.github.charlietap.chasm.runtime.instance.ModuleInstance
+import io.github.charlietap.chasm.runtime.store.Store
 import kotlin.reflect.KClass
 
 internal val managedEntryClass: KClass<*> = ManagedEntry::class
@@ -55,6 +59,12 @@ private class ManagedEntry {
         } catch (_: ClassCastException) {
             closeFrame(context, stack)
             InvocationError.FailedToCastReference
+        } catch (fault: NullPointerException) {
+            closeFrame(context, stack)
+            generatedFault(context, fault, InvocationError.NonNullReferenceExpected, function) ?: throw fault
+        } catch (fault: ArrayIndexOutOfBoundsException) {
+            closeFrame(context, stack)
+            generatedFault(context, fault, InvocationError.ArrayOperationOutOfBounds, function) ?: throw fault
         } catch (failure: Throwable) {
             closeFrame(context, stack)
             throw failure
@@ -64,6 +74,46 @@ private class ManagedEntry {
             }
         }
     }
+}
+
+private fun generatedFault(
+    context: ExecutionContext,
+    fault: RuntimeException,
+    error: InvocationError,
+    function: FunctionInstance,
+): InvocationError? {
+
+    val top = fault.stackTrace.firstOrNull() ?: return null
+    if (!mapsGeneratedFault(context.store, top)) {
+        return null
+    }
+
+    val exception = InvocationException(error)
+    exception.initCause(fault)
+    exception.stackTrace = fault.stackTrace
+
+    return if (context.config.stacktraces) traceableTrap(context.store, context.vstack, exception, entryIp(function)) else error
+}
+
+internal fun mapsGeneratedFault(
+    store: Store,
+    element: StackTraceElement,
+): Boolean {
+
+    var previous: ModuleInstance? = null
+    for (candidate in store.functions) {
+        val module = (candidate as? FunctionInstance.WasmFunction)?.module ?: continue
+        if (module === previous) {
+            continue
+        }
+        previous = module
+        val frames = module.compiledFrames as? ModuleCompiledFrames ?: continue
+        if (frames.mapsFaults && frames.function(element.className, element.methodName) != CompiledFrames.NOT_COMPILED) {
+            return true
+        }
+    }
+
+    return false
 }
 
 private fun holdThrown(

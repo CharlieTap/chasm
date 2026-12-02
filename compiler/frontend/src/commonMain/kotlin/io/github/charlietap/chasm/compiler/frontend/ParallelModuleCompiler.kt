@@ -110,7 +110,7 @@ internal suspend fun ParallelModuleCompiler(
     }
 }
 
-private suspend fun parallelIndirectCallTargets(
+internal suspend fun parallelIndirectCallTargets(
     module: Module,
     types: ModuleTypeResolver,
     taskExecutor: ParallelTaskExecutor,

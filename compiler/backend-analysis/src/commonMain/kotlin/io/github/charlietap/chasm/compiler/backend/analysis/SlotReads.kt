@@ -18,7 +18,6 @@ import io.github.charlietap.chasm.compiler.backend.analysis.form.HelperCall
 import io.github.charlietap.chasm.compiler.backend.analysis.form.InstructionForms
 import io.github.charlietap.chasm.compiler.backend.analysis.form.NumericForm
 import io.github.charlietap.chasm.compiler.backend.analysis.form.Operand
-import io.github.charlietap.chasm.compiler.backend.analysis.form.bulk
 import io.github.charlietap.chasm.compiler.backend.analysis.form.form
 import io.github.charlietap.chasm.compiler.backend.analysis.form.operandTransfer
 import io.github.charlietap.chasm.compiler.backend.analysis.form.select
@@ -43,7 +42,7 @@ fun visitSlotReads(
             visitNumericReads(forms.numeric(position), visitor)
             true
         }
-        is MemoryInstruction -> visitMemoryReads(instruction, position, forms, visitor)
+        is MemoryInstruction -> visitMemoryReads(position, forms, visitor)
         is ParametricInstruction -> {
             val select = instruction.select()
             visitor.operand(select.condition)
@@ -250,7 +249,6 @@ private fun visitNumericReads(
 }
 
 private fun visitMemoryReads(
-    instruction: MemoryInstruction,
     position: Int,
     forms: InstructionForms,
     visitor: SlotReadVisitor,
@@ -261,7 +259,7 @@ private fun visitMemoryReads(
         access.value?.let(visitor::operand)
         return true
     }
-    when (val bulk = instruction.bulk()) {
+    when (val bulk = forms.bulk(position)) {
         is BulkMemory.Copy -> {
             visitor.operand(bulk.count)
             visitor.operand(bulk.sourceOffset)

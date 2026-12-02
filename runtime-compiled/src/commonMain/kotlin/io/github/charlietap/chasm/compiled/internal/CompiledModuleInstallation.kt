@@ -87,6 +87,7 @@ internal class CompiledModuleInstallation(
                 payload.trapLines?.original(className.substringAfterLast('.'), methodName, line) ?: line
             },
             entryClass = managedEntryClass,
+            mapsFaults = payload.compiled.mapsFaults(),
         )
 
         declarations.definedTypes.forEachIndexed { index, definedType ->

@@ -1,46 +1,83 @@
 package io.github.charlietap.chasm.compiler.backend.jvm
 
 import io.github.charlietap.chasm.compiler.backend.abi.COMPILED_STRUCT
+import io.github.charlietap.chasm.compiler.backend.abi.MODULE_NEW_STRUCT
+import io.github.charlietap.chasm.compiler.backend.abi.MODULE_STRUCT_LANES
 import io.github.charlietap.chasm.compiler.backend.abi.RTT_TYPE
 import io.github.charlietap.chasm.compiler.backend.abi.UNREACHABLE
 import io.github.charlietap.chasm.compiler.backend.abi.internalName
+import io.github.charlietap.chasm.compiler.backend.analysis.gc.StructLanes
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.StructStorage
 import io.github.charlietap.chasm.compiler.backend.jvm.abi.CLASS_FILE_VERSION
-import io.github.charlietap.chasm.compiler.backend.jvm.abi.MODULE_NEW_STRUCT
-import io.github.charlietap.chasm.compiler.backend.jvm.abi.MODULE_STRUCT_LANES
+import io.github.charlietap.chasm.compiler.backend.jvm.binding.pushLongs
 import io.github.charlietap.chasm.compiler.backend.jvm.gc.allocateStruct
+import io.github.charlietap.chasm.compiler.backend.shape.StagedClass
 import org.objectweb.asm.ClassWriter
 import org.objectweb.asm.Label
 import org.objectweb.asm.MethodVisitor
 import org.objectweb.asm.Opcodes
 
-internal typealias ModuleStructsLowerer = (ModuleLowering, ClassWriter, JvmOutput) -> Unit
+internal interface ModuleStructsLowerer {
 
-internal fun ModuleStructsLowerer(
-    module: ModuleLowering,
-    writer: ClassWriter,
-    output: JvmOutput,
-) {
+    fun lower(
+        module: ClassModuleContext,
+        writer: ClassWriter,
+        structClasses: List<StagedClass>,
+        output: JvmOutput,
+    )
+}
 
-    val structs = module.structLanes.structs
-    val groups = structs.keys.groupBy { index -> index / TYPES_PER_GROUP }
+internal class ModuleStructMethodsLowerer : ModuleStructsLowerer {
 
-    writer.method(MODULE_STRUCT_LANES) {
-        pushLongs(module.structLanes.encode())
-        visitInsn(Opcodes.ARETURN)
-    }
-    writer.method(MODULE_NEW_STRUCT) {
-        newStruct(module, groups.keys.sorted())
-    }
+    override fun lower(
+        module: ClassModuleContext,
+        writer: ClassWriter,
+        structClasses: List<StagedClass>,
+        output: JvmOutput,
+    ) {
 
-    groups.forEach { (group, types) ->
-        val owner = internalName(module.names.structs(group))
-        output.classFile(owner, groupClass(owner, types, structs))
+        writer.method(MODULE_STRUCT_LANES) {
+            pushLongs(module.structLanes.encode())
+            visitInsn(Opcodes.ARETURN)
+        }
+        writer.method(MODULE_NEW_STRUCT) {
+            newStruct(module, structGroups(module.structLanes).keys.sorted())
+        }
+        structClasses.forEach { structClass -> output.classFile(structClass.internalName, structClass.bytes) }
     }
 }
 
+internal interface StructGroupsLowerer {
+
+    fun lower(
+        context: ClassTypeContext,
+        output: JvmOutput,
+    ): List<String>
+}
+
+internal class StructGroupClassesLowerer : StructGroupsLowerer {
+
+    override fun lower(
+        context: ClassTypeContext,
+        output: JvmOutput,
+    ): List<String> {
+
+        val structs = context.structLanes.structs
+
+        return structGroups(context.structLanes).map { (group, types) ->
+            val owner = internalName(context.names.structs(group))
+            output.classFile(owner, groupClass(owner, types, structs))
+            owner
+        }
+    }
+}
+
+internal fun structGroups(lanes: StructLanes): Map<Int, List<Int>> {
+    return lanes.structs.keys.groupBy { index -> index / TYPES_PER_GROUP }
+}
+
 private fun MethodVisitor.newStruct(
-    module: ModuleLowering,
+    module: ClassModuleContext,
     groups: List<Int>,
 ) {
 
@@ -77,7 +114,7 @@ private fun groupClass(
 ): ByteArray {
 
     val writer = supportClassWriter()
-    writer.visit(CLASS_FILE_VERSION, Opcodes.ACC_FINAL or Opcodes.ACC_SUPER, owner, null, ModuleLowering.OBJECT, null)
+    writer.visit(CLASS_FILE_VERSION, Opcodes.ACC_FINAL or Opcodes.ACC_SUPER, owner, null, ClassModuleContext.OBJECT, null)
 
     writer.visitMethod(Opcodes.ACC_STATIC, MODULE_NEW_STRUCT.name, STATIC_NEW_STRUCT_DESCRIPTOR, null, null).apply {
         visitCode()

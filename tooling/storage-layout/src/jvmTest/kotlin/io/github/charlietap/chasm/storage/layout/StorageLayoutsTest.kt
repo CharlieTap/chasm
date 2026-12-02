@@ -5,6 +5,7 @@ import io.github.charlietap.chasm.compiled.format.COMPILED_RUNTIME_ABI
 import io.github.charlietap.chasm.compiler.backend.abi.binaryName
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.Lane
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.LaneKind
+import io.github.charlietap.chasm.compiler.backend.analysis.gc.RttKeys
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.STORAGE_FAMILY
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.StoragePlans
 import io.github.charlietap.chasm.config.ModuleConfig
@@ -30,7 +31,7 @@ class StorageLayoutsTest {
 
         val types = types("storage_plans")
         val plansLayouts = storageLayouts(types)
-        val plans = StoragePlans(types, STORAGE_FAMILY)
+        val plans = StoragePlans(types, RttKeys(types), STORAGE_FAMILY)
         val structTypes = types.indices.filter { index -> types[index].structType() != null && index != PLANS_VECTORS_TYPE }
 
         structTypes.forEach { index ->

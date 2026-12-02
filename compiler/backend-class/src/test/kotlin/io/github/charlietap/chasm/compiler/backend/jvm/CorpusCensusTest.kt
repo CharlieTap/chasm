@@ -1,17 +1,20 @@
 package io.github.charlietap.chasm.compiler.backend.jvm
 
+import com.github.michaelbull.result.getError
 import com.github.michaelbull.result.getOrElse
 import io.github.charlietap.chasm.ast.module.Module
 import io.github.charlietap.chasm.ast.module.typeResolver
 import io.github.charlietap.chasm.cir.CirFunction
+import io.github.charlietap.chasm.cir.FunctionIndex
 import io.github.charlietap.chasm.compiled.format.ArtifactTarget
 import io.github.charlietap.chasm.compiler.backend.abi.MethodRef
-import io.github.charlietap.chasm.compiler.backend.analysis.UnsupportedFunctions
-import io.github.charlietap.chasm.compiler.backend.analysis.declarations.DeclarationCallGenerator
-import io.github.charlietap.chasm.compiler.backend.jvm.declarations.DeclarationsLowerer
-import io.github.charlietap.chasm.compiler.backend.jvm.size.BytecodeSize
-import io.github.charlietap.chasm.compiler.backend.jvm.size.DexUnitEstimate
-import io.github.charlietap.chasm.compiler.backend.jvm.size.MethodSize
+import io.github.charlietap.chasm.compiler.backend.function.FunctionPlanner
+import io.github.charlietap.chasm.compiler.backend.jvm.size.BytecodeSizeCounter
+import io.github.charlietap.chasm.compiler.backend.jvm.size.DexUnitSizeCounter
+import io.github.charlietap.chasm.compiler.backend.jvm.size.SizeCounter
+import io.github.charlietap.chasm.compiler.backend.shape.ShapeEvent
+import io.github.charlietap.chasm.compiler.backend.shape.ShapeLedger
+import io.github.charlietap.chasm.compiler.driver.CompileFailure
 import io.github.charlietap.chasm.compiler.frontend.ModuleCompiler
 import io.github.charlietap.chasm.config.CpuLimits
 import io.github.charlietap.chasm.config.Limits
@@ -19,7 +22,6 @@ import io.github.charlietap.chasm.config.MB
 import io.github.charlietap.chasm.config.MemoryLimits
 import io.github.charlietap.chasm.config.RuntimeConfig
 import io.github.charlietap.chasm.config.fuel
-import io.github.charlietap.chasm.module.ModuleDeclarationsFactory
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertTrue
@@ -34,6 +36,7 @@ class CorpusCensusTest {
         assertTrue(modules.isNotEmpty(), "no corpus modules under $root")
 
         val lines = arrayListOf(SHAPE_COLUMNS)
+        val ledger = CountingShapeLedger()
         for (file in modules) {
             val name = file.relativeTo(root).invariantSeparatorsPath.removeSuffix(".wasm")
             val module = runCatching { decodeModule(file.readBytes()) }.getOrNull()
@@ -41,16 +44,17 @@ class CorpusCensusTest {
                 lines += "$name\t-\t-\tundecodable\t0\t"
                 continue
             }
-            for ((artifact, memory, methodSize) in CENSUS_TARGETS) {
+            for ((artifact, memory, sizeCounter) in CENSUS_TARGETS) {
                 for ((configuration, runtime) in SHAPE_CONFIGURATIONS) {
                     val options = JvmOptions(
                         entryClass = CENSUS_CLASS,
                         runtime = runtime,
                         memory = memory,
-                        methodSize = methodSize,
+                        sizeCounter = sizeCounter,
                         target = artifact,
                     )
-                    lines += ShapeCensus(name, "${artifact.name.lowercase()}/$configuration").lines(module, options)
+                    ledger.module = "$name\t${artifact.name.lowercase()}/$configuration"
+                    lines += ShapeCensus(name, "${artifact.name.lowercase()}/$configuration", ledger).lines(module, options)
                 }
             }
         }
@@ -58,6 +62,7 @@ class CorpusCensusTest {
         val output = File(System.getProperty("user.dir"), "build/codegen/shapes.tsv")
         output.parentFile.mkdirs()
         output.writeText(lines.joinToString("\n", postfix = "\n"))
+        File(output.parentFile, "shape-ledger.tsv").writeText(ledger.events.joinToString("\n", prefix = "$LEDGER_COLUMNS\n", postfix = "\n"))
         println("SHAPES modules=${modules.size} lines=${lines.size - 1} output=$output")
     }
 }
@@ -65,6 +70,7 @@ class CorpusCensusTest {
 private class ShapeCensus(
     private val moduleName: String,
     private val configuration: String,
+    private val ledger: ShapeLedger,
 ) {
 
     private val functionShapes = HashMap<Int, String>()
@@ -79,28 +85,14 @@ private class ShapeCensus(
         val code = ModuleCompiler(module, module.typeResolver(), recordProvenance = runtime.stacktraces, devirtualiseIndirectCalls = devirtualise)
             .getOrElse { failure -> return listOf("$moduleName\t$configuration\t-\tuncompilable\t0\t${oneLine(failure.toString())}") }
 
-        val failure = runCatching {
-            ModuleLowerer(
-                module = module,
-                code = code,
-                options = options,
-                output = Generated(),
-                declarations = ModuleDeclarationsFactory(module),
-                parallelism = 1,
-                functionLowerer = ::lower,
-                signatureLowerer = ::SignatureLowerer,
-                entryLowerer = ::EntryLowerer,
-                constantsLowerer = ::ConstantsLowerer,
-                bindingLowerer = ::BindingLowerer,
-                declarationCallGenerator = ::DeclarationCallGenerator,
-                declarationsLowerer = ::DeclarationsLowerer,
-                moduleClassLowerer = ::ModuleClassLowerer,
-                structsLowerer = ::ModuleStructsLowerer,
-            )
-        }.exceptionOrNull()
-
-        if (failure != null && failure !is UnsupportedFunctions) {
-            return listOf("$moduleName\t$configuration\t-\tfailed\t0\t${failure::class.simpleName}: ${oneLine(failure.message.orEmpty())}")
+        val lowered = runCatching { lowerResult(module, code, options, backend = LoweringBackend(ClassBackend(options), FunctionLowerer(::lower))) }
+        val thrown = lowered.exceptionOrNull()
+        if (thrown != null) {
+            return listOf("$moduleName\t$configuration\t-\tfailed\t0\t${thrown::class.simpleName}: ${oneLine(thrown.message.orEmpty())}")
+        }
+        val failure = lowered.getOrNull()?.getError()
+        if (failure != null && failure !is CompileFailure.Functions) {
+            return listOf("$moduleName\t$configuration\t-\tfailed\t0\t${failure::class.simpleName}: ${oneLine(LoweringFailed(failure).message.orEmpty())}")
         }
 
         return functionShapes.keys.sorted().map { function ->
@@ -109,17 +101,18 @@ private class ShapeCensus(
     }
 
     private fun lower(
-        lowering: ModuleLowering,
+        lowering: ClassModuleContext,
+        planner: FunctionPlanner,
         function: CirFunction,
         method: MethodRef,
     ): FunctionResult {
 
-        val result = FunctionLowerer(lowering, function, method)
+        val result = ShapingFunctionLowerer(ledger = ledger).lower(lowering, planner, function, method)
 
         functionShapes[function.index.index] = when (result) {
             is FunctionResult.Rejected -> "rejected\t0\t${oneLine(result.reason)}"
             is FunctionResult.Lowered -> {
-                val chunks = result.methods.mapNotNull { generated -> generated.chunk }
+                val chunks = result.methods.mapNotNull { generated -> generated.chunk }.sortedBy { chunk -> chunk.start }
                 if (chunks.isEmpty()) {
                     "whole\t0\t"
                 } else {
@@ -141,10 +134,27 @@ private class ShapeCensus(
     }
 }
 
+private class CountingShapeLedger : ShapeLedger {
+
+    val events = ArrayList<String>()
+
+    var module = ""
+
+    override fun record(
+        function: FunctionIndex,
+        event: ShapeEvent,
+        size: Int,
+    ) {
+        events += "$module\tf${function.index}\t$event\t$size"
+    }
+}
+
+private const val LEDGER_COLUMNS = "module\tconfiguration\tfunction\tevent\tsize"
+
 private data class CensusTarget(
     val artifact: ArtifactTarget,
     val memory: MemoryLowering,
-    val methodSize: MethodSize,
+    val sizeCounter: SizeCounter,
 )
 
 private fun oneLine(text: String): String {
@@ -158,8 +168,8 @@ private const val CENSUS_CLASS = "chasm.census.WasmModule"
 private const val SHAPE_COLUMNS = "module\tconfiguration\tfunction\tshape\torphans\tchunks"
 
 private val CENSUS_TARGETS = listOf(
-    CensusTarget(ArtifactTarget.HOTSPOT, MemoryLowering.BYTE_BUFFER, BytecodeSize()),
-    CensusTarget(ArtifactTarget.ART, MemoryLowering.UNSAFE, DexUnitEstimate()),
+    CensusTarget(ArtifactTarget.HOTSPOT, MemoryLowering.BYTE_BUFFER, BytecodeSizeCounter()),
+    CensusTarget(ArtifactTarget.ART, MemoryLowering.UNSAFE, DexUnitSizeCounter()),
 )
 
 private val SHAPE_CONFIGURATIONS = listOf(

@@ -1,12 +1,10 @@
 package io.github.charlietap.chasm.compiler.backend.dex
 
-import io.github.charlietap.chasm.cir.CirFunction
 import io.github.charlietap.chasm.compiler.backend.abi.MethodRef
-import io.github.charlietap.chasm.compiler.backend.analysis.hasBit
-import io.github.charlietap.chasm.compiler.backend.analysis.setBit
-import io.github.charlietap.chasm.compiler.backend.dex.abi.HUGE_METHOD_CODE_UNITS
+import io.github.charlietap.chasm.compiler.backend.abi.Resource
+import io.github.charlietap.chasm.compiler.backend.analysis.key
 import io.github.charlietap.chasm.compiler.backend.dex.analysis.FunctionAnalysis
-import io.github.charlietap.chasm.compiler.backend.dex.analysis.LivenessGraph
+import io.github.charlietap.chasm.compiler.backend.dex.binding.BatchConstants
 import io.github.charlietap.chasm.compiler.backend.dex.lower.Chunk
 import io.github.charlietap.chasm.compiler.backend.dex.lower.Emitter
 import io.github.charlietap.chasm.compiler.backend.dex.lower.LowerContext
@@ -15,6 +13,10 @@ import io.github.charlietap.chasm.compiler.backend.dex.lower.Registers
 import io.github.charlietap.chasm.compiler.backend.dex.lower.frameCost
 import io.github.charlietap.chasm.compiler.backend.dex.lower.lowerChunkBody
 import io.github.charlietap.chasm.compiler.backend.dex.lower.mixedSlots
+import io.github.charlietap.chasm.compiler.backend.shape.ChunkFrame
+import io.github.charlietap.chasm.compiler.backend.shape.ContinuationIds
+import io.github.charlietap.chasm.compiler.backend.shape.MethodLimits
+import io.github.charlietap.chasm.compiler.backend.shape.PlannedChunk
 import io.github.charlietap.dexter.ClassBuilder
 import io.github.charlietap.dexter.DexterMethodTooLargeException
 import io.github.charlietap.dexter.MemberAccess
@@ -22,86 +24,72 @@ import io.github.charlietap.dexter.MemberAccess
 internal fun interface ChunkEmitter {
     fun emit(
         analysis: FunctionAnalysis,
-        splitFacts: SplitFacts,
         homes: RegisterHomes?,
         planned: PlannedChunk,
-        method: MethodRef,
-        next: Int,
+        continuations: ContinuationIds,
     ): SplitChunk?
 }
 
-internal data class SplitChunk(
+internal fun interface ChunkEmitterFactory {
+    fun emitter(
+        code: ClassBuilder,
+        owner: String,
+        constants: BatchConstants,
+    ): ChunkEmitter
+}
+
+internal class DexChunkEmitters(
+    private val worker: DexWorkerState,
+    private val limits: MethodLimits,
+) : ChunkEmitterFactory {
+
+    override fun emitter(
+        code: ClassBuilder,
+        owner: String,
+        constants: BatchConstants,
+    ): ChunkEmitter {
+        return DexChunkEmitter(worker, code, limits, owner, constants)
+    }
+}
+
+internal class SplitChunk(
     val method: MethodRef,
-    val entries: IntArray,
     val cost: Int,
     val chunk: Chunk,
 )
 
-internal class ProbingChunkEmitter(
-    private val module: ModuleLowering,
-    private val function: CirFunction,
+internal class DexChunkEmitter(
+    private val worker: DexWorkerState,
     private val code: ClassBuilder,
+    private val limits: MethodLimits,
+    private val owner: String,
+    private val constants: BatchConstants,
 ) : ChunkEmitter {
     override fun emit(
         analysis: FunctionAnalysis,
-        splitFacts: SplitFacts,
         homes: RegisterHomes?,
         planned: PlannedChunk,
-        method: MethodRef,
-        next: Int,
+        continuations: ContinuationIds,
     ): SplitChunk? {
 
-        val start = planned.start
-        val end = planned.end
-        val entries = planned.entries
-        val frameSlots = analysis.facts.frame.frameSlots
-        val continuations = splitFacts.continuations
-        val dexMethod = module.references.of(method)
-
-        val chunk = Chunk(start, end, entries, continuations, next)
-        val usedKinds = ByteArray(frameSlots)
-        val constants = BooleanArray(analysis.cachedConstants.size)
-        val recording = chunkRegisters(function, analysis, homes, null, recording = usedKinds, constants = constants)
-        module.constants.beginMethod()
-        val probe = code.beginStaticMethod(dexMethod, recording.count, MemberAccess.Public)
-        try {
-            LowerContext(module, function, analysis, recording, homes, Emitter(probe, module.references, recording = true), chunk).lowerChunkBody()
-        } finally {
-            probe.abort()
+        val function = analysis.facts.plan.function
+        val frame = planned.frame
+        val loaded = usedConstants(analysis, frame)
+        val registers = chunkRegisters(analysis, homes, frame.held)
+        if (registers.count > limits.frame) {
+            return null
         }
+        val usesMemory = frame.usesMemory && worker.inlineMemory != null
+        val chunk = Chunk(planned.start, planned.end, planned.entries, continuations, frame.spills, loaded, usesMemory, frame.reloads, mixedSlots(registers, homes, frame.spills))
 
-        val registers = chunkRegisters(function, analysis, homes, usedKinds)
-        module.constants.beginMethod()
-        val body = code.beginStaticMethod(dexMethod, registers.count, MemberAccess.Public, HUGE_METHOD_CODE_UNITS)
+        constants.beginMethod()
+        val body = code.beginStaticMethod(worker.references.of(planned.method), registers.count, MemberAccess.Public, limits.method)
         try {
-
-            val protects = function.exceptions?.regions.orEmpty().any { region -> region.start.index < end && region.end.index > start }
-            val spills = writtenSlots(analysis, start, end)
-            val liveness = splitFacts.liveness
-            if (liveness != null && !chunk.leavesAnywhere) {
-
-                val needed = LongArray(splitFacts.graph.words)
-                for (target in chunk.exits) {
-                    if (target < function.instructions.size) {
-                        liveness.addLiveIn(target, needed)
-                    }
-                }
-
-                for (slot in 0 until frameSlots) spills[slot] = spills[slot] && needed.hasBit(slot)
-            }
-
-            val inlineMemory = module.inlineMemory
-            val usesMemory = analysis.usesInlineMemory && inlineMemory != null &&
-                analysis.facts.table.accesses.usesMemory(start, end, inlineMemory.index)
-            val reloads = chunkReloads(splitFacts.graph, start, end, entries, usedKinds, spills, protects)
-            val mixed = mixedSlots(registers, homes, spills)
-
-            val lowered = Chunk(start, end, entries, continuations, next, spills, constants, usesMemory, protects, reloads, mixed)
-            LowerContext(module, function, analysis, registers, homes, Emitter(body, module.references), lowered).lowerChunkBody()
+            LowerContext(worker, function, analysis, registers, homes, Emitter(body, worker.references), chunk, owner = owner, constants = constants).lowerChunkBody()
             body.finish()
-            module.constants.finishMethod()
+            constants.finishMethod()
 
-            return SplitChunk(method, entries, frameCost(registers), lowered)
+            return SplitChunk(planned.method, frameCost(registers), chunk)
         } catch (_: DexterMethodTooLargeException) {
             return null
         } catch (failure: Throwable) {
@@ -110,78 +98,40 @@ internal class ProbingChunkEmitter(
         }
     }
 
-    private fun writtenSlots(
+    private fun usedConstants(
         analysis: FunctionAnalysis,
-        start: Int,
-        end: Int,
+        frame: ChunkFrame,
     ): BooleanArray {
 
-        val written = BooleanArray(analysis.facts.frame.frameSlots)
-        val table = analysis.facts.table
-        for (index in table.writes.start[start] until table.writes.start[end]) written[table.writes.slots[index]] = true
+        val used = HashSet<Int>(frame.resources.size * 2)
+        frame.resources.forEach { key -> used += key }
 
-        function.exceptions?.regions?.forEach { region ->
-            if (region.start.index >= end || region.end.index <= start) {
-                return@forEach
-            }
-            region.catches.forEach { handler -> handler.payloadSlots.forEach { slot -> written[slot] = true } }
-        }
-
-        return written
-    }
-}
-
-private fun chunkReloads(
-    graph: LivenessGraph,
-    start: Int,
-    end: Int,
-    entries: IntArray,
-    held: ByteArray,
-    spills: BooleanArray,
-    protects: Boolean,
-): BooleanArray? {
-
-    if (protects) {
-        return null
-    }
-
-    val exit = LongArray(graph.words)
-    for (slot in held.indices) {
-        if (spills[slot] && held[slot].toInt() != 0) {
-            exit.setBit(slot)
+        return BooleanArray(analysis.cachedConstants.size) { index ->
+            val constant = analysis.cachedConstants[index]
+            constant is Resource.Memory || constant.key().bits in used
         }
     }
-    val liveness = graph.solve(start, end, exit)
-    val live = LongArray(graph.words)
-    for (entry in entries) liveness.addLiveIn(entry, live)
-
-    return BooleanArray(held.size) { slot -> held[slot].toInt() != 0 && live.hasBit(slot) }
 }
 
 internal fun chunkRegisters(
-    function: CirFunction,
     analysis: FunctionAnalysis,
     homes: RegisterHomes?,
     held: ByteArray?,
-    recording: ByteArray? = null,
-    constants: BooleanArray? = null,
 ): Registers {
 
     val window = analysis.facts.window
 
     return Registers(
-        frameSlots = analysis.facts.frame.frameSlots,
+        frameSlots = analysis.facts.plan.frame.frameSlots,
         temporaries = window.temporaries,
         windowWords = window.windowWords,
         parameterWords = 3,
         cachedConstants = analysis.cachedConstants.size,
         unsafeMemory = analysis.unsafeMemory,
         inlineMemory = analysis.usesInlineMemory,
-        callBuffer = window.callBufferWords > 0,
+        callBuffer = analysis.facts.lanes.valueWords > 0,
         homes = homes,
         held = held,
-        recording = recording,
         chunk = true,
-        constantsUsed = constants,
     )
 }

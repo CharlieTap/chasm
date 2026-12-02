@@ -30,7 +30,7 @@ class ClassLoaderResourcesTest {
     }
 
     @Test
-    fun `a resource stored uncompressed in a jar is read in place, in any order and into arrays`() {
+    fun `a resource stored uncompressed in a jar is read in place in any order and into arrays`() {
         ClassLoaderResources(jar(stored = true)).data(PATH).open().use { reader ->
             assertEquals(bytes.size.toLong(), reader.length)
             assertContentEquals(bytes.copyOfRange(1000, 1100), reader.read(1000, 100))
@@ -43,7 +43,7 @@ class ClassLoaderResourcesTest {
     }
 
     @Test
-    fun `a compressed resource is read as a stream, in order`() {
+    fun `a compressed resource is read as a stream in order`() {
         ClassLoaderResources(jar(stored = false)).data(PATH).open().use { reader ->
             assertNull(reader.length)
             assertContentEquals(bytes.copyOfRange(10, 20), reader.read(10, 10))

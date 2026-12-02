@@ -2,6 +2,7 @@ package io.github.charlietap.chasm.compiled.internal
 
 import com.github.michaelbull.result.getOrThrow
 import io.github.charlietap.chasm.compiled.format.ArtifactTarget
+import io.github.charlietap.chasm.compiler.backend.analysis.gc.RttKeys
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.STORAGE_FAMILY
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.StoragePlans
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.StructLanes
@@ -20,7 +21,7 @@ class StructLanesTest {
 
     private val types = definedTypes("storage_plans")
     private val sizes = StructSizes(ArtifactTarget.ART)
-    private val lanes = StructLanes(StoragePlans(types, STORAGE_FAMILY), types, sizes)
+    private val lanes = StructLanes(StoragePlans(types, RttKeys(types), STORAGE_FAMILY), types, sizes)
     private val layouts = CompiledStructLayouts(types, FakeCompiledModule(lanes = lanes.encode()))
 
     @Test

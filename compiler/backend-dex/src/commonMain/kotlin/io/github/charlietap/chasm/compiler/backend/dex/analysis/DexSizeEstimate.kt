@@ -16,7 +16,12 @@ import io.github.charlietap.chasm.compiler.backend.analysis.MemoryAccessTable
 import io.github.charlietap.chasm.compiler.backend.analysis.form.BinaryOperation
 import io.github.charlietap.chasm.compiler.backend.analysis.form.NumericForm
 import io.github.charlietap.chasm.compiler.backend.analysis.form.form
-import io.github.charlietap.chasm.compiler.backend.dex.ModuleLowering
+import io.github.charlietap.chasm.compiler.backend.dex.DexWorkerState
+import io.github.charlietap.chasm.compiler.backend.function.BoundsCheck
+import io.github.charlietap.chasm.compiler.backend.function.FunctionPlan
+import io.github.charlietap.chasm.compiler.backend.function.MethodSizes
+import io.github.charlietap.chasm.compiler.backend.function.SizeEstimate
+import io.github.charlietap.chasm.compiler.backend.function.SizeEstimator
 import io.github.charlietap.chasm.type.NumberType
 
 internal enum class CostFamily(
@@ -55,58 +60,67 @@ internal class CostFamilies {
 internal class DexSizeEstimate(
     val inline: Int,
     val helper: Int,
+    private val inlineAccess: Int,
     private val prefix: LongArray,
     private val instructions: Int,
-) {
-    fun reach(
-        start: Int,
-        budget: Int,
-    ): Int {
+) : SizeEstimate {
 
-        val limit = prefix[start] + budget.toLong() * WEIGHT_SCALE
-        var low = start + 1
-        var high = instructions
+    override val total: Int get() = inline
 
-        while (low < high) {
-            val middle = (low + high + 1) ushr 1
-            if (prefix[middle] <= limit) {
-                low = middle
-            } else {
-                high = middle - 1
-            }
-        }
+    override fun sizes(): MethodSizes {
 
-        return low
+        val before = IntArray(instructions + 1) { position -> estimatedUnits(prefix[position]) }
+
+        return MethodSizes(inline, before, inlineAccess)
+    }
+}
+
+internal class DexSizeEstimator(
+    private val worker: DexWorkerState,
+) : SizeEstimator {
+
+    override fun estimate(plan: FunctionPlan): SizeEstimate {
+        return estimateDexSize(worker, plan.function, worker.functionAnalysis(plan, plan.memory))
     }
 }
 
 internal fun estimateDexSize(
-    module: ModuleLowering,
+    worker: DexWorkerState,
     function: CirFunction,
     analysis: FunctionAnalysis,
 ): DexSizeEstimate {
 
     val instructions = function.instructions
-    val prefix = module.workspace.estimatePrefix(instructions.size + 1)
+    val prefix = worker.workspace.estimatePrefix(instructions.size + 1)
     prefix[0] = 0L
     var helper = 0L
+    var inlineAccess = 0L
     for (position in instructions.indices) {
 
         val instruction = instructions[position]
-        val family = costFamily(module, analysis, instruction, position)
+        val family = costFamily(worker, analysis, instruction, position)
         val helperFamily = if (family == CostFamily.Memory || family == CostFamily.CheckedMemory) CostFamily.HelperMemory else family
         val targets = if (instruction is AdminInstruction.JumpTableS) instruction.targets.size else 0
         val transfers = transfers(instruction)
 
         prefix[position + 1] = prefix[position] + family.inline + INLINE_TARGET * targets + INLINE_TRANSFER * transfers
         helper += helperFamily.helper + HELPER_TARGET * targets + HELPER_TRANSFER * transfers
+        if (helperFamily != family) {
+            inlineAccess += family.inline
+        }
     }
 
-    val frameSlots = analysis.facts.frame.frameSlots
+    val frameSlots = analysis.facts.plan.frame.frameSlots
     val inline = prefix[instructions.size] + INLINE_FRAME_SLOT * frameSlots + INLINE_CONSTANT
     val helperTotal = helper + HELPER_FRAME_SLOT * frameSlots + HELPER_CONSTANT
 
-    return DexSizeEstimate(estimatedUnits(inline), estimatedUnits(helperTotal), prefix, instructions.size)
+    return DexSizeEstimate(
+        inline = estimatedUnits(inline),
+        helper = estimatedUnits(helperTotal),
+        inlineAccess = estimatedUnits(inlineAccess),
+        prefix = prefix,
+        instructions = instructions.size,
+    )
 }
 
 private fun estimatedUnits(weighted: Long): Int {
@@ -114,14 +128,14 @@ private fun estimatedUnits(weighted: Long): Int {
 }
 
 private fun costFamily(
-    module: ModuleLowering,
+    worker: DexWorkerState,
     analysis: FunctionAnalysis,
     instruction: Instruction,
     position: Int,
 ): CostFamily {
     return when (instruction) {
-        is NumericInstruction -> module.costFamilies.numeric(instruction)
-        is MemoryInstruction -> memoryFamily(module, analysis, position)
+        is NumericInstruction -> worker.costFamilies.numeric(instruction)
+        is MemoryInstruction -> memoryFamily(worker, analysis, position)
         is AdminInstruction -> when (instruction) {
             is AdminInstruction.CopySlot, is AdminInstruction.CopySlots, is AdminInstruction.CopySlotSequence -> CostFamily.Copy
             is AdminInstruction.JumpTableS -> CostFamily.JumpTable
@@ -172,22 +186,22 @@ private fun floating(type: NumberType): Boolean {
 }
 
 private fun memoryFamily(
-    module: ModuleLowering,
+    worker: DexWorkerState,
     analysis: FunctionAnalysis,
     position: Int,
 ): CostFamily {
 
-    val table = analysis.facts.table
+    val table = analysis.facts.plan.table
     val access = table.accesses.accessIndexAt(position)
     if (access < 0) {
         return CostFamily.BulkMemory
     }
 
-    val inlineMemory = module.inlineMemory
+    val inlineMemory = worker.inlineMemory
     if (!analysis.usesInlineMemory || inlineMemory == null || table.accesses.memories[access] != inlineMemory.index) {
         return CostFamily.HelperMemory
     }
-    if (analysis.checkedAccesses[position] || table.accesses.addresses[access] == MemoryAccessTable.CONSTANT_ADDRESS) {
+    if (analysis.facts.plan.accesses.check(position) == BoundsCheck.Proven || table.accesses.addresses[access] == MemoryAccessTable.CONSTANT_ADDRESS) {
         return CostFamily.CheckedMemory
     }
 

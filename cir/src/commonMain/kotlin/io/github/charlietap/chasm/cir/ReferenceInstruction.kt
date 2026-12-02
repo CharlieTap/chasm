@@ -21,6 +21,7 @@ sealed class ReferenceInstruction : Instruction() {
         val reference1Slot: Int,
         val reference2Slot: Int,
         val destinationSlot: Int,
+        val mayBeI31: Boolean,
     ) : ReferenceInstruction() {
         init {
             opcode = 666

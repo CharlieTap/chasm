@@ -1,6 +1,8 @@
 package io.github.charlietap.chasm.compiler.backend.analysis
 
 import io.github.charlietap.chasm.InternalChasmApi
+import io.github.charlietap.chasm.ast.instruction.ReferenceInstruction
+import io.github.charlietap.chasm.ast.module.Export
 import io.github.charlietap.chasm.ast.module.Import
 import io.github.charlietap.chasm.ast.module.Module
 import io.github.charlietap.chasm.ast.module.toInt
@@ -9,8 +11,8 @@ import io.github.charlietap.chasm.cir.GlobalIndex
 import io.github.charlietap.chasm.cir.MemoryIndex
 import io.github.charlietap.chasm.cir.TagIndex
 import io.github.charlietap.chasm.cir.TypeIndex
-import io.github.charlietap.chasm.compiler.backend.abi.Resource
 import io.github.charlietap.chasm.runtime.ext.defaultBits
+import io.github.charlietap.chasm.type.DefinedType
 import io.github.charlietap.chasm.type.FieldType
 import io.github.charlietap.chasm.type.FunctionType
 import io.github.charlietap.chasm.type.NumberType
@@ -25,7 +27,7 @@ class ModuleIndexSpaces(
     module: Module,
 ) {
 
-    private val definedTypes = module.definedTypes
+    val definedTypes: List<DefinedType> = module.definedTypes
 
     private val functionTypeIndices: List<Int> = module.imports.mapNotNull { import ->
         (import.descriptor as? Import.Descriptor.Function)?.typeIndex?.toInt()
@@ -56,6 +58,21 @@ class ModuleIndexSpaces(
     val elementCount: Int = module.elementSegments.size
 
     val dataCount: Int = module.dataSegments.size
+
+    val declaredReferences: BooleanArray = BooleanArray(functionCount).also { referenced ->
+        val expressions = module.elementSegments.flatMap { segment -> segment.initExpressions } +
+            module.globals.map { global -> global.initExpression } +
+            module.tables.map { table -> table.initExpression }
+        expressions.forEach { expression ->
+            expression.instructions.forEach { instruction ->
+                if (instruction is ReferenceInstruction.RefFunc) referenced[instruction.funcIdx.idx.toInt()] = true
+            }
+        }
+        module.exports.forEach { export ->
+            val descriptor = export.descriptor
+            if (descriptor is Export.Descriptor.Function) referenced[descriptor.functionIndex.idx.toInt()] = true
+        }
+    }
 
     private val memoryMinimumPages: List<ULong> = module.imports.mapNotNull { import ->
         (import.descriptor as? Import.Descriptor.Memory)?.type?.limits?.min
@@ -113,14 +130,6 @@ class ModuleIndexSpaces(
         index: TypeIndex,
         field: Int,
     ): ValueType = structFields(index)[field].valueType()
-
-    fun structDefaults(
-        index: TypeIndex,
-    ): Resource.Longs = structDefaultResources[index.index] ?: Resource.Longs(
-        structFields(index).let { fields -> LongArray(fields.size) { field -> fields[field].requireDefault() } },
-    ).also { defaults -> structDefaultResources[index.index] = defaults }
-
-    private val structDefaultResources = arrayOfNulls<Resource.Longs>(definedTypes.size)
 
     fun structDefaultValues(index: TypeIndex): LongArray {
         val fields = structFields(index)

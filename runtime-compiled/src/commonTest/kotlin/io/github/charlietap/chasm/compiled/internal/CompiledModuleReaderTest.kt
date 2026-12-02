@@ -1,5 +1,9 @@
 package io.github.charlietap.chasm.compiled.internal
 
+import io.github.charlietap.chasm.compiled.CompiledModule
+import io.github.charlietap.chasm.compiled.code.GeneratedClassLoader
+import io.github.charlietap.chasm.compiled.code.fixture
+import io.github.charlietap.chasm.compiled.code.generate
 import io.github.charlietap.chasm.compiled.format.ArtifactTarget
 import io.github.charlietap.chasm.compiled.format.COMPILED_RUNTIME_ABI
 import io.github.charlietap.chasm.compiled.format.TARGET_ART
@@ -64,6 +68,44 @@ class CompiledModuleReaderTest {
         val result = reader.read(compiled, resources, artifact = BrokenClasses())
 
         assertEquals(malformed("the module was compiled for runtime ABI $PREVIOUS_RUNTIME_ABI but this runtime supports $COMPILED_RUNTIME_ABI"), result)
+    }
+
+    @Test
+    fun `a module compiled for this runtime ABI is refused by a runtime of the previous ABI`() {
+
+        val previous = CompiledModuleReader(
+            abi = PREVIOUS_RUNTIME_ABI,
+            target = ArtifactTarget.HOTSPOT,
+            byteArrayLayout = FixedByteArrayLayout(BYTE_ARRAY_BASE),
+            ownership = ClassOwnership(),
+            settings = RuntimeSettings(),
+            checks = ResourceChecks(),
+            initializer = RefusingInitializer(),
+        )
+
+        val result = previous.read(FakeCompiledModule(target = TARGET_HOTSPOT), resources, artifact = null)
+
+        assertEquals(malformed("the module was compiled for runtime ABI $COMPILED_RUNTIME_ABI but this runtime supports $PREVIOUS_RUNTIME_ABI"), result)
+    }
+
+    @Test
+    fun `a module compiled by this compiler is refused by a runtime of the previous ABI`() {
+
+        val generated = generate(fixture(ADD))
+        val compiled = GeneratedClassLoader(generated).loadClass(generated.moduleClass).getField(COMPILED_FIELD).get(null) as CompiledModule
+        val previous = CompiledModuleReader(
+            abi = PREVIOUS_RUNTIME_ABI,
+            target = platformTarget(),
+            byteArrayLayout = FixedByteArrayLayout(BYTE_ARRAY_BASE),
+            ownership = ClassOwnership(),
+            settings = RuntimeSettings(),
+            checks = ResourceChecks(),
+            initializer = RefusingInitializer(),
+        )
+
+        val result = previous.read(compiled, resources, artifact = null)
+
+        assertEquals(malformed("the module was compiled for runtime ABI $COMPILED_RUNTIME_ABI but this runtime supports $PREVIOUS_RUNTIME_ABI"), result)
     }
 
     @Test
@@ -215,5 +257,7 @@ class CompiledModuleReaderTest {
         const val BROKEN_CLASS = "chasm.compiled.reader.Broken"
         const val MISSING_SUPERCLASS = "chasm/compiled/reader/Missing"
         const val PREVIOUS_RUNTIME_ABI = COMPILED_RUNTIME_ABI - 1
+        const val ADD = "add"
+        const val COMPILED_FIELD = "COMPILED"
     }
 }

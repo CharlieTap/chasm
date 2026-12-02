@@ -141,16 +141,6 @@ fun indirectFunction(
     return function
 }
 
-@InternalChasmApi
-fun indirectEntry(
-    context: ExecutionContext,
-    table: ReferenceTable,
-    type: Int,
-    index: Int,
-): Any? {
-    return indirectFunction(context, table, type, index).entry
-}
-
 private fun checkTableRange(
     size: Int,
     offset: Int,

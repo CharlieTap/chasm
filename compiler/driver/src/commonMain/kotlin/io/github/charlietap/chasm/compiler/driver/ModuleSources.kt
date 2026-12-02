@@ -24,6 +24,7 @@ import java.nio.channels.FileChannel
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardOpenOption
+import java.security.DigestInputStream
 import java.security.MessageDigest
 
 @InternalChasmApi
@@ -43,8 +44,7 @@ class ModuleSources(
         input: ByteArray,
         limits: MemoryLimits,
     ): Result<SourceModule, SourceFailure> {
-        val hash = MessageDigest.getInstance(HASH_ALGORITHM).digest(input).toHexString()
-        return read(binarySource(input), input, hash, limits)
+        return read(binarySource(input), input, { MessageDigest.getInstance(HASH_ALGORITHM).digest(input).toHexString() }, limits)
     }
 
     fun read(
@@ -70,9 +70,13 @@ class ModuleSources(
 
         return try {
             channel.use {
-                val hash = streamedHash(Channels.newInputStream(channel))
-                val source = streamSource { Channels.newInputStream(channel.position(0)).buffered() }
-                read(source, null, hash, limits)
+                val digest = MessageDigest.getInstance(HASH_ALGORITHM)
+                var opened: InputStream? = null
+                val source = streamSource {
+                    digest.reset()
+                    DigestInputStream(Channels.newInputStream(channel.position(0)).buffered(), digest).also { stream -> opened = stream }
+                }
+                read(source, null, { drainedHash(checkNotNull(opened), digest) }, limits)
             }
         } catch (failure: IOException) {
             Err(unreadable(input, failure))
@@ -102,7 +106,7 @@ class ModuleSources(
     private fun read(
         source: ModuleSource,
         binary: ByteArray?,
-        hash: String,
+        hash: () -> String,
         limits: MemoryLimits,
     ): Result<SourceModule, SourceFailure> {
 
@@ -115,18 +119,17 @@ class ModuleSources(
             return Err(SourceFailure.Unsupported("memory64 is unsupported"))
         }
 
-        return Ok(SourceModule(module, binary, hash))
+        return Ok(SourceModule(module, binary, hash()))
     }
 
-    private fun streamedHash(input: InputStream): String {
+    private fun drainedHash(
+        input: InputStream,
+        digest: MessageDigest,
+    ): String {
 
-        val digest = MessageDigest.getInstance(HASH_ALGORITHM)
         val buffer = ByteArray(HASH_BUFFER_BYTES)
-
-        var count = input.read(buffer)
-        while (count != -1) {
-            digest.update(buffer, 0, count)
-            count = input.read(buffer)
+        while (input.read(buffer) != -1) {
+            continue
         }
 
         return digest.digest().toHexString()

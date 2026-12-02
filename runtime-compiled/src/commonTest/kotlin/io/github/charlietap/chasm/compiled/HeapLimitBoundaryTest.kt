@@ -253,7 +253,7 @@ class HeapLimitBoundaryTest {
     }
 
     @Test
-    fun `struct, fixed array and i31 constants count before the first entry`() {
+    fun `struct and fixed array and i31 constants count before the first entry`() {
 
         val below = instantiateFixture(HEAP_LIMIT_CONSTANTS, (constantsBytes - 1).bytes).expect("heap_limit_constants instantiates")
         val exact = instantiateFixture(HEAP_LIMIT_CONSTANTS, constantsBytes.bytes).expect("heap_limit_constants instantiates")

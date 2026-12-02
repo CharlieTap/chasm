@@ -1,0 +1,22 @@
+(module
+  (type $unary (func (param i32) (result i32)))
+  (table 1 funcref)
+  (elem (i32.const 0) $double)
+  (global $g0 (mut i32) (i32.const 0))
+  (global $g1 (mut i32) (i32.const 1))
+  (global $g2 (mut i32) (i32.const 2))
+  (global $g3 (mut i32) (i32.const 3))
+  (global $g4 (mut i32) (i32.const 4))
+  (global $g5 (mut i32) (i32.const 5))
+  (global $g6 (mut i32) (i32.const 6))
+  (global $g7 (mut i32) (i32.const 7))
+  (global $g8 (mut i32) (i32.const 8))
+  (global $g9 (mut i32) (i32.const 9))
+  (global $g10 (mut i32) (i32.const 10))
+  (global $g11 (mut i32) (i32.const 40))
+
+  (func $double (type $unary)
+    (i32.mul (local.get 0) (i32.const 2)))
+
+  (func (export "read_late") (param i32) (result i32)
+    (i32.add (global.get $g11) (call_indirect (type $unary) (local.get 0) (i32.const 0)))))

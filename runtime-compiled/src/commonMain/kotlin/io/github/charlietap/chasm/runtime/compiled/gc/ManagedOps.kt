@@ -19,6 +19,26 @@ import io.github.charlietap.chasm.runtime.store.Store
 import io.github.charlietap.chasm.runtime.type.RTT
 import kotlin.jvm.JvmName
 
+private const val SMALL_I31_LOW = -512
+
+private const val SMALL_I31_COUNT = 1_024
+
+private const val I31_SIGN_SHIFT = 1
+
+private val smallI31 = Array(SMALL_I31_COUNT) { index -> I31Reference(index + SMALL_I31_LOW) }
+
+@InternalChasmApi
+fun i31(value: Int): I31Reference {
+
+    val signed = (value shl I31_SIGN_SHIFT) shr I31_SIGN_SHIFT
+    val index = signed - SMALL_I31_LOW
+    if (index in 0 until SMALL_I31_COUNT) {
+        return smallI31[index]
+    }
+
+    return I31Reference(value)
+}
+
 @InternalChasmApi
 fun castFailed(): Nothing {
     throw InvocationException(InvocationError.FailedToCastReference)

@@ -107,6 +107,36 @@ class ModuleSourcesTest {
     }
 
     @Test
+    fun `a streamed module whose names fail on the first pass has the hash of its bytes`() {
+
+        val bytes = EMPTY_MODULE + BAD_NAME_SECTION
+
+        assertEquals(hash(bytes), streamedHash(bytes))
+        assertEquals(hash(bytes), read(sources.read(bytes, MemoryLimits())).hash)
+    }
+
+    @Test
+    fun `a streamed module with trailing custom sections has the hash of every byte`() {
+
+        val bytes = EMPTY_MODULE + TRAILING_CUSTOM_SECTION
+
+        assertEquals(hash(bytes), streamedHash(bytes))
+    }
+
+    private fun streamedHash(bytes: ByteArray): String {
+
+        val file = Files.createTempFile("sources", ".wasm").also { path -> Files.write(path, bytes) }
+        val streamed = read(sources.read(file, keepBinary = false, limits = MemoryLimits()))
+        Files.delete(file)
+
+        return streamed.hash
+    }
+
+    private fun hash(bytes: ByteArray): String {
+        return MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { byte -> "%02x".format(byte) }
+    }
+
+    @Test
     fun `a module whose names do not decode is decoded again without them`() {
 
         val module = WasmModuleDecoder(ModuleConfig(), EMPTY_MODULE).getOrThrow { failure -> IllegalStateException(failure.toString()) }
@@ -148,6 +178,8 @@ class ModuleSourcesTest {
 
     private companion object {
         val EMPTY_MODULE = byteArrayOf(0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00)
+        val BAD_NAME_SECTION = byteArrayOf(0x00, 0x09, 0x04, 0x6e, 0x61, 0x6d, 0x65, 0x01, 0x02, 0x05, 0xff.toByte())
+        val TRAILING_CUSTOM_SECTION = byteArrayOf(0x00, 0x0d, 0x04, 0x74, 0x61, 0x69, 0x6c) + ByteArray(8) { index -> index.toByte() }
         val WIDE_MEMORY = byteArrayOf(0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00, 0x05, 0x03, 0x01, 0x04, 0x01)
         val WIDE_TABLE = byteArrayOf(0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00, 0x04, 0x04, 0x01, 0x70, 0x04, 0x01)
         val START_OF_MISSING_FUNCTION = EMPTY_MODULE + byteArrayOf(0x08, 0x01, 0x00)

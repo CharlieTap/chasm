@@ -2,11 +2,7 @@ package io.github.charlietap.chasm.compiler.backend.dex.lower
 
 import io.github.charlietap.chasm.cir.GlobalIndex
 import io.github.charlietap.chasm.cir.VariableInstruction
-import io.github.charlietap.chasm.compiler.backend.abi.GLOBAL_GET
-import io.github.charlietap.chasm.compiler.backend.abi.GLOBAL_INSTANCE
-import io.github.charlietap.chasm.compiler.backend.abi.GLOBAL_SET
-import io.github.charlietap.chasm.compiler.backend.abi.OBJECT_TYPE
-import io.github.charlietap.chasm.compiler.backend.abi.REFERENCE_GLOBAL
+import io.github.charlietap.chasm.compiler.backend.abi.GLOBAL_VALUE
 import io.github.charlietap.chasm.compiler.backend.abi.REFERENCE_GLOBAL_VALUE
 import io.github.charlietap.chasm.compiler.backend.abi.Resource
 import io.github.charlietap.chasm.type.ValueType
@@ -21,19 +17,18 @@ internal fun lowerVariableInstruction(
     when (instruction) {
         is VariableInstruction.GlobalGetS -> {
             context.loadGlobal(instruction.global)
-            context.emit.invokeVirtual(GLOBAL_GET, Registers.OBJECT)
-            context.emit.moveResultWide(Registers.W0)
+            context.emit.getField(Registers.W0, Registers.OBJECT, GLOBAL_VALUE)
             context.store(instruction.destinationSlot, Registers.W0)
         }
         is VariableInstruction.GlobalSetI -> {
             context.loadGlobal(instruction.global)
             context.emit.constWide(Registers.W0, instruction.value)
-            context.emit.invokeVirtual(GLOBAL_SET, Registers.OBJECT, Registers.W0, Registers.W0 + 1)
+            context.emit.putField(Registers.W0, Registers.OBJECT, GLOBAL_VALUE)
         }
         is VariableInstruction.GlobalSetS -> {
             context.loadGlobal(instruction.global)
             context.loadWide(Registers.W0, instruction.sourceSlot)
-            context.emit.invokeVirtual(GLOBAL_SET, Registers.OBJECT, Registers.W0, Registers.W0 + 1)
+            context.emit.putField(Registers.W0, Registers.OBJECT, GLOBAL_VALUE)
         }
     }
 }
@@ -51,28 +46,28 @@ private fun LowerContext.lowerReferenceGlobal(instruction: VariableInstruction) 
     when (instruction) {
         is VariableInstruction.GlobalGetS -> {
             loadReferenceGlobal(instruction.global)
-            emit.getField(Registers.SECOND_OBJECT, Registers.OBJECT, REFERENCE_GLOBAL, REFERENCE_GLOBAL_VALUE, OBJECT_TYPE)
+            emit.getField(Registers.SECOND_OBJECT, Registers.OBJECT, REFERENCE_GLOBAL_VALUE)
             storeReference(instruction.destinationSlot, Registers.SECOND_OBJECT)
         }
         is VariableInstruction.GlobalSetI -> {
             loadReferenceGlobal(instruction.global)
             emit.const(Registers.SECOND_OBJECT, 0)
-            emit.putField(Registers.SECOND_OBJECT, Registers.OBJECT, REFERENCE_GLOBAL, REFERENCE_GLOBAL_VALUE, OBJECT_TYPE)
+            emit.putField(Registers.SECOND_OBJECT, Registers.OBJECT, REFERENCE_GLOBAL_VALUE)
         }
         is VariableInstruction.GlobalSetS -> {
             loadReferenceGlobal(instruction.global)
             loadReference(Registers.SECOND_OBJECT, instruction.sourceSlot)
-            emit.putField(Registers.SECOND_OBJECT, Registers.OBJECT, REFERENCE_GLOBAL, REFERENCE_GLOBAL_VALUE, OBJECT_TYPE)
+            emit.putField(Registers.SECOND_OBJECT, Registers.OBJECT, REFERENCE_GLOBAL_VALUE)
         }
     }
 }
 
 private fun LowerContext.loadGlobal(
     global: GlobalIndex,
-) = loadObject(Registers.OBJECT, Resource.Global(global.index), GLOBAL_INSTANCE)
+) = loadObject(Registers.OBJECT, Resource.Global(global.index))
 
 private fun LowerContext.loadReferenceGlobal(
     global: GlobalIndex,
 ) {
-    loadObject(Registers.OBJECT, Resource.ReferenceGlobal(global.index), REFERENCE_GLOBAL)
+    loadObject(Registers.OBJECT, Resource.ReferenceGlobal(global.index))
 }

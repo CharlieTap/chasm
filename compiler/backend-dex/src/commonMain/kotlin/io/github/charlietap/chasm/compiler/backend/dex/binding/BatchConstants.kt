@@ -1,6 +1,6 @@
 package io.github.charlietap.chasm.compiler.backend.dex.binding
 
-import io.github.charlietap.chasm.compiler.backend.abi.Resource
+import io.github.charlietap.chasm.compiler.backend.abi.LongTable
 import io.github.charlietap.dexter.ClassBuilder
 import io.github.charlietap.dexter.ClassType
 import io.github.charlietap.dexter.CodeEmitter
@@ -12,8 +12,8 @@ import io.github.charlietap.dexter.Reg
 
 internal class BatchConstants {
 
-    private val fields = LinkedHashMap<Resource.Longs, DexField>()
-    private val order = ArrayList<Resource.Longs>()
+    private val fields = LinkedHashMap<LongTable, DexField>()
+    private val order = ArrayList<LongTable>()
     private var committed = 0
     private var ownerName: String? = null
     private var owner: ClassType? = null
@@ -41,7 +41,7 @@ internal class BatchConstants {
 
         if (owner != ownerName) begin(owner)
         val type = checkNotNull(this.owner)
-        val longs = Resource.Longs(values)
+        val longs = LongTable(values)
 
         return fields.getOrPut(longs) {
             order += longs
@@ -81,10 +81,10 @@ internal class BatchConstants {
         }
     }
 
-    private fun initialiserGroups(): List<List<Map.Entry<Resource.Longs, DexField>>> {
+    private fun initialiserGroups(): List<List<Map.Entry<LongTable, DexField>>> {
 
-        val groups = ArrayList<List<Map.Entry<Resource.Longs, DexField>>>()
-        var group = ArrayList<Map.Entry<Resource.Longs, DexField>>()
+        val groups = ArrayList<List<Map.Entry<LongTable, DexField>>>()
+        var group = ArrayList<Map.Entry<LongTable, DexField>>()
         var units = 0L
         for (entry in fields.entries) {
             val cost = FIELD_CODE_UNITS + entry.key.values.size * LONG_CODE_UNITS
@@ -101,7 +101,7 @@ internal class BatchConstants {
         return groups
     }
 
-    private fun CodeEmitter.initialise(constants: List<Map.Entry<Resource.Longs, DexField>>) {
+    private fun CodeEmitter.initialise(constants: List<Map.Entry<LongTable, DexField>>) {
         for ((longs, field) in constants) {
             const(LENGTH, longs.values.size)
             newArray(ARRAY, LENGTH, LONGS_TYPE)

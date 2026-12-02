@@ -4,8 +4,9 @@ import com.github.michaelbull.result.getOrThrow
 import io.github.charlietap.chasm.ast.module.Module
 import io.github.charlietap.chasm.compiler.backend.abi.GeneratedClassNames
 import io.github.charlietap.chasm.compiler.backend.analysis.declarations.BuilderCall
-import io.github.charlietap.chasm.compiler.backend.analysis.declarations.DeclarationCallGenerator
+import io.github.charlietap.chasm.compiler.backend.analysis.gc.RttKeys
 import io.github.charlietap.chasm.compiler.backend.jvm.Generated
+import io.github.charlietap.chasm.compiler.backend.module.DeclarationPlanner
 import io.github.charlietap.chasm.config.ModuleConfig
 import io.github.charlietap.chasm.declarations.DataPayload
 import io.github.charlietap.chasm.declarations.DataReader
@@ -23,7 +24,6 @@ import io.github.charlietap.chasm.type.StorageType
 import io.github.charlietap.chasm.type.SubType
 import io.github.charlietap.chasm.type.ValueType
 import io.github.charlietap.chasm.validator.WasmModuleValidator
-import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.IdentityHashMap
 import kotlin.test.Test
@@ -43,11 +43,10 @@ class DeclarationCallsTest {
     fun `every fixture's declarations come back the same through the generated classes`() {
         fixtures().forEach { file ->
             val expected = ModuleDeclarationsFactory(decode(file.name, file.readBytes()))
-            val payloads = ByteArrayOutputStream()
-            val calls = DeclarationCallGenerator(expected, payloads)
-            val data = payloads.toByteArray()
+            val plan = DeclarationPlanner().plan(expected, RttKeys(expected.definedTypes))
+            val data = plan.data ?: ByteArray(0)
             val output = Generated()
-            val roots = DeclarationsLowerer(calls, GeneratedClassNames("chasm/test"), output)
+            val roots = DeclareClassesLowerer().lower(plan.calls, GeneratedClassNames("chasm/test"), output)
             val loader = GeneratedClasses(output)
             val builder = DeclarationsBuilder()
             roots.forEach { root ->
@@ -98,10 +97,9 @@ class DeclarationCallsTest {
     ) {
         val expected = ModuleDeclarationsFactory(decode(name, bytes))
 
-        val payloads = ByteArrayOutputStream()
-        val calls = DeclarationCallGenerator(expected, payloads)
-        val data = payloads.toByteArray()
-        val actual = replay(calls, data)
+        val plan = DeclarationPlanner().plan(expected, RttKeys(expected.definedTypes))
+        val data = plan.data ?: ByteArray(0)
+        val actual = replay(plan.calls, data)
 
         try {
             assertSameDeclarations(expected, actual, data)

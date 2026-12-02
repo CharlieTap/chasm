@@ -214,6 +214,10 @@ class InstanceTest {
             return setting { false }
         }
 
+        override fun mapsFaults(): Boolean {
+            return setting { false }
+        }
+
         private inline fun <T> setting(value: () -> T): T {
 
             if (readOnlyAbi) {

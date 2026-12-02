@@ -2,10 +2,7 @@ package io.github.charlietap.chasm.compiler.backend.jvm.lower
 
 import io.github.charlietap.chasm.cir.GlobalIndex
 import io.github.charlietap.chasm.cir.VariableInstruction
-import io.github.charlietap.chasm.compiler.backend.abi.GLOBAL_GET
-import io.github.charlietap.chasm.compiler.backend.abi.GLOBAL_SET
-import io.github.charlietap.chasm.compiler.backend.abi.OBJECT_TYPE
-import io.github.charlietap.chasm.compiler.backend.abi.REFERENCE_GLOBAL
+import io.github.charlietap.chasm.compiler.backend.abi.GLOBAL_VALUE
 import io.github.charlietap.chasm.compiler.backend.abi.REFERENCE_GLOBAL_VALUE
 import io.github.charlietap.chasm.compiler.backend.abi.Resource
 import io.github.charlietap.chasm.compiler.backend.analysis.form.Operand
@@ -31,13 +28,13 @@ private fun LowerContext.globalGet(
 
     if (declarations.globalType(global) is ValueType.Reference) {
         pushResource(Resource.ReferenceGlobal(global.index))
-        emit.getField(REFERENCE_GLOBAL, REFERENCE_GLOBAL_VALUE, OBJECT_TYPE)
+        emit.getField(REFERENCE_GLOBAL_VALUE)
         storeObject(destination)
         return
     }
 
     pushResource(Resource.Global(global.index))
-    emit.invokeVirtual(GLOBAL_GET)
+    emit.getField(GLOBAL_VALUE)
     storeLong(destination)
 }
 
@@ -49,11 +46,11 @@ private fun LowerContext.globalSet(
     if (declarations.globalType(global) is ValueType.Reference) {
         pushResource(Resource.ReferenceGlobal(global.index))
         pushObject(value)
-        emit.putField(REFERENCE_GLOBAL, REFERENCE_GLOBAL_VALUE, OBJECT_TYPE)
+        emit.putField(REFERENCE_GLOBAL_VALUE)
         return
     }
 
     pushResource(Resource.Global(global.index))
     pushLong(value)
-    emit.invokeVirtual(GLOBAL_SET)
+    emit.putField(GLOBAL_VALUE)
 }

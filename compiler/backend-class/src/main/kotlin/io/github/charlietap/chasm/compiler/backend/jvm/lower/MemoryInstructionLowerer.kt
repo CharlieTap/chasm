@@ -25,7 +25,7 @@ import io.github.charlietap.chasm.compiler.backend.abi.FLOAT_TO_RAW_INT_BITS
 import io.github.charlietap.chasm.compiler.backend.abi.INT_BITS_TO_FLOAT
 import io.github.charlietap.chasm.compiler.backend.abi.LONG_BITS_TO_DOUBLE
 import io.github.charlietap.chasm.compiler.backend.abi.MEMORY_ACCESS_OUT_OF_BOUNDS
-import io.github.charlietap.chasm.compiler.backend.abi.MEMORY_BYTE_ARRAY_FIELD
+import io.github.charlietap.chasm.compiler.backend.abi.MEMORY_BYTE_ARRAY
 import io.github.charlietap.chasm.compiler.backend.abi.MEMORY_BYTE_BUFFER_FIELD
 import io.github.charlietap.chasm.compiler.backend.abi.MEMORY_COPY
 import io.github.charlietap.chasm.compiler.backend.abi.MEMORY_FILL
@@ -45,54 +45,47 @@ import io.github.charlietap.chasm.compiler.backend.analysis.form.BulkMemory
 import io.github.charlietap.chasm.compiler.backend.analysis.form.MemoryAccess
 import io.github.charlietap.chasm.compiler.backend.analysis.form.MemoryOperation
 import io.github.charlietap.chasm.compiler.backend.analysis.form.Operand
-import io.github.charlietap.chasm.compiler.backend.analysis.form.access
-import io.github.charlietap.chasm.compiler.backend.analysis.form.bulk
-import io.github.charlietap.chasm.compiler.backend.analysis.form.helperCall
+import io.github.charlietap.chasm.compiler.backend.function.BoundsCheck
+import io.github.charlietap.chasm.compiler.backend.function.MemoryMode
 import io.github.charlietap.chasm.type.NumberType
 import org.objectweb.asm.Label
 import org.objectweb.asm.Opcodes
-
-internal enum class InlineMemory {
-    BYTES,
-    BUFFER,
-    UNSAFE,
-}
 
 internal fun lowerMemoryInstruction(
     instruction: MemoryInstruction,
     context: LowerContext,
 ) {
-    val access = instruction.access()
+    val access = context.forms.access(context.position)
     if (access != null) {
-        return if (context.locals.inlineMemory != null && access.memory.index == 0) context.inlineAccess(access) else context.memoryAccess(access)
+        return if (context.locals.memoryMode != MemoryMode.Helper && access.memory.index == 0) context.inlineAccess(access) else context.memoryAccess(access)
     }
-    when (val bulk = instruction.bulk()) {
+    when (val bulk = context.forms.bulk(context.position)) {
         is BulkMemory.Copy -> return context.memoryCopy(bulk)
         is BulkMemory.Fill -> return context.memoryFill(bulk)
         null -> Unit
     }
-    val call = instruction.helperCall() ?: unsupported(instruction)
+    val call = context.forms.helperCall(context.position) ?: unsupported(instruction)
     context.lowerHelperCall(call)
 }
 
 internal fun LowerContext.refreshMemory() {
-    if (locals.inlineMemory == null) return
+    if (locals.memoryMode == MemoryMode.Helper) return
     pushResource(Resource.Memory(0))
     emit.insn(Opcodes.DUP)
-    if (locals.inlineMemory == InlineMemory.BUFFER) {
+    if (locals.memoryMode == MemoryMode.ByteBuffer) {
         emit.getField(MEMORY_INSTANCE, MEMORY_BYTE_BUFFER_FIELD, OBJECT_TYPE)
         emit.type(Opcodes.CHECKCAST, BYTE_BUFFER_TYPE)
         emit.store(Opcodes.ASTORE, locals.memoryBuffer)
     } else {
-        emit.getField(MEMORY_INSTANCE, MEMORY_BYTE_ARRAY_FIELD, "[B")
+        emit.getField(MEMORY_BYTE_ARRAY)
         emit.store(Opcodes.ASTORE, locals.memoryBytes)
     }
-    emit.invokeVirtual(MEMORY_SIZE)
+    emit.getField(MEMORY_SIZE)
     emit.store(Opcodes.ISTORE, locals.memorySize)
 }
 
 internal fun LowerContext.initializeMemory() {
-    if (locals.inlineMemory == InlineMemory.UNSAFE) {
+    if (locals.memoryMode == MemoryMode.Unsafe) {
         pushResource(Resource.Unsafe)
         emit.store(Opcodes.ASTORE, locals.unsafe)
         pushResource(Resource.ByteArrayBase)
@@ -123,8 +116,8 @@ private fun LowerContext.inlineAccess(
     access: MemoryAccess,
 ) {
 
-    val memory = checkNotNull(locals.inlineMemory)
-    val helperChecksBounds = memory == InlineMemory.BUFFER && !module.options.stacktraces
+    val memoryMode = locals.memoryMode
+    val helperChecksBounds = memoryMode == MemoryMode.ByteBuffer && !module.options.stacktraces
     val width = access.operation.width
     val offset = access.offset.toLong() and 0xFFFF_FFFFL
     val reach = offset + width
@@ -140,7 +133,7 @@ private fun LowerContext.inlineAccess(
             accessOutOfBounds(access) { emit.long(effective) }
             return
         }
-        if (effective + width > declarations.memoryMinimumBytes(access.memory)) {
+        if (facts.plan.accesses.check(position) == BoundsCheck.Checked) {
             val outOfBounds = outOfBounds(access) { emit.long(effective) }
             emit.int(effective.toInt())
             emit.load(Opcodes.ILOAD, locals.memorySize)
@@ -150,7 +143,7 @@ private fun LowerContext.inlineAccess(
         }
         emit.int(effective.toInt())
         emit.store(Opcodes.ISTORE, locals.scratchInt)
-    } else if (checkedAccesses[position]) {
+    } else if (facts.plan.accesses.check(position) == BoundsCheck.Proven) {
         pushInt(address)
         if (access.offset != 0) {
             emit.int(access.offset)
@@ -182,7 +175,7 @@ private fun LowerContext.inlineAccess(
     val value = access.value
     when {
         value == null -> inlineLoad(access.operation, access.destination)
-        memory == InlineMemory.BUFFER -> bufferStore(access.operation, value)
+        memoryMode == MemoryMode.ByteBuffer -> bufferStore(access.operation, value)
         else -> inlineStore(access.operation, value)
     }
 }
@@ -229,7 +222,7 @@ private fun LowerContext.inlineLoad(
     destination: Int,
 ) {
 
-    if (locals.inlineMemory == InlineMemory.BUFFER) {
+    if (locals.memoryMode == MemoryMode.ByteBuffer) {
         bufferLoad(operation)
     } else {
         when (operation.width) {
@@ -405,27 +398,16 @@ private fun LowerContext.widenUnsigned(
 
 private fun LowerContext.loadShort(signed: Boolean) {
 
-    if (locals.inlineMemory == InlineMemory.UNSAFE) {
-        pushUnsafeAddress()
-        emit.invokeVirtual(UNSAFE_GET_INT)
-        if (signed) {
-            emit.int(16)
-            emit.insn(Opcodes.ISHL)
-            emit.int(16)
-            emit.insn(Opcodes.ISHR)
-        } else {
-            mask(0xFFFF)
-        }
-        return
+    pushUnsafeAddress()
+    emit.invokeVirtual(UNSAFE_GET_INT)
+    if (signed) {
+        emit.int(16)
+        emit.insn(Opcodes.ISHL)
+        emit.int(16)
+        emit.insn(Opcodes.ISHR)
+    } else {
+        mask(0xFFFF)
     }
-
-    loadByte(0)
-    mask(0xFF)
-    loadByte(1)
-    if (!signed) {
-        mask(0xFF)
-    }
-    shiftOr(8)
 }
 
 private fun LowerContext.inlineStore(
@@ -447,30 +429,15 @@ private fun LowerContext.inlineStore(
         }
         4 -> {
             emit.store(Opcodes.ISTORE, locals.scratchValue)
-            if (locals.inlineMemory == InlineMemory.UNSAFE) {
-                pushUnsafeAddress()
-                emit.load(Opcodes.ILOAD, locals.scratchValue)
-                return emit.invokeVirtual(UNSAFE_PUT_INT)
-            }
-            for (index in 0 until 4) storeByte(index)
+            pushUnsafeAddress()
+            emit.load(Opcodes.ILOAD, locals.scratchValue)
+            emit.invokeVirtual(UNSAFE_PUT_INT)
         }
         else -> {
-            emit.store(Opcodes.LSTORE, locals.scratchLong[0])
-            if (locals.inlineMemory == InlineMemory.UNSAFE) {
-                pushUnsafeAddress()
-                emit.load(Opcodes.LLOAD, locals.scratchLong[0])
-                return emit.invokeVirtual(UNSAFE_PUT_LONG)
-            }
-            emit.load(Opcodes.LLOAD, locals.scratchLong[0])
-            emit.insn(Opcodes.L2I)
-            emit.store(Opcodes.ISTORE, locals.scratchValue)
-            for (index in 0 until 4) storeByte(index)
-            emit.load(Opcodes.LLOAD, locals.scratchLong[0])
-            emit.int(32)
-            emit.insn(Opcodes.LUSHR)
-            emit.insn(Opcodes.L2I)
-            emit.store(Opcodes.ISTORE, locals.scratchValue)
-            for (index in 0 until 4) storeByte(index, offset = 4)
+            emit.store(Opcodes.LSTORE, locals.scratchLong(0))
+            pushUnsafeAddress()
+            emit.load(Opcodes.LLOAD, locals.scratchLong(0))
+            emit.invokeVirtual(UNSAFE_PUT_LONG)
         }
     }
 }
@@ -488,40 +455,22 @@ private fun LowerContext.pushNarrow(
     }
 }
 
-private fun LowerContext.pushBytesAt(
-    index: Int,
-) {
-    emit.load(Opcodes.ALOAD, locals.memoryBytes)
-    emit.load(Opcodes.ILOAD, locals.scratchInt)
-    if (index != 0) {
-        emit.int(index)
-        emit.insn(Opcodes.IADD)
-    }
-}
-
 private fun LowerContext.loadByte(
     index: Int,
 ) {
-    if (locals.inlineMemory == InlineMemory.UNSAFE) {
-        pushUnsafeAddress(index)
-        return emit.invokeVirtual(UNSAFE_GET_BYTE)
-    }
-    pushBytesAt(index)
-    emit.insn(Opcodes.BALOAD)
+    pushUnsafeAddress(index)
+    emit.invokeVirtual(UNSAFE_GET_BYTE)
 }
 
 private fun LowerContext.storeByte(
     index: Int,
-    offset: Int = 0,
 ) {
-    val unsafe = locals.inlineMemory == InlineMemory.UNSAFE
-    if (unsafe) pushUnsafeAddress(offset + index) else pushBytesAt(offset + index)
+    pushUnsafeAddress(index)
     emit.load(Opcodes.ILOAD, locals.scratchValue)
     if (index != 0) {
         emit.int(index * 8)
         emit.insn(Opcodes.IUSHR)
     }
-    if (!unsafe) return emit.insn(Opcodes.BASTORE)
     emit.insn(Opcodes.I2B)
     emit.invokeVirtual(UNSAFE_PUT_BYTE)
 }
@@ -533,44 +482,14 @@ private fun LowerContext.mask(
     emit.insn(Opcodes.IAND)
 }
 
-private fun LowerContext.shiftOr(
-    shift: Int,
-) {
-    emit.int(shift)
-    emit.insn(Opcodes.ISHL)
-    emit.insn(Opcodes.IOR)
-}
-
-private fun LowerContext.loadInt(
-    offset: Int = 0,
-) {
-    if (locals.inlineMemory == InlineMemory.UNSAFE && offset == 0) {
-        pushUnsafeAddress()
-        return emit.invokeVirtual(UNSAFE_GET_INT)
-    }
-    loadByte(offset)
-    mask(0xFF)
-    for (index in 1 until 4) {
-        loadByte(offset + index)
-        if (index < 3) mask(0xFF)
-        shiftOr(index * 8)
-    }
+private fun LowerContext.loadInt() {
+    pushUnsafeAddress()
+    emit.invokeVirtual(UNSAFE_GET_INT)
 }
 
 private fun LowerContext.loadLong() {
-    if (locals.inlineMemory == InlineMemory.UNSAFE) {
-        pushUnsafeAddress()
-        return emit.invokeVirtual(UNSAFE_GET_LONG)
-    }
-    loadInt(0)
-    emit.insn(Opcodes.I2L)
-    emit.long(0xFFFF_FFFFL)
-    emit.insn(Opcodes.LAND)
-    loadInt(4)
-    emit.insn(Opcodes.I2L)
-    emit.int(32)
-    emit.insn(Opcodes.LSHL)
-    emit.insn(Opcodes.LOR)
+    pushUnsafeAddress()
+    emit.invokeVirtual(UNSAFE_GET_LONG)
 }
 
 private fun LowerContext.pushUnsafeAddress(

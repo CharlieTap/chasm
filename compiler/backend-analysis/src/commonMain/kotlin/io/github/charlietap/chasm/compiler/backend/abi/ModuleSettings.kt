@@ -34,6 +34,7 @@ class ModuleSettings(
     private val runtime: RuntimeConfig,
     private val target: ArtifactTarget,
     private val byteArrayBaseOffset: Long,
+    private val mapsFaults: Boolean,
 ) {
 
     fun constants(): List<ModuleSetting> {
@@ -52,6 +53,7 @@ class ModuleSettings(
             ModuleSetting.LongSetting("tableBytes", memory.tables?.value ?: UNSET_LONG),
             ModuleSetting.LongSetting("stackBytes", memory.stack?.value ?: UNSET_LONG),
             ModuleSetting.BooleanSetting("trapOnGrowthFailure", memory.onGrowthFailure == GrowthFailureStrategy.Trap),
+            ModuleSetting.BooleanSetting("mapsFaults", mapsFaults),
         )
     }
 }

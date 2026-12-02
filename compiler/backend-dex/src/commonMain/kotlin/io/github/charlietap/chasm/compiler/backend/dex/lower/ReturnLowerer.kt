@@ -43,7 +43,7 @@ internal fun LowerContext.ret(
             }
         }
         else -> {
-            val types = facts.frame.type.results.types
+            val types = facts.plan.frame.type.results.types
             val referenceResults = types.any { type -> type is ValueType.Reference }
             emit.const(Registers.I0, resultCount)
             emit.newArray(Registers.OBJECT, Registers.I0, "[J")
@@ -119,7 +119,7 @@ internal fun LowerContext.trap(method: MethodRef) {
 }
 
 internal fun LowerContext.trapLabel(method: MethodRef): Label {
-    if (module.options.stacktraces) {
+    if (worker.options.stacktraces) {
         return outOfLineTrap(method)
     }
     return sharedTrapLabels.getOrPut(method) { outOfLineTrap(method) }
@@ -132,7 +132,7 @@ private fun LowerContext.outOfLineTrap(method: MethodRef): Label {
 
     outOfLine += {
         emit.place(label)
-        if (module.options.stacktraces) {
+        if (worker.options.stacktraces) {
             emit.line(line(origin))
         }
         trap(method)
@@ -151,7 +151,7 @@ internal fun LowerContext.returnCode(
 private fun LowerContext.chunkReturn(
     results: List<Operand>,
 ) {
-    val types = facts.frame.type.results.types
+    val types = facts.plan.frame.type.results.types
     if (types.any { type -> type is ValueType.Reference }) {
         if (types.any { type -> type !is ValueType.Reference }) {
             emit.invoke(FRAME, Registers.CONTEXT)

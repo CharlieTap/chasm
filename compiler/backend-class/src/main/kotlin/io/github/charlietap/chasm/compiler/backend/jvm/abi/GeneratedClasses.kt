@@ -44,3 +44,7 @@ internal fun functionMethod(
     MethodRef(owner, functionName(index), staticParameters(type, binding, OBJECT_TYPE), returnDescriptor(type, OBJECT_TYPE))
 
 internal const val SOURCE_FILE = TRAP_DIAGNOSTICS_SOURCE_FILE
+
+internal fun bindingPartField(
+    part: Int,
+) = "part$part"
