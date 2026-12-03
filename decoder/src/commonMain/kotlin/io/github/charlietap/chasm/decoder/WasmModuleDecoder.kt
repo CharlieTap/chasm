@@ -172,7 +172,9 @@ internal fun ModuleSectionsDecoder(
         ).bind()
 
         builder.section(section)
-        previousSectionType = sectionType
+        if (sectionType != SectionType.Custom) {
+            previousSectionType = sectionType
+        }
     }
 
     previousSectionType

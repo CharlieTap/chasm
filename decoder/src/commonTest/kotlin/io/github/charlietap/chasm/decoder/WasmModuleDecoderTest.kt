@@ -11,6 +11,7 @@ import io.github.charlietap.chasm.decoder.decoder.factory.BinaryReaderFactory
 import io.github.charlietap.chasm.decoder.decoder.magic.MagicNumberValidator
 import io.github.charlietap.chasm.decoder.error.ModuleDecodeError
 import io.github.charlietap.chasm.decoder.error.WasmDecodeError
+import io.github.charlietap.chasm.decoder.fixture.customSection
 import io.github.charlietap.chasm.decoder.fixture.decoderContext
 import io.github.charlietap.chasm.decoder.reader.FakeExhaustedReader
 import io.github.charlietap.chasm.decoder.reader.FakeWasmBinaryReader
@@ -183,6 +184,27 @@ class WasmModuleDecoderTest {
                 scope = { _, _, _ -> fail("Scope should not be called in this scenario") },
             )
         }
+    }
+
+    @Test
+    fun `a custom section does not reset the section order`() {
+        val sectionTypes = sequenceOf(SectionType.Type, SectionType.Custom, SectionType.Type).iterator()
+
+        val actual = WasmModuleDecoder(
+            context = decoderContext(
+                FakeWasmBinaryReader(
+                    fakeUIntReader = { Ok(0u) },
+                    fakeExhaustedReader = { Ok(false) },
+                ),
+            ),
+            magicNumberValidator = { Ok(Unit) },
+            versionDecoder = { Ok(Version.One) },
+            sectionTypeDecoder = { Ok(sectionTypes.next()) },
+            sectionDecoder = { Ok(customSection()) },
+            scope = { context, _, decoder -> decoder(context) },
+        )
+
+        assertEquals(Err(ModuleDecodeError.ModuleMalformed), actual)
     }
 
     @Test
