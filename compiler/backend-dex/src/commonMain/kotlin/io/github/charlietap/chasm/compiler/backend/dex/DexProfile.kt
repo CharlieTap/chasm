@@ -39,7 +39,6 @@ internal val DEX_METHOD_LIMITS = MethodLimits(
     method = 10_000,
     chunk = 7_500,
     chunkOverhead = 0,
-    exactBand = 0,
     chunkInstructions = 3_000,
     chunkGroupInstructions = 3_000,
     chunkTableExits = 16,

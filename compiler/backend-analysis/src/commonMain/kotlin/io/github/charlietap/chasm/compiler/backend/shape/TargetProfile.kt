@@ -13,7 +13,6 @@ class MethodLimits(
     val method: Int,
     val chunk: Int,
     val chunkOverhead: Int,
-    val exactBand: Int,
     val chunkInstructions: Int,
     val chunkGroupInstructions: Int,
     val chunkTableExits: Int,

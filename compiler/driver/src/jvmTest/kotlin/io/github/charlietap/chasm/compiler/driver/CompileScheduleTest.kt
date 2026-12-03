@@ -613,7 +613,6 @@ class CompileScheduleTest {
                 method = 8_000,
                 chunk = 8_000,
                 chunkOverhead = 0,
-                exactBand = 0,
                 chunkInstructions = 2_000,
                 chunkGroupInstructions = 8_000,
                 chunkTableExits = 64,

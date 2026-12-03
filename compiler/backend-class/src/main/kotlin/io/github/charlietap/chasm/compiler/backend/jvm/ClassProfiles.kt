@@ -44,7 +44,6 @@ private fun methodLimits(sizeCounter: SizeCounter): MethodLimits {
         method = sizeCounter.limit,
         chunk = sizeCounter.limit,
         chunkOverhead = sizeCounter.chunkOverhead,
-        exactBand = sizeCounter.limit / EXACT_BAND_DIVISOR,
         chunkInstructions = CHUNK_INSTRUCTIONS,
         chunkGroupInstructions = CHUNK_GROUP_INSTRUCTIONS,
         chunkTableExits = CHUNK_TABLE_EXITS,
@@ -56,8 +55,6 @@ private fun methodLimits(sizeCounter: SizeCounter): MethodLimits {
 }
 
 private const val CHUNK_INSTRUCTIONS = 2_000
-
-private const val EXACT_BAND_DIVISOR = 8
 
 private const val CHUNK_GROUP_INSTRUCTIONS = 8_000
 

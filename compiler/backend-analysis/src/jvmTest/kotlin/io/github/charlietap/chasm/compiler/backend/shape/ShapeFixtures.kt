@@ -83,7 +83,6 @@ internal fun methodLimits(
         method = METHOD_LIMIT,
         chunk = CHUNK_LIMIT,
         chunkOverhead = 0,
-        exactBand = 0,
         chunkInstructions = CHUNK_INSTRUCTIONS,
         chunkGroupInstructions = chunkGroupInstructions,
         chunkTableExits = CHUNK_TABLE_EXITS,

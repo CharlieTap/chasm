@@ -374,7 +374,6 @@ class DexFunctionEmitterTest {
             method = DEX_METHOD_LIMITS.method,
             chunk = DEX_METHOD_LIMITS.chunk,
             chunkOverhead = DEX_METHOD_LIMITS.chunkOverhead,
-            exactBand = DEX_METHOD_LIMITS.exactBand,
             chunkInstructions = DEX_METHOD_LIMITS.chunkInstructions,
             chunkGroupInstructions = DEX_METHOD_LIMITS.chunkGroupInstructions,
             chunkTableExits = DEX_METHOD_LIMITS.chunkTableExits,
