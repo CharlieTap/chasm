@@ -237,7 +237,7 @@ internal class BufferedWasmBinaryReader private constructor(
 
     private inline fun absolutePosition(): ULong = bufferOffset + cursor.toULong()
 
-    private fun noMoreElements(): Nothing = throw NoSuchElementException("Not enough elements")
+    private fun noMoreElements(): Nothing = throw WasmDecodeException(ReaderDecodeError.UnexpectedEnd)
 
     override fun short(): Short {
         val start = cursor

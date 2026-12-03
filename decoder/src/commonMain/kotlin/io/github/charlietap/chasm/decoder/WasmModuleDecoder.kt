@@ -107,8 +107,6 @@ internal fun WasmModuleDecoder(
         }
     } catch (error: WasmDecodeException) {
         Err(error.error)
-    } catch (error: Throwable) {
-        Err(WasmDecodeError.IOError(error))
     } finally {
         context.reset()
     }

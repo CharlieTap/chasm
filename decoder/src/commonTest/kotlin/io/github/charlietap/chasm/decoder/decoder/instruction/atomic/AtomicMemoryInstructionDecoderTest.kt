@@ -6,7 +6,9 @@ import com.github.michaelbull.result.Result
 import io.github.charlietap.chasm.decoder.decoder.CodeBodyDecoder
 import io.github.charlietap.chasm.decoder.decoder.instruction.memory.MemArgWithIndex
 import io.github.charlietap.chasm.decoder.error.InstructionDecodeError
+import io.github.charlietap.chasm.decoder.error.ReaderDecodeError
 import io.github.charlietap.chasm.decoder.error.WasmDecodeError
+import io.github.charlietap.chasm.decoder.fixture.assertWasmDecodeError
 import io.github.charlietap.chasm.decoder.fixture.decoderContext
 import io.github.charlietap.chasm.decoder.reader.BufferedWasmBinaryReader
 import io.github.charlietap.chasm.decoder.reader.FakeUIntReader
@@ -82,7 +84,6 @@ import io.github.charlietap.chasm.fixture.ast.instruction.memArg
 import io.github.charlietap.chasm.fixture.ast.module.memoryIndex
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.fail
 
 class AtomicMemoryInstructionDecoderTest {
@@ -112,7 +113,7 @@ class AtomicMemoryInstructionDecoderTest {
     @Test
     fun `does not accept an atomic fence without its reserved byte`() {
         val reader = BufferedWasmBinaryReader(byteArrayOf(3))
-        assertFailsWith<NoSuchElementException> {
+        assertWasmDecodeError(ReaderDecodeError.UnexpectedEnd) {
             AtomicMemoryInstructionDecoder(decoderContext(reader))
         }
     }

@@ -21,8 +21,6 @@ internal inline fun failureOf(
         block()
     } catch (error: WasmDecodeException) {
         Err(error.error)
-    } catch (error: Throwable) {
-        Err(WasmDecodeError.IOError(error))
     }
     return result.fold(
         success = { null },

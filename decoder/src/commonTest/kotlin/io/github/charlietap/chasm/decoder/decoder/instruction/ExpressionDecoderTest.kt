@@ -5,6 +5,7 @@ import io.github.charlietap.chasm.ast.instruction.ControlInstruction
 import io.github.charlietap.chasm.ast.instruction.Expression
 import io.github.charlietap.chasm.ast.instruction.ParametricInstruction
 import io.github.charlietap.chasm.decoder.decoder.instruction.control.BLOCK_TYPE_EMPTY
+import io.github.charlietap.chasm.decoder.error.ReaderDecodeError
 import io.github.charlietap.chasm.decoder.fixture.assertWasmDecodeError
 import io.github.charlietap.chasm.decoder.fixture.decoderContext
 import io.github.charlietap.chasm.decoder.fixture.ioError
@@ -223,7 +224,7 @@ class ExpressionDecoderTest {
     fun `fails when an expression has no end`() {
         val context = decoderContext(BinaryReader(byteArrayOf(DROP.toByte())))
 
-        assertFailsWith<NoSuchElementException> {
+        assertWasmDecodeError(ReaderDecodeError.UnexpectedEnd) {
             ExpressionDecoder(context)
         }
     }
