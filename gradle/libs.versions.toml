@@ -33,6 +33,7 @@ compose-activity = "1.13.0"
 compose-viewmodel = "2.11.0"
 
 asm = "9.11.1"
+burst = "2.14.0"
 dexter = "0.2.0"
 dokka="2.2.0"
 
@@ -71,6 +72,7 @@ android-benchmark = { id = "androidx.benchmark", version.ref = "androidx-benchma
 android-library = { id = "com.android.library", version.ref = "android-build-tools-plugin" }
 android-test = { id = "com.android.test", version.ref = "android-build-tools-plugin" }
 build-config = { id = "com.github.gmazzo.buildconfig", version.ref = "build-config-plugin" }
+burst = { id = "app.cash.burst", version.ref = "burst" }
 chasm = { id = "io.github.charlietap.chasm.gradle", version.ref = "plugin-version-name" }
 compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 dokka = { id = "org.jetbrains.dokka", version.ref="dokka" }

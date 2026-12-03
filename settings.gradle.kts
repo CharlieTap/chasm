@@ -71,6 +71,8 @@ include(":runtime:host")
 
 include(":gc")
 
+include(":klaas")
+
 include(":libs:sse2")
 include(":libs:stack")
 include(":libs:benchmark")

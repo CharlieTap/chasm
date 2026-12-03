@@ -1,0 +1,512 @@
+public final class io/github/charlietap/klaas/ArrayType : io/github/charlietap/klaas/ReferenceType {
+	public final fun getElement ()Lio/github/charlietap/klaas/ValueType;
+}
+
+public final class io/github/charlietap/klaas/ClassAccess {
+	public static final field Companion Lio/github/charlietap/klaas/ClassAccess$Companion;
+	public static final synthetic fun box-impl (I)Lio/github/charlietap/klaas/ClassAccess;
+	public fun equals (Ljava/lang/Object;)Z
+	public static fun equals-impl (ILjava/lang/Object;)Z
+	public static final fun equals-impl0 (II)Z
+	public fun hashCode ()I
+	public static fun hashCode-impl (I)I
+	public static final fun synthetic-MV-euaQ (I)I
+	public fun toString ()Ljava/lang/String;
+	public static fun toString-impl (I)Ljava/lang/String;
+	public final synthetic fun unbox-impl ()I
+}
+
+public final class io/github/charlietap/klaas/ClassAccess$Companion {
+	public final fun getAbstract-MV-euaQ ()I
+	public final fun getPackage-MV-euaQ ()I
+	public final fun getPackageAbstract-MV-euaQ ()I
+	public final fun getPackageFinal-MV-euaQ ()I
+	public final fun getPublic-MV-euaQ ()I
+	public final fun getPublicFinal-MV-euaQ ()I
+}
+
+public final class io/github/charlietap/klaas/ClassBuilder {
+	public final fun abort ()V
+	public final fun add (Lio/github/charlietap/klaas/ClassFragment;)V
+	public final fun addAbstractMethod-6OqYlFE (Lio/github/charlietap/klaas/JvmMethod;I)V
+	public static synthetic fun addAbstractMethod-6OqYlFE$default (Lio/github/charlietap/klaas/ClassBuilder;Lio/github/charlietap/klaas/JvmMethod;IILjava/lang/Object;)V
+	public final fun addInstanceField-6OqYlFE (Lio/github/charlietap/klaas/JvmField;I)V
+	public static synthetic fun addInstanceField-6OqYlFE$default (Lio/github/charlietap/klaas/ClassBuilder;Lio/github/charlietap/klaas/JvmField;IILjava/lang/Object;)V
+	public final fun addNativeMethod-6OqYlFE (Lio/github/charlietap/klaas/JvmMethod;I)V
+	public static synthetic fun addNativeMethod-6OqYlFE$default (Lio/github/charlietap/klaas/ClassBuilder;Lio/github/charlietap/klaas/JvmMethod;IILjava/lang/Object;)V
+	public final fun addStaticField-6OqYlFE (Lio/github/charlietap/klaas/JvmField;I)V
+	public static synthetic fun addStaticField-6OqYlFE$default (Lio/github/charlietap/klaas/ClassBuilder;Lio/github/charlietap/klaas/JvmField;IILjava/lang/Object;)V
+	public final fun beginConstructor-sVKpfu4 (Lio/github/charlietap/klaas/JvmMethod;II)Lio/github/charlietap/klaas/CodeEmitter;
+	public static synthetic fun beginConstructor-sVKpfu4$default (Lio/github/charlietap/klaas/ClassBuilder;Lio/github/charlietap/klaas/JvmMethod;IIILjava/lang/Object;)Lio/github/charlietap/klaas/CodeEmitter;
+	public final fun beginInstanceMethod-sVKpfu4 (Lio/github/charlietap/klaas/JvmMethod;II)Lio/github/charlietap/klaas/CodeEmitter;
+	public static synthetic fun beginInstanceMethod-sVKpfu4$default (Lio/github/charlietap/klaas/ClassBuilder;Lio/github/charlietap/klaas/JvmMethod;IIILjava/lang/Object;)Lio/github/charlietap/klaas/CodeEmitter;
+	public final fun beginStaticInitializer (I)Lio/github/charlietap/klaas/CodeEmitter;
+	public static synthetic fun beginStaticInitializer$default (Lio/github/charlietap/klaas/ClassBuilder;IILjava/lang/Object;)Lio/github/charlietap/klaas/CodeEmitter;
+	public final fun beginStaticMethod-sVKpfu4 (Lio/github/charlietap/klaas/JvmMethod;II)Lio/github/charlietap/klaas/CodeEmitter;
+	public static synthetic fun beginStaticMethod-sVKpfu4$default (Lio/github/charlietap/klaas/ClassBuilder;Lio/github/charlietap/klaas/JvmMethod;IIILjava/lang/Object;)Lio/github/charlietap/klaas/CodeEmitter;
+	public final fun finish ()[B
+	public final fun getConstantCount ()I
+	public final fun getMemberBytes ()I
+}
+
+public final class io/github/charlietap/klaas/ClassFragment {
+}
+
+public final class io/github/charlietap/klaas/ClassType : io/github/charlietap/klaas/ReferenceType {
+	public fun <init> (Ljava/lang/String;)V
+}
+
+public final class io/github/charlietap/klaas/CodeEmitter {
+	public final fun abort ()V
+	public final fun assemble ()V
+	public final fun assembledEnd (I)I
+	public final fun assembledOffset (I)I
+	public final fun bind-9dmcMQQ (J)V
+	public final fun boundLabel-VuL5Uh8 ()J
+	public final fun branch-xIVn_2M (IJ)V
+	public final fun checkCast (Lio/github/charlietap/klaas/ReferenceType;)V
+	public final fun const (D)V
+	public final fun const (F)V
+	public final fun const (I)V
+	public final fun const (J)V
+	public final fun const (Lio/github/charlietap/klaas/ReferenceType;)V
+	public final fun const (Ljava/lang/String;)V
+	public final fun constDoubleBits (J)V
+	public final fun constFloatBits (I)V
+	public final fun define-qIxzbvw (JLio/github/charlietap/klaas/FrameTypes;)V
+	public final fun delete (II)V
+	public final fun finish ()V
+	public final fun frame-HHVHNWE (JI)V
+	public final fun frame-qIxzbvw (JLio/github/charlietap/klaas/FrameTypes;)V
+	public final fun frame-zq2vnEA (J)V
+	public final fun frameType-rfjUaac (Lio/github/charlietap/klaas/ReferenceType;)I
+	public final fun getCodeBytes ()I
+	public final fun getFallsThrough ()Z
+	public final fun getField (Lio/github/charlietap/klaas/JvmField;)V
+	public final fun getParameters-P5Fhyf8 ()J
+	public final fun getStatic (Lio/github/charlietap/klaas/JvmField;)V
+	public final fun goto-9dmcMQQ (J)V
+	public final fun increment (II)V
+	public final fun initializeThis (Lio/github/charlietap/klaas/JvmMethod;)V
+	public final fun instanceOf (Lio/github/charlietap/klaas/ReferenceType;)V
+	public final fun instruction-lzRFdQc (I)V
+	public final fun invokeInterface (Lio/github/charlietap/klaas/JvmMethod;)V
+	public final fun invokeSpecial (Lio/github/charlietap/klaas/JvmMethod;)V
+	public final fun invokeStatic (Lio/github/charlietap/klaas/JvmMethod;)V
+	public final fun invokeVirtual (Lio/github/charlietap/klaas/JvmMethod;)V
+	public final fun label-VuL5Uh8 ()J
+	public final fun line (I)V
+	public final fun load-NVe1mbA (II)V
+	public final fun locals-P5Fhyf8 ()J
+	public final fun locals-lyJYvaw (Lio/github/charlietap/klaas/FrameTypes;)J
+	public final fun lookupSwitch-8gc6kEI (J[ILio/github/charlietap/klaas/LabelTable;)V
+	public final fun mark-ZyxLynk ()J
+	public final fun move-KdUD2BY (JJJ)V
+	public final fun new (Lio/github/charlietap/klaas/ClassType;)V
+	public final fun newArray (Lio/github/charlietap/klaas/PrimitiveType;)V
+	public final fun newArray (Lio/github/charlietap/klaas/ReferenceType;)V
+	public final fun offset-YFmqQYw (J)I
+	public final fun patch-rR_E-R4 (JI)V
+	public final fun patchableInt-NE6RGLk ()J
+	public final fun putField (Lio/github/charlietap/klaas/JvmField;)V
+	public final fun putStatic (Lio/github/charlietap/klaas/JvmField;)V
+	public final fun returnValue-otyh0eE (I)V
+	public final fun returnVoid ()V
+	public final fun store-NVe1mbA (II)V
+	public final fun tableSwitch-MXPf3GI (IJLio/github/charlietap/klaas/LabelTable;)V
+	public final fun throwValue ()V
+	public final fun tryCatch-9HMqVMw (JJJLio/github/charlietap/klaas/ClassType;)V
+	public final fun uninitialized-baqrhSg (J)I
+}
+
+public final class io/github/charlietap/klaas/CodeMark {
+	public static final synthetic fun box-impl (J)Lio/github/charlietap/klaas/CodeMark;
+	public fun equals (Ljava/lang/Object;)Z
+	public static fun equals-impl (JLjava/lang/Object;)Z
+	public static final fun equals-impl0 (JJ)Z
+	public fun hashCode ()I
+	public static fun hashCode-impl (J)I
+	public fun toString ()Ljava/lang/String;
+	public static fun toString-impl (J)Ljava/lang/String;
+	public final synthetic fun unbox-impl ()J
+}
+
+public final class io/github/charlietap/klaas/Condition {
+	public static final field Companion Lio/github/charlietap/klaas/Condition$Companion;
+	public static final synthetic fun box-impl (I)Lio/github/charlietap/klaas/Condition;
+	public fun equals (Ljava/lang/Object;)Z
+	public static fun equals-impl (ILjava/lang/Object;)Z
+	public static final fun equals-impl0 (II)Z
+	public static final fun getOpcode-impl (I)I
+	public fun hashCode ()I
+	public static fun hashCode-impl (I)I
+	public fun toString ()Ljava/lang/String;
+	public static fun toString-impl (I)Ljava/lang/String;
+	public final synthetic fun unbox-impl ()I
+}
+
+public final class io/github/charlietap/klaas/Condition$Companion {
+	public final fun getDifferentReference-q0S6ZqY ()I
+	public final fun getIntEqual-q0S6ZqY ()I
+	public final fun getIntGreater-q0S6ZqY ()I
+	public final fun getIntLess-q0S6ZqY ()I
+	public final fun getIntNotEqual-q0S6ZqY ()I
+	public final fun getIntNotGreater-q0S6ZqY ()I
+	public final fun getIntNotLess-q0S6ZqY ()I
+	public final fun getNegative-q0S6ZqY ()I
+	public final fun getNotNegative-q0S6ZqY ()I
+	public final fun getNotNull-q0S6ZqY ()I
+	public final fun getNotPositive-q0S6ZqY ()I
+	public final fun getNotZero-q0S6ZqY ()I
+	public final fun getNull-q0S6ZqY ()I
+	public final fun getPositive-q0S6ZqY ()I
+	public final fun getSameReference-q0S6ZqY ()I
+	public final fun getZero-q0S6ZqY ()I
+}
+
+public final class io/github/charlietap/klaas/FragmentBuilder {
+	public final fun abort ()V
+	public final fun add (Lio/github/charlietap/klaas/ClassFragment;)V
+	public final fun addAbstractMethod-6OqYlFE (Lio/github/charlietap/klaas/JvmMethod;I)V
+	public static synthetic fun addAbstractMethod-6OqYlFE$default (Lio/github/charlietap/klaas/FragmentBuilder;Lio/github/charlietap/klaas/JvmMethod;IILjava/lang/Object;)V
+	public final fun addInstanceField-6OqYlFE (Lio/github/charlietap/klaas/JvmField;I)V
+	public static synthetic fun addInstanceField-6OqYlFE$default (Lio/github/charlietap/klaas/FragmentBuilder;Lio/github/charlietap/klaas/JvmField;IILjava/lang/Object;)V
+	public final fun addNativeMethod-6OqYlFE (Lio/github/charlietap/klaas/JvmMethod;I)V
+	public static synthetic fun addNativeMethod-6OqYlFE$default (Lio/github/charlietap/klaas/FragmentBuilder;Lio/github/charlietap/klaas/JvmMethod;IILjava/lang/Object;)V
+	public final fun addStaticField-6OqYlFE (Lio/github/charlietap/klaas/JvmField;I)V
+	public static synthetic fun addStaticField-6OqYlFE$default (Lio/github/charlietap/klaas/FragmentBuilder;Lio/github/charlietap/klaas/JvmField;IILjava/lang/Object;)V
+	public final fun beginInstanceMethod-sVKpfu4 (Lio/github/charlietap/klaas/JvmMethod;II)Lio/github/charlietap/klaas/CodeEmitter;
+	public static synthetic fun beginInstanceMethod-sVKpfu4$default (Lio/github/charlietap/klaas/FragmentBuilder;Lio/github/charlietap/klaas/JvmMethod;IIILjava/lang/Object;)Lio/github/charlietap/klaas/CodeEmitter;
+	public final fun beginStaticMethod-sVKpfu4 (Lio/github/charlietap/klaas/JvmMethod;II)Lio/github/charlietap/klaas/CodeEmitter;
+	public static synthetic fun beginStaticMethod-sVKpfu4$default (Lio/github/charlietap/klaas/FragmentBuilder;Lio/github/charlietap/klaas/JvmMethod;IIILjava/lang/Object;)Lio/github/charlietap/klaas/CodeEmitter;
+	public final fun detach ()Lio/github/charlietap/klaas/ClassFragment;
+}
+
+public final class io/github/charlietap/klaas/FrameType {
+	public static final field Companion Lio/github/charlietap/klaas/FrameType$Companion;
+	public static final synthetic fun box-impl (I)Lio/github/charlietap/klaas/FrameType;
+	public fun equals (Ljava/lang/Object;)Z
+	public static fun equals-impl (ILjava/lang/Object;)Z
+	public static final fun equals-impl0 (II)Z
+	public fun hashCode ()I
+	public static fun hashCode-impl (I)I
+	public fun toString ()Ljava/lang/String;
+	public static fun toString-impl (I)Ljava/lang/String;
+	public final synthetic fun unbox-impl ()I
+}
+
+public final class io/github/charlietap/klaas/FrameType$Companion {
+	public final fun getDouble-6LrIas8 ()I
+	public final fun getFloat-6LrIas8 ()I
+	public final fun getInt-6LrIas8 ()I
+	public final fun getLong-6LrIas8 ()I
+	public final fun getNull-6LrIas8 ()I
+	public final fun getTop-6LrIas8 ()I
+	public final fun getUninitializedThis-6LrIas8 ()I
+}
+
+public final class io/github/charlietap/klaas/FrameTypes {
+	public fun <init> ()V
+	public final fun add-LzI465U (I)V
+	public final fun clear ()V
+	public final fun getSize ()I
+}
+
+public final class io/github/charlietap/klaas/Instruction {
+	public static final field Companion Lio/github/charlietap/klaas/Instruction$Companion;
+	public static final synthetic fun box-impl (I)Lio/github/charlietap/klaas/Instruction;
+	public fun equals (Ljava/lang/Object;)Z
+	public static fun equals-impl (ILjava/lang/Object;)Z
+	public static final fun equals-impl0 (II)Z
+	public static final fun getOpcode-impl (I)I
+	public fun hashCode ()I
+	public static fun hashCode-impl (I)I
+	public fun toString ()Ljava/lang/String;
+	public static fun toString-impl (I)Ljava/lang/String;
+	public final synthetic fun unbox-impl ()I
+}
+
+public final class io/github/charlietap/klaas/Instruction$Companion {
+	public final fun getAddDouble-ui3nVUk ()I
+	public final fun getAddFloat-ui3nVUk ()I
+	public final fun getAddInt-ui3nVUk ()I
+	public final fun getAddLong-ui3nVUk ()I
+	public final fun getAndInt-ui3nVUk ()I
+	public final fun getAndLong-ui3nVUk ()I
+	public final fun getArrayLength-ui3nVUk ()I
+	public final fun getArrayLoadByte-ui3nVUk ()I
+	public final fun getArrayLoadChar-ui3nVUk ()I
+	public final fun getArrayLoadDouble-ui3nVUk ()I
+	public final fun getArrayLoadFloat-ui3nVUk ()I
+	public final fun getArrayLoadInt-ui3nVUk ()I
+	public final fun getArrayLoadLong-ui3nVUk ()I
+	public final fun getArrayLoadReference-ui3nVUk ()I
+	public final fun getArrayLoadShort-ui3nVUk ()I
+	public final fun getArrayStoreByte-ui3nVUk ()I
+	public final fun getArrayStoreChar-ui3nVUk ()I
+	public final fun getArrayStoreDouble-ui3nVUk ()I
+	public final fun getArrayStoreFloat-ui3nVUk ()I
+	public final fun getArrayStoreInt-ui3nVUk ()I
+	public final fun getArrayStoreLong-ui3nVUk ()I
+	public final fun getArrayStoreReference-ui3nVUk ()I
+	public final fun getArrayStoreShort-ui3nVUk ()I
+	public final fun getCompareDoubleGreater-ui3nVUk ()I
+	public final fun getCompareDoubleLess-ui3nVUk ()I
+	public final fun getCompareFloatGreater-ui3nVUk ()I
+	public final fun getCompareFloatLess-ui3nVUk ()I
+	public final fun getCompareLong-ui3nVUk ()I
+	public final fun getDivDouble-ui3nVUk ()I
+	public final fun getDivFloat-ui3nVUk ()I
+	public final fun getDivInt-ui3nVUk ()I
+	public final fun getDivLong-ui3nVUk ()I
+	public final fun getDoubleToFloat-ui3nVUk ()I
+	public final fun getDoubleToInt-ui3nVUk ()I
+	public final fun getDoubleToLong-ui3nVUk ()I
+	public final fun getDup-ui3nVUk ()I
+	public final fun getDup2-ui3nVUk ()I
+	public final fun getDup2X1-ui3nVUk ()I
+	public final fun getDup2X2-ui3nVUk ()I
+	public final fun getDupX1-ui3nVUk ()I
+	public final fun getDupX2-ui3nVUk ()I
+	public final fun getFloatToDouble-ui3nVUk ()I
+	public final fun getFloatToInt-ui3nVUk ()I
+	public final fun getFloatToLong-ui3nVUk ()I
+	public final fun getIntToByte-ui3nVUk ()I
+	public final fun getIntToChar-ui3nVUk ()I
+	public final fun getIntToDouble-ui3nVUk ()I
+	public final fun getIntToFloat-ui3nVUk ()I
+	public final fun getIntToLong-ui3nVUk ()I
+	public final fun getIntToShort-ui3nVUk ()I
+	public final fun getLongToDouble-ui3nVUk ()I
+	public final fun getLongToFloat-ui3nVUk ()I
+	public final fun getLongToInt-ui3nVUk ()I
+	public final fun getMonitorEnter-ui3nVUk ()I
+	public final fun getMonitorExit-ui3nVUk ()I
+	public final fun getMulDouble-ui3nVUk ()I
+	public final fun getMulFloat-ui3nVUk ()I
+	public final fun getMulInt-ui3nVUk ()I
+	public final fun getMulLong-ui3nVUk ()I
+	public final fun getNegDouble-ui3nVUk ()I
+	public final fun getNegFloat-ui3nVUk ()I
+	public final fun getNegInt-ui3nVUk ()I
+	public final fun getNegLong-ui3nVUk ()I
+	public final fun getNop-ui3nVUk ()I
+	public final fun getOrInt-ui3nVUk ()I
+	public final fun getOrLong-ui3nVUk ()I
+	public final fun getPop-ui3nVUk ()I
+	public final fun getPop2-ui3nVUk ()I
+	public final fun getPushNull-ui3nVUk ()I
+	public final fun getRemDouble-ui3nVUk ()I
+	public final fun getRemFloat-ui3nVUk ()I
+	public final fun getRemInt-ui3nVUk ()I
+	public final fun getRemLong-ui3nVUk ()I
+	public final fun getShlInt-ui3nVUk ()I
+	public final fun getShlLong-ui3nVUk ()I
+	public final fun getShrInt-ui3nVUk ()I
+	public final fun getShrLong-ui3nVUk ()I
+	public final fun getSubDouble-ui3nVUk ()I
+	public final fun getSubFloat-ui3nVUk ()I
+	public final fun getSubInt-ui3nVUk ()I
+	public final fun getSubLong-ui3nVUk ()I
+	public final fun getSwap-ui3nVUk ()I
+	public final fun getUshrInt-ui3nVUk ()I
+	public final fun getUshrLong-ui3nVUk ()I
+	public final fun getXorInt-ui3nVUk ()I
+	public final fun getXorLong-ui3nVUk ()I
+}
+
+public final class io/github/charlietap/klaas/IntPatch {
+	public static final synthetic fun box-impl (J)Lio/github/charlietap/klaas/IntPatch;
+	public static fun constructor-impl (J)J
+	public fun equals (Ljava/lang/Object;)Z
+	public static fun equals-impl (JLjava/lang/Object;)Z
+	public static final fun equals-impl0 (JJ)Z
+	public final fun getHandle ()J
+	public fun hashCode ()I
+	public static fun hashCode-impl (J)I
+	public fun toString ()Ljava/lang/String;
+	public static fun toString-impl (J)Ljava/lang/String;
+	public final synthetic fun unbox-impl ()J
+}
+
+public final class io/github/charlietap/klaas/JvmField {
+	public fun <init> (Lio/github/charlietap/klaas/ClassType;Ljava/lang/String;Lio/github/charlietap/klaas/ValueType;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getName ()Ljava/lang/String;
+	public final fun getOwner ()Lio/github/charlietap/klaas/ClassType;
+	public final fun getType ()Lio/github/charlietap/klaas/ValueType;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/charlietap/klaas/JvmMethod {
+	public static final field Companion Lio/github/charlietap/klaas/JvmMethod$Companion;
+	public fun <init> (Lio/github/charlietap/klaas/ReferenceType;Ljava/lang/String;Lio/github/charlietap/klaas/JvmType;[Lio/github/charlietap/klaas/ValueType;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDescriptor ()Ljava/lang/String;
+	public final fun getName ()Ljava/lang/String;
+	public final fun getOwner ()Lio/github/charlietap/klaas/ReferenceType;
+	public final fun getOwnerKind ()Lio/github/charlietap/klaas/MethodOwner;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/charlietap/klaas/JvmMethod$Companion {
+	public final fun of (Lio/github/charlietap/klaas/ReferenceType;Ljava/lang/String;Ljava/lang/String;Lio/github/charlietap/klaas/MethodOwner;)Lio/github/charlietap/klaas/JvmMethod;
+	public static synthetic fun of$default (Lio/github/charlietap/klaas/JvmMethod$Companion;Lio/github/charlietap/klaas/ReferenceType;Ljava/lang/String;Ljava/lang/String;Lio/github/charlietap/klaas/MethodOwner;ILjava/lang/Object;)Lio/github/charlietap/klaas/JvmMethod;
+	public final fun ofInterface (Lio/github/charlietap/klaas/ReferenceType;Ljava/lang/String;Lio/github/charlietap/klaas/JvmType;[Lio/github/charlietap/klaas/ValueType;)Lio/github/charlietap/klaas/JvmMethod;
+}
+
+public abstract class io/github/charlietap/klaas/JvmType {
+	public static final field Companion Lio/github/charlietap/klaas/JvmType$Companion;
+	public synthetic fun <init> (Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getDescriptor ()Ljava/lang/String;
+	public final fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/charlietap/klaas/JvmType$Companion {
+	public final fun getBoolean ()Lio/github/charlietap/klaas/PrimitiveType;
+	public final fun getByte ()Lio/github/charlietap/klaas/PrimitiveType;
+	public final fun getChar ()Lio/github/charlietap/klaas/PrimitiveType;
+	public final fun getDouble ()Lio/github/charlietap/klaas/PrimitiveType;
+	public final fun getFloat ()Lio/github/charlietap/klaas/PrimitiveType;
+	public final fun getInt ()Lio/github/charlietap/klaas/PrimitiveType;
+	public final fun getLong ()Lio/github/charlietap/klaas/PrimitiveType;
+	public final fun getObject ()Lio/github/charlietap/klaas/ClassType;
+	public final fun getShort ()Lio/github/charlietap/klaas/PrimitiveType;
+	public final fun getString ()Lio/github/charlietap/klaas/ClassType;
+	public final fun getVoid ()Lio/github/charlietap/klaas/VoidType;
+}
+
+public final class io/github/charlietap/klaas/Klaas {
+	public fun <init> ()V
+	public fun <init> (Lkotlin/jvm/functions/Function1;)V
+	public final fun beginClass-rZJcyNU (Lio/github/charlietap/klaas/ClassType;Lio/github/charlietap/klaas/ClassType;[Lio/github/charlietap/klaas/ClassType;ILjava/lang/String;)Lio/github/charlietap/klaas/ClassBuilder;
+	public static synthetic fun beginClass-rZJcyNU$default (Lio/github/charlietap/klaas/Klaas;Lio/github/charlietap/klaas/ClassType;Lio/github/charlietap/klaas/ClassType;[Lio/github/charlietap/klaas/ClassType;ILjava/lang/String;ILjava/lang/Object;)Lio/github/charlietap/klaas/ClassBuilder;
+	public final fun beginFragment ()Lio/github/charlietap/klaas/FragmentBuilder;
+}
+
+public final class io/github/charlietap/klaas/KlaasBranchTooFarException : io/github/charlietap/klaas/KlaasException {
+	public final fun getSettledCodeBytes ()I
+}
+
+public final class io/github/charlietap/klaas/KlaasClassFullException : io/github/charlietap/klaas/KlaasException {
+}
+
+public abstract class io/github/charlietap/klaas/KlaasException : java/lang/RuntimeException {
+	public synthetic fun <init> (Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+}
+
+public final class io/github/charlietap/klaas/KlaasMethodTooLargeException : io/github/charlietap/klaas/KlaasException {
+	public final fun getSettledCodeBytes ()Ljava/lang/Integer;
+}
+
+public final class io/github/charlietap/klaas/KlaasOptions {
+	public final fun getClassFileVersion ()I
+	public final fun setClassFileVersion (I)V
+}
+
+public final class io/github/charlietap/klaas/Label {
+	public static final synthetic fun box-impl (J)Lio/github/charlietap/klaas/Label;
+	public fun equals (Ljava/lang/Object;)Z
+	public static fun equals-impl (JLjava/lang/Object;)Z
+	public static final fun equals-impl0 (JJ)Z
+	public fun hashCode ()I
+	public static fun hashCode-impl (J)I
+	public fun toString ()Ljava/lang/String;
+	public static fun toString-impl (J)Ljava/lang/String;
+	public final synthetic fun unbox-impl ()J
+}
+
+public final class io/github/charlietap/klaas/LabelTable {
+	public fun <init> ()V
+	public final fun add-9dmcMQQ (J)V
+	public final fun clear ()V
+	public final fun contains (I)Z
+	public final fun get-6NaEolY (I)J
+	public final fun getSize ()I
+	public final fun resize (I)V
+	public final fun set-lQmkU7A (IJ)V
+}
+
+public final class io/github/charlietap/klaas/LocalKind {
+	public static final field Companion Lio/github/charlietap/klaas/LocalKind$Companion;
+	public static final synthetic fun box-impl (I)Lio/github/charlietap/klaas/LocalKind;
+	public fun equals (Ljava/lang/Object;)Z
+	public static fun equals-impl (ILjava/lang/Object;)Z
+	public static final fun equals-impl0 (II)Z
+	public fun hashCode ()I
+	public static fun hashCode-impl (I)I
+	public fun toString ()Ljava/lang/String;
+	public static fun toString-impl (I)Ljava/lang/String;
+	public final synthetic fun unbox-impl ()I
+}
+
+public final class io/github/charlietap/klaas/LocalKind$Companion {
+	public final fun getDouble-m0zNTaU ()I
+	public final fun getFloat-m0zNTaU ()I
+	public final fun getInt-m0zNTaU ()I
+	public final fun getLong-m0zNTaU ()I
+	public final fun getReference-m0zNTaU ()I
+}
+
+public final class io/github/charlietap/klaas/Locals {
+	public static final synthetic fun box-impl (J)Lio/github/charlietap/klaas/Locals;
+	public fun equals (Ljava/lang/Object;)Z
+	public static fun equals-impl (JLjava/lang/Object;)Z
+	public static final fun equals-impl0 (JJ)Z
+	public fun hashCode ()I
+	public static fun hashCode-impl (J)I
+	public fun toString ()Ljava/lang/String;
+	public static fun toString-impl (J)Ljava/lang/String;
+	public final synthetic fun unbox-impl ()J
+}
+
+public final class io/github/charlietap/klaas/MemberAccess {
+	public static final field Companion Lio/github/charlietap/klaas/MemberAccess$Companion;
+	public static final synthetic fun box-impl (I)Lio/github/charlietap/klaas/MemberAccess;
+	public fun equals (Ljava/lang/Object;)Z
+	public static fun equals-impl (ILjava/lang/Object;)Z
+	public static final fun equals-impl0 (II)Z
+	public static final fun final-REayIWU (I)I
+	public fun hashCode ()I
+	public static fun hashCode-impl (I)I
+	public static final fun synthetic-REayIWU (I)I
+	public fun toString ()Ljava/lang/String;
+	public static fun toString-impl (I)Ljava/lang/String;
+	public final synthetic fun unbox-impl ()I
+}
+
+public final class io/github/charlietap/klaas/MemberAccess$Companion {
+	public final fun getPackage-REayIWU ()I
+	public final fun getPrivate-REayIWU ()I
+	public final fun getProtected-REayIWU ()I
+	public final fun getPublic-REayIWU ()I
+}
+
+public final class io/github/charlietap/klaas/MethodOwner : java/lang/Enum {
+	public static final field Class Lio/github/charlietap/klaas/MethodOwner;
+	public static final field Interface Lio/github/charlietap/klaas/MethodOwner;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/charlietap/klaas/MethodOwner;
+	public static fun values ()[Lio/github/charlietap/klaas/MethodOwner;
+}
+
+public final class io/github/charlietap/klaas/PrimitiveType : io/github/charlietap/klaas/ValueType {
+}
+
+public abstract class io/github/charlietap/klaas/ReferenceType : io/github/charlietap/klaas/ValueType {
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun equals (Ljava/lang/Object;)Z
+	public final fun getInternalName ()Ljava/lang/String;
+	public final fun hashCode ()I
+}
+
+public abstract class io/github/charlietap/klaas/ValueType : io/github/charlietap/klaas/JvmType {
+	public synthetic fun <init> (Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun array ()Lio/github/charlietap/klaas/ArrayType;
+}
+
+public final class io/github/charlietap/klaas/VoidType : io/github/charlietap/klaas/JvmType {
+}
+
