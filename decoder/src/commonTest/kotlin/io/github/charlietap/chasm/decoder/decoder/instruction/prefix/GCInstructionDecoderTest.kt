@@ -22,6 +22,7 @@ import io.github.charlietap.chasm.type.HeapType
 import io.github.charlietap.chasm.type.ReferenceType
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlin.test.fail
 import io.github.charlietap.chasm.decoder.decoder.instruction.prefix.ARRAY_NEW_FIXED as ARRAY_NEW_FIXED1
 
@@ -452,6 +453,7 @@ class GCInstructionDecoderTest {
         )
 
         assertEquals(Ok(expected), actual)
+        assertTrue(context.requiresDataCount)
     }
 
     @Test
@@ -725,6 +727,7 @@ class GCInstructionDecoderTest {
         )
 
         assertEquals(Ok(expected), actual)
+        assertTrue(context.requiresDataCount)
     }
 
     @Test

@@ -92,6 +92,7 @@ internal inline fun GCInstructionDecoder(
             AggregateInstruction.ArrayNewFixed(typeIndex, size)
         }
         ARRAY_NEW_DATA -> {
+            context.requiresDataCount = true
             val typeIndex = typeIndexDecoder(context).bind()
             val dataIndex = dataIndexDecoder(context).bind()
             AggregateInstruction.ArrayNewData(typeIndex, dataIndex)
@@ -128,6 +129,7 @@ internal inline fun GCInstructionDecoder(
             AggregateInstruction.ArrayCopy(srcTypeIndex, dstTypeIndex)
         }
         ARRAY_INIT_DATA -> {
+            context.requiresDataCount = true
             val typeIndex = typeIndexDecoder(context).bind()
             val dataIndex = dataIndexDecoder(context).bind()
             AggregateInstruction.ArrayInitData(typeIndex, dataIndex)
