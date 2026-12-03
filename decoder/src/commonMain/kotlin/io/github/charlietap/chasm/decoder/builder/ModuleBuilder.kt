@@ -107,7 +107,7 @@ internal class ModuleBuilder(private val version: Version) {
             startFunction = startFunctions.firstOrNull(),
             exports = exports,
             imports = imports,
-            customs = customs,
+            customs = customs.toList(),
         )
     }
 
