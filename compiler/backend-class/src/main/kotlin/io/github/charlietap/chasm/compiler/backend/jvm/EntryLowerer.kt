@@ -13,18 +13,27 @@ import io.github.charlietap.chasm.compiler.backend.abi.MethodRef
 import io.github.charlietap.chasm.compiler.backend.abi.OBJECT_ENTRY
 import io.github.charlietap.chasm.compiler.backend.abi.OBJECT_TYPE
 import io.github.charlietap.chasm.compiler.backend.abi.RESULT_REFERENCES
+import io.github.charlietap.chasm.compiler.backend.abi.RuntimeField
 import io.github.charlietap.chasm.compiler.backend.abi.descriptorWords
-import io.github.charlietap.chasm.compiler.backend.abi.internalName
-import io.github.charlietap.chasm.compiler.backend.jvm.abi.CLASS_FILE_VERSION
 import io.github.charlietap.chasm.compiler.backend.jvm.abi.STACK_OVERFLOW
-import org.objectweb.asm.ClassWriter
-import org.objectweb.asm.Label
-import org.objectweb.asm.MethodVisitor
-import org.objectweb.asm.Opcodes
+import io.github.charlietap.chasm.compiler.backend.jvm.lower.Emitter
+import io.github.charlietap.chasm.compiler.backend.jvm.lower.labelTable
+import io.github.charlietap.klaas.ClassAccess
+import io.github.charlietap.klaas.ClassBuilder
+import io.github.charlietap.klaas.CodeEmitter
+import io.github.charlietap.klaas.Condition
+import io.github.charlietap.klaas.FrameType
+import io.github.charlietap.klaas.FrameTypes
+import io.github.charlietap.klaas.Instruction
+import io.github.charlietap.klaas.Klaas
+import io.github.charlietap.klaas.LocalKind
+import io.github.charlietap.klaas.MemberAccess
 
 internal interface SignatureLowerer {
 
     fun lower(
+        klaas: Klaas,
+        symbols: ClassSymbols,
         signature: String,
         typed: MethodRef,
     ): ByteArray
@@ -33,31 +42,30 @@ internal interface SignatureLowerer {
 internal class SignatureClassLowerer : SignatureLowerer {
 
     override fun lower(
+        klaas: Klaas,
+        symbols: ClassSymbols,
         signature: String,
         typed: MethodRef,
     ): ByteArray {
 
-        val writer = supportClassWriter()
-        writer.visit(CLASS_FILE_VERSION, Opcodes.ACC_ABSTRACT or Opcodes.ACC_SUPER, internalName(signature), null, internalName(OBJECT_ENTRY), null)
+        val klass = klaas.beginClass(symbols.classType(signature), symbols.classType(OBJECT_ENTRY), access = ClassAccess.PackageAbstract)
 
-        writer.visitMethod(0, "<init>", "()V", null, null).apply {
-            visitCode()
-            visitVarInsn(Opcodes.ALOAD, 0)
-            visitMethodInsn(Opcodes.INVOKESPECIAL, internalName(OBJECT_ENTRY), "<init>", "()V", false)
-            visitInsn(Opcodes.RETURN)
-            visitMaxs(0, 0)
-            visitEnd()
+        klass.constructor(MethodRef(signature, "<init>", emptyList(), "V"), symbols, MemberAccess.Package) {
+            load(LocalKind.Reference, 0)
+            initializeThis(OBJECT_ENTRY_CONSTRUCTOR)
+            returnVoid()
         }
-        writer.visitMethod(Opcodes.ACC_PUBLIC or Opcodes.ACC_ABSTRACT, typed.name, typed.descriptor, null, null).visitEnd()
-        writer.visitEnd()
+        klass.addAbstractMethod(symbols.method(typed.copy(owner = signature)))
 
-        return writer.toByteArray()
+        return klass.finish()
     }
 }
 
 internal interface EntryLowerer {
 
     fun lower(
+        klaas: Klaas,
+        symbols: ClassSymbols,
         module: ClassModuleContext,
         entry: String,
         methods: List<MethodRef>,
@@ -69,6 +77,8 @@ internal interface EntryLowerer {
 internal class EntryClassLowerer : EntryLowerer {
 
     override fun lower(
+        klaas: Klaas,
+        symbols: ClassSymbols,
         module: ClassModuleContext,
         entry: String,
         methods: List<MethodRef>,
@@ -76,68 +86,60 @@ internal class EntryClassLowerer : EntryLowerer {
         signature: String?,
     ): ByteArray {
 
-        val writer = supportClassWriter()
-        val owner = internalName(entry)
         val grouped = methods.size > 1
-        val call = EntryCall(owner, module.bindingType, methods, shape)
-        val superclass = internalName(signature ?: OBJECT_ENTRY)
-        writer.visit(CLASS_FILE_VERSION, Opcodes.ACC_FINAL or Opcodes.ACC_SUPER, owner, null, superclass, null)
-        writer.visitField(Opcodes.ACC_PRIVATE or Opcodes.ACC_FINAL, BINDING_FIELD, module.bindingType, null, null).visitEnd()
+        val bindingField = RuntimeField(entry, BINDING_FIELD, module.bindingType)
+        val idField = RuntimeField(entry, ID_FIELD, "I")
+        val call = EntryCall(entry, bindingField, idField, methods, shape)
+        val superclass = signature ?: OBJECT_ENTRY
+        val klass = klaas.beginClass(symbols.classType(entry), symbols.classType(superclass), access = ClassAccess.PackageFinal)
+        klass.addInstanceField(symbols.field(bindingField), MemberAccess.Private.final())
         if (grouped) {
-            writer.visitField(Opcodes.ACC_PRIVATE or Opcodes.ACC_FINAL, ID_FIELD, "I", null, null).visitEnd()
+            klass.addInstanceField(symbols.field(idField), MemberAccess.Private.final())
         }
 
-        writer.visitMethod(0, "<init>", entryConstructor(module.bindingType, grouped), null, null).apply {
-            visitCode()
-            visitVarInsn(Opcodes.ALOAD, 0)
-            visitMethodInsn(Opcodes.INVOKESPECIAL, superclass, "<init>", "()V", false)
-            visitVarInsn(Opcodes.ALOAD, 0)
-            visitVarInsn(Opcodes.ALOAD, 1)
-            visitFieldInsn(Opcodes.PUTFIELD, owner, BINDING_FIELD, module.bindingType)
+        val constructorParameters = if (grouped) listOf(module.bindingType, "I") else listOf(module.bindingType)
+        klass.constructor(MethodRef(entry, "<init>", constructorParameters, "V"), symbols, MemberAccess.Package) {
+            load(LocalKind.Reference, 0)
+            initializeThis(MethodRef(superclass, "<init>", emptyList(), "V"))
+            load(LocalKind.Reference, 0)
+            load(LocalKind.Reference, 1)
+            putField(bindingField)
             if (grouped) {
-                visitVarInsn(Opcodes.ALOAD, 0)
-                visitVarInsn(Opcodes.ILOAD, 2)
-                visitFieldInsn(Opcodes.PUTFIELD, owner, ID_FIELD, "I")
+                load(LocalKind.Reference, 0)
+                load(LocalKind.Int, 2)
+                putField(idField)
             }
-            visitInsn(Opcodes.RETURN)
-            visitMaxs(0, 0)
-            visitEnd()
+            returnVoid()
         }
 
         if (signature != null) {
             val typed = shape.typedCall(signature)
-            writer.method(typed) {
-                visitVarInsn(Opcodes.ALOAD, 0)
-                visitFieldInsn(Opcodes.GETFIELD, owner, BINDING_FIELD, module.bindingType)
+            klass.instanceMethod(typed.copy(owner = entry), symbols) {
+                load(LocalKind.Reference, 0)
+                getField(bindingField)
                 var local = 1
                 typed.parameters.forEach { descriptor ->
-                    visitVarInsn(loadOpcode(descriptor), local)
+                    load(localKind(descriptor), local)
                     local += descriptorWords(descriptor)
                 }
-                call.invokeFunction(this)
-                visitInsn(returnOpcode(typed.returns))
+                call.invokeFunction(this, emptyList(), listOf(module.bindingType) + typed.parameters)
+                returnResult(typed.returns)
             }
         }
 
-        writer.method(ENTRY_CALL_OBJECTS) {
+        klass.instanceMethod(ENTRY_CALL_OBJECTS.copy(owner = entry), symbols) { code ->
             guarded {
-                call.emitCallObjects(this)
+                call.emitCallObjects(this, code)
             }
         }
-        writer.visitEnd()
 
-        return writer.toByteArray()
+        return klass.finish()
     }
 }
 
 private const val BINDING_FIELD = "binding"
 
 private const val ID_FIELD = "id"
-
-internal fun entryConstructor(
-    binding: String,
-    grouped: Boolean,
-): String = if (grouped) "(${binding}I)V" else "($binding)V"
 
 private const val CONTEXT_LOCAL = 1
 
@@ -153,239 +155,287 @@ private const val RESULT_REFERENCES_LOCAL = 6
 
 private const val OUT_OF_MEMORY = "Ljava/lang/OutOfMemoryError;"
 
+private const val VALUES_TYPE = "[J"
+
+private const val REFERENCES_TYPE = "[Ljava/lang/Object;"
+
+private val OBJECT_ENTRY_CONSTRUCTOR = MethodRef(OBJECT_ENTRY, "<init>", emptyList(), "V")
+
 private class EntryCall(
-    private val owner: String,
-    private val binding: String,
+    private val entry: String,
+    private val bindingField: RuntimeField,
+    private val idField: RuntimeField,
     private val methods: List<MethodRef>,
     private val shape: EntryShape,
 ) {
 
-    fun invokeFunction(visitor: MethodVisitor) {
+    fun invokeFunction(
+        emit: Emitter,
+        below: List<String>,
+        arguments: List<String>,
+    ) {
 
         val first = methods.first()
         if (methods.size == 1) {
-            visitor.visitMethodInsn(Opcodes.INVOKESTATIC, internalName(first.owner), first.name, first.descriptor, false)
+            emit.invokeStatic(first)
             return
         }
 
-        val done = Label()
-        val cases = Array(methods.size) { Label() }
-        visitor.visitVarInsn(Opcodes.ALOAD, 0)
-        visitor.visitFieldInsn(Opcodes.GETFIELD, owner, ID_FIELD, "I")
-        visitor.visitTableSwitchInsn(0, methods.size - 1, cases.last(), *cases)
+        val atCall = emit.stackTypes(below + arguments)
+        val afterCall = emit.stackTypes(if (first.returns == "V") below else below + first.returns)
+        val done = emit.label()
+        val cases = labelTable(methods.size) { emit.label() }
+        emit.load(LocalKind.Reference, 0)
+        emit.getField(idField)
+        emit.tableSwitch(0, cases[cases.size - 1], cases)
         methods.forEachIndexed { index, method ->
-            visitor.visitLabel(cases[index])
-            visitor.visitMethodInsn(Opcodes.INVOKESTATIC, internalName(method.owner), method.name, method.descriptor, false)
+            emit.place(cases[index], atCall)
+            emit.invokeStatic(method)
             if (index < methods.lastIndex) {
-                visitor.visitJumpInsn(Opcodes.GOTO, done)
+                emit.goto(done)
             }
         }
-        visitor.visitLabel(done)
+        emit.place(done, afterCall)
     }
 
-    fun emitCallObjects(visitor: MethodVisitor) {
+    fun emitCallObjects(
+        emit: Emitter,
+        code: CodeEmitter,
+    ) {
 
         val result = shape.returns
-        when (result) {
-            OBJECT_TYPE -> resultSlot(visitor, REFERENCES_LOCAL)
-            "I", "F", "D", "J" -> resultSlot(visitor, VALUES_LOCAL)
+        val below = when (result) {
+            OBJECT_TYPE -> resultSlot(emit, REFERENCES_LOCAL, REFERENCES_TYPE)
+            "I", "F", "D", "J" -> resultSlot(emit, VALUES_LOCAL, VALUES_TYPE)
+            else -> emptyList()
         }
 
-        visitor.visitVarInsn(Opcodes.ALOAD, 0)
-        visitor.visitFieldInsn(Opcodes.GETFIELD, owner, BINDING_FIELD, binding)
-        visitor.visitVarInsn(Opcodes.ALOAD, CONTEXT_LOCAL)
-        visitor.visitVarInsn(Opcodes.ILOAD, DEPTH_LOCAL)
-        pushArguments(visitor)
-        invokeFunction(visitor)
+        emit.load(LocalKind.Reference, 0)
+        emit.getField(bindingField)
+        emit.load(LocalKind.Reference, CONTEXT_LOCAL)
+        emit.load(LocalKind.Int, DEPTH_LOCAL)
+        val pushed = pushArguments(emit)
+        invokeFunction(emit, below, listOf(bindingField.descriptor, ENTRY_CALL_OBJECTS.parameters.first(), "I") + pushed)
 
         when (result) {
             "V" -> Unit
-            OBJECT_TYPE -> visitor.visitInsn(Opcodes.AASTORE)
-            "[J" -> storeResults(visitor)
+            OBJECT_TYPE -> emit.insn(Instruction.ArrayStoreReference)
+            VALUES_TYPE -> storeResults(emit, code)
             else -> {
-                visitor.encode(result)
-                visitor.visitInsn(Opcodes.LASTORE)
+                emit.encode(result)
+                emit.insn(Instruction.ArrayStoreLong)
             }
         }
-        visitor.visitInsn(Opcodes.RETURN)
+        emit.returnVoid()
     }
 
     private fun resultSlot(
-        visitor: MethodVisitor,
+        emit: Emitter,
         array: Int,
-    ) {
-        visitor.visitVarInsn(Opcodes.ALOAD, array)
-        visitor.visitInsn(Opcodes.ICONST_0)
+        type: String,
+    ): List<String> {
+        emit.load(LocalKind.Reference, array)
+        emit.int(0)
+        return listOf(type, "I")
     }
 
-    private fun pushArguments(visitor: MethodVisitor) {
+    private fun pushArguments(emit: Emitter): List<String> {
 
         if (shape.passing != ArgumentPassing.Direct) {
-            visitor.visitVarInsn(Opcodes.ALOAD, VALUES_LOCAL)
+            emit.load(LocalKind.Reference, VALUES_LOCAL)
             if (shape.passing == ArgumentPassing.ValueAndReferenceArrays) {
-                visitor.visitVarInsn(Opcodes.ALOAD, REFERENCES_LOCAL)
+                emit.load(LocalKind.Reference, REFERENCES_LOCAL)
+                return listOf(VALUES_TYPE, REFERENCES_TYPE)
             }
-            return
+            return listOf(VALUES_TYPE)
         }
 
         shape.arguments.forEachIndexed { index, descriptor ->
             if (descriptor == OBJECT_TYPE) {
-                visitor.visitVarInsn(Opcodes.ALOAD, REFERENCES_LOCAL)
-                visitor.pushInt(index)
-                visitor.visitInsn(Opcodes.AALOAD)
+                emit.load(LocalKind.Reference, REFERENCES_LOCAL)
+                emit.int(index)
+                emit.insn(Instruction.ArrayLoadReference)
             } else {
-                visitor.visitVarInsn(Opcodes.ALOAD, VALUES_LOCAL)
-                visitor.pushInt(index)
-                visitor.visitInsn(Opcodes.LALOAD)
-                visitor.decode(descriptor)
+                emit.load(LocalKind.Reference, VALUES_LOCAL)
+                emit.int(index)
+                emit.insn(Instruction.ArrayLoadLong)
+                emit.decode(descriptor)
             }
         }
+        return shape.arguments
     }
 
-    private fun storeResults(visitor: MethodVisitor) {
+    private fun storeResults(
+        emit: Emitter,
+        code: CodeEmitter,
+    ) {
 
         val referenceResults = shape.referenceResults
-        val noResults = Label()
-        visitor.visitVarInsn(Opcodes.ASTORE, RESULT_LOCAL)
-        visitor.visitVarInsn(Opcodes.ALOAD, RESULT_LOCAL)
-        visitor.visitJumpInsn(Opcodes.IFNULL, noResults)
+        val noResults = emit.label()
+        emit.store(LocalKind.Reference, RESULT_LOCAL)
+        emit.load(LocalKind.Reference, RESULT_LOCAL)
+        emit.branch(Condition.Null, noResults)
 
         if (true in referenceResults) {
-            visitor.visitVarInsn(Opcodes.ALOAD, CONTEXT_LOCAL)
-            visitor.pushInt(referenceResults.size)
-            visitor.invoke(RESULT_REFERENCES)
-            visitor.visitVarInsn(Opcodes.ASTORE, RESULT_REFERENCES_LOCAL)
+            emit.load(LocalKind.Reference, CONTEXT_LOCAL)
+            emit.int(referenceResults.size)
+            emit.invokeStatic(RESULT_REFERENCES)
+            emit.store(LocalKind.Reference, RESULT_REFERENCES_LOCAL)
         }
 
         referenceResults.forEachIndexed { index, isReference ->
             val copy = if (isReference) REFERENCE_RESULT else NUMBER_RESULT
-            visitor.visitVarInsn(Opcodes.ALOAD, copy.targetLocal)
-            visitor.pushInt(index)
-            visitor.visitVarInsn(Opcodes.ALOAD, copy.sourceLocal)
-            visitor.pushInt(index)
-            visitor.visitInsn(copy.loadOpcode)
-            visitor.visitInsn(copy.storeOpcode)
+            emit.load(LocalKind.Reference, copy.targetLocal)
+            emit.int(index)
+            emit.load(LocalKind.Reference, copy.sourceLocal)
+            emit.int(index)
+            emit.insn(copy.load)
+            emit.insn(copy.store)
         }
-        visitor.visitLabel(noResults)
+        emit.place(noResults, code.locals(emit.stackTypes(listOf(entry) + ENTRY_CALL_OBJECTS.parameters + VALUES_TYPE)))
     }
 }
 
-private data class ResultCopy(
+private class ResultCopy(
     val targetLocal: Int,
     val sourceLocal: Int,
-    val loadOpcode: Int,
-    val storeOpcode: Int,
+    val load: Instruction,
+    val store: Instruction,
 )
 
-private val REFERENCE_RESULT = ResultCopy(REFERENCES_LOCAL, RESULT_REFERENCES_LOCAL, Opcodes.AALOAD, Opcodes.AASTORE)
+private val REFERENCE_RESULT = ResultCopy(REFERENCES_LOCAL, RESULT_REFERENCES_LOCAL, Instruction.ArrayLoadReference, Instruction.ArrayStoreReference)
 
-private val NUMBER_RESULT = ResultCopy(VALUES_LOCAL, RESULT_LOCAL, Opcodes.LALOAD, Opcodes.LASTORE)
+private val NUMBER_RESULT = ResultCopy(VALUES_LOCAL, RESULT_LOCAL, Instruction.ArrayLoadLong, Instruction.ArrayStoreLong)
 
-private fun MethodVisitor.decode(
+private fun Emitter.stackTypes(descriptors: List<String>): FrameTypes {
+    val types = FrameTypes()
+    descriptors.forEach { descriptor ->
+        types.add(
+            when (descriptor) {
+                "I", "Z", "B", "C", "S" -> FrameType.Int
+                "J" -> FrameType.Long
+                "F" -> FrameType.Float
+                "D" -> FrameType.Double
+                else -> frameType(descriptor)
+            },
+        )
+    }
+    return types
+}
+
+private fun Emitter.decode(
     descriptor: String,
 ) {
     when (descriptor) {
-        "I" -> visitInsn(Opcodes.L2I)
+        "I" -> insn(Instruction.LongToInt)
         "F" -> {
-            visitInsn(Opcodes.L2I)
-            invoke(INT_BITS_TO_FLOAT)
+            insn(Instruction.LongToInt)
+            invokeStatic(INT_BITS_TO_FLOAT)
         }
-        "D" -> invoke(LONG_BITS_TO_DOUBLE)
+        "D" -> invokeStatic(LONG_BITS_TO_DOUBLE)
     }
 }
 
-private fun MethodVisitor.encode(
+private fun Emitter.encode(
     descriptor: String,
 ) {
     when (descriptor) {
-        "I" -> visitInsn(Opcodes.I2L)
+        "I" -> insn(Instruction.IntToLong)
         "F" -> {
-            invoke(FLOAT_TO_RAW_INT_BITS)
-            visitInsn(Opcodes.I2L)
+            invokeStatic(FLOAT_TO_RAW_INT_BITS)
+            insn(Instruction.IntToLong)
         }
-        "D" -> invoke(DOUBLE_TO_RAW_LONG_BITS)
+        "D" -> invokeStatic(DOUBLE_TO_RAW_LONG_BITS)
     }
 }
 
-private inline fun MethodVisitor.guarded(
-    body: MethodVisitor.() -> Unit,
+private inline fun Emitter.guarded(
+    body: Emitter.() -> Unit,
 ) {
 
-    val start = Label()
-    val end = Label()
-    val overflow = Label()
-    val exhausted = Label()
-    visitTryCatchBlock(start, end, overflow, internalName(STACK_OVERFLOW))
-    visitTryCatchBlock(start, end, exhausted, internalName(OUT_OF_MEMORY))
+    val start = label()
+    val end = label()
+    val overflow = label()
+    val exhausted = label()
+    tryCatch(start, end, overflow, STACK_OVERFLOW)
+    tryCatch(start, end, exhausted, OUT_OF_MEMORY)
 
-    visitLabel(start)
+    placeWithoutFrame(start)
     body()
-    visitLabel(end)
+    placeWithoutFrame(end)
 
-    visitLabel(overflow)
+    place(overflow, frameType(STACK_OVERFLOW))
     rethrowAsTrap(CALL_STACK_EXHAUSTED)
-    visitLabel(exhausted)
+    place(exhausted, frameType(OUT_OF_MEMORY))
     rethrowAsTrap(GUEST_HEAP_EXHAUSTED)
 }
 
-private fun MethodVisitor.rethrowAsTrap(trap: MethodRef) {
-    visitInsn(Opcodes.POP)
-    invoke(trap)
-    visitInsn(Opcodes.POP)
-    visitInsn(Opcodes.ACONST_NULL)
-    visitInsn(Opcodes.ATHROW)
+private fun Emitter.rethrowAsTrap(trap: MethodRef) {
+    insn(Instruction.Pop)
+    invokeStatic(trap)
+    insn(Instruction.Pop)
+    insn(Instruction.PushNull)
+    throwValue()
 }
 
-private fun MethodVisitor.invoke(
-    method: MethodRef,
-) = visitMethodInsn(Opcodes.INVOKESTATIC, internalName(method.owner), method.name, method.descriptor, false)
-
-internal fun MethodVisitor.pushInt(
-    value: Int,
-) = when (value) {
-    in -1..5 -> visitInsn(Opcodes.ICONST_0 + value)
-    in Byte.MIN_VALUE..Byte.MAX_VALUE -> visitIntInsn(Opcodes.BIPUSH, value)
-    in Short.MIN_VALUE..Short.MAX_VALUE -> visitIntInsn(Opcodes.SIPUSH, value)
-    else -> visitLdcInsn(value)
-}
-
-private fun loadOpcode(
+private fun localKind(
     descriptor: String,
 ) = when (descriptor) {
-    "I" -> Opcodes.ILOAD
-    "F" -> Opcodes.FLOAD
-    "D" -> Opcodes.DLOAD
-    "J" -> Opcodes.LLOAD
-    else -> Opcodes.ALOAD
+    "I" -> LocalKind.Int
+    "F" -> LocalKind.Float
+    "D" -> LocalKind.Double
+    "J" -> LocalKind.Long
+    else -> LocalKind.Reference
 }
 
-private fun returnOpcode(
+private fun Emitter.returnResult(
     descriptor: String,
-) = when (descriptor) {
-    "V" -> Opcodes.RETURN
-    "I" -> Opcodes.IRETURN
-    "F" -> Opcodes.FRETURN
-    "D" -> Opcodes.DRETURN
-    "J" -> Opcodes.LRETURN
-    else -> Opcodes.ARETURN
-}
-
-internal inline fun ClassWriter.method(
-    method: MethodRef,
-    access: Int = Opcodes.ACC_PUBLIC,
-    body: MethodVisitor.() -> Unit,
 ) {
-    visitMethod(access, method.name, method.descriptor, null, null).apply {
-        visitCode()
-        body()
-        visitMaxs(0, 0)
-        visitEnd()
+    if (descriptor == "V") {
+        returnVoid()
+    } else {
+        returnValue(localKind(descriptor))
     }
 }
 
-internal fun supportClassWriter(): ClassWriter = object : ClassWriter(COMPUTE_FRAMES) {
-    override fun getCommonSuperClass(
-        type1: String,
-        type2: String,
-    ): String = ClassModuleContext.OBJECT
+internal inline fun ClassBuilder.method(
+    method: MethodRef,
+    symbols: ClassSymbols,
+    access: MemberAccess = MemberAccess.Public,
+    body: Emitter.(CodeEmitter) -> Unit,
+) {
+    val code = beginStaticMethod(symbols.method(method), access)
+    Emitter(code, symbols, code.parameters).body(code)
+    code.finish()
+}
+
+internal inline fun ClassBuilder.instanceMethod(
+    method: MethodRef,
+    symbols: ClassSymbols,
+    access: MemberAccess = MemberAccess.Public,
+    body: Emitter.(CodeEmitter) -> Unit,
+) {
+    val code = beginInstanceMethod(symbols.method(method), access)
+    Emitter(code, symbols, code.parameters).body(code)
+    code.finish()
+}
+
+internal inline fun ClassBuilder.constructor(
+    method: MethodRef,
+    symbols: ClassSymbols,
+    access: MemberAccess = MemberAccess.Public,
+    body: Emitter.(CodeEmitter) -> Unit,
+) {
+    val code = beginConstructor(symbols.method(method), access)
+    Emitter(code, symbols, code.parameters).body(code)
+    code.finish()
+}
+
+internal inline fun ClassBuilder.staticInitializer(
+    symbols: ClassSymbols,
+    body: Emitter.(CodeEmitter) -> Unit,
+) {
+    val code = beginStaticInitializer()
+    Emitter(code, symbols, code.parameters).body(code)
+    code.finish()
 }

@@ -13,7 +13,10 @@ import io.github.charlietap.chasm.compiler.backend.abi.RESULT_REFERENCES
 import io.github.charlietap.chasm.compiler.backend.abi.UNREACHABLE
 import io.github.charlietap.chasm.runtime.compiled.CHUNK_METHOD_SEPARATOR
 import io.github.charlietap.chasm.type.ValueType
-import org.objectweb.asm.Opcodes
+import io.github.charlietap.klaas.CodeMark
+import io.github.charlietap.klaas.Condition
+import io.github.charlietap.klaas.Instruction
+import io.github.charlietap.klaas.LocalKind
 
 internal class ChunkMethod(
     val name: String,
@@ -26,44 +29,44 @@ internal fun LowerContext.lowerDispatcher(
     frameCost: Int,
     dynamic: Map<Int, Int>,
     resetsSlots: Boolean,
-) {
-    initializeScratch()
+): CodeMark {
+    val scratchMark = initializeScratch()
     emit.long(0L)
-    emit.store(Opcodes.LSTORE, locals.frameSaved)
+    emit.store(LocalKind.Long, locals.frameSaved)
     emit.int(0)
-    emit.store(Opcodes.ISTORE, locals.frameBase)
-    emit.insn(Opcodes.ACONST_NULL)
-    emit.store(Opcodes.ASTORE, locals.frameArray)
+    emit.store(LocalKind.Int, locals.frameBase)
+    emit.insn(Instruction.PushNull)
+    emit.store(LocalKind.Reference, locals.frameArray)
 
     chargeStackBudget(frameCost)
 
     pushContext()
     emit.int(frame.frameSlots)
     emit.invokeStatic(OPEN_FRAME)
-    emit.insn(Opcodes.DUP2)
-    emit.store(Opcodes.LSTORE, locals.frameSaved)
-    emit.insn(Opcodes.L2I)
-    emit.store(Opcodes.ISTORE, locals.frameBase)
+    emit.insn(Instruction.Dup2)
+    emit.store(LocalKind.Long, locals.frameSaved)
+    emit.insn(Instruction.LongToInt)
+    emit.store(LocalKind.Int, locals.frameBase)
     pushContext()
     emit.invokeStatic(FRAME)
-    emit.store(Opcodes.ASTORE, locals.scratchValues)
+    emit.store(LocalKind.Reference, locals.scratchValues)
     if (locals.holdsObjects) {
         emit.int(frame.frameSlots)
         emit.newObjectArray()
-        emit.store(Opcodes.ASTORE, locals.objectFrame)
+        emit.store(LocalKind.Reference, locals.objectFrame)
     }
     if (argumentArray) {
-        emit.load(Opcodes.ALOAD, locals.parameterLocals[0])
+        emit.load(LocalKind.Reference, locals.parameterLocals[0])
         emit.int(0)
-        emit.load(Opcodes.ALOAD, locals.scratchValues)
-        emit.load(Opcodes.ILOAD, locals.frameBase)
+        emit.load(LocalKind.Reference, locals.scratchValues)
+        emit.load(LocalKind.Int, locals.frameBase)
         emit.int(parameterCount)
         emit.invokeStatic(ARRAYCOPY)
     }
     if (argumentArray && referenceArray) {
-        emit.load(Opcodes.ALOAD, locals.parameterLocals[1])
+        emit.load(LocalKind.Reference, locals.parameterLocals[1])
         emit.int(0)
-        emit.load(Opcodes.ALOAD, locals.objectFrame)
+        emit.load(LocalKind.Reference, locals.objectFrame)
         emit.int(0)
         emit.int(parameterCount)
         emit.invokeStatic(ARRAYCOPY)
@@ -72,24 +75,24 @@ internal fun LowerContext.lowerDispatcher(
         parameterDescriptors.forEachIndexed { index, descriptor ->
             val local = locals.parameterLocals[index]
             if (descriptor == OBJECT_TYPE) {
-                emit.load(Opcodes.ALOAD, locals.objectFrame)
+                emit.load(LocalKind.Reference, locals.objectFrame)
                 emit.int(index)
-                emit.load(Opcodes.ALOAD, local)
-                emit.insn(Opcodes.AASTORE)
+                emit.load(LocalKind.Reference, local)
+                emit.insn(Instruction.ArrayStoreReference)
                 return@forEachIndexed
             }
-            emit.load(Opcodes.ALOAD, locals.scratchValues)
-            emit.load(Opcodes.ILOAD, locals.frameBase)
+            emit.load(LocalKind.Reference, locals.scratchValues)
+            emit.load(LocalKind.Int, locals.frameBase)
             emit.int(index)
-            emit.insn(Opcodes.IADD)
+            emit.insn(Instruction.AddInt)
             when (descriptor) {
-                "I" -> emit.load(Opcodes.ILOAD, local)
-                "F" -> emit.load(Opcodes.FLOAD, local)
-                "D" -> emit.load(Opcodes.DLOAD, local)
-                else -> emit.load(Opcodes.LLOAD, local)
+                "I" -> emit.load(LocalKind.Int, local)
+                "F" -> emit.load(LocalKind.Float, local)
+                "D" -> emit.load(LocalKind.Double, local)
+                else -> emit.load(LocalKind.Long, local)
             }
             encode(descriptor)
-            emit.insn(Opcodes.LASTORE)
+            emit.insn(Instruction.ArrayStoreLong)
         }
     }
     if (resetsSlots) {
@@ -98,64 +101,64 @@ internal fun LowerContext.lowerDispatcher(
 
     val continuation = locals.exitPosition
     emit.int(0)
-    emit.store(Opcodes.ISTORE, continuation)
+    emit.store(LocalKind.Int, continuation)
     val loop = emit.label()
     val negative = emit.label()
     val unknown = emit.label()
     emit.place(loop)
-    emit.load(Opcodes.ILOAD, continuation)
-    emit.jump(Opcodes.IFLT, negative)
-    val calls = chunks.map { emit.label() }
+    emit.load(LocalKind.Int, continuation)
+    emit.branch(Condition.Negative, negative)
+    val calls = labelTable(chunks.size) { emit.label() }
     val entry = locals.scratchInt
-    emit.load(Opcodes.ILOAD, continuation)
+    emit.load(LocalKind.Int, continuation)
     emit.int(table.size)
-    emit.jump(Opcodes.IF_ICMPGE, unknown)
+    emit.branch(Condition.IntNotLess, unknown)
     pushLongs(table)
-    emit.load(Opcodes.ILOAD, continuation)
-    emit.insn(Opcodes.LALOAD)
-    emit.insn(Opcodes.L2I)
-    emit.insn(Opcodes.DUP)
+    emit.load(LocalKind.Int, continuation)
+    emit.insn(Instruction.ArrayLoadLong)
+    emit.insn(Instruction.LongToInt)
+    emit.insn(Instruction.Dup)
     emit.int(ENTRY_MASK)
-    emit.insn(Opcodes.IAND)
-    emit.store(Opcodes.ISTORE, entry)
+    emit.insn(Instruction.AndInt)
+    emit.store(LocalKind.Int, entry)
     emit.int(ENTRY_BITS)
-    emit.insn(Opcodes.IUSHR)
-    emit.tableSwitch(0, unknown, calls.toTypedArray())
+    emit.insn(Instruction.UshrInt)
+    emit.tableSwitch(0, unknown, calls)
 
     chunks.forEachIndexed { index, chunk ->
         emit.place(calls[index])
-        emit.load(Opcodes.ALOAD, Locals.BINDING)
+        emit.load(LocalKind.Reference, Locals.BINDING)
         pushContext()
-        emit.load(Opcodes.ILOAD, Locals.DEPTH)
-        emit.load(Opcodes.ILOAD, locals.frameBase)
-        emit.load(Opcodes.ILOAD, entry)
-        emit.load(Opcodes.ALOAD, locals.objectFrame)
+        emit.load(LocalKind.Int, Locals.DEPTH)
+        emit.load(LocalKind.Int, locals.frameBase)
+        emit.load(LocalKind.Int, entry)
+        emit.load(LocalKind.Reference, locals.objectFrame)
         emit.invokeStatic(MethodRef(chunk.owner, chunk.name, listOf(module.bindingType, CONTEXT_TYPE, "I") + CHUNK_ARGUMENTS, "I"))
-        emit.store(Opcodes.ISTORE, continuation)
-        emit.jump(Opcodes.GOTO, loop)
+        emit.store(LocalKind.Int, continuation)
+        emit.goto(loop)
     }
 
     emit.place(negative)
     val returns = emit.label()
     val nothing = emit.label()
-    emit.load(Opcodes.ILOAD, continuation)
+    emit.load(LocalKind.Int, continuation)
     emit.int(Chunk.RETURN)
-    emit.jump(Opcodes.IF_ICMPEQ, returns)
-    emit.load(Opcodes.ILOAD, continuation)
+    emit.branch(Condition.IntEqual, returns)
+    emit.load(LocalKind.Int, continuation)
     emit.int(Chunk.LEAVE_WITHOUT_RESULT)
-    emit.jump(Opcodes.IF_ICMPEQ, nothing)
+    emit.branch(Condition.IntEqual, nothing)
     if (dynamic.isNotEmpty()) {
         val table = LongArray(dynamic.keys.max() + 1) { -1L }
         dynamic.forEach { (position, id) -> table[position] = id.toLong() }
         pushLongs(table)
         emit.int(Chunk.DYNAMIC_EXIT_BASE)
-        emit.load(Opcodes.ILOAD, continuation)
-        emit.insn(Opcodes.ISUB)
-        emit.insn(Opcodes.LALOAD)
-        emit.insn(Opcodes.L2I)
-        emit.insn(Opcodes.DUP)
-        emit.store(Opcodes.ISTORE, continuation)
-        emit.jump(Opcodes.IFGE, loop)
+        emit.load(LocalKind.Int, continuation)
+        emit.insn(Instruction.SubInt)
+        emit.insn(Instruction.ArrayLoadLong)
+        emit.insn(Instruction.LongToInt)
+        emit.insn(Instruction.Dup)
+        emit.store(LocalKind.Int, continuation)
+        emit.branch(Condition.NotNegative, loop)
     }
     emit.place(unknown)
     trap(UNREACHABLE)
@@ -165,16 +168,18 @@ internal fun LowerContext.lowerDispatcher(
     emit.place(nothing)
     closeFrame()
     returnNothing()
+
+    return scratchMark
 }
 
 private fun LowerContext.returnFromFrame() {
     pushContext()
     emit.invokeStatic(FRAME)
-    emit.store(Opcodes.ASTORE, locals.scratchValues)
+    emit.store(LocalKind.Reference, locals.scratchValues)
     when (resultDescriptor) {
         "V" -> {
             closeFrame()
-            emit.insn(Opcodes.RETURN)
+            emit.returnVoid()
         }
         "[J" -> {
             val types = type.results.types
@@ -182,56 +187,56 @@ private fun LowerContext.returnFromFrame() {
                 pushContext()
                 emit.int(resultCount)
                 emit.invokeStatic(RESULT_REFERENCES)
-                emit.store(Opcodes.ASTORE, locals.scratchReferences)
+                emit.store(LocalKind.Reference, locals.scratchReferences)
             }
             emit.int(resultCount)
             emit.newLongArray()
-            emit.store(Opcodes.ASTORE, locals.scratchObject)
+            emit.store(LocalKind.Reference, locals.scratchObject)
             types.forEachIndexed { index, result ->
                 if (result is ValueType.Reference) {
-                    emit.load(Opcodes.ALOAD, locals.scratchReferences)
+                    emit.load(LocalKind.Reference, locals.scratchReferences)
                     emit.int(index)
-                    emit.load(Opcodes.ALOAD, locals.objectFrame)
+                    emit.load(LocalKind.Reference, locals.objectFrame)
                     emit.int(index)
-                    emit.insn(Opcodes.AALOAD)
-                    emit.insn(Opcodes.AASTORE)
+                    emit.insn(Instruction.ArrayLoadReference)
+                    emit.insn(Instruction.ArrayStoreReference)
                 } else {
-                    emit.load(Opcodes.ALOAD, locals.scratchObject)
-                    emit.type(Opcodes.CHECKCAST, "[J")
+                    emit.load(LocalKind.Reference, locals.scratchObject)
+                    emit.checkCast("[J")
                     emit.int(index)
                     frameValue(index)
-                    emit.insn(Opcodes.LASTORE)
+                    emit.insn(Instruction.ArrayStoreLong)
                 }
             }
             closeFrame()
-            emit.load(Opcodes.ALOAD, locals.scratchObject)
-            emit.type(Opcodes.CHECKCAST, "[J")
-            emit.insn(Opcodes.ARETURN)
+            emit.load(LocalKind.Reference, locals.scratchObject)
+            emit.checkCast("[J")
+            emit.returnValue(LocalKind.Reference)
         }
         OBJECT_TYPE -> {
             closeFrame()
-            emit.load(Opcodes.ALOAD, locals.objectFrame)
+            emit.load(LocalKind.Reference, locals.objectFrame)
             emit.int(0)
-            emit.insn(Opcodes.AALOAD)
-            emit.insn(Opcodes.ARETURN)
+            emit.insn(Instruction.ArrayLoadReference)
+            emit.returnValue(LocalKind.Reference)
         }
         else -> {
             frameValue(0)
             when (resultDescriptor) {
-                "I" -> emit.insn(Opcodes.L2I)
+                "I" -> emit.insn(Instruction.LongToInt)
                 "F" -> {
-                    emit.insn(Opcodes.L2I)
+                    emit.insn(Instruction.LongToInt)
                     emit.invokeStatic(INT_BITS_TO_FLOAT)
                 }
                 "D" -> emit.invokeStatic(LONG_BITS_TO_DOUBLE)
             }
             closeFrame()
-            emit.insn(
+            emit.returnValue(
                 when (resultDescriptor) {
-                    "I" -> Opcodes.IRETURN
-                    "F" -> Opcodes.FRETURN
-                    "D" -> Opcodes.DRETURN
-                    else -> Opcodes.LRETURN
+                    "I" -> LocalKind.Int
+                    "F" -> LocalKind.Float
+                    "D" -> LocalKind.Double
+                    else -> LocalKind.Long
                 },
             )
         }
@@ -241,16 +246,16 @@ private fun LowerContext.returnFromFrame() {
 private fun LowerContext.frameValue(
     slot: Int,
 ) {
-    emit.load(Opcodes.ALOAD, locals.scratchValues)
-    emit.load(Opcodes.ILOAD, locals.frameBase)
+    emit.load(LocalKind.Reference, locals.scratchValues)
+    emit.load(LocalKind.Int, locals.frameBase)
     emit.int(slot)
-    emit.insn(Opcodes.IADD)
-    emit.insn(Opcodes.LALOAD)
+    emit.insn(Instruction.AddInt)
+    emit.insn(Instruction.ArrayLoadLong)
 }
 
 private fun LowerContext.closeFrame() {
     pushContext()
-    emit.load(Opcodes.LLOAD, locals.frameSaved)
+    emit.load(LocalKind.Long, locals.frameSaved)
     emit.invokeStatic(CLOSE_FRAME)
 }
 

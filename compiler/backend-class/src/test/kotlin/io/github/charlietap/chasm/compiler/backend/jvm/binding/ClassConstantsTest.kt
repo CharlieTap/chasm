@@ -1,8 +1,8 @@
 package io.github.charlietap.chasm.compiler.backend.jvm.binding
 
+import io.github.charlietap.chasm.compiler.backend.jvm.ClassSymbols
 import io.github.charlietap.chasm.compiler.backend.jvm.abi.CLASS_FILE_VERSION
-import org.objectweb.asm.ClassWriter
-import org.objectweb.asm.Opcodes
+import io.github.charlietap.klaas.Klaas
 import java.lang.reflect.Modifier
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -16,9 +16,9 @@ class ClassConstantsTest {
     fun `every field holds its values once the class is initialised`() {
 
         val fields = listOf(
-            LongsField("f0\$longs0", longArrayOf(1, 0, -3)),
-            LongsField("f0\$longs1", LongArray(PACKED_VALUES) { index -> index * 7L - 5 }),
-            LongsField("f1\$longs0", LongArray(0)),
+            LongsField(OWNER_DESCRIPTOR, "f0\$longs0", longArrayOf(1, 0, -3)),
+            LongsField(OWNER_DESCRIPTOR, "f0\$longs1", LongArray(PACKED_VALUES) { index -> index * 7L - 5 }),
+            LongsField(OWNER_DESCRIPTOR, "f1\$longs0", LongArray(0)),
         )
 
         val loaded = load(fields)
@@ -31,7 +31,7 @@ class ClassConstantsTest {
     @Test
     fun `a large initialiser is split into helper methods that fill every field`() {
 
-        val fields = List(SPLIT_FIELDS) { field -> LongsField("f$field\$longs0", LongArray(INLINE_VALUES) { index -> field * 1_000L + index + 1 }) }
+        val fields = List(SPLIT_FIELDS) { field -> LongsField(OWNER_DESCRIPTOR, "f$field\$longs0", LongArray(INLINE_VALUES) { index -> field * 1_000L + index + 1 }) }
 
         val loaded = load(fields)
 
@@ -42,7 +42,7 @@ class ClassConstantsTest {
     @Test
     fun `one function names equal tables by one field and different tables apart`() {
 
-        val constants = FunctionConstants("f3")
+        val constants = FunctionConstants("f3", OWNER_DESCRIPTOR)
 
         val first = constants.field(longArrayOf(1, 2, 3))
         val again = constants.field(longArrayOf(1, 2, 3))
@@ -55,11 +55,10 @@ class ClassConstantsTest {
 
     private fun load(fields: List<LongsField>): Class<*> {
 
-        val writer = ClassWriter(ClassWriter.COMPUTE_MAXS)
-        writer.visit(CLASS_FILE_VERSION, Opcodes.ACC_PUBLIC or Opcodes.ACC_FINAL or Opcodes.ACC_SUPER, OWNER, null, OBJECT, null)
-        ClassConstants("L$OWNER;", fields).declare(writer)
-        writer.visitEnd()
-        val bytes = writer.toByteArray()
+        val symbols = ClassSymbols()
+        val klass = Klaas { classFileVersion = CLASS_FILE_VERSION }.beginClass(symbols.classType(OWNER_DESCRIPTOR))
+        ClassConstants(OWNER_DESCRIPTOR, fields).declare(klass, symbols)
+        val bytes = klass.finish()
 
         val loader = object : ClassLoader(ClassConstantsTest::class.java.classLoader) {
             override fun findClass(name: String): Class<*> {
@@ -79,7 +78,7 @@ class ClassConstantsTest {
 
     private companion object {
         const val OWNER = "chasm/constants/Code0"
-        const val OBJECT = "java/lang/Object"
+        const val OWNER_DESCRIPTOR = "L$OWNER;"
         const val INITIALISER_PREFIX = "initialiseLongs"
         const val PACKED_VALUES = 40
         const val INLINE_VALUES = 16

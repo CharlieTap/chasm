@@ -1,29 +1,29 @@
 package io.github.charlietap.chasm.compiler.backend.jvm.lower
 
 import io.github.charlietap.chasm.compiler.backend.abi.CALL_STACK_EXHAUSTED
-import io.github.charlietap.chasm.compiler.backend.abi.CONTEXT_TYPE
+import io.github.charlietap.chasm.compiler.backend.abi.CONTEXT_STACK_LIMIT
 import io.github.charlietap.chasm.compiler.backend.abi.MAX_UNCHARGED_LEAF_FRAME_COST
 import io.github.charlietap.chasm.compiler.backend.abi.OBJECT_TYPE
 import io.github.charlietap.chasm.compiler.backend.abi.SAVE_STACK
-import io.github.charlietap.chasm.compiler.backend.abi.STACK_LIMIT_FIELD
 import io.github.charlietap.chasm.compiler.backend.analysis.form.Operand
 import io.github.charlietap.chasm.compiler.backend.function.SlotKindFlow
-import org.objectweb.asm.Opcodes
-import org.objectweb.asm.tree.InsnList
-import org.objectweb.asm.tree.InsnNode
-import org.objectweb.asm.tree.VarInsnNode
+import io.github.charlietap.klaas.CodeMark
+import io.github.charlietap.klaas.Condition
+import io.github.charlietap.klaas.Instruction
+import io.github.charlietap.klaas.IntPatch
+import io.github.charlietap.klaas.LocalKind
 
 internal fun LowerContext.lowerPrologue(
     frameCost: Int,
-) {
+): CodeMark {
     enterPrologue()
-    initializeScratch()
+    val scratchMark = initializeScratch()
     emit.long(0L)
-    emit.store(Opcodes.LSTORE, locals.frameSaved)
+    emit.store(LocalKind.Long, locals.frameSaved)
     emit.int(0)
-    emit.store(Opcodes.ISTORE, locals.frameBase)
-    emit.insn(Opcodes.ACONST_NULL)
-    emit.store(Opcodes.ASTORE, locals.frameArray)
+    emit.store(LocalKind.Int, locals.frameBase)
+    emit.insn(Instruction.PushNull)
+    emit.store(LocalKind.Reference, locals.frameArray)
     for (slot in 0 until parameterCount) {
         initialize(slot, 0L)
     }
@@ -34,23 +34,23 @@ internal fun LowerContext.lowerPrologue(
         val local = locals.parameterLocals[index]
         when (descriptor) {
             "I" -> {
-                emit.load(Opcodes.ILOAD, local)
+                emit.load(LocalKind.Int, local)
                 storeInt(index)
             }
             "F" -> {
-                emit.load(Opcodes.FLOAD, local)
+                emit.load(LocalKind.Float, local)
                 storeFloat(index)
             }
             "D" -> {
-                emit.load(Opcodes.DLOAD, local)
+                emit.load(LocalKind.Double, local)
                 storeDouble(index)
             }
             OBJECT_TYPE -> {
-                emit.load(Opcodes.ALOAD, local)
+                emit.load(LocalKind.Reference, local)
                 storeObject(index)
             }
             else -> {
-                emit.load(Opcodes.LLOAD, local)
+                emit.load(LocalKind.Long, local)
                 storeLong(index)
             }
         }
@@ -59,11 +59,12 @@ internal fun LowerContext.lowerPrologue(
     if (function.exceptions != null) {
         pushContext()
         emit.invokeStatic(SAVE_STACK)
-        emit.store(Opcodes.LSTORE, locals.stackSaved)
+        emit.store(LocalKind.Long, locals.stackSaved)
     }
     if (!facts.plan.isLeaf || frameCost > MAX_UNCHARGED_LEAF_FRAME_COST) {
         chargeStackBudget(frameCost)
     }
+    return scratchMark
 }
 
 private fun LowerContext.storeArgument(
@@ -71,67 +72,83 @@ private fun LowerContext.storeArgument(
     descriptor: String,
 ) {
     if (descriptor == OBJECT_TYPE) {
-        emit.load(Opcodes.ALOAD, locals.parameterLocals[1])
+        emit.load(LocalKind.Reference, locals.parameterLocals[1])
         emit.int(index)
-        emit.insn(Opcodes.AALOAD)
+        emit.insn(Instruction.ArrayLoadReference)
         storeObject(index)
         return
     }
-    emit.load(Opcodes.ALOAD, locals.parameterLocals[0])
+    emit.load(LocalKind.Reference, locals.parameterLocals[0])
     emit.int(index)
-    emit.insn(Opcodes.LALOAD)
+    emit.insn(Instruction.ArrayLoadLong)
     storeLong(index)
 }
 
 internal fun LowerContext.chargeStackBudget(frameCost: Int) {
 
-    emit.load(Opcodes.ILOAD, Locals.DEPTH)
-    stackCharges += emit.patchableInt(frameCost) to frameCost
-    emit.insn(Opcodes.IADD)
-    emit.insn(Opcodes.DUP)
-    emit.store(Opcodes.ISTORE, Locals.DEPTH)
+    emit.load(LocalKind.Int, Locals.DEPTH)
+    addStackCharge(emit.patchableInt(frameCost), frameCost)
+    emit.insn(Instruction.AddInt)
+    emit.insn(Instruction.Dup)
+    emit.store(LocalKind.Int, Locals.DEPTH)
 
-    emit.load(Opcodes.ALOAD, Locals.CONTEXT)
-    emit.getField(CONTEXT_TYPE, STACK_LIMIT_FIELD, "I")
+    emit.load(LocalKind.Reference, Locals.CONTEXT)
+    emit.getField(CONTEXT_STACK_LIMIT)
     val fits = emit.label()
-    emit.jump(Opcodes.IF_ICMPLE, fits)
+    emit.branch(Condition.IntNotGreater, fits)
     trap(CALL_STACK_EXHAUSTED)
     emit.place(fits)
 }
 
-internal fun LowerContext.initializeScratch() {
-    emit.placeWithoutFrame(scratchMarker)
+internal fun LowerContext.initializeScratch(): CodeMark {
+
+    val scratchMark = emit.mark()
     if (locals.callLane >= 0) {
-        emit.insn(Opcodes.ACONST_NULL)
-        emit.store(Opcodes.ASTORE, locals.callLane)
+        emit.insn(Instruction.PushNull)
+        emit.store(LocalKind.Reference, locals.callLane)
     }
     initializeMemory()
+
+    return scratchMark
 }
 
-internal fun LowerContext.finishLocals() {
+internal fun LowerContext.finishLocals(scratchMark: CodeMark) {
 
-    val initialisers = InsnList()
-    for (local in locals.scratchLocals) {
-        when (locals.scratchType(local)) {
-            Opcodes.LONG -> {
-                initialisers.add(InsnNode(Opcodes.LCONST_0))
-                initialisers.add(VarInsnNode(Opcodes.LSTORE, local))
+    emit.dropPendingLine()
+    val initialisers = emit.mark()
+    var initialised = false
+    for (index in 0 until locals.scratchCount) {
+        val local = locals.scratchLocalAt(index)
+        if (!emit.reads(local)) {
+            emit.dead(local)
+            continue
+        }
+        initialised = true
+        when (locals.scratchKindAt(index)) {
+            LocalKind.Long -> {
+                emit.long(0L)
+                emit.store(LocalKind.Long, local)
             }
-            Opcodes.INTEGER -> {
-                initialisers.add(InsnNode(Opcodes.ICONST_0))
-                initialisers.add(VarInsnNode(Opcodes.ISTORE, local))
+            LocalKind.Int -> {
+                emit.int(0)
+                emit.store(LocalKind.Int, local)
             }
             else -> {
-                initialisers.add(InsnNode(Opcodes.ACONST_NULL))
-                initialisers.add(VarInsnNode(Opcodes.ASTORE, local))
+                emit.insn(Instruction.PushNull)
+                emit.store(LocalKind.Reference, local)
             }
         }
     }
-    emit.spliceAfter(scratchMarker, initialisers)
+    if (initialised) {
+        emit.moveBefore(initialisers, scratchMark)
+    }
 
     val unclaimed = frameCost(locals.upperBound) - frameCost(locals.size)
-    stackCharges.forEach { (node, charged) -> emit.patchInt(node, charged - unclaimed) }
-    emit.finishFrame(locals.frameTypes)
+    for (charge in 0 until stackChargeCount) {
+        emit.patchInt(IntPatch(stackCharges[charge]), stackChargeCosts[charge], stackChargeCosts[charge] - unclaimed)
+    }
+    emit.removeDeadStores(locals.firstLocalAfterParameters)
+    emit.finishFrame(locals.frameTypes(emit))
 }
 
 internal fun frameCost(words: Int): Int {
@@ -149,8 +166,8 @@ internal fun LowerContext.initialize(
     bits: Long,
 ) {
     if (locals.holdsObject(slot)) {
-        emit.insn(Opcodes.ACONST_NULL)
-        emit.store(Opcodes.ASTORE, locals.objectSlot(slot))
+        emit.insn(Instruction.PushNull)
+        emit.store(LocalKind.Reference, locals.objectSlot(slot))
     }
     if (!locals.holdsNumber(slot)) {
         return
@@ -159,19 +176,19 @@ internal fun LowerContext.initialize(
     when (locals.kind(slot)) {
         SlotKindFlow.INT -> {
             emit.int(bits.toInt())
-            emit.store(Opcodes.ISTORE, local)
+            emit.store(LocalKind.Int, local)
         }
         SlotKindFlow.FLOAT -> {
             emit.float(bits.toInt())
-            emit.store(Opcodes.FSTORE, local)
+            emit.store(LocalKind.Float, local)
         }
         SlotKindFlow.DOUBLE -> {
             emit.double(bits)
-            emit.store(Opcodes.DSTORE, local)
+            emit.store(LocalKind.Double, local)
         }
         else -> {
             pushLong(Operand.Immediate(bits))
-            emit.store(Opcodes.LSTORE, local)
+            emit.store(LocalKind.Long, local)
         }
     }
     initializeShadows(slot, bits)

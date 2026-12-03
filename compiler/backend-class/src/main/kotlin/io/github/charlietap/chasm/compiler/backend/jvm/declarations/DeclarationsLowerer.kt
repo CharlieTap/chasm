@@ -2,21 +2,21 @@ package io.github.charlietap.chasm.compiler.backend.jvm.declarations
 
 import io.github.charlietap.chasm.compiler.backend.abi.DECLARATIONS_BUILDER_TYPE
 import io.github.charlietap.chasm.compiler.backend.abi.GeneratedClassNames
+import io.github.charlietap.chasm.compiler.backend.abi.MethodRef
 import io.github.charlietap.chasm.compiler.backend.abi.internalName
 import io.github.charlietap.chasm.compiler.backend.analysis.declarations.BuilderCall
-import io.github.charlietap.chasm.compiler.backend.jvm.ClassModuleContext
+import io.github.charlietap.chasm.compiler.backend.jvm.ClassSymbols
 import io.github.charlietap.chasm.compiler.backend.jvm.JvmOutput
 import io.github.charlietap.chasm.compiler.backend.jvm.abi.CLASS_FILE_VERSION
 import io.github.charlietap.chasm.compiler.backend.jvm.abi.MAX_FANOUT
-import io.github.charlietap.chasm.compiler.backend.jvm.pushInt
-import org.objectweb.asm.ClassWriter
-import org.objectweb.asm.MethodVisitor
-import org.objectweb.asm.Opcodes
-
-internal val DECLARATIONS_BUILDER = internalName(DECLARATIONS_BUILDER_TYPE)
+import io.github.charlietap.chasm.compiler.backend.jvm.lower.Emitter
+import io.github.charlietap.chasm.compiler.backend.jvm.method
+import io.github.charlietap.klaas.ClassAccess
+import io.github.charlietap.klaas.Klaas
+import io.github.charlietap.klaas.LocalKind
+import io.github.charlietap.klaas.MemberAccess
 
 internal const val DECLARE = "declare"
-internal const val DECLARE_DESCRIPTOR = "($DECLARATIONS_BUILDER_TYPE)V"
 
 internal interface DeclarationsLowerer {
 
@@ -34,32 +34,35 @@ internal class DeclareClassesLowerer : DeclarationsLowerer {
         names: GeneratedClassNames,
         output: JvmOutput,
     ): List<String> {
+
+        val klaas = Klaas { classFileVersion = CLASS_FILE_VERSION }
+        val symbols = ClassSymbols()
         var classes = 0
 
-        fun nextClass(): String = internalName(names.declare(classes++))
+        fun nextClass(): String = names.declare(classes++)
 
         var level = batchCallsByBytecodeBudget(calls).map { chunk ->
             val owner = nextClass()
-            output.classFile(owner, declareClass(owner) { method -> chunk.forEach { call -> method.call(call) } })
+            output.classFile(internalName(owner), declareClass(klaas, symbols, owner) { chunk.forEach { call -> call(call) } })
             owner
         }
         while (level.size > MAX_FANOUT) {
             level = level.chunked(MAX_FANOUT).map { members ->
                 val owner = nextClass()
-                output.classFile(owner, declareClass(owner) { method -> method.declareAll(members) })
+                output.classFile(internalName(owner), declareClass(klaas, symbols, owner) { declareAll(members) })
                 owner
             }
         }
-        return level
+        return level.map(::internalName)
     }
 }
 
-internal fun MethodVisitor.declareAll(
+private fun Emitter.declareAll(
     classes: List<String>,
 ) {
     classes.forEach { owner ->
-        visitVarInsn(Opcodes.ALOAD, 0)
-        visitMethodInsn(Opcodes.INVOKESTATIC, owner, DECLARE, DECLARE_DESCRIPTOR, false)
+        load(LocalKind.Reference, 0)
+        invokeStatic(declareMethod(owner))
     }
 }
 
@@ -83,55 +86,51 @@ private fun batchCallsByBytecodeBudget(
     return chunks
 }
 
-private fun declareClass(
+private inline fun declareClass(
+    klaas: Klaas,
+    symbols: ClassSymbols,
     owner: String,
-    body: (MethodVisitor) -> Unit,
+    body: Emitter.() -> Unit,
 ): ByteArray {
-    val writer = ClassWriter(ClassWriter.COMPUTE_MAXS)
-    writer.visit(CLASS_FILE_VERSION, Opcodes.ACC_FINAL or Opcodes.ACC_SUPER, owner, null, ClassModuleContext.OBJECT, null)
-    writer.visitMethod(Opcodes.ACC_STATIC, DECLARE, DECLARE_DESCRIPTOR, null, null).apply {
-        visitCode()
-        body(this)
-        visitInsn(Opcodes.RETURN)
-        visitMaxs(0, 0)
-        visitEnd()
+    val klass = klaas.beginClass(symbols.classType(owner), access = ClassAccess.PackageFinal)
+    klass.method(declareMethod(owner), symbols, MemberAccess.Package) {
+        body()
+        returnVoid()
     }
-    writer.visitEnd()
-    return writer.toByteArray()
+    return klass.finish()
 }
 
-private fun MethodVisitor.call(
+private fun declareMethod(owner: String): MethodRef {
+    return MethodRef(owner, DECLARE, listOf(DECLARATIONS_BUILDER_TYPE), "V")
+}
+
+private fun Emitter.call(
     call: BuilderCall,
 ) {
-    visitVarInsn(Opcodes.ALOAD, 0)
-    val descriptor = StringBuilder("(")
+    load(LocalKind.Reference, 0)
+    val parameters = ArrayList<String>(call.arguments.size)
     call.arguments.forEach { argument ->
         when (argument) {
             is Int -> {
-                pushInt(argument)
-                descriptor.append('I')
+                int(argument)
+                parameters += "I"
             }
             is Long -> {
-                when (argument) {
-                    0L -> visitInsn(Opcodes.LCONST_0)
-                    1L -> visitInsn(Opcodes.LCONST_1)
-                    else -> visitLdcInsn(argument)
-                }
-                descriptor.append('J')
+                long(argument)
+                parameters += "J"
             }
             is Boolean -> {
-                visitInsn(if (argument) Opcodes.ICONST_1 else Opcodes.ICONST_0)
-                descriptor.append('Z')
+                int(if (argument) 1 else 0)
+                parameters += "Z"
             }
             is String -> {
-                visitLdcInsn(argument)
-                descriptor.append("Ljava/lang/String;")
+                string(argument)
+                parameters += "Ljava/lang/String;"
             }
             else -> throw IllegalArgumentException("a builder call cannot take $argument")
         }
     }
-    descriptor.append(")V")
-    visitMethodInsn(Opcodes.INVOKEVIRTUAL, DECLARATIONS_BUILDER, call.methodName, descriptor.toString(), false)
+    invokeVirtual(MethodRef(DECLARATIONS_BUILDER_TYPE, call.methodName, parameters, "V"))
 }
 
 private fun maxCallBytecodeBytes(

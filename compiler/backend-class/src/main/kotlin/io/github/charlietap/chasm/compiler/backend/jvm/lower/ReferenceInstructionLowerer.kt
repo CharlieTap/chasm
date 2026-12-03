@@ -3,21 +3,23 @@ package io.github.charlietap.chasm.compiler.backend.jvm.lower
 import io.github.charlietap.chasm.cir.ReferenceInstruction
 import io.github.charlietap.chasm.cir.ReferenceType
 import io.github.charlietap.chasm.compiler.backend.abi.CAST_FAILED
-import io.github.charlietap.chasm.compiler.backend.abi.COMPILED_RTT_FIELD
+import io.github.charlietap.chasm.compiler.backend.abi.COMPILED_ARRAY_RTT
+import io.github.charlietap.chasm.compiler.backend.abi.COMPILED_STRUCT
+import io.github.charlietap.chasm.compiler.backend.abi.COMPILED_STRUCT_RTT
 import io.github.charlietap.chasm.compiler.backend.abi.FUNCTION_MATCHES
 import io.github.charlietap.chasm.compiler.backend.abi.MANAGED_FUNCTION
 import io.github.charlietap.chasm.compiler.backend.abi.NULL_REFERENCE
-import io.github.charlietap.chasm.compiler.backend.abi.RTT_ARRAY_TYPE
-import io.github.charlietap.chasm.compiler.backend.abi.RTT_DEPTH_FIELD
-import io.github.charlietap.chasm.compiler.backend.abi.RTT_SUPERTYPES_FIELD
-import io.github.charlietap.chasm.compiler.backend.abi.RTT_TYPE
+import io.github.charlietap.chasm.compiler.backend.abi.RTT_DEPTH
+import io.github.charlietap.chasm.compiler.backend.abi.RTT_SUPERTYPES
 import io.github.charlietap.chasm.compiler.backend.abi.Resource
 import io.github.charlietap.chasm.compiler.backend.abi.SAME_I31
 import io.github.charlietap.chasm.compiler.backend.analysis.form.Operand
 import io.github.charlietap.chasm.compiler.backend.analysis.form.slot
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.ReferenceTest
-import org.objectweb.asm.Label
-import org.objectweb.asm.Opcodes
+import io.github.charlietap.klaas.Condition
+import io.github.charlietap.klaas.Instruction
+import io.github.charlietap.klaas.Label
+import io.github.charlietap.klaas.LocalKind
 
 internal fun lowerReferenceInstruction(
     instruction: ReferenceInstruction,
@@ -29,7 +31,7 @@ internal fun lowerReferenceInstruction(
         }
         is ReferenceInstruction.RefAsNonNullS -> context.refAsNonNull(instruction.valueSlot, instruction.destinationSlot)
         is ReferenceInstruction.RefNullS -> {
-            context.emit.insn(Opcodes.ACONST_NULL)
+            context.emit.insn(Instruction.PushNull)
             context.storeObject(instruction.destinationSlot)
         }
         is ReferenceInstruction.RefFuncS -> {
@@ -39,12 +41,12 @@ internal fun lowerReferenceInstruction(
         is ReferenceInstruction.RefEqSs -> context.booleanResult(instruction.destinationSlot) { holds ->
             context.pushObject(slot(instruction.reference1Slot))
             context.pushObject(slot(instruction.reference2Slot))
-            context.emit.jump(Opcodes.IF_ACMPEQ, holds)
+            context.emit.branch(Condition.SameReference, holds)
             if (instruction.mayBeI31) {
                 context.pushObject(slot(instruction.reference1Slot))
                 context.pushObject(slot(instruction.reference2Slot))
                 context.emit.invokeStatic(SAME_I31)
-                context.emit.jump(Opcodes.IFNE, holds)
+                context.emit.branch(Condition.NotZero, holds)
             }
         }
         is ReferenceInstruction.RefCastS -> context.refCast(instruction.referenceSlot, instruction.typeTest, instruction.destinationSlot)
@@ -92,14 +94,14 @@ internal fun LowerContext.branchOnType(
 
     val fails = emit.label()
     pushObject(reference)
-    emit.jump(Opcodes.IFNULL, if (type.nullable) matches else fails)
+    emit.branch(Condition.Null, if (type.nullable) matches else fails)
 
     when (val test = module.referenceTests.test(type.heapType)) {
-        ReferenceTest.Always -> emit.jump(Opcodes.GOTO, matches)
+        ReferenceTest.Always -> emit.goto(matches)
         ReferenceTest.Never -> Unit
         ReferenceTest.NotFunction -> {
             branchOnInstance(reference, MANAGED_FUNCTION, fails)
-            emit.jump(Opcodes.GOTO, matches)
+            emit.goto(matches)
         }
         is ReferenceTest.InstanceOf -> branchOnInstance(reference, test.descriptor, matches)
         is ReferenceTest.Defined -> branchOnRtt(reference, test.typeIndex, matches, fails)
@@ -108,7 +110,7 @@ internal fun LowerContext.branchOnType(
             pushObject(reference)
             pushResource(Resource.RuntimeType(test.typeIndex))
             emit.invokeStatic(FUNCTION_MATCHES)
-            emit.jump(Opcodes.IFNE, matches)
+            emit.branch(Condition.NotZero, matches)
         }
     }
 
@@ -121,8 +123,8 @@ private fun LowerContext.branchOnInstance(
     target: Label,
 ) {
     pushObject(reference)
-    emit.type(Opcodes.INSTANCEOF, descriptor)
-    emit.jump(Opcodes.IFNE, target)
+    emit.instanceOf(descriptor)
+    emit.branch(Condition.NotZero, target)
 }
 
 private fun LowerContext.branchOnRtt(
@@ -134,31 +136,31 @@ private fun LowerContext.branchOnRtt(
 
     val test = module.rttTests.test(typeIndex)
     pushObject(reference)
-    emit.type(Opcodes.INSTANCEOF, test.baseClass)
-    emit.jump(Opcodes.IFEQ, fails)
+    emit.instanceOf(test.baseClass)
+    emit.branch(Condition.Zero, fails)
 
     pushObject(reference)
-    emit.type(Opcodes.CHECKCAST, test.baseClass)
-    emit.getField(test.baseClass, COMPILED_RTT_FIELD, RTT_TYPE)
+    emit.checkCast(test.baseClass)
+    emit.getField(if (test.baseClass == COMPILED_STRUCT) COMPILED_STRUCT_RTT else COMPILED_ARRAY_RTT)
 
     if (test.final) {
         pushResource(Resource.Rtt(typeIndex))
-        emit.jump(Opcodes.IF_ACMPEQ, matches)
+        emit.branch(Condition.SameReference, matches)
         return
     }
 
     if (test.depth > 0) {
-        emit.store(Opcodes.ASTORE, locals.scratchRtt)
-        emit.load(Opcodes.ALOAD, locals.scratchRtt)
-        emit.getField(RTT_TYPE, RTT_DEPTH_FIELD, "I")
+        emit.store(LocalKind.Reference, locals.scratchRtt)
+        emit.load(LocalKind.Reference, locals.scratchRtt)
+        emit.getField(RTT_DEPTH)
         emit.int(test.depth)
-        emit.jump(Opcodes.IF_ICMPLT, fails)
-        emit.load(Opcodes.ALOAD, locals.scratchRtt)
+        emit.branch(Condition.IntLess, fails)
+        emit.load(LocalKind.Reference, locals.scratchRtt)
     }
 
-    emit.getField(RTT_TYPE, RTT_SUPERTYPES_FIELD, RTT_ARRAY_TYPE)
+    emit.getField(RTT_SUPERTYPES)
     emit.int(test.depth)
-    emit.insn(Opcodes.AALOAD)
+    emit.insn(Instruction.ArrayLoadReference)
     pushResource(Resource.Rtt(typeIndex))
-    emit.jump(Opcodes.IF_ACMPEQ, matches)
+    emit.branch(Condition.SameReference, matches)
 }

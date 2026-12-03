@@ -8,7 +8,7 @@ import io.github.charlietap.chasm.compiled.format.UNPINNED_OFFSET
 import io.github.charlietap.chasm.compiler.backend.abi.GeneratedClassNames
 import io.github.charlietap.chasm.compiler.backend.abi.MethodRef
 import io.github.charlietap.chasm.compiler.backend.abi.ModuleSettings
-import io.github.charlietap.chasm.compiler.backend.abi.internalName
+import io.github.charlietap.chasm.compiler.backend.abi.RuntimeField
 import io.github.charlietap.chasm.compiler.backend.analysis.CallEffects
 import io.github.charlietap.chasm.compiler.backend.analysis.FunctionSummarizer
 import io.github.charlietap.chasm.compiler.backend.analysis.ModuleIndexSpaces
@@ -29,19 +29,18 @@ import io.github.charlietap.chasm.compiler.backend.function.LivenessSolver
 import io.github.charlietap.chasm.compiler.backend.function.MAX_LIVENESS_WORDS
 import io.github.charlietap.chasm.compiler.backend.function.MemoryAccessPlanner
 import io.github.charlietap.chasm.compiler.backend.function.ZeroSizeEstimator
-import io.github.charlietap.chasm.compiler.backend.jvm.abi.CLASS_FILE_VERSION
 import io.github.charlietap.chasm.compiler.backend.jvm.abi.SOURCE_FILE
 import io.github.charlietap.chasm.compiler.backend.jvm.abi.bindingClassDescriptor
+import io.github.charlietap.chasm.compiler.backend.jvm.abi.bindingPartField
 import io.github.charlietap.chasm.compiler.backend.jvm.abi.functionMethod
-import io.github.charlietap.chasm.compiler.backend.jvm.binding.ClassConstants
-import io.github.charlietap.chasm.compiler.backend.jvm.binding.LongsField
 import io.github.charlietap.chasm.compiler.backend.module.ClassPlan
 import io.github.charlietap.chasm.compiler.backend.module.ModulePlan
 import io.github.charlietap.chasm.compiler.backend.shape.TargetProfile
 import io.github.charlietap.chasm.declarations.ModuleDeclarations
 import io.github.charlietap.chasm.type.DefinedType
-import org.objectweb.asm.ClassWriter
-import org.objectweb.asm.Opcodes
+import io.github.charlietap.klaas.ClassAccess
+import io.github.charlietap.klaas.ClassBuilder
+import io.github.charlietap.klaas.Klaas
 
 internal class ClassModuleContext(
     val plan: ModulePlan,
@@ -63,6 +62,8 @@ internal class ClassModuleContext(
     val settings = ModuleSettings(options.runtime, options.target, UNPINNED_OFFSET, mapsFaults = false)
     val constants: ConstantExpressions = plan.types.constants
     val rttTests: RttTests = plan.types.rttTests
+    val bindingClasses: List<String> = List(plan.binding.partCount) { part -> names.binding(part) }
+    val bindingParts: List<RuntimeField> = List(plan.binding.partCount) { part -> RuntimeField(bindingType, bindingPartField(part), bindingClasses[part]) }
 
     fun functionPlanner(workspace: FunctionWorkspace): FunctionPlanner {
         return FunctionPlanner(
@@ -89,21 +90,22 @@ internal class ClassModuleContext(
         index: FunctionIndex,
     ): MethodRef = classes.method(index)
 
-    fun methodsClass(
+    fun beginMethodsClass(
+        klaas: Klaas,
+        symbols: ClassSymbols,
         owner: String,
-        public: Boolean,
-        methods: List<GeneratedMethod>,
-    ): ByteArray = ClassWriter(ClassWriter.COMPUTE_MAXS).apply {
-        val access = (if (public) Opcodes.ACC_PUBLIC else 0) or Opcodes.ACC_FINAL or Opcodes.ACC_SUPER
-        visit(CLASS_FILE_VERSION, access, internalName(owner), null, OBJECT, null)
-        if (options.stacktraces) visitSource(SOURCE_FILE, null)
-        ClassConstants(owner, methods.flatMap(GeneratedMethod::longsFields).distinctBy(LongsField::name)).declare(this)
-        methods.forEach { method -> method.node.accept(this) }
-        visitEnd()
-    }.toByteArray()
+        access: ClassAccess,
+    ): ClassBuilder {
+        return klaas.beginClass(
+            symbols.classType(owner),
+            access = access,
+            sourceFile = if (options.stacktraces) SOURCE_FILE else null,
+        )
+    }
 
     companion object {
         const val OBJECT = "java/lang/Object"
+        val OBJECT_CONSTRUCTOR = MethodRef("L$OBJECT;", "<init>", emptyList(), "V")
     }
 }
 

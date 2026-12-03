@@ -12,6 +12,7 @@ import io.github.charlietap.chasm.compiler.backend.abi.CALL_INDIRECT_OBJECTS
 import io.github.charlietap.chasm.compiler.backend.abi.CALL_OBJECTS
 import io.github.charlietap.chasm.compiler.backend.abi.CHECK_ARRAY_LENGTH_WITHIN
 import io.github.charlietap.chasm.compiler.backend.abi.COMPILED_RTT_FIELD
+import io.github.charlietap.chasm.compiler.backend.abi.CONTEXT_TYPE
 import io.github.charlietap.chasm.compiler.backend.abi.CREATE_EXCEPTION
 import io.github.charlietap.chasm.compiler.backend.abi.FRAME
 import io.github.charlietap.chasm.compiler.backend.abi.GUEST_HEAP_EXHAUSTED
@@ -34,6 +35,8 @@ import io.github.charlietap.chasm.compiler.backend.function.DataflowSlotKindAnal
 import io.github.charlietap.chasm.compiler.backend.function.EdgeTransfersBuilder
 import io.github.charlietap.chasm.compiler.backend.function.MemoryMode
 import io.github.charlietap.chasm.compiler.backend.function.SlotKindFlow
+import io.github.charlietap.chasm.compiler.backend.jvm.abi.CLASS_FILE_VERSION
+import io.github.charlietap.chasm.compiler.backend.jvm.lower.Emitter
 import io.github.charlietap.chasm.compiler.backend.jvm.lower.FlowLocalAssigner
 import io.github.charlietap.chasm.compiler.backend.jvm.lower.LocalKinds
 import io.github.charlietap.chasm.compiler.backend.jvm.lower.Locals
@@ -45,12 +48,14 @@ import io.github.charlietap.chasm.config.MemoryLimits
 import io.github.charlietap.chasm.config.RuntimeConfig
 import io.github.charlietap.chasm.declarations.DataSource
 import io.github.charlietap.chasm.runtime.compiled.CHUNK_METHOD_SEPARATOR
+import io.github.charlietap.klaas.Klaas
 import org.objectweb.asm.ClassReader
 import org.objectweb.asm.Opcodes
 import org.objectweb.asm.Type
 import org.objectweb.asm.tree.AbstractInsnNode
 import org.objectweb.asm.tree.ClassNode
 import org.objectweb.asm.tree.FieldInsnNode
+import org.objectweb.asm.tree.FrameNode
 import org.objectweb.asm.tree.JumpInsnNode
 import org.objectweb.asm.tree.LdcInsnNode
 import org.objectweb.asm.tree.MethodInsnNode
@@ -267,12 +272,12 @@ class ManagedLoweringTest {
         val locals = FlowLocalAssigner(BINDING, LocalKinds(flow), flow, frame.frameSlots).assign(emptyList(), IntArray(frame.frameSlots) { slot -> slot }, MemoryMode.Helper, callLaneWords = 0)
         val assigned = locals.size
 
-        assertEquals(emptyList(), locals.scratchLocals.toList())
+        assertEquals(emptyList(), List(locals.scratchCount, locals::scratchLocalAt))
         val value = locals.scratchInt
         val wide = locals.scratchLong(0)
 
         assertEquals(listOf(assigned, assigned + 1), listOf(value, wide))
-        assertEquals(listOf(value, wide), locals.scratchLocals.toList())
+        assertEquals(listOf(value, wide), List(locals.scratchCount, locals::scratchLocalAt))
         assertEquals(value, locals.scratchInt)
         assertEquals(assigned + LONG_AND_INT_WORDS, locals.size)
     }
@@ -282,8 +287,21 @@ class ManagedLoweringTest {
         local: Int,
     ): Any {
 
+        val symbols = ClassSymbols()
+        val klass = Klaas { classFileVersion = CLASS_FILE_VERSION }.beginClass(symbols.classType(FRAME_PROBE))
+        val code = klass.beginStaticMethod(symbols.method(MethodRef(FRAME_PROBE, "probe", listOf(BINDING, CONTEXT_TYPE, "I"), "V")), maxCodeBytes = Int.MAX_VALUE)
+        val emit = Emitter(code, symbols, code.locals())
+        val target = emit.label()
+        emit.goto(target)
+        emit.place(target)
+        emit.returnVoid()
+        emit.finishFrame(locals.frameTypes(emit))
+        code.finish()
+        val probe = ClassNode().also { node -> ClassReader(klass.finish()).accept(node, ClassReader.EXPAND_FRAMES) }
+        val frame = probe.methods.single().instructions.filterIsInstance<FrameNode>().first()
+
         var next = 0
-        for (type in locals.frameTypes) {
+        for (type in frame.local) {
             if (next == local) {
                 return type
             }
@@ -423,6 +441,7 @@ class ManagedLoweringTest {
         const val SHAPE = 1
         const val CIRCLE = 2
         const val BINDING = "Lcom/example/Mod\$Binding;"
+        const val FRAME_PROBE = "Lcom/example/FrameProbe;"
         const val OBJECT = "java/lang/Object"
         const val COMPILED_GC = "io/github/charlietap/chasm/runtime/compiled/CompiledGc"
         const val COMPILED_CALLS = "io/github/charlietap/chasm/runtime/compiled/CompiledCalls"

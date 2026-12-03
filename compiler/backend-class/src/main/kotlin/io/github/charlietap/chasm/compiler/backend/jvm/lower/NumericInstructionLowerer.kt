@@ -34,7 +34,9 @@ import io.github.charlietap.chasm.compiler.backend.analysis.form.Operand
 import io.github.charlietap.chasm.compiler.backend.analysis.form.UnaryOperation
 import io.github.charlietap.chasm.compiler.backend.analysis.form.WideOperation
 import io.github.charlietap.chasm.type.NumberType
-import org.objectweb.asm.Opcodes
+import io.github.charlietap.klaas.Condition
+import io.github.charlietap.klaas.Instruction
+import io.github.charlietap.klaas.LocalKind
 
 internal fun lowerNumericInstruction(
     context: LowerContext,
@@ -55,9 +57,9 @@ private fun LowerContext.bitFieldExtract(
 ) {
     pushInt(form.operand)
     emit.int(form.shift)
-    emit.insn(Opcodes.IUSHR)
+    emit.insn(Instruction.UshrInt)
     emit.int(form.mask)
-    emit.insn(Opcodes.IAND)
+    emit.insn(Instruction.AndInt)
     storeInt(form.destination)
 }
 
@@ -76,7 +78,7 @@ private fun LowerContext.unary(
         }
         UnaryOperation.Extend32S -> {
             pushInt(form.operand)
-            emit.insn(Opcodes.I2L)
+            emit.insn(Instruction.IntToLong)
             storeLong(form.destination)
             return
         }
@@ -88,16 +90,16 @@ private fun LowerContext.unary(
             UnaryOperation.Clz -> emit.invokeStatic(INT_LEADING_ZEROS)
             UnaryOperation.Ctz -> emit.invokeStatic(INT_TRAILING_ZEROS)
             UnaryOperation.Popcnt -> emit.invokeStatic(INT_BIT_COUNT)
-            UnaryOperation.Extend8S -> emit.insn(Opcodes.I2B)
-            UnaryOperation.Extend16S -> emit.insn(Opcodes.I2S)
+            UnaryOperation.Extend8S -> emit.insn(Instruction.IntToByte)
+            UnaryOperation.Extend16S -> emit.insn(Instruction.IntToShort)
             else -> unsupported(form)
         }
         NumberType.I64 -> when (form.operation) {
             UnaryOperation.Clz -> invokeWidened(LONG_LEADING_ZEROS)
             UnaryOperation.Ctz -> invokeWidened(LONG_TRAILING_ZEROS)
             UnaryOperation.Popcnt -> invokeWidened(LONG_BIT_COUNT)
-            UnaryOperation.Extend8S -> narrowed(Opcodes.I2B)
-            UnaryOperation.Extend16S -> narrowed(Opcodes.I2S)
+            UnaryOperation.Extend8S -> narrowed(Instruction.IntToByte)
+            UnaryOperation.Extend16S -> narrowed(Instruction.IntToShort)
             else -> unsupported(form)
         }
         NumberType.F32 -> when (form.operation) {
@@ -125,12 +127,12 @@ private fun LowerContext.negate(form: NumericForm.Unary) {
     when (form.type) {
         NumberType.F32 -> {
             pushFloat(form.operand)
-            emit.insn(Opcodes.FNEG)
+            emit.insn(Instruction.NegFloat)
             storeFloat(form.destination)
         }
         NumberType.F64 -> {
             pushDouble(form.operand)
-            emit.insn(Opcodes.DNEG)
+            emit.insn(Instruction.NegDouble)
             storeDouble(form.destination)
         }
         else -> unsupported(form)
@@ -143,7 +145,7 @@ private fun LowerContext.absolute(form: NumericForm.Unary) {
             pushFloat(form.operand)
             emit.invokeStatic(FLOAT_TO_RAW_INT_BITS)
             emit.int(Int.MAX_VALUE)
-            emit.insn(Opcodes.IAND)
+            emit.insn(Instruction.AndInt)
             emit.invokeStatic(INT_BITS_TO_FLOAT)
             storeFloat(form.destination)
         }
@@ -151,7 +153,7 @@ private fun LowerContext.absolute(form: NumericForm.Unary) {
             pushDouble(form.operand)
             emit.invokeStatic(DOUBLE_TO_RAW_LONG_BITS)
             emit.long(Long.MAX_VALUE)
-            emit.insn(Opcodes.LAND)
+            emit.insn(Instruction.AndLong)
             emit.invokeStatic(LONG_BITS_TO_DOUBLE)
             storeDouble(form.destination)
         }
@@ -163,23 +165,23 @@ private fun LowerContext.invokeWidened(
     method: MethodRef,
 ) {
     emit.invokeStatic(method)
-    emit.insn(Opcodes.I2L)
+    emit.insn(Instruction.IntToLong)
 }
 
 private fun LowerContext.narrowed(
-    opcode: Int,
+    narrowing: Instruction,
 ) {
-    emit.insn(Opcodes.L2I)
-    emit.insn(opcode)
-    emit.insn(Opcodes.I2L)
+    emit.insn(Instruction.LongToInt)
+    emit.insn(narrowing)
+    emit.insn(Instruction.IntToLong)
 }
 
 private fun LowerContext.throughDouble(
     method: MethodRef,
 ) {
-    emit.insn(Opcodes.F2D)
+    emit.insn(Instruction.FloatToDouble)
     emit.invokeStatic(method)
-    emit.insn(Opcodes.D2F)
+    emit.insn(Instruction.DoubleToFloat)
 }
 
 private fun LowerContext.binary(
@@ -190,7 +192,7 @@ private fun LowerContext.binary(
         BinaryOperation.DivS, BinaryOperation.DivU, BinaryOperation.RemS, BinaryOperation.RemU -> {
             val divisor = form.constantDivisor()
             if (divisor == 0L) {
-                emit.jump(Opcodes.GOTO, trapLabel(DIVIDE_BY_ZERO))
+                emit.goto(trapLabel(DIVIDE_BY_ZERO))
             } else {
                 divide(form, divisor)
             }
@@ -210,44 +212,44 @@ private fun LowerContext.binary(
     }
     when (type) {
         NumberType.I32 -> when (form.operation) {
-            BinaryOperation.Add -> emit.insn(Opcodes.IADD)
-            BinaryOperation.Sub -> emit.insn(Opcodes.ISUB)
-            BinaryOperation.Mul -> emit.insn(Opcodes.IMUL)
-            BinaryOperation.And -> emit.insn(Opcodes.IAND)
-            BinaryOperation.Or -> emit.insn(Opcodes.IOR)
-            BinaryOperation.Xor -> emit.insn(Opcodes.IXOR)
-            BinaryOperation.Shl -> emit.insn(Opcodes.ISHL)
-            BinaryOperation.ShrS -> emit.insn(Opcodes.ISHR)
-            BinaryOperation.ShrU -> emit.insn(Opcodes.IUSHR)
+            BinaryOperation.Add -> emit.insn(Instruction.AddInt)
+            BinaryOperation.Sub -> emit.insn(Instruction.SubInt)
+            BinaryOperation.Mul -> emit.insn(Instruction.MulInt)
+            BinaryOperation.And -> emit.insn(Instruction.AndInt)
+            BinaryOperation.Or -> emit.insn(Instruction.OrInt)
+            BinaryOperation.Xor -> emit.insn(Instruction.XorInt)
+            BinaryOperation.Shl -> emit.insn(Instruction.ShlInt)
+            BinaryOperation.ShrS -> emit.insn(Instruction.ShrInt)
+            BinaryOperation.ShrU -> emit.insn(Instruction.UshrInt)
             else -> unsupported(form)
         }
         NumberType.I64 -> when (form.operation) {
-            BinaryOperation.Add -> emit.insn(Opcodes.LADD)
-            BinaryOperation.Sub -> emit.insn(Opcodes.LSUB)
-            BinaryOperation.Mul -> emit.insn(Opcodes.LMUL)
-            BinaryOperation.And -> emit.insn(Opcodes.LAND)
-            BinaryOperation.Or -> emit.insn(Opcodes.LOR)
-            BinaryOperation.Xor -> emit.insn(Opcodes.LXOR)
-            BinaryOperation.Shl -> emit.insn(Opcodes.LSHL)
-            BinaryOperation.ShrS -> emit.insn(Opcodes.LSHR)
-            BinaryOperation.ShrU -> emit.insn(Opcodes.LUSHR)
+            BinaryOperation.Add -> emit.insn(Instruction.AddLong)
+            BinaryOperation.Sub -> emit.insn(Instruction.SubLong)
+            BinaryOperation.Mul -> emit.insn(Instruction.MulLong)
+            BinaryOperation.And -> emit.insn(Instruction.AndLong)
+            BinaryOperation.Or -> emit.insn(Instruction.OrLong)
+            BinaryOperation.Xor -> emit.insn(Instruction.XorLong)
+            BinaryOperation.Shl -> emit.insn(Instruction.ShlLong)
+            BinaryOperation.ShrS -> emit.insn(Instruction.ShrLong)
+            BinaryOperation.ShrU -> emit.insn(Instruction.UshrLong)
             else -> unsupported(form)
         }
         NumberType.F32 -> when (form.operation) {
-            BinaryOperation.Add -> emit.insn(Opcodes.FADD)
-            BinaryOperation.Sub -> emit.insn(Opcodes.FSUB)
-            BinaryOperation.Mul -> emit.insn(Opcodes.FMUL)
-            BinaryOperation.Div -> emit.insn(Opcodes.FDIV)
+            BinaryOperation.Add -> emit.insn(Instruction.AddFloat)
+            BinaryOperation.Sub -> emit.insn(Instruction.SubFloat)
+            BinaryOperation.Mul -> emit.insn(Instruction.MulFloat)
+            BinaryOperation.Div -> emit.insn(Instruction.DivFloat)
             BinaryOperation.Min -> emit.invokeStatic(MATH_MIN_FLOAT)
             BinaryOperation.Max -> emit.invokeStatic(MATH_MAX_FLOAT)
             BinaryOperation.Copysign -> copySignFloat()
             else -> unsupported(form)
         }
         NumberType.F64 -> when (form.operation) {
-            BinaryOperation.Add -> emit.insn(Opcodes.DADD)
-            BinaryOperation.Sub -> emit.insn(Opcodes.DSUB)
-            BinaryOperation.Mul -> emit.insn(Opcodes.DMUL)
-            BinaryOperation.Div -> emit.insn(Opcodes.DDIV)
+            BinaryOperation.Add -> emit.insn(Instruction.AddDouble)
+            BinaryOperation.Sub -> emit.insn(Instruction.SubDouble)
+            BinaryOperation.Mul -> emit.insn(Instruction.MulDouble)
+            BinaryOperation.Div -> emit.insn(Instruction.DivDouble)
             BinaryOperation.Min -> emit.invokeStatic(MATH_MIN_DOUBLE)
             BinaryOperation.Max -> emit.invokeStatic(MATH_MAX_DOUBLE)
             BinaryOperation.Copysign -> copySignDouble()
@@ -285,8 +287,8 @@ private fun LowerContext.divide(
     push(type, form.left)
     push(type, form.right)
     when (operation) {
-        BinaryOperation.DivS -> emit.insn(if (wide) Opcodes.LDIV else Opcodes.IDIV)
-        BinaryOperation.RemS -> emit.insn(if (wide) Opcodes.LREM else Opcodes.IREM)
+        BinaryOperation.DivS -> emit.insn(if (wide) Instruction.DivLong else Instruction.DivInt)
+        BinaryOperation.RemS -> emit.insn(if (wide) Instruction.RemLong else Instruction.RemInt)
         BinaryOperation.DivU -> emit.invokeStatic(if (wide) LONG_DIVIDE_UNSIGNED else INT_DIVIDE_UNSIGNED)
         else -> emit.invokeStatic(LONG_REMAINDER_UNSIGNED)
     }
@@ -299,10 +301,10 @@ private fun LowerContext.trapOnZeroDivisor(
 ) {
     push(type, divisor)
     if (type == NumberType.I64) {
-        emit.insn(Opcodes.LCONST_0)
-        emit.insn(Opcodes.LCMP)
+        emit.long(0L)
+        emit.insn(Instruction.CompareLong)
     }
-    emit.jump(Opcodes.IFEQ, trapLabel(DIVIDE_BY_ZERO))
+    emit.branch(Condition.Zero, trapLabel(DIVIDE_BY_ZERO))
 }
 
 private fun LowerContext.trapOnDivisionOverflow(
@@ -318,22 +320,22 @@ private fun LowerContext.trapOnDivisionOverflow(
         push(type, form.right)
         if (wide) {
             emit.long(-1L)
-            emit.insn(Opcodes.LCMP)
-            emit.jump(Opcodes.IFNE, proceed)
+            emit.insn(Instruction.CompareLong)
+            emit.branch(Condition.NotZero, proceed)
         } else {
             emit.int(-1)
-            emit.jump(Opcodes.IF_ICMPNE, proceed)
+            emit.branch(Condition.IntNotEqual, proceed)
         }
     }
 
     push(type, form.left)
     if (wide) {
         emit.long(Long.MIN_VALUE)
-        emit.insn(Opcodes.LCMP)
-        emit.jump(Opcodes.IFEQ, trapLabel(INTEGER_OVERFLOW))
+        emit.insn(Instruction.CompareLong)
+        emit.branch(Condition.Zero, trapLabel(INTEGER_OVERFLOW))
     } else {
         emit.int(Int.MIN_VALUE)
-        emit.jump(Opcodes.IF_ICMPEQ, trapLabel(INTEGER_OVERFLOW))
+        emit.branch(Condition.IntEqual, trapLabel(INTEGER_OVERFLOW))
     }
 
     if (divisor == null) {
@@ -344,17 +346,17 @@ private fun LowerContext.trapOnDivisionOverflow(
 private fun LowerContext.unsignedIntRemainder(form: NumericForm.Binary) {
 
     pushInt(form.left)
-    emit.insn(Opcodes.I2L)
+    emit.insn(Instruction.IntToLong)
     emit.long(UNSIGNED_INT_MASK)
-    emit.insn(Opcodes.LAND)
+    emit.insn(Instruction.AndLong)
 
     pushInt(form.right)
-    emit.insn(Opcodes.I2L)
+    emit.insn(Instruction.IntToLong)
     emit.long(UNSIGNED_INT_MASK)
-    emit.insn(Opcodes.LAND)
+    emit.insn(Instruction.AndLong)
 
-    emit.insn(Opcodes.LREM)
-    emit.insn(Opcodes.L2I)
+    emit.insn(Instruction.RemLong)
+    emit.insn(Instruction.LongToInt)
     storeInt(form.destination)
 }
 
@@ -364,8 +366,8 @@ private fun LowerContext.rotate(form: NumericForm.Binary) {
     val type = form.type
     val wide = type == NumberType.I64
     val bits = if (wide) Long.SIZE_BITS else Int.SIZE_BITS
-    val first = if (operation == BinaryOperation.Rotl) shiftLeftOpcode(wide) else unsignedShiftRightOpcode(wide)
-    val second = if (operation == BinaryOperation.Rotl) unsignedShiftRightOpcode(wide) else shiftLeftOpcode(wide)
+    val first = if (operation == BinaryOperation.Rotl) shiftLeft(wide) else unsignedShiftRight(wide)
+    val second = if (operation == BinaryOperation.Rotl) unsignedShiftRight(wide) else shiftLeft(wide)
 
     val count = form.right
     if (count is Operand.Immediate) {
@@ -377,7 +379,7 @@ private fun LowerContext.rotate(form: NumericForm.Binary) {
             push(type, form.left)
             emit.int(bits - amount)
             emit.insn(second)
-            emit.insn(if (wide) Opcodes.LOR else Opcodes.IOR)
+            emit.insn(if (wide) Instruction.OrLong else Instruction.OrInt)
         }
     } else {
         push(type, form.left)
@@ -385,44 +387,44 @@ private fun LowerContext.rotate(form: NumericForm.Binary) {
         emit.insn(first)
         push(type, form.left)
         pushInt(count)
-        emit.insn(Opcodes.INEG)
+        emit.insn(Instruction.NegInt)
         emit.insn(second)
-        emit.insn(if (wide) Opcodes.LOR else Opcodes.IOR)
+        emit.insn(if (wide) Instruction.OrLong else Instruction.OrInt)
     }
 
     store(type, form.destination)
 }
 
-private fun shiftLeftOpcode(wide: Boolean): Int {
-    return if (wide) Opcodes.LSHL else Opcodes.ISHL
+private fun shiftLeft(wide: Boolean): Instruction {
+    return if (wide) Instruction.ShlLong else Instruction.ShlInt
 }
 
-private fun unsignedShiftRightOpcode(wide: Boolean): Int {
-    return if (wide) Opcodes.LUSHR else Opcodes.IUSHR
+private fun unsignedShiftRight(wide: Boolean): Instruction {
+    return if (wide) Instruction.UshrLong else Instruction.UshrInt
 }
 
 private fun LowerContext.copySignFloat() {
     emit.invokeStatic(FLOAT_TO_RAW_INT_BITS)
     emit.int(Int.MIN_VALUE)
-    emit.insn(Opcodes.IAND)
-    emit.insn(Opcodes.SWAP)
+    emit.insn(Instruction.AndInt)
+    emit.insn(Instruction.Swap)
     emit.invokeStatic(FLOAT_TO_RAW_INT_BITS)
     emit.int(Int.MAX_VALUE)
-    emit.insn(Opcodes.IAND)
-    emit.insn(Opcodes.IOR)
+    emit.insn(Instruction.AndInt)
+    emit.insn(Instruction.OrInt)
     emit.invokeStatic(INT_BITS_TO_FLOAT)
 }
 
 private fun LowerContext.copySignDouble() {
     emit.invokeStatic(DOUBLE_TO_RAW_LONG_BITS)
     emit.long(Long.MIN_VALUE)
-    emit.insn(Opcodes.LAND)
-    emit.store(Opcodes.LSTORE, locals.scratchLong(0))
+    emit.insn(Instruction.AndLong)
+    emit.store(LocalKind.Long, locals.scratchLong(0))
     emit.invokeStatic(DOUBLE_TO_RAW_LONG_BITS)
     emit.long(Long.MAX_VALUE)
-    emit.insn(Opcodes.LAND)
-    emit.load(Opcodes.LLOAD, locals.scratchLong(0))
-    emit.insn(Opcodes.LOR)
+    emit.insn(Instruction.AndLong)
+    emit.load(LocalKind.Long, locals.scratchLong(0))
+    emit.insn(Instruction.OrLong)
     emit.invokeStatic(LONG_BITS_TO_DOUBLE)
 }
 
@@ -449,50 +451,50 @@ private fun LowerContext.wide(
         WideOperation.Add128, WideOperation.Sub128 -> {
             val add = form.operation == WideOperation.Add128
             pushLong(form.operands[0])
-            emit.store(Opcodes.LSTORE, a)
+            emit.store(LocalKind.Long, a)
             pushLong(form.operands[2])
-            emit.store(Opcodes.LSTORE, b)
+            emit.store(LocalKind.Long, b)
             pushLong(form.operands[1])
             pushLong(form.operands[3])
-            emit.insn(if (add) Opcodes.LADD else Opcodes.LSUB)
-            emit.store(Opcodes.LSTORE, c)
-            emit.load(Opcodes.LLOAD, a)
-            emit.load(Opcodes.LLOAD, b)
-            emit.insn(if (add) Opcodes.LADD else Opcodes.LSUB)
-            emit.store(Opcodes.LSTORE, d)
-            emit.load(Opcodes.LLOAD, c)
+            emit.insn(if (add) Instruction.AddLong else Instruction.SubLong)
+            emit.store(LocalKind.Long, c)
+            emit.load(LocalKind.Long, a)
+            emit.load(LocalKind.Long, b)
+            emit.insn(if (add) Instruction.AddLong else Instruction.SubLong)
+            emit.store(LocalKind.Long, d)
+            emit.load(LocalKind.Long, c)
             if (add) {
-                flippedLong { emit.load(Opcodes.LLOAD, d) }
-                flippedLong { emit.load(Opcodes.LLOAD, a) }
+                flippedLong { emit.load(LocalKind.Long, d) }
+                flippedLong { emit.load(LocalKind.Long, a) }
             } else {
-                flippedLong { emit.load(Opcodes.LLOAD, a) }
-                flippedLong { emit.load(Opcodes.LLOAD, b) }
+                flippedLong { emit.load(LocalKind.Long, a) }
+                flippedLong { emit.load(LocalKind.Long, b) }
             }
-            emit.insn(Opcodes.LCMP)
+            emit.insn(Instruction.CompareLong)
             emit.int(31)
-            emit.insn(Opcodes.IUSHR)
-            emit.insn(Opcodes.I2L)
-            emit.insn(if (add) Opcodes.LADD else Opcodes.LSUB)
-            emit.store(Opcodes.LSTORE, c)
-            emit.load(Opcodes.LLOAD, d)
+            emit.insn(Instruction.UshrInt)
+            emit.insn(Instruction.IntToLong)
+            emit.insn(if (add) Instruction.AddLong else Instruction.SubLong)
+            emit.store(LocalKind.Long, c)
+            emit.load(LocalKind.Long, d)
             storeLong(form.low)
-            emit.load(Opcodes.LLOAD, c)
+            emit.load(LocalKind.Long, c)
             storeLong(form.high)
         }
         WideOperation.MulWideS, WideOperation.MulWideU -> {
             pushLong(form.operands[0])
-            emit.store(Opcodes.LSTORE, a)
+            emit.store(LocalKind.Long, a)
             pushLong(form.operands[1])
-            emit.store(Opcodes.LSTORE, b)
-            emit.load(Opcodes.LLOAD, a)
-            emit.load(Opcodes.LLOAD, b)
+            emit.store(LocalKind.Long, b)
+            emit.load(LocalKind.Long, a)
+            emit.load(LocalKind.Long, b)
             emit.invokeStatic(if (form.operation == WideOperation.MulWideS) I64_MUL_WIDE_HIGH_S else I64_MUL_WIDE_HIGH_U)
-            emit.store(Opcodes.LSTORE, c)
-            emit.load(Opcodes.LLOAD, a)
-            emit.load(Opcodes.LLOAD, b)
-            emit.insn(Opcodes.LMUL)
+            emit.store(LocalKind.Long, c)
+            emit.load(LocalKind.Long, a)
+            emit.load(LocalKind.Long, b)
+            emit.insn(Instruction.MulLong)
             storeLong(form.low)
-            emit.load(Opcodes.LLOAD, c)
+            emit.load(LocalKind.Long, c)
             storeLong(form.high)
         }
     }

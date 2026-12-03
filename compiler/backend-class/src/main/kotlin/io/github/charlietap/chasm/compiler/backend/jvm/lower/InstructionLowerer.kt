@@ -11,6 +11,7 @@ import io.github.charlietap.chasm.cir.ReferenceInstruction
 import io.github.charlietap.chasm.cir.TableInstruction
 import io.github.charlietap.chasm.cir.VariableInstruction
 import io.github.charlietap.chasm.compiler.backend.abi.UNREACHABLE
+import io.github.charlietap.klaas.CodeMark
 
 internal fun lowerInstruction(
     instruction: Instruction,
@@ -31,9 +32,9 @@ internal fun lowerInstruction(
 
 internal fun LowerContext.lowerFunctionBody(
     frameCost: Int,
-) {
+): CodeMark {
 
-    lowerPrologue(frameCost)
+    val scratchMark = lowerPrologue(frameCost)
     lowerPositions(function.instructions.indices)
     positionSizes?.set(function.instructions.size, emittedSize)
 
@@ -47,6 +48,8 @@ internal fun LowerContext.lowerFunctionBody(
 
     lowerExceptionHandling()
     lowerOutOfLine()
+
+    return scratchMark
 }
 
 internal fun LowerContext.lowerPositions(positions: IntRange) {
@@ -56,15 +59,16 @@ internal fun LowerContext.lowerPositions(positions: IntRange) {
         positionSizes?.set(position, emittedSize)
 
         val leader = slotKindFlow.leader(position)
-        val needsFrame = position == positions.first || leader || hasLabel(position) || !emit.fallsThrough()
+        val labelled = hasLabel(position)
+        val needsFrame = position == positions.first || leader || labelled || !emit.fallsThrough()
         if (needsFrame || module.options.stacktraces) {
-            val label = placement(position)
+            val label = placement(position, labelled)
             if (needsFrame) {
                 emit.place(label)
             } else {
                 emit.placeWithoutFrame(label)
             }
-            markSite(position, label)
+            markSite(position)
         }
 
         if (slotKindFlow.reached(position)) {

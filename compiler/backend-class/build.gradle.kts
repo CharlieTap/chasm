@@ -13,9 +13,8 @@ kotlin {
         api(projects.compiler.backendAnalysis)
         api(projects.config)
         api(projects.moduleDeclarations)
-        api(libs.asm)
-        api(libs.asm.tree)
 
+        implementation(projects.klaas)
         implementation(projects.runtime.compiledFormat)
 
         testImplementation(projects.compiler.driver)
@@ -24,6 +23,8 @@ kotlin {
         testImplementation(projects.module)
         testImplementation(projects.runtimeCompiled)
         testImplementation(projects.validator)
+        testImplementation(libs.asm)
+        testImplementation(libs.asm.tree)
         testImplementation(libs.asm.analysis)
         testImplementation(libs.result)
         testImplementation(libs.kotlinx.coroutines.core)

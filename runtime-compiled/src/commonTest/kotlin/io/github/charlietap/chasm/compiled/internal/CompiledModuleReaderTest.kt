@@ -10,8 +10,9 @@ import io.github.charlietap.chasm.compiled.format.TARGET_ART
 import io.github.charlietap.chasm.compiled.format.TARGET_HOTSPOT
 import io.github.charlietap.chasm.compiled.format.UNPINNED_OFFSET
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
-import org.objectweb.asm.ClassWriter
-import org.objectweb.asm.Opcodes
+import io.github.charlietap.klaas.ClassAccess
+import io.github.charlietap.klaas.ClassType
+import io.github.charlietap.klaas.Klaas
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -243,10 +244,8 @@ class CompiledModuleReaderTest {
                 throw ClassNotFoundException(name)
             }
 
-            val writer = ClassWriter(0)
-            writer.visit(Opcodes.V11, Opcodes.ACC_PUBLIC, BROKEN_CLASS.replace('.', '/'), null, MISSING_SUPERCLASS, null)
-            writer.visitEnd()
-            val bytes = writer.toByteArray()
+            val klaas = Klaas { classFileVersion = CLASS_FILE_VERSION }
+            val bytes = klaas.beginClass(ClassType("L${BROKEN_CLASS.replace('.', '/')};"), ClassType("L$MISSING_SUPERCLASS;"), access = ClassAccess.Public).finish()
 
             return defineClass(name, bytes, 0, bytes.size)
         }
@@ -254,6 +253,7 @@ class CompiledModuleReaderTest {
 
     private companion object {
         const val BYTE_ARRAY_BASE = 16L
+        const val CLASS_FILE_VERSION = 55
         const val BROKEN_CLASS = "chasm.compiled.reader.Broken"
         const val MISSING_SUPERCLASS = "chasm/compiled/reader/Missing"
         const val PREVIOUS_RUNTIME_ABI = COMPILED_RUNTIME_ABI - 1

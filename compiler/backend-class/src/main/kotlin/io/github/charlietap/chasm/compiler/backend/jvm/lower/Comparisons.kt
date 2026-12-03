@@ -8,15 +8,17 @@ import io.github.charlietap.chasm.compiler.backend.analysis.form.Ordering
 import io.github.charlietap.chasm.compiler.backend.analysis.form.form
 import io.github.charlietap.chasm.compiler.backend.analysis.form.negatable
 import io.github.charlietap.chasm.type.NumberType
-import org.objectweb.asm.Label
-import org.objectweb.asm.Opcodes
+import io.github.charlietap.klaas.Condition
+import io.github.charlietap.klaas.FrameType
+import io.github.charlietap.klaas.Instruction
+import io.github.charlietap.klaas.Label
 
 internal inline fun LowerContext.flipped(
     push: () -> Unit,
 ) {
     push()
     emit.int(Int.MIN_VALUE)
-    emit.insn(Opcodes.IADD)
+    emit.insn(Instruction.AddInt)
 }
 
 internal inline fun LowerContext.flippedLong(
@@ -24,7 +26,7 @@ internal inline fun LowerContext.flippedLong(
 ) {
     push()
     emit.long(Long.MIN_VALUE)
-    emit.insn(Opcodes.LADD)
+    emit.insn(Instruction.AddLong)
 }
 
 internal fun LowerContext.branchCompare(
@@ -46,8 +48,8 @@ internal fun LowerContext.branchCompare(
                 pushLong(left)
                 pushLong(right)
             }
-            emit.insn(Opcodes.LCMP)
-            emit.jump(zeroBranch(ordering), target)
+            emit.insn(Instruction.CompareLong)
+            emit.branch(zeroBranch(ordering), target)
         }
         NumberType.F32, NumberType.F64 -> {
             check(!negated) { "a float comparison cannot be negated" }
@@ -56,11 +58,11 @@ internal fun LowerContext.branchCompare(
             val greaterOnNaN = ordering == Ordering.Less || ordering == Ordering.LessOrEqual
             emit.insn(
                 when {
-                    type == NumberType.F32 -> if (greaterOnNaN) Opcodes.FCMPG else Opcodes.FCMPL
-                    else -> if (greaterOnNaN) Opcodes.DCMPG else Opcodes.DCMPL
+                    type == NumberType.F32 -> if (greaterOnNaN) Instruction.CompareFloatGreater else Instruction.CompareFloatLess
+                    else -> if (greaterOnNaN) Instruction.CompareDoubleGreater else Instruction.CompareDoubleLess
                 },
             )
-            emit.jump(zeroBranch(ordering), target)
+            emit.branch(zeroBranch(ordering), target)
         }
         else -> throw Unsupported("$type comparisons")
     }
@@ -89,7 +91,7 @@ private fun LowerContext.branchI32(
         pushInt(left)
         pushInt(right)
     }
-    emit.jump(intBranch(ordering), target)
+    emit.branch(intBranch(ordering), target)
 }
 
 private fun LowerContext.branchComparedToZero(
@@ -101,7 +103,7 @@ private fun LowerContext.branchComparedToZero(
 
     if (!unsigned) {
         pushInt(value)
-        emit.jump(zeroBranch(ordering), target)
+        emit.branch(zeroBranch(ordering), target)
         return
     }
 
@@ -109,14 +111,14 @@ private fun LowerContext.branchComparedToZero(
         Ordering.Less -> Unit
         Ordering.Greater, Ordering.NotEqual -> {
             pushInt(value)
-            emit.jump(Opcodes.IFNE, target)
+            emit.branch(Condition.NotZero, target)
         }
         Ordering.LessOrEqual, Ordering.Equal -> {
             pushInt(value)
-            emit.jump(Opcodes.IFEQ, target)
+            emit.branch(Condition.Zero, target)
         }
         Ordering.GreaterOrEqual -> {
-            emit.jump(Opcodes.GOTO, target)
+            emit.goto(target)
             emit.place(emit.label())
         }
     }
@@ -151,7 +153,7 @@ internal fun LowerContext.lowerCondition(
     if (holds || form.negatable) return branchOnCondition(form, target, negated = !holds)
     val taken = emit.label()
     branchOnCondition(form, taken, negated = false)
-    emit.jump(Opcodes.GOTO, target)
+    emit.goto(target)
     emit.place(taken)
 }
 
@@ -165,8 +167,8 @@ private fun LowerContext.branchOnCondition(
         is ConditionForm.And -> {
             pushInt(condition.left)
             pushInt(condition.right)
-            emit.insn(Opcodes.IAND)
-            emit.jump(if (negated) Opcodes.IFEQ else Opcodes.IFNE, target)
+            emit.insn(Instruction.AndInt)
+            emit.branch(if (negated) Condition.Zero else Condition.NotZero, target)
         }
     }
 }
@@ -178,12 +180,12 @@ internal fun LowerContext.branchOnNull(
 ) {
     if (reference is Operand.Immediate) {
         if (isNull) {
-            emit.jump(Opcodes.GOTO, target)
+            emit.goto(target)
         }
         return
     }
     pushObject(reference)
-    emit.jump(if (isNull) Opcodes.IFNULL else Opcodes.IFNONNULL, target)
+    emit.branch(if (isNull) Condition.Null else Condition.NotNull, target)
 }
 
 internal inline fun LowerContext.booleanResult(
@@ -196,12 +198,12 @@ internal inline fun LowerContext.booleanResult(
 
     branch(holds)
     emit.int(0)
-    emit.jump(Opcodes.GOTO, done)
+    emit.goto(done)
 
     emit.place(holds)
     emit.int(1)
 
-    emit.place(done, Opcodes.INTEGER)
+    emit.place(done, FrameType.Int)
     storeInt(destination)
 }
 
@@ -211,7 +213,7 @@ internal fun LowerContext.branchOnInt(
     target: Label,
 ) {
     pushInt(operand)
-    emit.jump(if (zero) Opcodes.IFEQ else Opcodes.IFNE, target)
+    emit.branch(if (zero) Condition.Zero else Condition.NotZero, target)
 }
 
 private fun Ordering.opposite(): Ordering = when (this) {
@@ -235,22 +237,22 @@ private fun Ordering.swapped(): Ordering {
 
 private fun intBranch(
     ordering: Ordering,
-): Int = when (ordering) {
-    Ordering.Equal -> Opcodes.IF_ICMPEQ
-    Ordering.NotEqual -> Opcodes.IF_ICMPNE
-    Ordering.Less -> Opcodes.IF_ICMPLT
-    Ordering.Greater -> Opcodes.IF_ICMPGT
-    Ordering.LessOrEqual -> Opcodes.IF_ICMPLE
-    Ordering.GreaterOrEqual -> Opcodes.IF_ICMPGE
+): Condition = when (ordering) {
+    Ordering.Equal -> Condition.IntEqual
+    Ordering.NotEqual -> Condition.IntNotEqual
+    Ordering.Less -> Condition.IntLess
+    Ordering.Greater -> Condition.IntGreater
+    Ordering.LessOrEqual -> Condition.IntNotGreater
+    Ordering.GreaterOrEqual -> Condition.IntNotLess
 }
 
 private fun zeroBranch(
     ordering: Ordering,
-): Int = when (ordering) {
-    Ordering.Equal -> Opcodes.IFEQ
-    Ordering.NotEqual -> Opcodes.IFNE
-    Ordering.Less -> Opcodes.IFLT
-    Ordering.Greater -> Opcodes.IFGT
-    Ordering.LessOrEqual -> Opcodes.IFLE
-    Ordering.GreaterOrEqual -> Opcodes.IFGE
+): Condition = when (ordering) {
+    Ordering.Equal -> Condition.Zero
+    Ordering.NotEqual -> Condition.NotZero
+    Ordering.Less -> Condition.Negative
+    Ordering.Greater -> Condition.Positive
+    Ordering.LessOrEqual -> Condition.NotPositive
+    Ordering.GreaterOrEqual -> Condition.NotNegative
 }

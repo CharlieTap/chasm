@@ -1,73 +1,75 @@
 package io.github.charlietap.chasm.compiler.backend.jvm.gc
 
+import io.github.charlietap.chasm.compiler.backend.abi.MethodRef
 import io.github.charlietap.chasm.compiler.backend.abi.OBJECT_TYPE
 import io.github.charlietap.chasm.compiler.backend.abi.RTT_TYPE
+import io.github.charlietap.chasm.compiler.backend.abi.RuntimeField
 import io.github.charlietap.chasm.compiler.backend.abi.SPILLED_INTS_FIELD
 import io.github.charlietap.chasm.compiler.backend.abi.SPILLED_REFERENCES_FIELD
-import io.github.charlietap.chasm.compiler.backend.abi.internalName
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.FieldStorage
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.Lane
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.LaneKind
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.StoragePlans
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.StructStorage
-import io.github.charlietap.chasm.compiler.backend.jvm.pushInt
+import io.github.charlietap.chasm.compiler.backend.jvm.lower.Emitter
 import io.github.charlietap.chasm.type.FieldType
 import io.github.charlietap.chasm.type.PackedType
 import io.github.charlietap.chasm.type.StorageType
-import org.objectweb.asm.MethodVisitor
-import org.objectweb.asm.Opcodes
+import io.github.charlietap.klaas.Instruction
+import io.github.charlietap.klaas.JvmType
+import io.github.charlietap.klaas.LocalKind
 
-internal inline fun MethodVisitor.allocateStruct(
+internal inline fun Emitter.allocateStruct(
     storage: StructStorage,
-    pushRtt: MethodVisitor.() -> Unit,
+    pushRtt: () -> Unit,
 ) {
 
-    val owner = internalName(storage.className)
+    val owner = storage.className
     val lanes = storage.fields.flatMap { field -> field.lanes }
     val spilledInts = lanes.count { lane -> lane.spilled && lane.kind == LaneKind.INT }
     val spilledReferences = lanes.count { lane -> lane.spilled && lane.kind == LaneKind.REFERENCE }
 
-    visitTypeInsn(Opcodes.NEW, owner)
-    visitInsn(Opcodes.DUP)
+    new(owner)
+    insn(Instruction.Dup)
     pushRtt()
-    visitMethodInsn(Opcodes.INVOKESPECIAL, owner, "<init>", "($RTT_TYPE)V", false)
+    invokeSpecial(MethodRef(owner, CONSTRUCTOR, listOf(RTT_TYPE), "V"))
 
     if (spilledInts > 0) {
-        visitInsn(Opcodes.DUP)
-        pushInt(spilledInts)
-        visitIntInsn(Opcodes.NEWARRAY, Opcodes.T_INT)
-        visitFieldInsn(Opcodes.PUTFIELD, owner, SPILLED_INTS_FIELD, SPILLED_INTS_TYPE)
+        insn(Instruction.Dup)
+        int(spilledInts)
+        newArray(JvmType.Int)
+        putField(RuntimeField(owner, SPILLED_INTS_FIELD, SPILLED_INTS_TYPE))
     }
     if (spilledReferences > 0) {
-        visitInsn(Opcodes.DUP)
-        pushInt(spilledReferences)
-        visitTypeInsn(Opcodes.ANEWARRAY, OBJECT_CLASS)
-        visitFieldInsn(Opcodes.PUTFIELD, owner, SPILLED_REFERENCES_FIELD, SPILLED_REFERENCES_TYPE)
+        insn(Instruction.Dup)
+        int(spilledReferences)
+        newObjectArray()
+        putField(RuntimeField(owner, SPILLED_REFERENCES_FIELD, SPILLED_REFERENCES_TYPE))
     }
 }
 
-internal inline fun MethodVisitor.putField(
+internal inline fun Emitter.putField(
     plans: StoragePlans,
     storage: StructStorage,
     field: FieldStorage,
     wideLocal: Int,
-    pushValue: MethodVisitor.() -> Unit,
+    pushValue: () -> Unit,
 ) {
 
     val lanes = field.lanes
     if (lanes.size == 2) {
         pushValue()
-        visitVarInsn(Opcodes.LSTORE, wideLocal)
-        visitInsn(Opcodes.DUP)
+        store(LocalKind.Long, wideLocal)
+        insn(Instruction.Dup)
         putLane(plans, storage, lanes[0]) {
-            visitVarInsn(Opcodes.LLOAD, wideLocal)
-            visitInsn(Opcodes.L2I)
+            load(LocalKind.Long, wideLocal)
+            insn(Instruction.LongToInt)
         }
         putLane(plans, storage, lanes[1]) {
-            visitVarInsn(Opcodes.LLOAD, wideLocal)
-            pushInt(HALF_BITS)
-            visitInsn(Opcodes.LUSHR)
-            visitInsn(Opcodes.L2I)
+            load(LocalKind.Long, wideLocal)
+            int(HALF_BITS)
+            insn(Instruction.UshrLong)
+            insn(Instruction.LongToInt)
         }
         return
     }
@@ -81,70 +83,70 @@ internal inline fun MethodVisitor.putField(
     }
 }
 
-internal inline fun MethodVisitor.putLane(
+internal inline fun Emitter.putLane(
     plans: StoragePlans,
     storage: StructStorage,
     lane: Lane,
-    pushValue: MethodVisitor.() -> Unit,
+    pushValue: () -> Unit,
 ) {
 
-    val owner = internalName(plans.laneOwner(storage, lane))
+    val owner = plans.laneOwner(storage, lane)
     when {
         lane.spilled && lane.kind == LaneKind.INT -> {
-            visitFieldInsn(Opcodes.GETFIELD, owner, SPILLED_INTS_FIELD, SPILLED_INTS_TYPE)
-            pushInt(lane.index)
+            getField(RuntimeField(owner, SPILLED_INTS_FIELD, SPILLED_INTS_TYPE))
+            int(lane.index)
             pushValue()
-            visitInsn(Opcodes.IASTORE)
+            insn(Instruction.ArrayStoreInt)
         }
         lane.spilled -> {
-            visitFieldInsn(Opcodes.GETFIELD, owner, SPILLED_REFERENCES_FIELD, SPILLED_REFERENCES_TYPE)
-            pushInt(lane.index)
+            getField(RuntimeField(owner, SPILLED_REFERENCES_FIELD, SPILLED_REFERENCES_TYPE))
+            int(lane.index)
             pushValue()
-            visitInsn(Opcodes.AASTORE)
+            insn(Instruction.ArrayStoreReference)
         }
         lane.kind == LaneKind.INT -> {
             pushValue()
-            visitFieldInsn(Opcodes.PUTFIELD, owner, lane.fieldName(), "I")
+            putField(RuntimeField(owner, lane.fieldName(), "I"))
         }
         else -> {
             pushValue()
-            visitFieldInsn(Opcodes.PUTFIELD, owner, lane.fieldName(), OBJECT_TYPE)
+            putField(RuntimeField(owner, lane.fieldName(), OBJECT_TYPE))
         }
     }
 }
 
-internal fun MethodVisitor.getLane(
+internal fun Emitter.getLane(
     plans: StoragePlans,
     storage: StructStorage,
     lane: Lane,
 ) {
 
-    val owner = internalName(plans.laneOwner(storage, lane))
+    val owner = plans.laneOwner(storage, lane)
     when {
         lane.spilled && lane.kind == LaneKind.INT -> {
-            visitFieldInsn(Opcodes.GETFIELD, owner, SPILLED_INTS_FIELD, SPILLED_INTS_TYPE)
-            pushInt(lane.index)
-            visitInsn(Opcodes.IALOAD)
+            getField(RuntimeField(owner, SPILLED_INTS_FIELD, SPILLED_INTS_TYPE))
+            int(lane.index)
+            insn(Instruction.ArrayLoadInt)
         }
         lane.spilled -> {
-            visitFieldInsn(Opcodes.GETFIELD, owner, SPILLED_REFERENCES_FIELD, SPILLED_REFERENCES_TYPE)
-            pushInt(lane.index)
-            visitInsn(Opcodes.AALOAD)
+            getField(RuntimeField(owner, SPILLED_REFERENCES_FIELD, SPILLED_REFERENCES_TYPE))
+            int(lane.index)
+            insn(Instruction.ArrayLoadReference)
         }
-        lane.kind == LaneKind.INT -> visitFieldInsn(Opcodes.GETFIELD, owner, lane.fieldName(), "I")
-        else -> visitFieldInsn(Opcodes.GETFIELD, owner, lane.fieldName(), OBJECT_TYPE)
+        lane.kind == LaneKind.INT -> getField(RuntimeField(owner, lane.fieldName(), "I"))
+        else -> getField(RuntimeField(owner, lane.fieldName(), OBJECT_TYPE))
     }
 }
 
-internal fun MethodVisitor.maskPacked(type: FieldType) {
+internal fun Emitter.maskPacked(type: FieldType) {
     when ((type.storageType as? StorageType.Packed)?.type) {
         PackedType.I8 -> {
-            pushInt(BYTE_MASK)
-            visitInsn(Opcodes.IAND)
+            int(BYTE_MASK)
+            insn(Instruction.AndInt)
         }
         PackedType.I16 -> {
-            pushInt(CHAR_MASK)
-            visitInsn(Opcodes.IAND)
+            int(CHAR_MASK)
+            insn(Instruction.AndInt)
         }
         null -> Unit
     }
@@ -154,10 +156,10 @@ internal const val SPILLED_INTS_TYPE = "[I"
 
 internal const val SPILLED_REFERENCES_TYPE = "[Ljava/lang/Object;"
 
-internal const val OBJECT_CLASS = "java/lang/Object"
-
 internal const val HALF_BITS = 32
 
 internal const val BYTE_MASK = 0xFF
 
 internal const val CHAR_MASK = 0xFFFF
+
+internal const val CONSTRUCTOR = "<init>"

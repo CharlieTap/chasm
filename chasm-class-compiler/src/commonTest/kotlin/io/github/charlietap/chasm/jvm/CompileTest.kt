@@ -51,10 +51,15 @@ import org.objectweb.asm.ClassReader
 import org.objectweb.asm.ClassWriter
 import org.objectweb.asm.Opcodes
 import org.objectweb.asm.Type
+import org.objectweb.asm.tree.AbstractInsnNode
 import org.objectweb.asm.tree.ClassNode
+import org.objectweb.asm.tree.IntInsnNode
 import org.objectweb.asm.tree.LabelNode
+import org.objectweb.asm.tree.LdcInsnNode
+import org.objectweb.asm.tree.LookupSwitchInsnNode
 import org.objectweb.asm.tree.MethodInsnNode
 import org.objectweb.asm.tree.MethodNode
+import org.objectweb.asm.tree.TableSwitchInsnNode
 import java.net.URLClassLoader
 import java.nio.file.Files
 import java.nio.file.Path
@@ -137,7 +142,7 @@ class CompileTest {
         val androidMethods = functionMethods(android)
         assertTrue(jvmMethods.size > 1 && androidMethods.size > 1, "the function was not split")
         assertTrue(jvmMethods.maxOf { (_, length) -> length } <= 8_000)
-        assertTrue(androidMethods.maxOf { (method, length) -> DexUnitSizeCounter().exact(method, length) } <= 5_150)
+        assertTrue(androidMethods.maxOf { (method, length) -> DexUnitSizeCounter().total(length, dexUnits(method)) } <= 5_150)
     }
 
     @Test
@@ -884,6 +889,66 @@ class CompileTest {
                 method.accept(writer)
                 method to end.label.offset
             }
+        }
+    }
+
+    private fun dexUnits(method: MethodNode): Int {
+
+        var units = 0
+        method.instructions.forEach { instruction ->
+            units += when (instruction.type) {
+                AbstractInsnNode.INSN -> operandlessDexUnits(instruction.opcode)
+                AbstractInsnNode.INT_INSN -> if (instruction.opcode == Opcodes.NEWARRAY) 2 else intDexUnits((instruction as IntInsnNode).operand)
+                AbstractInsnNode.LDC_INSN -> when (val constant = (instruction as LdcInsnNode).cst) {
+                    is Int -> intDexUnits(constant)
+                    is Long -> longDexUnits(constant)
+                    is Float -> 3
+                    is Double -> 5
+                    else -> 2
+                }
+                AbstractInsnNode.METHOD_INSN -> if ((instruction as MethodInsnNode).desc.endsWith(")V")) 3 else 4
+                AbstractInsnNode.JUMP_INSN -> if (instruction.opcode == Opcodes.GOTO) 1 else 2
+                AbstractInsnNode.FIELD_INSN, AbstractInsnNode.TYPE_INSN, AbstractInsnNode.IINC_INSN -> 2
+                AbstractInsnNode.TABLESWITCH_INSN -> 7 + 2 * (instruction as TableSwitchInsnNode).labels.size
+                AbstractInsnNode.LOOKUPSWITCH_INSN -> 5 + 4 * (instruction as LookupSwitchInsnNode).labels.size
+                else -> 0
+            }
+        }
+
+        return units
+    }
+
+    private fun operandlessDexUnits(opcode: Int): Int {
+        return when (opcode) {
+            in Opcodes.ACONST_NULL..Opcodes.ICONST_5 -> 1
+            in Opcodes.LCONST_0..Opcodes.LCONST_1 -> 2
+            in Opcodes.FCONST_0..Opcodes.FCONST_2 -> 3
+            in Opcodes.DCONST_0..Opcodes.DCONST_1 -> 5
+            in Opcodes.IALOAD..Opcodes.SALOAD -> 2
+            in Opcodes.IASTORE..Opcodes.SASTORE -> 2
+            in Opcodes.INEG..Opcodes.DNEG -> 1
+            in Opcodes.IADD..Opcodes.LXOR -> 2
+            in Opcodes.I2L..Opcodes.I2S -> 1
+            in Opcodes.LCMP..Opcodes.DCMPG -> 2
+            in Opcodes.IRETURN..Opcodes.RETURN -> 1
+            in Opcodes.ARRAYLENGTH..Opcodes.ATHROW -> 1
+            else -> 0
+        }
+    }
+
+    private fun intDexUnits(value: Int): Int {
+        return when (value) {
+            in -8..7 -> 1
+            in Short.MIN_VALUE..Short.MAX_VALUE -> 2
+            else -> 3
+        }
+    }
+
+    private fun longDexUnits(value: Long): Int {
+        return when (value) {
+            in Short.MIN_VALUE..Short.MAX_VALUE -> 2
+            in Int.MIN_VALUE..Int.MAX_VALUE -> 3
+            else -> 5
         }
     }
 

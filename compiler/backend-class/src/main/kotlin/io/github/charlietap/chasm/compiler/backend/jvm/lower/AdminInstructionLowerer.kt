@@ -10,8 +10,10 @@ import io.github.charlietap.chasm.compiler.backend.analysis.form.Operand
 import io.github.charlietap.chasm.compiler.backend.analysis.form.immediate
 import io.github.charlietap.chasm.compiler.backend.analysis.form.operands
 import io.github.charlietap.chasm.compiler.backend.analysis.form.slot
-import org.objectweb.asm.Label
-import org.objectweb.asm.Opcodes
+import io.github.charlietap.klaas.Condition
+import io.github.charlietap.klaas.Instruction
+import io.github.charlietap.klaas.Label
+import io.github.charlietap.klaas.LocalKind
 
 internal fun lowerAdminInstruction(
     instruction: AdminInstruction,
@@ -64,7 +66,7 @@ internal fun lowerAdminInstruction(
 
 private fun LowerContext.jump(
     target: InstructionIndex,
-) = emit.jump(Opcodes.GOTO, label(target))
+) = emit.goto(label(target))
 
 private fun LowerContext.checkpoint() {
     val options = module.options
@@ -83,13 +85,13 @@ private fun LowerContext.jumpTable(
     targets: IntArray,
 ) {
     val default = label(targets.last())
-    if (targets.size == 1) return emit.jump(Opcodes.GOTO, default)
+    if (targets.size == 1) return emit.goto(default)
     val cases = targets.size - 1
     val chunk = chunk
     val outside = if (chunk == null) 0 else targets.count { it !in chunk }
     if (cases > LARGE_JUMP_TABLE || outside > module.profile.limits.chunkTableExits) return largeJumpTable(operandSlot, targets)
     pushInt(Operand.Slot(operandSlot))
-    emit.tableSwitch(0, default, Array(cases) { index -> label(targets[index]) })
+    emit.tableSwitch(0, default, labelTable(cases) { index -> label(targets[index]) })
 }
 
 private fun LowerContext.largeJumpTable(
@@ -111,41 +113,41 @@ private fun LowerContext.largeJumpTable(
     switchTargets.forEachIndexed { key, position -> switchKeys[position] = key }
 
     pushInt(Operand.Slot(operandSlot))
-    emit.store(Opcodes.ISTORE, locals.scratchInt)
-    flipped { emit.load(Opcodes.ILOAD, locals.scratchInt) }
+    emit.store(LocalKind.Int, locals.scratchInt)
+    flipped { emit.load(LocalKind.Int, locals.scratchInt) }
     emit.int(cases xor Int.MIN_VALUE)
-    emit.jump(Opcodes.IF_ICMPGE, default)
+    emit.branch(Condition.IntNotLess, default)
 
     val caseEntries = LongArray(cases) { index ->
         val target = targets[index]
         (target.toLong() shl TARGET_POSITION_SHIFT) or switchKeys.getValue(target).toLong()
     }
     pushLongs(caseEntries)
-    emit.load(Opcodes.ILOAD, locals.scratchInt)
-    emit.insn(Opcodes.LALOAD)
+    emit.load(LocalKind.Int, locals.scratchInt)
+    emit.insn(Instruction.ArrayLoadLong)
     if (chunk == null || targetsOutsideChunk.isEmpty()) {
-        emit.insn(Opcodes.L2I)
-        emit.tableSwitch(0, default, Array(targetsInChunk.size) { key -> label(switchTargets[key]) })
+        emit.insn(Instruction.LongToInt)
+        emit.tableSwitch(0, default, labelTable(targetsInChunk.size) { key -> label(switchTargets[key]) })
         return
     }
 
-    emit.store(Opcodes.LSTORE, locals.scratchLong(0))
+    emit.store(LocalKind.Long, locals.scratchLong(0))
     if (targetsInChunk.isNotEmpty()) {
         val elsewhere = emit.label()
-        emit.load(Opcodes.LLOAD, locals.scratchLong(0))
-        emit.insn(Opcodes.L2I)
-        emit.tableSwitch(0, elsewhere, Array(targetsInChunk.size) { key -> label(switchTargets[key]) })
+        emit.load(LocalKind.Long, locals.scratchLong(0))
+        emit.insn(Instruction.LongToInt)
+        emit.tableSwitch(0, elsewhere, labelTable(targetsInChunk.size) { key -> label(switchTargets[key]) })
         emit.place(elsewhere)
     }
 
     emit.int(Chunk.DYNAMIC_EXIT_BASE)
-    emit.load(Opcodes.LLOAD, locals.scratchLong(0))
+    emit.load(LocalKind.Long, locals.scratchLong(0))
     emit.int(TARGET_POSITION_SHIFT)
-    emit.insn(Opcodes.LUSHR)
-    emit.insn(Opcodes.L2I)
-    emit.insn(Opcodes.ISUB)
-    emit.store(Opcodes.ISTORE, locals.exitPosition)
-    emit.jump(Opcodes.GOTO, chunk.spill)
+    emit.insn(Instruction.UshrLong)
+    emit.insn(Instruction.LongToInt)
+    emit.insn(Instruction.SubInt)
+    emit.store(LocalKind.Int, locals.exitPosition)
+    emit.goto(chunk.spill)
 
     chunk.leavesAnywhere = true
     chunk.dynamicExits += targetsOutsideChunk
@@ -168,10 +170,10 @@ private fun LowerContext.castBranch(
 
     val matched = emit.label()
     branchOnType(reference, type, matched)
-    emit.jump(Opcodes.GOTO, label(target))
+    emit.goto(label(target))
     emit.place(matched)
 }
 
 internal fun LowerContext.branchTo(
     label: Label,
-) = emit.jump(Opcodes.GOTO, label)
+) = emit.goto(label)

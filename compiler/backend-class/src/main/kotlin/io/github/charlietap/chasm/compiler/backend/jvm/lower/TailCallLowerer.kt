@@ -13,7 +13,8 @@ import io.github.charlietap.chasm.compiler.backend.analysis.form.Operand
 import io.github.charlietap.chasm.compiler.backend.analysis.isSelfTailCall
 import io.github.charlietap.chasm.type.FunctionType
 import io.github.charlietap.chasm.type.ValueType
-import org.objectweb.asm.Opcodes
+import io.github.charlietap.klaas.Instruction
+import io.github.charlietap.klaas.LocalKind
 
 internal fun LowerContext.lowerTailCall(
     instruction: ControlInstruction,
@@ -59,7 +60,7 @@ private fun LowerContext.selfTailCall(
 
     transfer(arguments, 0)
     for (slot in parameterCount until frame.frameSlots) initialize(slot, frame.initialValues[slot])
-    emit.jump(Opcodes.GOTO, label(0))
+    emit.goto(label(0))
 }
 
 private fun LowerContext.chunkSelfTailCall(
@@ -69,22 +70,22 @@ private fun LowerContext.chunkSelfTailCall(
 
     pushContext()
     emit.invokeStatic(FRAME)
-    emit.store(Opcodes.ASTORE, locals.frameArray)
+    emit.store(LocalKind.Reference, locals.frameArray)
 
     val parameters = type.params.types
     arguments.forEachIndexed { index, argument ->
         if (parameters[index] is ValueType.Reference) {
-            emit.load(Opcodes.ALOAD, locals.objectFrame)
+            emit.load(LocalKind.Reference, locals.objectFrame)
             emit.int(index)
             pushObject(argument)
-            emit.insn(Opcodes.AASTORE)
+            emit.insn(Instruction.ArrayStoreReference)
         } else {
-            emit.load(Opcodes.ALOAD, locals.frameArray)
-            emit.load(Opcodes.ILOAD, locals.frameBase)
+            emit.load(LocalKind.Reference, locals.frameArray)
+            emit.load(LocalKind.Int, locals.frameBase)
             emit.int(index)
-            emit.insn(Opcodes.IADD)
+            emit.insn(Instruction.AddInt)
             pushLong(argument)
-            emit.insn(Opcodes.LASTORE)
+            emit.insn(Instruction.ArrayStoreLong)
         }
     }
 
@@ -93,7 +94,7 @@ private fun LowerContext.chunkSelfTailCall(
     }
 
     emit.int(0)
-    emit.insn(Opcodes.IRETURN)
+    emit.returnValue(LocalKind.Int)
 }
 
 internal fun LowerContext.resetSlots(
@@ -104,18 +105,18 @@ internal fun LowerContext.resetSlots(
 
     pushLongs(this.frame.initialValues.copyOfRange(parameterCount, this.frame.frameSlots))
     emit.int(0)
-    emit.load(Opcodes.ALOAD, frame)
-    emit.load(Opcodes.ILOAD, locals.frameBase)
+    emit.load(LocalKind.Reference, frame)
+    emit.load(LocalKind.Int, locals.frameBase)
     emit.int(parameterCount)
-    emit.insn(Opcodes.IADD)
+    emit.insn(Instruction.AddInt)
     emit.int(this.frame.frameSlots - parameterCount)
     emit.invokeStatic(ARRAYCOPY)
 
     if (locals.holdsObjects) {
-        emit.load(Opcodes.ALOAD, locals.objectFrame)
+        emit.load(LocalKind.Reference, locals.objectFrame)
         emit.int(parameterCount)
         emit.int(this.frame.frameSlots)
-        emit.insn(Opcodes.ACONST_NULL)
+        emit.insn(Instruction.PushNull)
         emit.invokeStatic(ARRAYS_FILL_OBJECT_RANGE)
     }
 }
@@ -129,8 +130,8 @@ private inline fun LowerContext.requestTailCall(
     pushContext()
     pushResource(Resource.Instance)
     val method = target()
-    emit.load(Opcodes.ALOAD, locals.scratchValues)
-    emit.load(Opcodes.ALOAD, locals.scratchReferences)
+    emit.load(LocalKind.Reference, locals.scratchValues)
+    emit.load(LocalKind.Reference, locals.scratchReferences)
     emit.invokeStatic(method)
     returnNothing()
 }

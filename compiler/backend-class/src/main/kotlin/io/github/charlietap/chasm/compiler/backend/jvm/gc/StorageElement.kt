@@ -4,43 +4,45 @@ import io.github.charlietap.chasm.compiler.backend.abi.MethodRef
 import io.github.charlietap.chasm.compiler.backend.abi.arraysFill
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.ArrayElementKind
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.arrayElementKind
+import io.github.charlietap.chasm.compiler.backend.jvm.lower.Emitter
 import io.github.charlietap.chasm.type.FieldType
-import org.objectweb.asm.MethodVisitor
-import org.objectweb.asm.Opcodes
+import io.github.charlietap.klaas.Instruction
+import io.github.charlietap.klaas.JvmType
+import io.github.charlietap.klaas.PrimitiveType
 
 internal enum class StorageElement(
     val kind: ArrayElementKind,
-    private val primitiveArrayType: Int?,
-    val loadOpcode: Int,
-    val storeOpcode: Int,
-    val narrowingOpcode: Int?,
+    private val primitive: PrimitiveType?,
+    val load: Instruction,
+    val store: Instruction,
+    val narrowing: Instruction?,
 ) {
-    BYTE(ArrayElementKind.BYTE, Opcodes.T_BYTE, Opcodes.BALOAD, Opcodes.BASTORE, Opcodes.I2B),
-    CHAR(ArrayElementKind.CHAR, Opcodes.T_CHAR, Opcodes.CALOAD, Opcodes.CASTORE, Opcodes.I2C),
-    INT(ArrayElementKind.INT, Opcodes.T_INT, Opcodes.IALOAD, Opcodes.IASTORE, null),
-    LONG(ArrayElementKind.LONG, Opcodes.T_LONG, Opcodes.LALOAD, Opcodes.LASTORE, null),
-    FLOAT(ArrayElementKind.FLOAT, Opcodes.T_FLOAT, Opcodes.FALOAD, Opcodes.FASTORE, null),
-    DOUBLE(ArrayElementKind.DOUBLE, Opcodes.T_DOUBLE, Opcodes.DALOAD, Opcodes.DASTORE, null),
-    REFERENCE(ArrayElementKind.REFERENCE, null, Opcodes.AALOAD, Opcodes.AASTORE, null),
+    BYTE(ArrayElementKind.BYTE, JvmType.Byte, Instruction.ArrayLoadByte, Instruction.ArrayStoreByte, Instruction.IntToByte),
+    CHAR(ArrayElementKind.CHAR, JvmType.Char, Instruction.ArrayLoadChar, Instruction.ArrayStoreChar, Instruction.IntToChar),
+    INT(ArrayElementKind.INT, JvmType.Int, Instruction.ArrayLoadInt, Instruction.ArrayStoreInt, null),
+    LONG(ArrayElementKind.LONG, JvmType.Long, Instruction.ArrayLoadLong, Instruction.ArrayStoreLong, null),
+    FLOAT(ArrayElementKind.FLOAT, JvmType.Float, Instruction.ArrayLoadFloat, Instruction.ArrayStoreFloat, null),
+    DOUBLE(ArrayElementKind.DOUBLE, JvmType.Double, Instruction.ArrayLoadDouble, Instruction.ArrayStoreDouble, null),
+    REFERENCE(ArrayElementKind.REFERENCE, null, Instruction.ArrayLoadReference, Instruction.ArrayStoreReference, null),
     ;
 
     val wholeFill: MethodRef = arraysFill(kind.arrayDescriptor, kind.descriptor)
 
-    fun newArray(visitor: MethodVisitor) {
+    fun newArray(emit: Emitter) {
 
-        val arrayType = primitiveArrayType
-        if (arrayType == null) {
-            visitor.visitTypeInsn(Opcodes.ANEWARRAY, OBJECT_CLASS)
+        val element = primitive
+        if (element == null) {
+            emit.newObjectArray()
         } else {
-            visitor.visitIntInsn(Opcodes.NEWARRAY, arrayType)
+            emit.newArray(element)
         }
     }
 
-    fun narrow(visitor: MethodVisitor) {
+    fun narrow(emit: Emitter) {
 
-        val opcode = narrowingOpcode
-        if (opcode != null) {
-            visitor.visitInsn(opcode)
+        val instruction = narrowing
+        if (instruction != null) {
+            emit.insn(instruction)
         }
     }
 }

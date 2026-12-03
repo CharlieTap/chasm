@@ -4,6 +4,7 @@ import io.github.charlietap.chasm.cir.CirFunction
 import io.github.charlietap.chasm.cir.InstructionIndex
 import io.github.charlietap.chasm.compiler.backend.abi.MethodRef
 import io.github.charlietap.chasm.compiler.backend.abi.OBJECT_TYPE
+import io.github.charlietap.chasm.compiler.backend.abi.RuntimeField
 import io.github.charlietap.chasm.compiler.backend.abi.returnDescriptor
 import io.github.charlietap.chasm.compiler.backend.abi.takesArgumentArray
 import io.github.charlietap.chasm.compiler.backend.abi.takesReferenceArray
@@ -22,8 +23,20 @@ import io.github.charlietap.chasm.compiler.backend.jvm.binding.FunctionConstants
 import io.github.charlietap.chasm.compiler.backend.jvm.binding.LongsField
 import io.github.charlietap.chasm.compiler.backend.module.BoundField
 import io.github.charlietap.chasm.type.FunctionType
-import org.objectweb.asm.Label
-import org.objectweb.asm.tree.AbstractInsnNode
+import io.github.charlietap.klaas.IntPatch
+import io.github.charlietap.klaas.Label
+import io.github.charlietap.klaas.LabelTable
+
+internal inline fun labelTable(
+    size: Int,
+    label: (Int) -> Label,
+): LabelTable {
+    val table = LabelTable()
+    for (index in 0 until size) {
+        table.add(label(index))
+    }
+    return table
+}
 
 internal class Unsupported(
     reason: String,
@@ -32,10 +45,19 @@ internal class Unsupported(
 internal class FunctionFacts(
     val module: ClassModuleContext,
     val plan: FunctionPlan,
+    owner: String,
 ) {
     val lanes: LanePlan = LanePlanner().plan(plan)
 
-    val constants = FunctionConstants(functionName(plan.function.index.index))
+    val constants = FunctionConstants(functionName(plan.function.index.index), owner)
+
+    val parameterDescriptors = plan.frame.type.params.types.map { parameter -> valueDescriptor(parameter, OBJECT_TYPE) }
+
+    val argumentArray = takesArgumentArray(plan.frame.type)
+
+    val referenceArray = takesReferenceArray(plan.frame.type, OBJECT_TYPE)
+
+    val resultDescriptor = returnDescriptor(plan.frame.type, OBJECT_TYPE)
 }
 
 internal class LowerContext(
@@ -48,35 +70,55 @@ internal class LowerContext(
     val chunk: Chunk? = null,
     val positionSizes: IntArray? = null,
 ) {
-    val module: ClassModuleContext get() = facts.module
+    val module: ClassModuleContext = facts.module
 
-    val emittedSize: Int get() = module.options.sizeCounter.total(emit.size.bytes, emit.size.dexUnits)
+    val emittedSize: Int get() = module.options.sizeCounter.total(emit.codeBytes, emit.dexUnits)
 
     val boundFields = LinkedHashMap<Int, BoundField>()
 
+    val bindingFields = HashMap<Int, RuntimeField>()
+
     val longsFields = LinkedHashMap<String, LongsField>()
-    val function: CirFunction get() = facts.plan.function
-    val frame: FrameFacts get() = facts.plan.frame
-    val slotKindFlow: SlotKindFlow get() = facts.plan.kinds(FrameEntry.Restored)
-    val declarations: ModuleIndexSpaces get() = module.declarations
-    val forms: InstructionForms get() = facts.plan.table.forms
-    val type: FunctionType get() = frame.type
+    val function: CirFunction = facts.plan.function
+    val frame: FrameFacts = facts.plan.frame
+    val slotKindFlow: SlotKindFlow = facts.plan.kinds(FrameEntry.Restored)
+    val declarations: ModuleIndexSpaces = module.declarations
+    val forms: InstructionForms = facts.plan.table.forms
+    val type: FunctionType = frame.type
     val parameterCount = type.params.types.size
     val resultCount = type.results.types.size
-    val parameterDescriptors = type.params.types.map { parameter -> valueDescriptor(parameter, OBJECT_TYPE) }
+    val parameterDescriptors: List<String> = facts.parameterDescriptors
 
-    val argumentArray = takesArgumentArray(type)
+    val argumentArray: Boolean = facts.argumentArray
 
-    val referenceArray = takesReferenceArray(type, OBJECT_TYPE)
+    val referenceArray: Boolean = facts.referenceArray
 
-    val resultDescriptor = returnDescriptor(type, OBJECT_TYPE)
+    val resultDescriptor: String = facts.resultDescriptor
 
     var position = PROLOGUE
         private set
 
-    val scratchMarker = Label()
+    var stackChargeCount = 0
+        private set
 
-    val stackCharges = ArrayList<Pair<AbstractInsnNode, Int>>()
+    var stackCharges = LongArray(STACK_CHARGES)
+        private set
+
+    var stackChargeCosts = IntArray(STACK_CHARGES)
+        private set
+
+    fun addStackCharge(
+        patch: IntPatch,
+        cost: Int,
+    ) {
+        if (stackChargeCount == stackCharges.size) {
+            stackCharges = stackCharges.copyOf(stackChargeCount * 2)
+            stackChargeCosts = stackChargeCosts.copyOf(stackChargeCount * 2)
+        }
+        stackCharges[stackChargeCount] = patch.handle
+        stackChargeCosts[stackChargeCount] = cost
+        stackChargeCount++
+    }
 
     fun enterPrologue() {
         position = PROLOGUE
@@ -88,7 +130,7 @@ internal class LowerContext(
 
     private val firstPosition = chunk?.start ?: 0
 
-    private val labels = arrayOfNulls<Label>((chunk?.end ?: function.instructions.size) - firstPosition + 1)
+    private val labels = LabelTable().apply { resize((chunk?.end ?: function.instructions.size) - firstPosition + 1) }
 
     val outOfLine = ArrayList<() -> Unit>()
 
@@ -116,29 +158,40 @@ internal class LowerContext(
     fun placement(
         position: Int,
     ): Label {
+        return placement(position, hasLabel(position))
+    }
+
+    fun placement(
+        position: Int,
+        labelled: Boolean,
+    ): Label {
         val index = position - firstPosition
-        return labels[index] ?: Label().also { label -> labels[index] = label }
+        if (labelled) {
+            return labels[index]
+        }
+        val label = emit.label()
+        labels[index] = label
+        return label
     }
 
     val bodyEnd: Label get() = placement(function.instructions.size)
 
     fun hasLabel(position: Int): Boolean {
-        return labels[position - firstPosition] != null
+        return position - firstPosition in labels
     }
 
     fun markSite(
         position: Int,
-        label: Label,
     ) {
         if (!module.options.stacktraces || position < 0) return
         val line = position - firstPosition + 1
-        // Past the largest line number the code is marked unknown rather than keeping the previous mark.
-        emit.line(if (line <= MAX_LINE) line else UNKNOWN_LINE, label)
+        emit.line(if (line <= MAX_LINE) line else UNKNOWN_LINE)
     }
 
     companion object {
         const val PROLOGUE = -1
         private const val MAX_LINE = 0xFFFF
         private const val UNKNOWN_LINE = 0
+        private const val STACK_CHARGES = 4
     }
 }

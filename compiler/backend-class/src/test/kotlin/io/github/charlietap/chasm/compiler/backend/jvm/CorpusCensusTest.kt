@@ -22,6 +22,7 @@ import io.github.charlietap.chasm.config.MB
 import io.github.charlietap.chasm.config.MemoryLimits
 import io.github.charlietap.chasm.config.RuntimeConfig
 import io.github.charlietap.chasm.config.fuel
+import io.github.charlietap.klaas.ClassBuilder
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertTrue
@@ -102,12 +103,14 @@ private class ShapeCensus(
 
     private fun lower(
         lowering: ClassModuleContext,
+        worker: ClassWorkerState,
+        klass: ClassBuilder,
         planner: FunctionPlanner,
         function: CirFunction,
         method: MethodRef,
     ): FunctionResult {
 
-        val result = ShapingFunctionLowerer(ledger = ledger).lower(lowering, planner, function, method)
+        val result = ShapingFunctionLowerer(ledger = ledger).lower(lowering, worker, klass, planner, function, method)
 
         functionShapes[function.index.index] = when (result) {
             is FunctionResult.Rejected -> "rejected\t0\t${oneLine(result.reason)}"

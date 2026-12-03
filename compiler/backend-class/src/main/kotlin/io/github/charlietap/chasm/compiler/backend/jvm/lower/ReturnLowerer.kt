@@ -6,34 +6,35 @@ import io.github.charlietap.chasm.compiler.backend.abi.OBJECT_TYPE
 import io.github.charlietap.chasm.compiler.backend.abi.RESULT_REFERENCES
 import io.github.charlietap.chasm.compiler.backend.analysis.form.Operand
 import io.github.charlietap.chasm.type.ValueType
-import org.objectweb.asm.Label
-import org.objectweb.asm.Opcodes
+import io.github.charlietap.klaas.Instruction
+import io.github.charlietap.klaas.Label
+import io.github.charlietap.klaas.LocalKind
 
 internal fun LowerContext.ret(
     results: List<Operand> = List(resultCount) { Operand.Slot(it) },
 ) {
     if (chunk != null) return chunkReturn(results)
     when (resultDescriptor) {
-        "V" -> emit.insn(Opcodes.RETURN)
+        "V" -> emit.returnVoid()
         "I" -> {
             pushInt(results[0])
-            emit.insn(Opcodes.IRETURN)
+            emit.returnValue(LocalKind.Int)
         }
         "F" -> {
             pushFloat(results[0])
-            emit.insn(Opcodes.FRETURN)
+            emit.returnValue(LocalKind.Float)
         }
         "D" -> {
             pushDouble(results[0])
-            emit.insn(Opcodes.DRETURN)
+            emit.returnValue(LocalKind.Double)
         }
         "J" -> {
             pushLong(results[0])
-            emit.insn(Opcodes.LRETURN)
+            emit.returnValue(LocalKind.Long)
         }
         OBJECT_TYPE -> {
             pushObject(results[0])
-            emit.insn(Opcodes.ARETURN)
+            emit.returnValue(LocalKind.Reference)
         }
         else -> {
             val types = type.results.types
@@ -43,25 +44,25 @@ internal fun LowerContext.ret(
                 emit.invokeStatic(RESULT_REFERENCES)
                 types.forEachIndexed { index, result ->
                     if (result is ValueType.Reference) {
-                        emit.insn(Opcodes.DUP)
+                        emit.insn(Instruction.Dup)
                         emit.int(index)
                         pushObject(results[index])
-                        emit.insn(Opcodes.AASTORE)
+                        emit.insn(Instruction.ArrayStoreReference)
                     }
                 }
-                emit.insn(Opcodes.POP)
+                emit.insn(Instruction.Pop)
             }
             emit.int(resultCount)
             emit.newLongArray()
             types.forEachIndexed { index, result ->
                 if (result !is ValueType.Reference) {
-                    emit.insn(Opcodes.DUP)
+                    emit.insn(Instruction.Dup)
                     emit.int(index)
                     pushLong(results[index])
-                    emit.insn(Opcodes.LASTORE)
+                    emit.insn(Instruction.ArrayStoreLong)
                 }
             }
-            emit.insn(Opcodes.ARETURN)
+            emit.returnValue(LocalKind.Reference)
         }
     }
 }
@@ -73,53 +74,53 @@ private fun LowerContext.chunkReturn(
     if (types.any { result -> result !is ValueType.Reference }) {
         pushContext()
         emit.invokeStatic(FRAME)
-        emit.store(Opcodes.ASTORE, locals.scratchValues)
+        emit.store(LocalKind.Reference, locals.scratchValues)
     }
     results.forEachIndexed { index, result ->
         if (types[index] is ValueType.Reference) {
-            emit.load(Opcodes.ALOAD, locals.objectFrame)
+            emit.load(LocalKind.Reference, locals.objectFrame)
             emit.int(index)
             pushObject(result)
-            emit.insn(Opcodes.AASTORE)
+            emit.insn(Instruction.ArrayStoreReference)
         } else {
-            emit.load(Opcodes.ALOAD, locals.scratchValues)
-            emit.load(Opcodes.ILOAD, locals.frameBase)
+            emit.load(LocalKind.Reference, locals.scratchValues)
+            emit.load(LocalKind.Int, locals.frameBase)
             emit.int(index)
-            emit.insn(Opcodes.IADD)
+            emit.insn(Instruction.AddInt)
             pushLong(result)
-            emit.insn(Opcodes.LASTORE)
+            emit.insn(Instruction.ArrayStoreLong)
         }
     }
     emit.int(Chunk.RETURN)
-    emit.insn(Opcodes.IRETURN)
+    emit.returnValue(LocalKind.Int)
 }
 
 internal fun LowerContext.returnNothing() {
     if (chunk != null) {
         emit.int(Chunk.LEAVE_WITHOUT_RESULT)
-        return emit.insn(Opcodes.IRETURN)
+        return emit.returnValue(LocalKind.Int)
     }
     when (resultDescriptor) {
-        "V" -> emit.insn(Opcodes.RETURN)
+        "V" -> emit.returnVoid()
         "I" -> {
             emit.int(0)
-            emit.insn(Opcodes.IRETURN)
+            emit.returnValue(LocalKind.Int)
         }
         "F" -> {
             emit.float(0)
-            emit.insn(Opcodes.FRETURN)
+            emit.returnValue(LocalKind.Float)
         }
         "D" -> {
             emit.double(0L)
-            emit.insn(Opcodes.DRETURN)
+            emit.returnValue(LocalKind.Double)
         }
         "J" -> {
             emit.long(0L)
-            emit.insn(Opcodes.LRETURN)
+            emit.returnValue(LocalKind.Long)
         }
         else -> {
-            emit.insn(Opcodes.ACONST_NULL)
-            emit.insn(Opcodes.ARETURN)
+            emit.insn(Instruction.PushNull)
+            emit.returnValue(LocalKind.Reference)
         }
     }
 }
@@ -128,9 +129,9 @@ internal fun LowerContext.trap(
     method: MethodRef,
 ) {
     emit.invokeStatic(method)
-    emit.insn(Opcodes.POP)
-    emit.insn(Opcodes.ACONST_NULL)
-    emit.insn(Opcodes.ATHROW)
+    emit.insn(Instruction.Pop)
+    emit.insn(Instruction.PushNull)
+    emit.throwValue()
 }
 
 internal fun LowerContext.trapLabel(method: MethodRef): Label {
@@ -148,7 +149,7 @@ internal fun LowerContext.trapLabel(method: MethodRef): Label {
     val origin = position
     outOfLine += {
         emit.place(label)
-        markSite(origin, label)
+        markSite(origin)
         trap(method)
     }
 

@@ -3,6 +3,8 @@ package io.github.charlietap.chasm.compiler.backend.jvm
 import io.github.charlietap.chasm.compiler.backend.abi.internalName
 import io.github.charlietap.chasm.compiler.backend.function.FunctionPlan
 import io.github.charlietap.chasm.compiler.backend.function.FunctionWorkspace
+import io.github.charlietap.chasm.compiler.backend.jvm.binding.ClassConstants
+import io.github.charlietap.chasm.compiler.backend.jvm.binding.LongsField
 import io.github.charlietap.chasm.compiler.backend.module.CodeUnit
 import io.github.charlietap.chasm.compiler.backend.module.EmissionFacts
 import io.github.charlietap.chasm.compiler.backend.shape.ChunkGroup
@@ -18,7 +20,7 @@ import io.github.charlietap.chasm.compiler.backend.target.UnitOutcomes
 import io.github.charlietap.chasm.compiler.backend.target.UnitResult
 import io.github.charlietap.chasm.compiler.backend.target.UnitWriter
 import io.github.charlietap.chasm.compiler.backend.target.UnitWriters
-import org.objectweb.asm.ClassTooLargeException
+import io.github.charlietap.klaas.KlaasClassFullException
 
 internal class ClassUnitWriters(
     private val context: ClassModuleContext,
@@ -28,17 +30,20 @@ internal class ClassUnitWriters(
 
     override fun create(): UnitWriter<Nothing> {
 
-        val chunkGroups = if (helpers.buildsOnOtherWorkers) ClassChunkGroupBuilder(context) else null
+        val worker = ClassWorkerState(context)
+        val chunkGroups = if (helpers.buildsOnOtherWorkers) ClassChunkGroupBuilder(worker) else null
 
-        return ClassUnitWriter(context, ShapingFunctionLowerer(helpers, ledger), chunkGroups)
+        return ClassUnitWriter(worker, ShapingFunctionLowerer(helpers, ledger), chunkGroups)
     }
 }
 
 internal class ClassUnitWriter(
-    private val context: ClassModuleContext,
+    private val worker: ClassWorkerState,
     private val functionLowerer: FunctionLowerer,
     override val chunkGroups: ChunkGroupBuilder<Nothing>?,
 ) : UnitWriter<Nothing> {
+
+    private val context = worker.context
 
     private val planner = context.functionPlanner(FunctionWorkspace())
 
@@ -53,8 +58,10 @@ internal class ClassUnitWriter(
                 lowerBatch(batch, facts, outcomes, classes)
             }
             UnitResult.Written(UnitOutcomes(unit, outcomes, facts, StagedCode(generated = classes.map(StagedClass::internalName), classes = classes)))
-        } catch (tooLarge: ClassTooLargeException) {
-            UnitResult.TooLarge(unit, classTooLargeMessage(tooLarge))
+        } catch (full: KlaasClassFullException) {
+            UnitResult.TooLarge(unit, classFullMessage(checkNotNull(worker.openOwner), full))
+        } finally {
+            worker.abortOpen()
         }
     }
 
@@ -66,31 +73,34 @@ internal class ClassUnitWriter(
     ) {
 
         val owner = context.names.code(batch)
-        val methods = ArrayList<GeneratedMethod>()
+        val klass = worker.beginMethodsClass(owner)
+        val longsFields = LinkedHashMap<String, LongsField>()
 
         for (function in context.batches[batch]) {
-            when (val result = functionLowerer.lower(context, planner, function, context.functionMethod(function.index))) {
+            when (val result = functionLowerer.lower(context, worker, klass, planner, function, context.functionMethod(function.index))) {
                 is FunctionResult.Rejected -> outcomes += FunctionOutcome.Rejected(result.reason)
                 is FunctionResult.Lowered -> {
                     outcomes += result.outcome
                     result.outcome.groupFacts.forEach(facts::merge)
                     result.staged.forEach { code -> classes += code.classes }
-                    result.methods.forEach { generated -> generated.boundFields.forEach(facts::use) }
-                    result.methods.filter { generated -> generated.owner == null }.forEach { generated -> methods += generated }
-                    result.methods.filter { generated -> generated.owner != null }.groupBy { generated -> generated.owner }.forEach { (chunks, nodes) ->
-                        val name = checkNotNull(chunks)
-                        classes += StagedClass(internalName(name), context.methodsClass(name, public = false, nodes))
+                    for (generated in result.methods) {
+                        generated.boundFields.forEach(facts::use)
+                        if (generated.code !is MethodCode.Detached) {
+                            generated.longsFields.forEach { field -> longsFields.putIfAbsent(field.name, field) }
+                        }
                     }
+                    classes += result.ownedClasses
                 }
             }
         }
 
-        classes += StagedClass(internalName(owner), context.methodsClass(owner, public = true, methods))
+        ClassConstants(owner, longsFields.values.toList()).declare(klass, worker.symbols)
+        classes += StagedClass(internalName(owner), worker.finishMethodsClass())
     }
 }
 
 private class ClassChunkGroupBuilder(
-    private val context: ClassModuleContext,
+    private val worker: ClassWorkerState,
 ) : ChunkGroupBuilder<Nothing> {
 
     override fun build(
@@ -99,13 +109,23 @@ private class ClassChunkGroupBuilder(
         group: ChunkGroup,
     ): ChunkResult<Nothing> {
 
+        val context = worker.context
         val method = context.functionMethod(plan.function.index)
-        val emitter = ClassFunctionEmitter(context, method, context.profile.limits, DetachedGroupClasses.StagedPerGroup)
+        val emission = FunctionEmission(worker, plan, method, context.profile.limits, DetachedGroupClasses.StagedPerGroup)
 
-        return emitter.chunks(plan, chunks, group)
+        return try {
+            emission.chunks(chunks, group)
+        } catch (full: KlaasClassFullException) {
+            ChunkResult.Rejected(classFullMessage(group.owner, full))
+        } finally {
+            worker.abortChunks()
+        }
     }
 }
 
-internal fun classTooLargeMessage(tooLarge: ClassTooLargeException): String {
-    return "generated class ${tooLarge.className} needs ${tooLarge.constantPoolCount} constants, more than the JVM's 65535"
+internal fun classFullMessage(
+    owner: String,
+    full: KlaasClassFullException,
+): String {
+    return "generated class ${internalName(owner)} does not fit in one JVM class: ${full.message}"
 }

@@ -4,10 +4,11 @@ import io.github.charlietap.chasm.compiler.backend.abi.CONTEXT_TYPE
 import io.github.charlietap.chasm.compiler.backend.abi.OBJECT_TYPE
 import io.github.charlietap.chasm.compiler.backend.abi.RTT_TYPE
 import io.github.charlietap.chasm.compiler.backend.abi.descriptorWords
-import io.github.charlietap.chasm.compiler.backend.abi.internalName
 import io.github.charlietap.chasm.compiler.backend.function.MemoryMode
 import io.github.charlietap.chasm.compiler.backend.function.SlotKindFlow
-import org.objectweb.asm.Opcodes
+import io.github.charlietap.klaas.FrameType
+import io.github.charlietap.klaas.FrameTypes
+import io.github.charlietap.klaas.LocalKind
 
 internal interface LocalAssigner {
 
@@ -26,15 +27,19 @@ internal class FlowLocalAssigner(
     private val frameSlots: Int,
 ) : LocalAssigner {
 
+    private val holdsObjects = (0 until frameSlots).any { slot -> homes.homeMask(slot) and OBJECT_HOME != 0 }
+
     override fun assign(
         arguments: List<String>,
         slots: IntArray,
         memoryMode: MemoryMode,
         callLaneWords: Int,
     ): Locals {
-        return Locals(binding, arguments, kinds, homes, frameSlots, slots, memoryMode, callLaneWords)
+        return Locals(binding, arguments, kinds, homes, frameSlots, slots, memoryMode, callLaneWords, holdsObjects)
     }
 }
+
+private val OBJECT_HOME = SlotKindFlow.homeBit(SlotKindFlow.OBJECT)
 
 internal class Locals(
     binding: String,
@@ -45,6 +50,7 @@ internal class Locals(
     slots: IntArray,
     val memoryMode: MemoryMode,
     callLaneWords: Int,
+    val holdsObjects: Boolean,
 ) {
     val argumentLocals = IntArray(arguments.size)
 
@@ -69,9 +75,16 @@ internal class Locals(
     private var exitPositionLocal = UNALLOCATED
     private var stackSavedLocal = UNALLOCATED
 
-    private val types = ArrayList<Any>()
+    private val descriptors = ArrayList<String>()
 
-    private val scratch = LinkedHashMap<Int, Any>()
+    private var scratchIndices = IntArray(SCRATCH_CAPACITY)
+
+    private var scratchKinds = arrayOfNulls<LocalKind>(SCRATCH_CAPACITY)
+
+    var scratchCount = 0
+        private set
+
+    private val frameTypes = FrameTypes()
 
     private var next = 0
 
@@ -91,90 +104,125 @@ internal class Locals(
 
     val firstLocalAfterParameters: Int
 
-    val frameTypes: Array<Any> get() = types.toTypedArray()
-
     val upperBound: Int
 
     val heldSlots: IntArray = slots
 
-    val holdsObjects: Boolean = (0 until frameSlots).any { slot -> homes.homeMask(slot) and OBJECT_HOME != 0 }
-
     private fun local(
-        type: Any,
+        descriptor: String,
         words: Int,
     ): Int {
         val index = next
-        types += type
+        descriptors += descriptor
         next += words
         return index
     }
 
     private fun scratchLocal(
-        type: Any,
+        descriptor: String,
         words: Int,
     ): Int {
-        val index = local(type, words)
-        scratch[index] = type
+        val index = local(descriptor, words)
+        if (scratchCount == scratchIndices.size) {
+            scratchIndices = scratchIndices.copyOf(scratchCount * 2)
+            scratchKinds = scratchKinds.copyOf(scratchCount * 2)
+        }
+        scratchIndices[scratchCount] = index
+        scratchKinds[scratchCount] = when (descriptor) {
+            LONG -> LocalKind.Long
+            INT -> LocalKind.Int
+            else -> LocalKind.Reference
+        }
+        scratchCount++
         return index
     }
 
     init {
-        local(internalName(binding), 1)
-        local(internalName(CONTEXT_TYPE), 1)
-        local(Opcodes.INTEGER, 1)
-        arguments.forEachIndexed { index, descriptor -> argumentLocals[index] = local(frameType(descriptor), descriptorWords(descriptor)) }
+        local(binding, 1)
+        local(CONTEXT_TYPE, 1)
+        local(INT, 1)
+        arguments.forEachIndexed { index, descriptor -> argumentLocals[index] = local(descriptor, descriptorWords(descriptor)) }
         firstLocalAfterParameters = next
         for (slot in slots) {
             val mask = homes.homeMask(slot)
             if (mask and OBJECT_HOME.inv() != 0 || mask == 0) {
                 val kind = slotKinds.kind(slot)
-                slotLocals[slot] = local(kindFrameType(kind), if (kind == SlotKindFlow.LONG || kind == SlotKindFlow.DOUBLE) 2 else 1)
-                if (slotKinds.floatShadow(slot)) floatShadows[slot] = local(Opcodes.FLOAT, 1)
-                if (slotKinds.doubleShadow(slot)) doubleShadows[slot] = local(Opcodes.DOUBLE, 2)
+                slotLocals[slot] = local(kindDescriptor(kind), if (kind == SlotKindFlow.LONG || kind == SlotKindFlow.DOUBLE) 2 else 1)
+                if (slotKinds.floatShadow(slot)) floatShadows[slot] = local(FLOAT, 1)
+                if (slotKinds.doubleShadow(slot)) doubleShadows[slot] = local(DOUBLE, 2)
             }
             if (mask and OBJECT_HOME != 0) {
-                objectLocals[slot] = local(internalName(OBJECT_TYPE), 1)
+                objectLocals[slot] = local(OBJECT_TYPE, 1)
             }
         }
-        frameArray = local("[J", 1)
-        frameSaved = local(Opcodes.LONG, 2)
-        frameBase = local(Opcodes.INTEGER, 1)
-        memoryBytes = if (memoryMode == MemoryMode.Unsafe) local("[B", 1) else -1
-        memoryBuffer = if (memoryMode == MemoryMode.ByteBuffer) local("java/nio/ByteBuffer", 1) else -1
-        memorySize = if (memoryMode != MemoryMode.Helper) local(Opcodes.INTEGER, 1) else -1
-        unsafe = if (memoryMode == MemoryMode.Unsafe) local("sun/misc/Unsafe", 1) else -1
-        byteArrayBase = if (memoryMode == MemoryMode.Unsafe) local(Opcodes.LONG, 2) else -1
-        callLane = if (callLaneWords > 0) local("[J", 1) else -1
+        frameArray = local(LONG_ARRAY, 1)
+        frameSaved = local(LONG, 2)
+        frameBase = local(INT, 1)
+        memoryBytes = if (memoryMode == MemoryMode.Unsafe) local(BYTE_ARRAY, 1) else -1
+        memoryBuffer = if (memoryMode == MemoryMode.ByteBuffer) local(BYTE_BUFFER, 1) else -1
+        memorySize = if (memoryMode != MemoryMode.Helper) local(INT, 1) else -1
+        unsafe = if (memoryMode == MemoryMode.Unsafe) local(UNSAFE, 1) else -1
+        byteArrayBase = if (memoryMode == MemoryMode.Unsafe) local(LONG, 2) else -1
+        callLane = if (callLaneWords > 0) local(LONG_ARRAY, 1) else -1
         upperBound = next + SCRATCH_WORDS
     }
 
+    fun frameTypes(emit: Emitter): FrameTypes {
+
+        var live = 0
+        var local = 0
+        descriptors.forEachIndexed { entry, descriptor ->
+            if (!emit.isDead(local)) {
+                live = entry + 1
+            }
+            local += descriptorWords(descriptor)
+        }
+
+        frameTypes.clear()
+        local = 0
+        for (entry in 0 until live) {
+            val descriptor = descriptors[entry]
+            val words = descriptorWords(descriptor)
+            if (emit.isDead(local)) {
+                repeat(words) { frameTypes.add(FrameType.Top) }
+            } else {
+                frameTypes.add(frameType(descriptor, emit))
+            }
+            local += words
+        }
+
+        return frameTypes
+    }
+
     fun scratchLong(index: Int): Int {
-        if (scratchLongs[index] == UNALLOCATED) scratchLongs[index] = scratchLocal(Opcodes.LONG, 2)
+        if (scratchLongs[index] == UNALLOCATED) scratchLongs[index] = scratchLocal(LONG, 2)
         return scratchLongs[index]
     }
 
-    val scratchInt: Int get() = scratchIntLocal.takeIf { local -> local != UNALLOCATED } ?: scratchLocal(Opcodes.INTEGER, 1).also { local -> scratchIntLocal = local }
+    val scratchInt: Int get() = scratchIntLocal.takeIf { local -> local != UNALLOCATED } ?: scratchLocal(INT, 1).also { local -> scratchIntLocal = local }
 
-    val scratchValue: Int get() = scratchValueLocal.takeIf { local -> local != UNALLOCATED } ?: scratchLocal(Opcodes.INTEGER, 1).also { local -> scratchValueLocal = local }
+    val scratchValue: Int get() = scratchValueLocal.takeIf { local -> local != UNALLOCATED } ?: scratchLocal(INT, 1).also { local -> scratchValueLocal = local }
 
-    val scratchValues: Int get() = scratchValuesLocal.takeIf { local -> local != UNALLOCATED } ?: scratchLocal("[J", 1).also { local -> scratchValuesLocal = local }
+    val scratchValues: Int get() = scratchValuesLocal.takeIf { local -> local != UNALLOCATED } ?: scratchLocal(LONG_ARRAY, 1).also { local -> scratchValuesLocal = local }
 
     val scratchReferences: Int get() = scratchReferencesLocal.takeIf { local -> local != UNALLOCATED } ?: scratchLocal(OBJECT_ARRAY, 1).also { local -> scratchReferencesLocal = local }
 
-    val scratchObject: Int get() = scratchObjectLocal.takeIf { local -> local != UNALLOCATED } ?: scratchLocal(internalName(OBJECT_TYPE), 1).also { local -> scratchObjectLocal = local }
+    val scratchObject: Int get() = scratchObjectLocal.takeIf { local -> local != UNALLOCATED } ?: scratchLocal(OBJECT_TYPE, 1).also { local -> scratchObjectLocal = local }
 
-    val scratchRtt: Int get() = scratchRttLocal.takeIf { local -> local != UNALLOCATED } ?: scratchLocal(internalName(RTT_TYPE), 1).also { local -> scratchRttLocal = local }
+    val scratchRtt: Int get() = scratchRttLocal.takeIf { local -> local != UNALLOCATED } ?: scratchLocal(RTT_TYPE, 1).also { local -> scratchRttLocal = local }
 
     val objectFrame: Int get() = objectFrameLocal.takeIf { local -> local != UNALLOCATED } ?: scratchLocal(OBJECT_ARRAY, 1).also { local -> objectFrameLocal = local }
 
-    val exitPosition: Int get() = exitPositionLocal.takeIf { local -> local != UNALLOCATED } ?: scratchLocal(Opcodes.INTEGER, 1).also { local -> exitPositionLocal = local }
+    val exitPosition: Int get() = exitPositionLocal.takeIf { local -> local != UNALLOCATED } ?: scratchLocal(INT, 1).also { local -> exitPositionLocal = local }
 
-    val stackSaved: Int get() = stackSavedLocal.takeIf { local -> local != UNALLOCATED } ?: scratchLocal(Opcodes.LONG, 2).also { local -> stackSavedLocal = local }
+    val stackSaved: Int get() = stackSavedLocal.takeIf { local -> local != UNALLOCATED } ?: scratchLocal(LONG, 2).also { local -> stackSavedLocal = local }
 
-    val scratchLocals: Set<Int> get() = scratch.keys
+    fun scratchLocalAt(index: Int): Int {
+        return scratchIndices[index]
+    }
 
-    fun scratchType(local: Int): Any {
-        return scratch.getValue(local)
+    fun scratchKindAt(index: Int): LocalKind {
+        return checkNotNull(scratchKinds[index])
     }
 
     val parameterLocals: IntArray get() = argumentLocals
@@ -230,26 +278,35 @@ internal class Locals(
         private const val SCRATCH_LONGS = 4
         private const val UNALLOCATED = -1
         private const val SCRATCH_WORDS = 25
+        private const val SCRATCH_CAPACITY = 8
+        private const val INT = "I"
+        private const val LONG = "J"
+        private const val FLOAT = "F"
+        private const val DOUBLE = "D"
+        private const val LONG_ARRAY = "[J"
+        private const val BYTE_ARRAY = "[B"
         private const val OBJECT_ARRAY = "[Ljava/lang/Object;"
-        private val OBJECT_HOME = SlotKindFlow.homeBit(SlotKindFlow.OBJECT)
+        private const val BYTE_BUFFER = "Ljava/nio/ByteBuffer;"
+        private const val UNSAFE = "Lsun/misc/Unsafe;"
 
         private fun frameType(
             descriptor: String,
-        ): Any = when (descriptor) {
-            "I" -> Opcodes.INTEGER
-            "J" -> Opcodes.LONG
-            "F" -> Opcodes.FLOAT
-            "D" -> Opcodes.DOUBLE
-            else -> internalName(descriptor)
+            emit: Emitter,
+        ): FrameType = when (descriptor) {
+            INT -> FrameType.Int
+            LONG -> FrameType.Long
+            FLOAT -> FrameType.Float
+            DOUBLE -> FrameType.Double
+            else -> emit.frameType(descriptor)
         }
 
-        private fun kindFrameType(
+        private fun kindDescriptor(
             kind: Byte,
-        ): Any = when (kind) {
-            SlotKindFlow.INT -> Opcodes.INTEGER
-            SlotKindFlow.FLOAT -> Opcodes.FLOAT
-            SlotKindFlow.DOUBLE -> Opcodes.DOUBLE
-            else -> Opcodes.LONG
+        ): String = when (kind) {
+            SlotKindFlow.INT -> INT
+            SlotKindFlow.FLOAT -> FLOAT
+            SlotKindFlow.DOUBLE -> DOUBLE
+            else -> LONG
         }
     }
 }

@@ -1,415 +1,678 @@
 package io.github.charlietap.chasm.compiler.backend.jvm.lower
 
+import io.github.charlietap.chasm.compiler.backend.abi.DOUBLE_TO_RAW_LONG_BITS
+import io.github.charlietap.chasm.compiler.backend.abi.FLOAT_TO_RAW_INT_BITS
+import io.github.charlietap.chasm.compiler.backend.abi.INT_BITS_TO_FLOAT
+import io.github.charlietap.chasm.compiler.backend.abi.LONG_BITS_TO_DOUBLE
 import io.github.charlietap.chasm.compiler.backend.abi.MethodRef
 import io.github.charlietap.chasm.compiler.backend.abi.OBJECT_TYPE
 import io.github.charlietap.chasm.compiler.backend.abi.RuntimeField
-import io.github.charlietap.chasm.compiler.backend.abi.internalName
-import io.github.charlietap.chasm.compiler.backend.jvm.LocalSet
-import io.github.charlietap.chasm.compiler.backend.jvm.removeDeadStores
-import io.github.charlietap.chasm.compiler.backend.jvm.size.EstimatedSize
+import io.github.charlietap.chasm.compiler.backend.analysis.hasBit
+import io.github.charlietap.chasm.compiler.backend.analysis.setBit
+import io.github.charlietap.chasm.compiler.backend.jvm.ClassSymbols
+import io.github.charlietap.chasm.compiler.backend.jvm.size.BRANCH_UNITS
+import io.github.charlietap.chasm.compiler.backend.jvm.size.DOUBLE_UNITS
 import io.github.charlietap.chasm.compiler.backend.jvm.size.FIELD_UNITS
-import io.github.charlietap.chasm.compiler.backend.jvm.size.OPERANDLESS_LENGTH
+import io.github.charlietap.chasm.compiler.backend.jvm.size.FLOAT_UNITS
+import io.github.charlietap.chasm.compiler.backend.jvm.size.GOTO_UNITS
+import io.github.charlietap.chasm.compiler.backend.jvm.size.INCREMENT_UNITS
+import io.github.charlietap.chasm.compiler.backend.jvm.size.NEW_ARRAY_UNITS
+import io.github.charlietap.chasm.compiler.backend.jvm.size.STRING_UNITS
+import io.github.charlietap.chasm.compiler.backend.jvm.size.TERMINATOR_UNITS
 import io.github.charlietap.chasm.compiler.backend.jvm.size.TYPE_UNITS
 import io.github.charlietap.chasm.compiler.backend.jvm.size.VAR_UNITS
-import io.github.charlietap.chasm.compiler.backend.jvm.size.WIDE_OPERAND_LENGTH
-import io.github.charlietap.chasm.compiler.backend.jvm.size.constantUnits
-import io.github.charlietap.chasm.compiler.backend.jvm.size.intOperandLength
-import io.github.charlietap.chasm.compiler.backend.jvm.size.intOperandUnits
-import io.github.charlietap.chasm.compiler.backend.jvm.size.invokeLength
+import io.github.charlietap.chasm.compiler.backend.jvm.size.intUnits
 import io.github.charlietap.chasm.compiler.backend.jvm.size.invokeUnits
-import io.github.charlietap.chasm.compiler.backend.jvm.size.jumpUnits
-import io.github.charlietap.chasm.compiler.backend.jvm.size.lookupSwitchLength
+import io.github.charlietap.chasm.compiler.backend.jvm.size.longUnits
 import io.github.charlietap.chasm.compiler.backend.jvm.size.lookupSwitchUnits
 import io.github.charlietap.chasm.compiler.backend.jvm.size.operandlessUnits
-import io.github.charlietap.chasm.compiler.backend.jvm.size.tableSwitchLength
 import io.github.charlietap.chasm.compiler.backend.jvm.size.tableSwitchUnits
-import io.github.charlietap.chasm.compiler.backend.jvm.size.varLength
-import org.objectweb.asm.Label
-import org.objectweb.asm.MethodVisitor
-import org.objectweb.asm.Opcodes
-import org.objectweb.asm.tree.AbstractInsnNode
-import org.objectweb.asm.tree.FrameNode
-import org.objectweb.asm.tree.IincInsnNode
-import org.objectweb.asm.tree.InsnList
-import org.objectweb.asm.tree.InsnNode
-import org.objectweb.asm.tree.IntInsnNode
-import org.objectweb.asm.tree.LabelNode
-import org.objectweb.asm.tree.LdcInsnNode
-import org.objectweb.asm.tree.MethodNode
-import org.objectweb.asm.tree.VarInsnNode
+import io.github.charlietap.klaas.CodeEmitter
+import io.github.charlietap.klaas.CodeMark
+import io.github.charlietap.klaas.Condition
+import io.github.charlietap.klaas.FrameType
+import io.github.charlietap.klaas.FrameTypes
+import io.github.charlietap.klaas.Instruction
+import io.github.charlietap.klaas.IntPatch
+import io.github.charlietap.klaas.JvmType
+import io.github.charlietap.klaas.Label
+import io.github.charlietap.klaas.LabelTable
+import io.github.charlietap.klaas.LocalKind
+import io.github.charlietap.klaas.PrimitiveType
+import io.github.charlietap.klaas.Locals as LocalLayout
 
 internal class Emitter(
-    private val visitor: MethodNode,
+    private val code: CodeEmitter,
+    private val symbols: ClassSymbols,
+    private val layout: LocalLayout,
+    private val candidates: StoreCandidates = StoreCandidates(),
 ) {
 
-    val size = EstimatedSize()
+    var dexUnits = 0
+        private set
 
-    private var framed = false
-
-    private var firstFrame: FrameNode? = null
-
-    private var frameLocals: Array<Any> = emptyArray()
-
-    private var codeSinceFrame = true
+    val codeBytes: Int
+        get() {
+            return code.codeBytes
+        }
 
     private val readLocals = LocalSet()
+    private val deadLocals = LocalSet()
+    private val recentStarts = IntArray(RECENT)
+    private val recentProducers = Array(RECENT) { Producer.Other }
+    private val recentUnits = IntArray(RECENT)
+    private val recentFirstCandidates = IntArray(RECENT)
+    private var recentNewest = 0
+    private var recentCount = 0
+    private var terminated = false
+    private var linePending = false
+    private var pendingLine = 0
 
-    private val stores = ArrayList<VarInsnNode>()
+    init {
+        candidates.clear()
+    }
 
-    fun label(): Label = Label()
+    fun label(): Label {
+        return code.label()
+    }
+
+    fun place(label: Label) {
+        code.bind(label)
+        code.frame(layout)
+        labelled()
+    }
 
     fun place(
         label: Label,
-        stack: Any? = null,
+        stack: FrameType,
     ) {
-        visitor.visitLabel(label)
-        if (!codeSinceFrame) return
-        codeSinceFrame = false
-        val stackItems: Array<Any> = if (stack == null) emptyArray() else arrayOf(stack)
-        if (!framed) {
-            framed = true
-            visitor.visitFrame(Opcodes.F_FULL, 0, emptyArray(), stackItems.size, stackItems)
-            firstFrame = visitor.instructions.last as FrameNode
-        } else if (stack == null) {
-            visitor.visitFrame(Opcodes.F_SAME, 0, null, 0, null)
-        } else {
-            visitor.visitFrame(Opcodes.F_SAME1, 0, null, 1, stackItems)
-        }
+        code.bind(label)
+        code.frame(layout, stack)
+        labelled()
+    }
+
+    fun place(
+        label: Label,
+        stack: FrameTypes,
+    ) {
+        code.bind(label)
+        code.frame(layout, stack)
+        labelled()
+    }
+
+    fun place(
+        label: Label,
+        locals: LocalLayout,
+    ) {
+        code.bind(label)
+        code.frame(locals)
+        labelled()
     }
 
     fun placeWithoutFrame(label: Label) {
-        visitor.visitLabel(label)
+        code.bind(label)
+        labelled()
     }
 
-    fun patchableInt(value: Int): AbstractInsnNode {
-
-        visitor.visitLdcInsn(value)
-        codeSinceFrame = true
-        count(WIDE_OPERAND_LENGTH, constantUnits(value))
-
-        return visitor.instructions.last
-    }
-
-    fun patchInt(
-        node: AbstractInsnNode,
-        value: Int,
-    ) {
-
-        val replacement = when (value) {
-            in -1..5 -> InsnNode(Opcodes.ICONST_0 + value)
-            in Byte.MIN_VALUE..Byte.MAX_VALUE -> IntInsnNode(Opcodes.BIPUSH, value)
-            in Short.MIN_VALUE..Short.MAX_VALUE -> IntInsnNode(Opcodes.SIPUSH, value)
-            else -> LdcInsnNode(value)
-        }
-
-        size.remove(node)
-        size.add(replacement)
-        visitor.instructions.set(node, replacement)
-    }
-
-    fun spliceAfter(
-        marker: Label,
-        instructions: InsnList,
-    ) {
-
-        recordFrom(instructions.first)
-
-        visitor.instructions.insert(marker.info as LabelNode, instructions)
-    }
-
-    fun finishFrame(types: Array<Any>) {
-        frameLocals = types
-        firstFrame?.local = types.toMutableList()
+    fun frameType(descriptor: String): FrameType {
+        return symbols.frameType(code, descriptor)
     }
 
     fun fallsThrough(): Boolean {
-        return when (visitor.instructions.last?.opcode) {
-            Opcodes.GOTO, Opcodes.TABLESWITCH, Opcodes.LOOKUPSWITCH, Opcodes.ATHROW -> false
-            in Opcodes.IRETURN..Opcodes.RETURN -> false
-            else -> true
-        }
+        return !terminated
     }
 
-    fun insn(
-        opcode: Int,
-    ) = code(OPERANDLESS_LENGTH, operandlessUnits(opcode)) { visitor.visitInsn(opcode) }
+    fun insn(instruction: Instruction) {
+        val producer = producer(instruction)
+        if (producer == Producer.Other) {
+            startedOutsidePatterns(operandlessUnits(instruction.opcode))
+        } else {
+            started(producer, operandlessUnits(instruction.opcode))
+        }
+        code.instruction(instruction)
+    }
 
     fun load(
-        opcode: Int,
+        kind: LocalKind,
         local: Int,
     ) {
-        code(varLength(opcode, local), VAR_UNITS) { visitor.visitVarInsn(opcode, local) }
-        if (nesting == 0) {
-            readLocals.add(local)
-        }
+        started(if (kind == LocalKind.Reference) Producer.ReferenceLoad else Producer.NumericLoad, VAR_UNITS)
+        code.load(kind, local)
+        readLocals.add(local)
     }
 
     fun store(
-        opcode: Int,
+        kind: LocalKind,
         local: Int,
     ) {
-        code(varLength(opcode, local), VAR_UNITS) { visitor.visitVarInsn(opcode, local) }
-        if (nesting == 0) {
-            stores += visitor.instructions.last as VarInsnNode
-        }
-    }
 
-    fun int(
-        value: Int,
-    ) {
-        when (value) {
-            in -1..5 -> insn(Opcodes.ICONST_0 + value)
-            in Byte.MIN_VALUE..Byte.MAX_VALUE -> intOperand(Opcodes.BIPUSH, value)
-            in Short.MIN_VALUE..Short.MAX_VALUE -> intOperand(Opcodes.SIPUSH, value)
-            else -> constant(value)
+        if (!linePending && recentCount > 0 && recentProducers[recentNewest].storedDirectly) {
+            val valueSlot = recentNewest
+            val valueStart = recentStarts[valueSlot]
+            val firstNested = candidates.count
+            val units = VAR_UNITS + recentUnits[valueSlot]
+            instructionStarted(VAR_UNITS)
+            code.store(kind, local)
+            recentProducers[valueSlot] = Producer.StoredValue
+            recentUnits[valueSlot] = 0
+            recentFirstCandidates[valueSlot] = firstNested
+            candidates.add(valueStart, code.codeBytes, local, units, firstNested)
+            return
         }
-    }
 
-    fun long(
-        value: Long,
-    ) {
-        when (value) {
-            0L -> insn(Opcodes.LCONST_0)
-            1L -> insn(Opcodes.LCONST_1)
-            else -> constant(value)
+        val valueAge = removableValueAge()
+        if (valueAge == null) {
+            startedOutsidePatterns(VAR_UNITS)
+            code.store(kind, local)
+            return
         }
-    }
 
-    fun float(
-        bits: Int,
-    ) {
-        when {
-            bits == 0 -> insn(Opcodes.FCONST_0)
-            bits == 1f.toRawBits() -> insn(Opcodes.FCONST_1)
-            bits == 2f.toRawBits() -> insn(Opcodes.FCONST_2)
-            Float.fromBits(bits).isNaN() -> {
-                constant(bits)
-                invoke(Opcodes.INVOKESTATIC, "java/lang/Float", "intBitsToFloat", "(I)F", false)
+        val valueSlot = recent(valueAge)
+        var units = VAR_UNITS
+        var firstNested = candidates.count
+        for (age in 0..valueAge) {
+            val slot = recent(age)
+            if (recentProducers[slot] == Producer.StoredValue) {
+                firstNested = recentFirstCandidates[slot]
+            } else {
+                units += recentUnits[slot]
             }
-            else -> constant(Float.fromBits(bits))
         }
+
+        val valueStart = recentStarts[valueSlot]
+        instructionStarted(VAR_UNITS)
+        code.store(kind, local)
+        recentNewest = valueSlot
+        recentCount -= valueAge
+        recentProducers[valueSlot] = Producer.StoredValue
+        recentUnits[valueSlot] = 0
+        recentFirstCandidates[valueSlot] = firstNested
+        candidates.add(valueStart, code.codeBytes, local, units, firstNested)
     }
 
-    fun double(
-        bits: Long,
+    fun increment(
+        local: Int,
+        amount: Int,
     ) {
-        when {
-            bits == 0L -> insn(Opcodes.DCONST_0)
-            bits == 1.0.toRawBits() -> insn(Opcodes.DCONST_1)
-            Double.fromBits(bits).isNaN() -> {
-                constant(bits)
-                invoke(Opcodes.INVOKESTATIC, "java/lang/Double", "longBitsToDouble", "(J)D", false)
-            }
-            else -> constant(Double.fromBits(bits))
-        }
+        startedOutsidePatterns(INCREMENT_UNITS)
+        code.increment(local, amount)
+        readLocals.add(local)
     }
 
-    fun string(
-        value: String,
-    ) = constant(value)
+    fun int(value: Int) {
+        started(Producer.Constant, intUnits(value))
+        code.const(value)
+    }
 
-    fun invokeStatic(
-        method: MethodRef,
-    ) = invoke(Opcodes.INVOKESTATIC, method.ownerInternalName, method.name, method.descriptor, false)
+    fun long(value: Long) {
+        started(Producer.Constant, longUnits(value))
+        code.const(value)
+    }
 
-    fun invokeVirtual(
-        method: MethodRef,
-    ) = invoke(Opcodes.INVOKEVIRTUAL, method.ownerInternalName, method.name, method.descriptor, false)
+    fun float(bits: Int) {
+        if (Float.fromBits(bits).isNaN()) {
+            int(bits)
+            invokeStatic(INT_BITS_TO_FLOAT)
+            return
+        }
+        started(Producer.Constant, FLOAT_UNITS)
+        code.constFloatBits(bits)
+    }
 
-    fun invokeInterface(
-        method: MethodRef,
-    ) = invoke(Opcodes.INVOKEINTERFACE, method.ownerInternalName, method.name, method.descriptor, true)
+    fun double(bits: Long) {
+        if (Double.fromBits(bits).isNaN()) {
+            long(bits)
+            invokeStatic(LONG_BITS_TO_DOUBLE)
+            return
+        }
+        started(Producer.Constant, DOUBLE_UNITS)
+        code.constDoubleBits(bits)
+    }
 
-    fun invokeSpecial(
-        method: MethodRef,
-    ) = invoke(Opcodes.INVOKESPECIAL, method.ownerInternalName, method.name, method.descriptor, false)
+    fun string(value: String) {
+        started(Producer.Constant, STRING_UNITS)
+        code.const(value)
+    }
 
-    fun getField(
-        field: RuntimeField,
-    ) = field(Opcodes.GETFIELD, field.ownerInternalName, field.name, field.descriptor)
+    fun invokeStatic(method: MethodRef) {
+        if (method.isBitCast()) {
+            started(Producer.BitCast, invokeUnits(method.descriptor))
+        } else {
+            startedOutsidePatterns(invokeUnits(method.descriptor))
+        }
+        code.invokeStatic(symbols.method(method))
+    }
 
-    fun putField(
-        field: RuntimeField,
-    ) = field(Opcodes.PUTFIELD, field.ownerInternalName, field.name, field.descriptor)
+    fun invokeVirtual(method: MethodRef) {
+        startedOutsidePatterns(invokeUnits(method.descriptor))
+        code.invokeVirtual(symbols.method(method))
+    }
 
-    fun getField(
-        owner: String,
-        name: String,
-        type: String,
-    ) = field(Opcodes.GETFIELD, internalName(owner), name, type)
+    fun invokeInterface(method: MethodRef) {
+        startedOutsidePatterns(invokeUnits(method.descriptor))
+        code.invokeInterface(symbols.interfaceMethod(method))
+    }
 
-    fun putField(
-        owner: String,
-        name: String,
-        type: String,
-    ) = field(Opcodes.PUTFIELD, internalName(owner), name, type)
+    fun invokeSpecial(method: MethodRef) {
+        startedOutsidePatterns(invokeUnits(method.descriptor))
+        code.invokeSpecial(symbols.method(method))
+    }
 
-    fun getStatic(
-        owner: String,
-        name: String,
-        type: String,
-    ) = field(Opcodes.GETSTATIC, internalName(owner), name, type)
+    fun initializeThis(constructor: MethodRef) {
+        startedOutsidePatterns(invokeUnits(constructor.descriptor))
+        code.initializeThis(symbols.method(constructor))
+    }
 
-    fun putStatic(
-        owner: String,
-        name: String,
-        type: String,
-    ) = field(Opcodes.PUTSTATIC, internalName(owner), name, type)
+    fun getField(field: RuntimeField) {
+        startedOutsidePatterns(FIELD_UNITS)
+        code.getField(symbols.field(field))
+    }
 
-    fun type(
-        opcode: Int,
-        type: String,
-    ) = code(WIDE_OPERAND_LENGTH, TYPE_UNITS) { visitor.visitTypeInsn(opcode, internalName(type)) }
+    fun putField(field: RuntimeField) {
+        startedOutsidePatterns(FIELD_UNITS)
+        code.putField(symbols.field(field))
+    }
+
+    fun getStatic(field: RuntimeField) {
+        startedOutsidePatterns(FIELD_UNITS)
+        code.getStatic(symbols.field(field))
+    }
+
+    fun putStatic(field: RuntimeField) {
+        startedOutsidePatterns(FIELD_UNITS)
+        code.putStatic(symbols.field(field))
+    }
+
+    fun new(type: String) {
+        startedOutsidePatterns(TYPE_UNITS)
+        code.new(symbols.classType(type))
+    }
+
+    fun checkCast(type: String) {
+        startedOutsidePatterns(TYPE_UNITS)
+        code.checkCast(symbols.type(type))
+    }
+
+    fun instanceOf(type: String) {
+        startedOutsidePatterns(TYPE_UNITS)
+        code.instanceOf(symbols.type(type))
+    }
 
     fun newLongArray() {
-        newArray(Opcodes.T_LONG)
+        newArray(JvmType.Long)
     }
 
-    fun newArray(elementType: Int) {
-        intOperand(Opcodes.NEWARRAY, elementType)
+    fun newArray(element: PrimitiveType) {
+        startedOutsidePatterns(NEW_ARRAY_UNITS)
+        code.newArray(element)
     }
 
     fun newObjectArray() {
-        type(Opcodes.ANEWARRAY, OBJECT_TYPE)
+        newArray(OBJECT_TYPE)
     }
 
-    fun jump(
-        opcode: Int,
+    fun newArray(element: String) {
+        startedOutsidePatterns(TYPE_UNITS)
+        code.newArray(symbols.type(element))
+    }
+
+    fun goto(label: Label) {
+        startedOutsidePatterns(GOTO_UNITS)
+        code.goto(label)
+        terminated = true
+    }
+
+    fun branch(
+        condition: Condition,
         label: Label,
-    ) = code(WIDE_OPERAND_LENGTH, jumpUnits(opcode)) { visitor.visitJumpInsn(opcode, label) }
+    ) {
+        startedOutsidePatterns(BRANCH_UNITS)
+        code.branch(condition, label)
+    }
 
     fun tableSwitch(
         minimum: Int,
         default: Label,
-        targets: Array<Label>,
-    ) = code(tableSwitchLength(targets.size), tableSwitchUnits(targets.size)) {
-        visitor.visitTableSwitchInsn(minimum, minimum + targets.size - 1, default, *targets)
+        targets: LabelTable,
+    ) {
+        startedOutsidePatterns(tableSwitchUnits(targets.size))
+        code.tableSwitch(minimum, default, targets)
+        terminated = true
     }
 
     fun lookupSwitch(
         default: Label,
         keys: IntArray,
-        targets: Array<Label>,
-    ) = code(lookupSwitchLength(targets.size), lookupSwitchUnits(targets.size)) {
-        visitor.visitLookupSwitchInsn(default, keys, targets)
+        targets: LabelTable,
+    ) {
+        startedOutsidePatterns(lookupSwitchUnits(targets.size))
+        code.lookupSwitch(default, keys, targets)
+        terminated = true
     }
 
-    private fun intOperand(
-        opcode: Int,
-        operand: Int,
-    ) = code(intOperandLength(opcode), intOperandUnits(opcode, operand)) { visitor.visitIntInsn(opcode, operand) }
-
-    private fun constant(
-        value: Any,
-    ) = code(WIDE_OPERAND_LENGTH, constantUnits(value)) { visitor.visitLdcInsn(value) }
-
-    private fun invoke(
-        opcode: Int,
-        owner: String,
-        name: String,
-        descriptor: String,
-        isInterface: Boolean,
-    ) = code(invokeLength(opcode), invokeUnits(descriptor)) {
-        visitor.visitMethodInsn(opcode, owner, name, descriptor, isInterface)
+    fun returnVoid() {
+        startedOutsidePatterns(TERMINATOR_UNITS)
+        code.returnVoid()
+        terminated = true
     }
 
-    private fun field(
-        opcode: Int,
-        owner: String,
-        name: String,
-        descriptor: String,
-    ) = code(WIDE_OPERAND_LENGTH, FIELD_UNITS) { visitor.visitFieldInsn(opcode, owner, name, descriptor) }
+    fun returnValue(kind: LocalKind) {
+        startedOutsidePatterns(TERMINATOR_UNITS)
+        code.returnValue(kind)
+        terminated = true
+    }
+
+    fun throwValue() {
+        startedOutsidePatterns(TERMINATOR_UNITS)
+        code.throwValue()
+        terminated = true
+    }
 
     fun tryCatch(
         start: Label,
         end: Label,
         handler: Label,
         type: String?,
-    ) = visitor.visitTryCatchBlock(start, end, handler, type?.let(::internalName))
+    ) {
+        code.tryCatch(start, end, handler, if (type == null) null else symbols.classType(type))
+    }
 
     /**
-     * Marks the code that follows [start] with [line]. A later mark before any
+     * Marks the code that follows with [line]. A later mark before any
      * code replaces it, so code is never marked twice at one offset, where the
      * JVM would report the first mark.
      */
-    fun line(
-        line: Int,
-        start: Label,
-    ) {
+    fun line(line: Int) {
         pendingLine = line
-        pendingLineStart = start
+        linePending = true
     }
 
-    fun visit(instructions: MethodVisitor.() -> Unit) {
+    fun dropPendingLine() {
+        linePending = false
+    }
 
-        markLine()
+    fun patchableInt(provisional: Int): IntPatch {
+        started(Producer.Constant, intUnits(provisional))
+        return code.patchableInt()
+    }
 
-        val last = visitor.instructions.last
-        nesting++
-        visitor.instructions()
-        nesting--
-        if (nesting == 0) {
-            recordFrom(if (last == null) visitor.instructions.first else last.next)
-        }
-        codeSinceFrame = true
+    fun patchInt(
+        patch: IntPatch,
+        provisional: Int,
+        value: Int,
+    ) {
+        code.patch(patch, value)
+        dexUnits += intUnits(value) - intUnits(provisional)
+    }
+
+    fun mark(): CodeMark {
+        recentCount = 0
+        return code.mark()
+    }
+
+    fun moveBefore(
+        from: CodeMark,
+        before: CodeMark,
+    ) {
+        code.move(from, code.mark(), before)
+    }
+
+    fun reads(local: Int): Boolean {
+        return local in readLocals
+    }
+
+    fun dead(local: Int) {
+        deadLocals.add(local)
+    }
+
+    fun isDead(local: Int): Boolean {
+        return local in deadLocals
     }
 
     fun removeDeadStores(firstLocalAfterParameters: Int) {
 
-        removeDeadStores(visitor, stores, readLocals, firstLocalAfterParameters, frameLocals, firstFrame, size)
+        val count = candidates.count
+        for (candidate in 0 until count) {
+            val local = candidates.local(candidate)
+            val dead = local >= firstLocalAfterParameters && local !in readLocals
+            candidates.decide(candidate, if (dead && candidates.nestedRemoved(candidate)) StoreFate.Removed else StoreFate.Kept)
+        }
+
+        var enclosingFirst = count
+        for (candidate in count - 1 downTo 0) {
+            if (candidate >= enclosingFirst) {
+                candidates.decide(candidate, StoreFate.Enclosed)
+            } else if (candidates.fate(candidate) == StoreFate.Removed) {
+                enclosingFirst = candidates.firstNested(candidate)
+            }
+        }
+
+        for (candidate in 0 until count) {
+            val fate = candidates.fate(candidate)
+            if (fate == StoreFate.Kept) {
+                continue
+            }
+            if (fate == StoreFate.Removed) {
+                code.delete(candidates.valueStart(candidate), candidates.storeEnd(candidate))
+            }
+            dexUnits -= candidates.units(candidate)
+            deadLocals.add(candidates.local(candidate))
+        }
     }
 
-    private var pendingLine = 0
+    fun finishFrame(types: FrameTypes) {
+        code.define(layout, types)
+    }
 
-    private var pendingLineStart: Label? = null
+    private fun labelled() {
+        recentCount = 0
+        terminated = false
+    }
 
-    private var nesting = 0
+    private fun started(
+        producer: Producer,
+        units: Int,
+    ) {
+        instructionStarted(units)
+        val newest = if (recentNewest == RECENT - 1) 0 else recentNewest + 1
+        recentNewest = newest
+        recentStarts[newest] = code.codeBytes
+        recentProducers[newest] = producer
+        recentUnits[newest] = units
+        if (recentCount < RECENT) {
+            recentCount++
+        }
+    }
 
-    private inline fun code(
-        bytes: Int,
-        dexUnits: Int,
-        write: () -> Unit,
+    private fun startedOutsidePatterns(units: Int) {
+        instructionStarted(units)
+        recentCount = 0
+    }
+
+    private fun instructionStarted(units: Int) {
+        if (linePending) {
+            code.line(pendingLine)
+            linePending = false
+            recentCount = 0
+        }
+        dexUnits += units
+        terminated = false
+    }
+
+    private fun removableValueAge(): Int? {
+
+        if (linePending) {
+            return null
+        }
+
+        val produced = producerAge(0) ?: return null
+        return when (recentProducers[recent(produced)]) {
+            Producer.Constant, Producer.NumericLoad, Producer.ReferenceLoad, Producer.Duplicate -> produced
+            Producer.BitCast -> bitCastOperandAge(produced + 1)
+            else -> null
+        }
+    }
+
+    private fun bitCastOperandAge(from: Int): Int? {
+
+        val operand = producerAge(from) ?: return null
+        return when (recentProducers[recent(operand)]) {
+            Producer.NumericLoad -> operand
+            Producer.Narrowing -> {
+                val load = producerAge(operand + 1) ?: return null
+                if (recentProducers[recent(load)] == Producer.NumericLoad) load else null
+            }
+            else -> null
+        }
+    }
+
+    private fun producerAge(from: Int): Int? {
+        for (age in from until recentCount) {
+            if (recentProducers[recent(age)] != Producer.StoredValue) {
+                return age
+            }
+        }
+        return null
+    }
+
+    private fun recent(age: Int): Int {
+        val slot = recentNewest - age
+        return if (slot < 0) slot + RECENT else slot
+    }
+
+    private fun producer(instruction: Instruction): Producer {
+        return when (instruction) {
+            Instruction.PushNull -> Producer.Constant
+            Instruction.Dup, Instruction.Dup2 -> Producer.Duplicate
+            Instruction.LongToInt, Instruction.IntToLong -> Producer.Narrowing
+            else -> Producer.Other
+        }
+    }
+
+    private enum class Producer(
+        val storedDirectly: Boolean,
+    ) {
+        Other(false),
+        Constant(true),
+        NumericLoad(true),
+        ReferenceLoad(true),
+        Duplicate(true),
+        Narrowing(false),
+        BitCast(false),
+        StoredValue(false),
+    }
+
+    private companion object {
+        const val RECENT = 8
+    }
+}
+
+private fun MethodRef.isBitCast(): Boolean {
+    return this == INT_BITS_TO_FLOAT || this == FLOAT_TO_RAW_INT_BITS || this == LONG_BITS_TO_DOUBLE || this == DOUBLE_TO_RAW_LONG_BITS
+}
+
+internal enum class StoreFate {
+    Kept,
+    Removed,
+    Enclosed,
+}
+
+internal class StoreCandidates {
+
+    var count = 0
+        private set
+
+    private var records = IntArray(RECORD * INITIAL_CAPACITY)
+
+    private var fates = Array(INITIAL_CAPACITY) { StoreFate.Kept }
+
+    fun clear() {
+        count = 0
+    }
+
+    fun add(
+        valueStart: Int,
+        storeEnd: Int,
+        local: Int,
+        units: Int,
+        firstNested: Int,
     ) {
 
-        markLine()
-        write()
-        count(bytes, dexUnits)
-        codeSinceFrame = true
+        val at = count * RECORD
+        if (at + RECORD > records.size) {
+            records = records.copyOf(records.size * 2)
+            fates = Array(fates.size * 2) { StoreFate.Kept }
+        }
+
+        records[at] = valueStart
+        records[at + 1] = storeEnd
+        records[at + 2] = local
+        records[at + 3] = units
+        records[at + 4] = firstNested
+        count++
     }
 
-    private fun markLine() {
-
-        val start = pendingLineStart ?: return
-        visitor.visitLineNumber(pendingLine, start)
-        pendingLineStart = null
+    fun firstNested(candidate: Int): Int {
+        return records[candidate * RECORD + 4]
     }
 
-    private fun count(
-        bytes: Int,
-        dexUnits: Int,
+    fun nestedRemoved(candidate: Int): Boolean {
+        for (nested in firstNested(candidate) until candidate) {
+            if (fates[nested] != StoreFate.Removed) {
+                return false
+            }
+        }
+        return true
+    }
+
+    fun decide(
+        candidate: Int,
+        fate: StoreFate,
     ) {
-
-        if (nesting == 0) {
-            size.add(bytes, dexUnits)
-        }
+        fates[candidate] = fate
     }
 
-    private fun recordFrom(first: AbstractInsnNode?) {
-        var node = first
-        while (node != null) {
-            record(node)
-            node = node.next
-        }
+    fun fate(candidate: Int): StoreFate {
+        return fates[candidate]
     }
 
-    private fun record(node: AbstractInsnNode) {
+    fun valueStart(candidate: Int): Int {
+        return records[candidate * RECORD]
+    }
 
-        size.add(node)
+    fun storeEnd(candidate: Int): Int {
+        return records[candidate * RECORD + 1]
+    }
 
-        when {
-            node is IincInsnNode -> readLocals.add(node.`var`)
-            node is VarInsnNode && node.opcode in Opcodes.ILOAD..Opcodes.ALOAD -> readLocals.add(node.`var`)
-            node is VarInsnNode && node.opcode in Opcodes.ISTORE..Opcodes.ASTORE -> stores += node
+    fun local(candidate: Int): Int {
+        return records[candidate * RECORD + 2]
+    }
+
+    fun units(candidate: Int): Int {
+        return records[candidate * RECORD + 3]
+    }
+
+    private companion object {
+        const val RECORD = 5
+        const val INITIAL_CAPACITY = 16
+    }
+}
+
+private class LocalSet {
+
+    private var words = LongArray(1)
+
+    fun add(local: Int) {
+
+        val word = local ushr 6
+        if (word >= words.size) {
+            words = words.copyOf(maxOf(word + 1, words.size * 2))
         }
+
+        words.setBit(local)
+    }
+
+    operator fun contains(local: Int): Boolean {
+        return local ushr 6 < words.size && words.hasBit(local)
     }
 }

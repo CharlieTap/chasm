@@ -7,56 +7,54 @@ import io.github.charlietap.chasm.compiler.backend.abi.INT_BITS_TO_FLOAT
 import io.github.charlietap.chasm.compiler.backend.abi.LONG_BITS_TO_DOUBLE
 import io.github.charlietap.chasm.compiler.backend.abi.UNREACHABLE
 import io.github.charlietap.chasm.compiler.backend.function.SlotKindFlow
-import org.objectweb.asm.Opcodes
+import io.github.charlietap.klaas.CodeMark
+import io.github.charlietap.klaas.Instruction
+import io.github.charlietap.klaas.LocalKind
 
 internal val CHUNK_ARGUMENTS = listOf("I", "I", "[Ljava/lang/Object;")
 
-internal fun chunkDescriptor(
-    binding: String,
-) = "(${binding}Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;III[Ljava/lang/Object;)I"
-
-internal fun LowerContext.lowerChunkBody() {
+internal fun LowerContext.lowerChunkBody(): CodeMark {
     val chunk = checkNotNull(chunk)
     enterPrologue()
-    initializeScratch()
+    val scratchMark = initializeScratch()
     emit.long(0L)
-    emit.store(Opcodes.LSTORE, locals.frameSaved)
-    emit.load(Opcodes.ILOAD, locals.argumentLocals[0])
-    emit.store(Opcodes.ISTORE, locals.frameBase)
-    emit.load(Opcodes.ALOAD, locals.argumentLocals[2])
-    emit.store(Opcodes.ASTORE, locals.objectFrame)
+    emit.store(LocalKind.Long, locals.frameSaved)
+    emit.load(LocalKind.Int, locals.argumentLocals[0])
+    emit.store(LocalKind.Int, locals.frameBase)
+    emit.load(LocalKind.Reference, locals.argumentLocals[2])
+    emit.store(LocalKind.Reference, locals.objectFrame)
     val reloaded = reloadedSlots(chunk)
     if (reloaded.any { slot -> locals.holdsNumber(slot) }) {
         pushContext()
         emit.invokeStatic(FRAME)
     } else {
-        emit.insn(Opcodes.ACONST_NULL)
+        emit.insn(Instruction.PushNull)
     }
-    emit.store(Opcodes.ASTORE, locals.frameArray)
+    emit.store(LocalKind.Reference, locals.frameArray)
     if (chunk.protects) {
-        emit.load(Opcodes.ILOAD, locals.frameBase)
-        emit.insn(Opcodes.I2L)
+        emit.load(LocalKind.Int, locals.frameBase)
+        emit.insn(Instruction.IntToLong)
         emit.int(32)
-        emit.insn(Opcodes.LSHL)
-        emit.load(Opcodes.ILOAD, locals.frameBase)
+        emit.insn(Instruction.ShlLong)
+        emit.load(LocalKind.Int, locals.frameBase)
         emit.int(frame.frameSlots)
-        emit.insn(Opcodes.IADD)
-        emit.insn(Opcodes.I2L)
-        emit.insn(Opcodes.LOR)
-        emit.store(Opcodes.LSTORE, locals.stackSaved)
+        emit.insn(Instruction.AddInt)
+        emit.insn(Instruction.IntToLong)
+        emit.insn(Instruction.OrLong)
+        emit.store(LocalKind.Long, locals.stackSaved)
     }
     loadSlots(chunk, reloaded)
     val entries = chunk.entries
     val unknown = emit.label()
-    emit.load(Opcodes.ILOAD, locals.argumentLocals[1])
-    emit.tableSwitch(0, unknown, Array(entries.size) { index -> placement(entries[index]) })
+    emit.load(LocalKind.Int, locals.argumentLocals[1])
+    emit.tableSwitch(0, unknown, labelTable(entries.size) { index -> placement(entries[index]) })
     emit.place(unknown)
     trap(UNREACHABLE)
 
     lowerPositions(chunk.start until chunk.end)
     emit.place(chunk.endMarker)
     if (chunk.end < function.instructions.size) {
-        emit.jump(Opcodes.GOTO, label(chunk.end))
+        emit.goto(label(chunk.end))
     } else {
         emit.place(bodyEnd)
         trap(UNREACHABLE)
@@ -64,6 +62,8 @@ internal fun LowerContext.lowerChunkBody() {
     lowerExceptionHandling()
     lowerOutOfLine()
     lowerExits()
+
+    return scratchMark
 }
 
 private fun LowerContext.reloadedSlots(chunk: Chunk): List<Int> {
@@ -82,33 +82,33 @@ private fun LowerContext.loadSlots(
 
     for (slot in reloaded) {
         if (locals.holdsObject(slot)) {
-            emit.load(Opcodes.ALOAD, locals.objectFrame)
+            emit.load(LocalKind.Reference, locals.objectFrame)
             emit.int(slot)
-            emit.insn(Opcodes.AALOAD)
-            emit.store(Opcodes.ASTORE, locals.objectSlot(slot))
+            emit.insn(Instruction.ArrayLoadReference)
+            emit.store(LocalKind.Reference, locals.objectSlot(slot))
         }
         if (!locals.holdsNumber(slot)) {
             continue
         }
-        emit.load(Opcodes.ALOAD, locals.frameArray)
+        emit.load(LocalKind.Reference, locals.frameArray)
         frameIndex(slot)
-        emit.insn(Opcodes.LALOAD)
+        emit.insn(Instruction.ArrayLoadLong)
         val local = locals.slot(slot)
         when (locals.kind(slot)) {
             SlotKindFlow.INT -> {
-                emit.insn(Opcodes.L2I)
-                emit.store(Opcodes.ISTORE, local)
+                emit.insn(Instruction.LongToInt)
+                emit.store(LocalKind.Int, local)
             }
             SlotKindFlow.FLOAT -> {
-                emit.insn(Opcodes.L2I)
+                emit.insn(Instruction.LongToInt)
                 emit.invokeStatic(INT_BITS_TO_FLOAT)
-                emit.store(Opcodes.FSTORE, local)
+                emit.store(LocalKind.Float, local)
             }
             SlotKindFlow.DOUBLE -> {
                 emit.invokeStatic(LONG_BITS_TO_DOUBLE)
-                emit.store(Opcodes.DSTORE, local)
+                emit.store(LocalKind.Double, local)
             }
-            else -> emit.store(Opcodes.LSTORE, local)
+            else -> emit.store(LocalKind.Long, local)
         }
         refreshShadows(slot)
     }
@@ -119,8 +119,8 @@ private fun LowerContext.lowerExits() {
     chunk.exits.forEach { (target, label) ->
         emit.place(label)
         emit.int(chunk.continuation(target))
-        emit.store(Opcodes.ISTORE, locals.exitPosition)
-        emit.jump(Opcodes.GOTO, chunk.spill)
+        emit.store(LocalKind.Int, locals.exitPosition)
+        emit.goto(chunk.spill)
     }
     if (chunk.exits.isEmpty() && !chunk.leavesAnywhere) return
     emit.place(chunk.spill)
@@ -129,47 +129,47 @@ private fun LowerContext.lowerExits() {
     if (spilled.any { slot -> locals.holdsNumber(slot) }) {
         pushContext()
         emit.invokeStatic(FRAME)
-        emit.store(Opcodes.ASTORE, locals.scratchValues)
+        emit.store(LocalKind.Reference, locals.scratchValues)
     }
     for (slot in spilled) {
         if (locals.holdsObject(slot)) {
-            emit.load(Opcodes.ALOAD, locals.objectFrame)
+            emit.load(LocalKind.Reference, locals.objectFrame)
             emit.int(slot)
-            emit.load(Opcodes.ALOAD, locals.objectSlot(slot))
-            emit.insn(Opcodes.AASTORE)
+            emit.load(LocalKind.Reference, locals.objectSlot(slot))
+            emit.insn(Instruction.ArrayStoreReference)
         }
         if (!locals.holdsNumber(slot)) {
             continue
         }
-        emit.load(Opcodes.ALOAD, locals.scratchValues)
+        emit.load(LocalKind.Reference, locals.scratchValues)
         frameIndex(slot)
         val local = locals.slot(slot)
         when (locals.kind(slot)) {
             SlotKindFlow.INT -> {
-                emit.load(Opcodes.ILOAD, local)
-                emit.insn(Opcodes.I2L)
+                emit.load(LocalKind.Int, local)
+                emit.insn(Instruction.IntToLong)
             }
             SlotKindFlow.FLOAT -> {
-                emit.load(Opcodes.FLOAD, local)
+                emit.load(LocalKind.Float, local)
                 emit.invokeStatic(FLOAT_TO_RAW_INT_BITS)
-                emit.insn(Opcodes.I2L)
+                emit.insn(Instruction.IntToLong)
             }
             SlotKindFlow.DOUBLE -> {
-                emit.load(Opcodes.DLOAD, local)
+                emit.load(LocalKind.Double, local)
                 emit.invokeStatic(DOUBLE_TO_RAW_LONG_BITS)
             }
-            else -> emit.load(Opcodes.LLOAD, local)
+            else -> emit.load(LocalKind.Long, local)
         }
-        emit.insn(Opcodes.LASTORE)
+        emit.insn(Instruction.ArrayStoreLong)
     }
-    emit.load(Opcodes.ILOAD, locals.exitPosition)
-    emit.insn(Opcodes.IRETURN)
+    emit.load(LocalKind.Int, locals.exitPosition)
+    emit.returnValue(LocalKind.Int)
 }
 
 private fun LowerContext.frameIndex(
     slot: Int,
 ) {
-    emit.load(Opcodes.ILOAD, locals.frameBase)
+    emit.load(LocalKind.Int, locals.frameBase)
     emit.int(slot)
-    emit.insn(Opcodes.IADD)
+    emit.insn(Instruction.AddInt)
 }

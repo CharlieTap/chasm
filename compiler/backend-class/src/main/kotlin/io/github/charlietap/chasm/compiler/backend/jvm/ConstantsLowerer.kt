@@ -2,7 +2,6 @@ package io.github.charlietap.chasm.compiler.backend.jvm
 
 import io.github.charlietap.chasm.ast.instruction.AggregateInstruction
 import io.github.charlietap.chasm.ast.instruction.Expression
-import io.github.charlietap.chasm.ast.instruction.Instruction
 import io.github.charlietap.chasm.ast.instruction.NumericInstruction
 import io.github.charlietap.chasm.ast.instruction.ReferenceInstruction
 import io.github.charlietap.chasm.ast.instruction.VariableInstruction
@@ -23,30 +22,31 @@ import io.github.charlietap.chasm.compiler.backend.abi.INT_BITS_TO_FLOAT
 import io.github.charlietap.chasm.compiler.backend.abi.LONG_BITS_TO_DOUBLE
 import io.github.charlietap.chasm.compiler.backend.abi.MethodRef
 import io.github.charlietap.chasm.compiler.backend.abi.REFERENCE_GLOBAL_VALUE
-import io.github.charlietap.chasm.compiler.backend.abi.REFERENCE_SEGMENT
-import io.github.charlietap.chasm.compiler.backend.abi.REFERENCE_STORAGE_ELEMENTS
-import io.github.charlietap.chasm.compiler.backend.abi.REFERENCE_TABLE
+import io.github.charlietap.chasm.compiler.backend.abi.REFERENCE_SEGMENT_ELEMENTS
+import io.github.charlietap.chasm.compiler.backend.abi.REFERENCE_TABLE_ELEMENTS
 import io.github.charlietap.chasm.compiler.backend.abi.RTT_TYPE
 import io.github.charlietap.chasm.compiler.backend.abi.Resource
-import io.github.charlietap.chasm.compiler.backend.abi.RuntimeField
 import io.github.charlietap.chasm.compiler.backend.abi.internalName
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.LaneKind
 import io.github.charlietap.chasm.compiler.backend.jvm.abi.CLASS_FILE_VERSION
 import io.github.charlietap.chasm.compiler.backend.jvm.abi.INITIALIZE_CONSTANTS
-import io.github.charlietap.chasm.compiler.backend.jvm.gc.OBJECT_CLASS
 import io.github.charlietap.chasm.compiler.backend.jvm.gc.StorageElement
 import io.github.charlietap.chasm.compiler.backend.jvm.gc.allocateStruct
 import io.github.charlietap.chasm.compiler.backend.jvm.gc.putField
 import io.github.charlietap.chasm.compiler.backend.jvm.gc.storageElement
+import io.github.charlietap.chasm.compiler.backend.jvm.lower.Emitter
 import io.github.charlietap.chasm.compiler.backend.module.bindingDescriptor
 import io.github.charlietap.chasm.runtime.execution.I31_BYTES
 import io.github.charlietap.chasm.runtime.execution.arrayBytes
 import io.github.charlietap.chasm.runtime.execution.maximumArrayLength
 import io.github.charlietap.chasm.type.NumberType
 import io.github.charlietap.chasm.type.ValueType
-import org.objectweb.asm.MethodVisitor
-import org.objectweb.asm.Opcodes
-import org.objectweb.asm.tree.MethodNode
+import io.github.charlietap.klaas.ClassAccess
+import io.github.charlietap.klaas.Instruction
+import io.github.charlietap.klaas.Klaas
+import io.github.charlietap.klaas.LocalKind
+import io.github.charlietap.klaas.MemberAccess
+import io.github.charlietap.chasm.ast.instruction.Instruction as WasmInstruction
 
 internal interface ConstantsLowerer {
 
@@ -70,7 +70,7 @@ internal class ConstantsClassLowerer : ConstantsLowerer {
             return
         }
 
-        val owner = internalName(lowering.names.constants())
+        val owner = lowering.names.constants()
         val writer = ConstantsWriter(lowering, owner)
         val importedGlobals = module.imports.count { import -> import.descriptor is Import.Descriptor.Global }
         val importedTables = module.imports.count { import -> import.descriptor is Import.Descriptor.Table }
@@ -85,7 +85,7 @@ internal class ConstantsClassLowerer : ConstantsLowerer {
             writer.element(index, module.elementSegments[index].initExpressions)
         }
 
-        output.classFile(owner, writer.write())
+        output.classFile(internalName(owner), writer.write())
     }
 }
 
@@ -94,10 +94,11 @@ private class ConstantsWriter(
     private val owner: String,
 ) {
 
-    private val methods = ArrayList<MethodNode>()
-    private val initializers = ArrayList<String>()
-    private val initializerDescriptor = "($CODE_INSTALLATION${lowering.bindingType})V"
-    private val chunkDescriptor = "($CODE_INSTALLATION${lowering.bindingType}$OBJECT_ARRAY)V"
+    private val symbols = ClassSymbols()
+    private val klass = Klaas { classFileVersion = CLASS_FILE_VERSION }.beginClass(symbols.classType(owner), access = ClassAccess.PublicFinal)
+    private val initializers = ArrayList<MethodRef>()
+    private val initializerParameters = listOf(CODE_INSTALLATION, lowering.bindingType)
+    private val chunkParameters = listOf(CODE_INSTALLATION, lowering.bindingType, OBJECT_ARRAY)
 
     fun global(
         global: Int,
@@ -106,8 +107,8 @@ private class ConstantsWriter(
         initializer("global$global") {
             Evaluator(this).evaluate(expression)
             pushResource(Resource.ReferenceGlobal(global))
-            visitVarInsn(Opcodes.ALOAD, FIRST_SLOT)
-            field(Opcodes.PUTFIELD, REFERENCE_GLOBAL_VALUE)
+            load(LocalKind.Reference, FIRST_SLOT)
+            putField(REFERENCE_GLOBAL_VALUE)
         }
     }
 
@@ -118,9 +119,9 @@ private class ConstantsWriter(
         initializer("table$table") {
             Evaluator(this).evaluate(expression)
             pushResource(Resource.ReferenceTable(table))
-            visitFieldInsn(Opcodes.GETFIELD, internalName(REFERENCE_TABLE), REFERENCE_STORAGE_ELEMENTS, OBJECT_ARRAY)
-            visitVarInsn(Opcodes.ALOAD, FIRST_SLOT)
-            invoke(StorageElement.REFERENCE.wholeFill, Opcodes.INVOKESTATIC)
+            getField(REFERENCE_TABLE_ELEMENTS)
+            load(LocalKind.Reference, FIRST_SLOT)
+            invokeStatic(StorageElement.REFERENCE.wholeFill)
         }
     }
 
@@ -130,93 +131,83 @@ private class ConstantsWriter(
     ) {
 
         val chunks = expressions.chunked(EXPRESSIONS_PER_METHOD).mapIndexed { chunk, members ->
-            val name = "element${element}_$chunk"
-            method(name, chunkDescriptor) {
+            val method = MethodRef(owner, "element${element}_$chunk", chunkParameters, "V")
+            method(method) {
                 members.forEachIndexed { offset, expression ->
                     Evaluator(this).evaluate(expression)
-                    visitVarInsn(Opcodes.ALOAD, SEGMENT_LOCAL)
-                    visitLdcInsn(chunk * EXPRESSIONS_PER_METHOD + offset)
-                    visitVarInsn(Opcodes.ALOAD, FIRST_SLOT)
-                    visitInsn(Opcodes.AASTORE)
+                    load(LocalKind.Reference, SEGMENT_LOCAL)
+                    int(chunk * EXPRESSIONS_PER_METHOD + offset)
+                    load(LocalKind.Reference, FIRST_SLOT)
+                    insn(Instruction.ArrayStoreReference)
                 }
             }
-            name
+            method
         }
 
         initializer("element$element") {
-            visitLdcInsn(expressions.size)
-            visitTypeInsn(Opcodes.ANEWARRAY, OBJECT_CLASS)
-            visitVarInsn(Opcodes.ASTORE, SEGMENT_LOCAL)
+            int(expressions.size)
+            newObjectArray()
+            store(LocalKind.Reference, SEGMENT_LOCAL)
             chunks.forEach { chunk ->
-                visitVarInsn(Opcodes.ALOAD, INSTALLATION_LOCAL)
-                visitVarInsn(Opcodes.ALOAD, BINDING_LOCAL)
-                visitVarInsn(Opcodes.ALOAD, SEGMENT_LOCAL)
-                visitMethodInsn(Opcodes.INVOKESTATIC, owner, chunk, chunkDescriptor, false)
+                load(LocalKind.Reference, INSTALLATION_LOCAL)
+                load(LocalKind.Reference, BINDING_LOCAL)
+                load(LocalKind.Reference, SEGMENT_LOCAL)
+                invokeStatic(chunk)
             }
             pushResource(Resource.ReferenceSegment(element))
-            visitVarInsn(Opcodes.ALOAD, SEGMENT_LOCAL)
-            visitFieldInsn(Opcodes.PUTFIELD, internalName(REFERENCE_SEGMENT), REFERENCE_STORAGE_ELEMENTS, OBJECT_ARRAY)
+            load(LocalKind.Reference, SEGMENT_LOCAL)
+            putField(REFERENCE_SEGMENT_ELEMENTS)
         }
     }
 
     fun write(): ByteArray {
 
         val groups = initializers.chunked(EXPRESSIONS_PER_METHOD).mapIndexed { group, members ->
-            val name = "initialize$group"
-            method(name, initializerDescriptor) {
+            val method = MethodRef(owner, "initialize$group", initializerParameters, "V")
+            method(method) {
                 members.forEach { initializer -> invokeInitializer(initializer) }
             }
-            name
+            method
         }
-        method(INITIALIZE_CONSTANTS, initializerDescriptor, Opcodes.ACC_PUBLIC or Opcodes.ACC_STATIC) {
+        method(MethodRef(owner, INITIALIZE_CONSTANTS, initializerParameters, "V"), MemberAccess.Public) {
             groups.forEach { group -> invokeInitializer(group) }
         }
 
-        val writer = supportClassWriter()
-        writer.visit(CLASS_FILE_VERSION, Opcodes.ACC_PUBLIC or Opcodes.ACC_FINAL or Opcodes.ACC_SUPER, owner, null, ClassModuleContext.OBJECT, null)
-        methods.forEach { method -> method.accept(writer) }
-        writer.visitEnd()
-
-        return writer.toByteArray()
+        return klass.finish()
     }
 
     private inline fun initializer(
         name: String,
-        body: MethodNode.() -> Unit,
+        body: Emitter.() -> Unit,
     ) {
-        method(name, initializerDescriptor, body = body)
-        initializers += name
+        val method = MethodRef(owner, name, initializerParameters, "V")
+        method(method, body = body)
+        initializers += method
     }
 
     private inline fun method(
-        name: String,
-        descriptor: String,
-        access: Int = Opcodes.ACC_PRIVATE or Opcodes.ACC_STATIC,
-        body: MethodNode.() -> Unit,
+        method: MethodRef,
+        access: MemberAccess = MemberAccess.Private,
+        body: Emitter.() -> Unit,
     ) {
-
-        val method = MethodNode(access, name, descriptor, null, null)
-        method.visitCode()
-        method.body()
-        method.visitInsn(Opcodes.RETURN)
-        method.visitMaxs(0, 0)
-        method.visitEnd()
-
-        methods += method
+        klass.method(method, symbols, access) {
+            body()
+            returnVoid()
+        }
     }
 
-    private fun MethodNode.invokeInitializer(name: String) {
-        visitVarInsn(Opcodes.ALOAD, INSTALLATION_LOCAL)
-        visitVarInsn(Opcodes.ALOAD, BINDING_LOCAL)
-        visitMethodInsn(Opcodes.INVOKESTATIC, owner, name, initializerDescriptor, false)
+    private fun Emitter.invokeInitializer(initializer: MethodRef) {
+        load(LocalKind.Reference, INSTALLATION_LOCAL)
+        load(LocalKind.Reference, BINDING_LOCAL)
+        invokeStatic(initializer)
     }
 
-    fun MethodVisitor.pushResource(resource: Resource) {
+    fun Emitter.pushResource(resource: Resource) {
         loadInstalled(resource, bindingDescriptor(resource), INSTALLATION_LOCAL)
     }
 
     private inner class Evaluator(
-        private val method: MethodNode,
+        private val emit: Emitter,
     ) {
 
         private val stackKinds = ArrayList<StackValueKind>()
@@ -225,21 +216,21 @@ private class ConstantsWriter(
             expression.instructions.forEach(::instruction)
         }
 
-        private fun instruction(instruction: Instruction) {
+        private fun instruction(instruction: WasmInstruction) {
             when (instruction) {
-                is NumericInstruction.I32Const -> push(StackValueKind.NARROW) { method.visitLdcInsn(instruction.value) }
-                is NumericInstruction.I64Const -> push(StackValueKind.WIDE) { method.visitLdcInsn(instruction.value) }
-                is NumericInstruction.F32Const -> push(StackValueKind.NARROW) { method.visitLdcInsn(instruction.bits) }
-                is NumericInstruction.F64Const -> push(StackValueKind.WIDE) { method.visitLdcInsn(instruction.bits) }
-                NumericInstruction.I32Add -> binary(Opcodes.IADD)
-                NumericInstruction.I32Sub -> binary(Opcodes.ISUB)
-                NumericInstruction.I32Mul -> binary(Opcodes.IMUL)
-                NumericInstruction.I64Add -> binary(Opcodes.LADD)
-                NumericInstruction.I64Sub -> binary(Opcodes.LSUB)
-                NumericInstruction.I64Mul -> binary(Opcodes.LMUL)
-                is ReferenceInstruction.RefNull -> push(StackValueKind.OBJECT) { method.visitInsn(Opcodes.ACONST_NULL) }
+                is NumericInstruction.I32Const -> push(StackValueKind.NARROW) { emit.int(instruction.value) }
+                is NumericInstruction.I64Const -> push(StackValueKind.WIDE) { emit.long(instruction.value) }
+                is NumericInstruction.F32Const -> push(StackValueKind.NARROW) { emit.int(instruction.bits) }
+                is NumericInstruction.F64Const -> push(StackValueKind.WIDE) { emit.long(instruction.bits) }
+                NumericInstruction.I32Add -> binary(Instruction.AddInt)
+                NumericInstruction.I32Sub -> binary(Instruction.SubInt)
+                NumericInstruction.I32Mul -> binary(Instruction.MulInt)
+                NumericInstruction.I64Add -> binary(Instruction.AddLong)
+                NumericInstruction.I64Sub -> binary(Instruction.SubLong)
+                NumericInstruction.I64Mul -> binary(Instruction.MulLong)
+                is ReferenceInstruction.RefNull -> push(StackValueKind.OBJECT) { emit.insn(Instruction.PushNull) }
                 is ReferenceInstruction.RefFunc -> push(StackValueKind.OBJECT) {
-                    method.pushResource(Resource.FunctionObject(instruction.funcIdx.idx.toInt()))
+                    emit.pushResource(Resource.FunctionObject(instruction.funcIdx.idx.toInt()))
                 }
                 is VariableInstruction.GlobalGet -> globalGet(instruction.globalIdx.idx.toInt())
                 is AggregateInstruction.StructNew -> structNew(instruction.typeIndex.idx.toInt(), withFields = true)
@@ -258,8 +249,8 @@ private class ConstantsWriter(
             val type = lowering.declarations.globalType(GlobalIndex(global))
             if (type is ValueType.Reference) {
                 push(StackValueKind.OBJECT) {
-                    method.pushResource(Resource.ReferenceGlobal(global))
-                    method.field(Opcodes.GETFIELD, REFERENCE_GLOBAL_VALUE)
+                    emit.pushResource(Resource.ReferenceGlobal(global))
+                    emit.getField(REFERENCE_GLOBAL_VALUE)
                 }
                 return
             }
@@ -267,10 +258,10 @@ private class ConstantsWriter(
             val number = (type as ValueType.Number).numberType
             val kind = if (number == NumberType.I32 || number == NumberType.F32) StackValueKind.NARROW else StackValueKind.WIDE
             push(kind) {
-                method.pushResource(Resource.Global(global))
-                method.field(Opcodes.GETFIELD, GLOBAL_VALUE)
+                emit.pushResource(Resource.Global(global))
+                emit.getField(GLOBAL_VALUE)
                 if (kind == StackValueKind.NARROW) {
-                    method.visitInsn(Opcodes.L2I)
+                    emit.insn(Instruction.LongToInt)
                 }
             }
         }
@@ -284,20 +275,20 @@ private class ConstantsWriter(
             val first = stackKinds.size - if (withFields) storage.fields.size else 0
 
             chargeAllocation(lowering.structSizes.bytes(storage).toLong())
-            method.allocateStruct(storage) {
-                pushResource(Resource.Rtt(type))
+            emit.allocateStruct(storage) {
+                emit.pushResource(Resource.Rtt(type))
             }
             if (withFields) {
                 storage.fields.forEachIndexed { index, field ->
                     val valueSlot = slot(first + index)
                     val load = when {
-                        field.lanes.size == 2 -> Opcodes.LLOAD
-                        field.lanes.single().kind == LaneKind.REFERENCE -> Opcodes.ALOAD
-                        else -> Opcodes.ILOAD
+                        field.lanes.size == 2 -> LocalKind.Long
+                        field.lanes.single().kind == LaneKind.REFERENCE -> LocalKind.Reference
+                        else -> LocalKind.Int
                     }
-                    method.visitInsn(Opcodes.DUP)
-                    method.putField(lowering.storagePlans, storage, field, valueSlot) {
-                        visitVarInsn(load, valueSlot)
+                    emit.insn(Instruction.Dup)
+                    emit.putField(lowering.storagePlans, storage, field, valueSlot) {
+                        emit.load(load, valueSlot)
                     }
                 }
             }
@@ -311,9 +302,9 @@ private class ConstantsWriter(
             val first = stackKinds.size - 2
 
             newElements(type, element, slot(first + 1))
-            method.visitInsn(Opcodes.DUP)
+            emit.insn(Instruction.Dup)
             pushElement(element, slot(first))
-            method.invoke(element.wholeFill, Opcodes.INVOKESTATIC)
+            emit.invokeStatic(element.wholeFill)
 
             wrapArray(type, element, first)
         }
@@ -336,13 +327,13 @@ private class ConstantsWriter(
             val first = stackKinds.size - size
 
             chargeAllocation(arrayBytes(size, lowering.storagePlans.array(type).elementShift))
-            method.visitLdcInsn(size)
-            element.newArray(method)
+            emit.int(size)
+            element.newArray(emit)
             for (index in 0 until size) {
-                method.visitInsn(Opcodes.DUP)
-                method.visitLdcInsn(index)
+                emit.insn(Instruction.Dup)
+                emit.int(index)
                 pushElement(element, slot(first + index))
-                method.visitInsn(element.storeOpcode)
+                emit.insn(element.store)
             }
 
             wrapArray(type, element, first)
@@ -353,14 +344,14 @@ private class ConstantsWriter(
             val limit = lowering.gcHeapLimit ?: return
 
             if (bytes > limit) {
-                method.invoke(GUEST_HEAP_EXHAUSTED, Opcodes.INVOKESTATIC)
-                method.visitInsn(Opcodes.POP)
+                emit.invokeStatic(GUEST_HEAP_EXHAUSTED)
+                emit.insn(Instruction.Pop)
                 return
             }
 
-            method.visitVarInsn(Opcodes.ALOAD, INSTALLATION_LOCAL)
-            method.visitLdcInsn(bytes)
-            method.invoke(INSTALLATION_CHARGE_ALLOCATION, Opcodes.INVOKEVIRTUAL)
+            emit.load(LocalKind.Reference, INSTALLATION_LOCAL)
+            emit.long(bytes)
+            emit.invokeVirtual(INSTALLATION_CHARGE_ALLOCATION)
         }
 
         private fun newElements(
@@ -372,20 +363,20 @@ private class ConstantsWriter(
             val shift = lowering.storagePlans.array(type).elementShift
             val limit = lowering.gcHeapLimit
 
-            method.visitVarInsn(Opcodes.ILOAD, lengthSlot)
-            method.visitLdcInsn(maximumArrayLength(shift, limit))
-            method.invoke(CHECK_ARRAY_LENGTH_WITHIN, Opcodes.INVOKESTATIC)
-            method.visitInsn(Opcodes.POP)
+            emit.load(LocalKind.Int, lengthSlot)
+            emit.int(maximumArrayLength(shift, limit))
+            emit.invokeStatic(CHECK_ARRAY_LENGTH_WITHIN)
+            emit.insn(Instruction.Pop)
 
             if (limit != null) {
-                method.visitVarInsn(Opcodes.ALOAD, INSTALLATION_LOCAL)
-                method.visitVarInsn(Opcodes.ILOAD, lengthSlot)
-                method.visitLdcInsn(shift)
-                method.invoke(INSTALLATION_CHARGE_ARRAY, Opcodes.INVOKEVIRTUAL)
+                emit.load(LocalKind.Reference, INSTALLATION_LOCAL)
+                emit.load(LocalKind.Int, lengthSlot)
+                emit.int(shift)
+                emit.invokeVirtual(INSTALLATION_CHARGE_ARRAY)
             }
 
-            method.visitVarInsn(Opcodes.ILOAD, lengthSlot)
-            element.newArray(method)
+            emit.load(LocalKind.Int, lengthSlot)
+            element.newArray(emit)
         }
 
         private fun wrapArray(
@@ -394,14 +385,14 @@ private class ConstantsWriter(
             first: Int,
         ) {
 
-            val className = internalName(lowering.storagePlans.array(type).className)
-            method.visitVarInsn(Opcodes.ASTORE, slot(first))
+            val className = lowering.storagePlans.array(type).className
+            emit.store(LocalKind.Reference, slot(first))
 
-            method.visitTypeInsn(Opcodes.NEW, className)
-            method.visitInsn(Opcodes.DUP)
-            method.pushResource(Resource.Rtt(type))
-            method.visitVarInsn(Opcodes.ALOAD, slot(first))
-            method.visitMethodInsn(Opcodes.INVOKESPECIAL, className, "<init>", "($RTT_TYPE${element.kind.arrayDescriptor})V", false)
+            emit.new(className)
+            emit.insn(Instruction.Dup)
+            emit.pushResource(Resource.Rtt(type))
+            emit.load(LocalKind.Reference, slot(first))
+            emit.invokeSpecial(MethodRef(className, "<init>", listOf(RTT_TYPE, element.kind.arrayDescriptor), "V"))
 
             replace(first)
         }
@@ -411,14 +402,14 @@ private class ConstantsWriter(
             val first = stackKinds.size - 1
 
             if (lowering.gcHeapLimit == null) {
-                method.visitVarInsn(Opcodes.ILOAD, slot(first))
-                method.invoke(I31, Opcodes.INVOKESTATIC)
+                emit.load(LocalKind.Int, slot(first))
+                emit.invokeStatic(I31)
             } else {
                 chargeAllocation(I31_BYTES)
-                method.visitTypeInsn(Opcodes.NEW, internalName(I31_REFERENCE))
-                method.visitInsn(Opcodes.DUP)
-                method.visitVarInsn(Opcodes.ILOAD, slot(first))
-                method.invoke(I31_CONSTRUCTOR, Opcodes.INVOKESPECIAL)
+                emit.new(I31_REFERENCE)
+                emit.insn(Instruction.Dup)
+                emit.load(LocalKind.Int, slot(first))
+                emit.invokeSpecial(I31_CONSTRUCTOR)
             }
 
             replace(first)
@@ -433,32 +424,31 @@ private class ConstantsWriter(
             valueSlot: Int,
         ) {
             when (element) {
-                StorageElement.BYTE, StorageElement.CHAR, StorageElement.INT -> method.visitVarInsn(Opcodes.ILOAD, valueSlot)
-                StorageElement.LONG -> method.visitVarInsn(Opcodes.LLOAD, valueSlot)
+                StorageElement.BYTE, StorageElement.CHAR, StorageElement.INT -> emit.load(LocalKind.Int, valueSlot)
+                StorageElement.LONG -> emit.load(LocalKind.Long, valueSlot)
                 StorageElement.FLOAT -> {
-                    method.visitVarInsn(Opcodes.ILOAD, valueSlot)
-                    method.invoke(INT_BITS_TO_FLOAT, Opcodes.INVOKESTATIC)
+                    emit.load(LocalKind.Int, valueSlot)
+                    emit.invokeStatic(INT_BITS_TO_FLOAT)
                 }
                 StorageElement.DOUBLE -> {
-                    method.visitVarInsn(Opcodes.LLOAD, valueSlot)
-                    method.invoke(LONG_BITS_TO_DOUBLE, Opcodes.INVOKESTATIC)
+                    emit.load(LocalKind.Long, valueSlot)
+                    emit.invokeStatic(LONG_BITS_TO_DOUBLE)
                 }
-                StorageElement.REFERENCE -> method.visitVarInsn(Opcodes.ALOAD, valueSlot)
+                StorageElement.REFERENCE -> emit.load(LocalKind.Reference, valueSlot)
             }
-            element.narrow(method)
+            element.narrow(emit)
         }
 
-        private fun binary(opcode: Int) {
+        private fun binary(instruction: Instruction) {
 
             val left = slot(stackKinds.size - 2)
             val right = slot(stackKinds.size - 1)
-            val wide = stackKinds.last() == StackValueKind.WIDE
-            val load = if (wide) Opcodes.LLOAD else Opcodes.ILOAD
+            val kind = if (stackKinds.last() == StackValueKind.WIDE) LocalKind.Long else LocalKind.Int
 
-            method.visitVarInsn(load, left)
-            method.visitVarInsn(load, right)
-            method.visitInsn(opcode)
-            method.visitVarInsn(if (wide) Opcodes.LSTORE else Opcodes.ISTORE, left)
+            emit.load(kind, left)
+            emit.load(kind, right)
+            emit.insn(instruction)
+            emit.store(kind, left)
 
             stackKinds.removeAt(stackKinds.lastIndex)
         }
@@ -469,19 +459,19 @@ private class ConstantsWriter(
         ) {
 
             emission()
-            val store = when (kind) {
-                StackValueKind.NARROW -> Opcodes.ISTORE
-                StackValueKind.WIDE -> Opcodes.LSTORE
-                StackValueKind.OBJECT -> Opcodes.ASTORE
+            val local = when (kind) {
+                StackValueKind.NARROW -> LocalKind.Int
+                StackValueKind.WIDE -> LocalKind.Long
+                StackValueKind.OBJECT -> LocalKind.Reference
             }
-            method.visitVarInsn(store, slot(stackKinds.size))
+            emit.store(local, slot(stackKinds.size))
 
             stackKinds += kind
         }
 
         private fun replace(first: Int) {
 
-            method.visitVarInsn(Opcodes.ASTORE, slot(first))
+            emit.store(LocalKind.Reference, slot(first))
             while (stackKinds.size > first) {
                 stackKinds.removeAt(stackKinds.lastIndex)
             }
@@ -498,20 +488,6 @@ private class ConstantsWriter(
         NARROW,
         WIDE,
         OBJECT,
-    }
-
-    private fun MethodVisitor.invoke(
-        method: MethodRef,
-        opcode: Int,
-    ) {
-        visitMethodInsn(opcode, internalName(method.owner), method.name, method.descriptor, false)
-    }
-
-    private fun MethodVisitor.field(
-        opcode: Int,
-        field: RuntimeField,
-    ) {
-        visitFieldInsn(opcode, internalName(field.owner), field.name, field.descriptor)
     }
 
     private companion object {

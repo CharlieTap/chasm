@@ -6,17 +6,15 @@ import io.github.charlietap.chasm.compiler.backend.abi.CALL_INDIRECT_OBJECTS
 import io.github.charlietap.chasm.compiler.backend.abi.CALL_OBJECTS
 import io.github.charlietap.chasm.compiler.backend.abi.CALL_REFERENCE_OBJECTS
 import io.github.charlietap.chasm.compiler.backend.abi.COMPLETE_TAIL_OBJECTS
-import io.github.charlietap.chasm.compiler.backend.abi.CONTEXT_TYPE
+import io.github.charlietap.chasm.compiler.backend.abi.CONTEXT_PENDING_TAIL
 import io.github.charlietap.chasm.compiler.backend.abi.DOUBLE_TO_RAW_LONG_BITS
 import io.github.charlietap.chasm.compiler.backend.abi.FLOAT_TO_RAW_INT_BITS
-import io.github.charlietap.chasm.compiler.backend.abi.FUNCTION_INSTANCE
 import io.github.charlietap.chasm.compiler.backend.abi.MANAGED_FUNCTION
 import io.github.charlietap.chasm.compiler.backend.abi.MANAGED_FUNCTION_ENTRY
 import io.github.charlietap.chasm.compiler.backend.abi.MANAGED_FUNCTION_INSTANCE
 import io.github.charlietap.chasm.compiler.backend.abi.MANAGED_INDIRECT_FUNCTION
 import io.github.charlietap.chasm.compiler.backend.abi.MethodRef
 import io.github.charlietap.chasm.compiler.backend.abi.OBJECT_TYPE
-import io.github.charlietap.chasm.compiler.backend.abi.PENDING_TAIL_FIELD
 import io.github.charlietap.chasm.compiler.backend.abi.REFERENCE_TARGET
 import io.github.charlietap.chasm.compiler.backend.abi.RESULT_REFERENCES
 import io.github.charlietap.chasm.compiler.backend.abi.Resource
@@ -31,8 +29,10 @@ import io.github.charlietap.chasm.compiler.backend.function.CallKind
 import io.github.charlietap.chasm.compiler.backend.function.SignatureId
 import io.github.charlietap.chasm.type.FunctionType
 import io.github.charlietap.chasm.type.ValueType
-import org.objectweb.asm.Label
-import org.objectweb.asm.Opcodes
+import io.github.charlietap.klaas.Condition
+import io.github.charlietap.klaas.Instruction
+import io.github.charlietap.klaas.Label
+import io.github.charlietap.klaas.LocalKind
 
 internal fun LowerContext.lowerCall(
     instruction: ControlInstruction,
@@ -99,15 +99,15 @@ private fun LowerContext.typedIndirectCall(
         else -> unsupported(instruction)
     }
     emit.invokeStatic(MANAGED_INDIRECT_FUNCTION)
-    emit.insn(Opcodes.DUP)
-    emit.store(Opcodes.ASTORE, locals.scratchObject)
+    emit.insn(Instruction.Dup)
+    emit.store(LocalKind.Reference, locals.scratchObject)
     emit.getField(MANAGED_FUNCTION_ENTRY)
     typedTarget(call, signature, miss, done)
-    emit.place(miss, OBJECT_TYPE.removePrefix("L").removeSuffix(";"))
-    emit.insn(Opcodes.POP)
+    emit.place(miss, emit.frameType(OBJECT_TYPE))
+    emit.insn(Instruction.Pop)
     runtimeCall(call) {
-        emit.load(Opcodes.ALOAD, locals.scratchObject)
-        emit.type(Opcodes.CHECKCAST, MANAGED_FUNCTION)
+        emit.load(LocalKind.Reference, locals.scratchObject)
+        emit.checkCast(MANAGED_FUNCTION)
         emit.getField(MANAGED_FUNCTION_INSTANCE)
         CALL_OBJECTS
     }
@@ -128,8 +128,8 @@ private fun LowerContext.typedReferenceCall(
     pushObject(Operand.Slot(instruction.functionSlot))
     emit.invokeStatic(REFERENCE_TARGET)
     typedTarget(call, signature, miss, done)
-    emit.place(miss, OBJECT_TYPE.removePrefix("L").removeSuffix(";"))
-    emit.insn(Opcodes.POP)
+    emit.place(miss, emit.frameType(OBJECT_TYPE))
+    emit.insn(Instruction.Pop)
     bridgeCall(instruction, call)
     emit.place(done)
 }
@@ -140,25 +140,25 @@ private fun LowerContext.typedTarget(
     miss: Label,
     done: Label,
 ) {
-    emit.insn(Opcodes.DUP)
-    emit.type(Opcodes.INSTANCEOF, module.plan.signatures.signatureClass(signature))
-    emit.jump(Opcodes.IFEQ, miss)
-    emit.type(Opcodes.CHECKCAST, module.plan.signatures.signatureClass(signature))
+    emit.insn(Instruction.Dup)
+    emit.instanceOf(module.plan.signatures.signatureClass(signature))
+    emit.branch(Condition.Zero, miss)
+    emit.checkCast(module.plan.signatures.signatureClass(signature))
     pushContext()
-    emit.load(Opcodes.ILOAD, Locals.DEPTH)
+    emit.load(LocalKind.Int, Locals.DEPTH)
     pushCallArguments(call.type, call.arguments())
     emit.invokeVirtual(module.plan.signatures.typedCall(signature))
     afterCall(call, facts.plan.calls.aftermath(position))
-    emit.jump(Opcodes.GOTO, done)
+    emit.goto(done)
 }
 
 private fun LowerContext.directCall(
     callee: FunctionIndex,
     call: CallSite,
 ) {
-    emit.load(Opcodes.ALOAD, Locals.BINDING)
+    emit.load(LocalKind.Reference, Locals.BINDING)
     pushContext()
-    emit.load(Opcodes.ILOAD, Locals.DEPTH)
+    emit.load(LocalKind.Int, Locals.DEPTH)
     pushCallArguments(call.type, call.arguments())
     emit.invokeStatic(module.functionMethod(callee))
     afterCall(call, facts.plan.calls.aftermath(position))
@@ -196,37 +196,37 @@ private fun LowerContext.afterCall(
     when (returns) {
         "V" -> Unit
         "[J" -> {
-            emit.store(Opcodes.ASTORE, locals.scratchValues)
+            emit.store(LocalKind.Reference, locals.scratchValues)
             loadResultReferences(type)
         }
-        OBJECT_TYPE -> emit.store(Opcodes.ASTORE, locals.scratchObject)
+        OBJECT_TYPE -> emit.store(LocalKind.Reference, locals.scratchObject)
         else -> {
             encode(returns)
-            emit.store(Opcodes.LSTORE, locals.scratchLong(0))
+            emit.store(LocalKind.Long, locals.scratchLong(0))
         }
     }
 
     if (checksPendingTailCall) {
         val done = emit.label()
         pushContext()
-        emit.getField(CONTEXT_TYPE, PENDING_TAIL_FIELD, FUNCTION_INSTANCE)
-        emit.jump(Opcodes.IFNULL, done)
+        emit.getField(CONTEXT_PENDING_TAIL)
+        emit.branch(Condition.Null, done)
         newLanes(maxOf(results, 1), references = type.results.types.any { result -> result is ValueType.Reference })
         pushContext()
-        emit.load(Opcodes.ALOAD, locals.scratchValues)
-        emit.load(Opcodes.ALOAD, locals.scratchReferences)
-        emit.load(Opcodes.ILOAD, Locals.DEPTH)
+        emit.load(LocalKind.Reference, locals.scratchValues)
+        emit.load(LocalKind.Reference, locals.scratchReferences)
+        emit.load(LocalKind.Int, Locals.DEPTH)
         emit.invokeStatic(COMPLETE_TAIL_OBJECTS)
         if (returns == OBJECT_TYPE) {
-            emit.load(Opcodes.ALOAD, locals.scratchReferences)
+            emit.load(LocalKind.Reference, locals.scratchReferences)
             emit.int(0)
-            emit.insn(Opcodes.AALOAD)
-            emit.store(Opcodes.ASTORE, locals.scratchObject)
+            emit.insn(Instruction.ArrayLoadReference)
+            emit.store(LocalKind.Reference, locals.scratchObject)
         } else if (results == 1) {
-            emit.load(Opcodes.ALOAD, locals.scratchValues)
+            emit.load(LocalKind.Reference, locals.scratchValues)
             emit.int(0)
-            emit.insn(Opcodes.LALOAD)
-            emit.store(Opcodes.LSTORE, locals.scratchLong(0))
+            emit.insn(Instruction.ArrayLoadLong)
+            emit.store(LocalKind.Long, locals.scratchLong(0))
         }
         if (!checksUnwinding) {
             unwindCheck()
@@ -241,11 +241,11 @@ private fun LowerContext.afterCall(
     when {
         results == 0 -> Unit
         returns == OBJECT_TYPE -> {
-            emit.load(Opcodes.ALOAD, locals.scratchObject)
+            emit.load(LocalKind.Reference, locals.scratchObject)
             storeObject(call.resultBase)
         }
         results == 1 -> {
-            emit.load(Opcodes.LLOAD, locals.scratchLong(0))
+            emit.load(LocalKind.Long, locals.scratchLong(0))
             storeLong(call.resultBase)
         }
         else -> storeLaneResults(type, call.resultBase)
@@ -262,9 +262,9 @@ private inline fun LowerContext.runtimeCall(
     pushContext()
     pushResource(Resource.Instance)
     val method = target()
-    emit.load(Opcodes.ALOAD, locals.scratchValues)
-    emit.load(Opcodes.ALOAD, locals.scratchReferences)
-    emit.load(Opcodes.ILOAD, Locals.DEPTH)
+    emit.load(LocalKind.Reference, locals.scratchValues)
+    emit.load(LocalKind.Reference, locals.scratchReferences)
+    emit.load(LocalKind.Int, Locals.DEPTH)
     emit.invokeStatic(method)
     unwindCheck()
     storeLaneResults(call.type, call.resultBase)
@@ -301,10 +301,10 @@ private fun LowerContext.pushArgumentArrays(
         if (referenceArray && parameters[index] is ValueType.Reference) {
             return@forEachIndexed
         }
-        emit.insn(Opcodes.DUP)
+        emit.insn(Instruction.Dup)
         emit.int(index)
         pushLong(argument)
-        emit.insn(Opcodes.LASTORE)
+        emit.insn(Instruction.ArrayStoreLong)
     }
 
     if (!referenceArray) {
@@ -317,10 +317,10 @@ private fun LowerContext.pushArgumentArrays(
         if (parameters[index] !is ValueType.Reference) {
             return@forEachIndexed
         }
-        emit.insn(Opcodes.DUP)
+        emit.insn(Instruction.Dup)
         emit.int(index)
         pushObject(argument)
-        emit.insn(Opcodes.AASTORE)
+        emit.insn(Instruction.ArrayStoreReference)
     }
 }
 
@@ -336,7 +336,7 @@ internal fun LowerContext.storeResults(
         "J" -> storeLong(base)
         OBJECT_TYPE -> storeObject(base)
         else -> {
-            emit.store(Opcodes.ASTORE, locals.scratchValues)
+            emit.store(LocalKind.Reference, locals.scratchValues)
             loadResultReferences(type)
             storeLaneResults(type, base)
         }
@@ -353,7 +353,7 @@ private fun LowerContext.loadResultReferences(
     pushContext()
     emit.int(results.size)
     emit.invokeStatic(RESULT_REFERENCES)
-    emit.store(Opcodes.ASTORE, locals.scratchReferences)
+    emit.store(LocalKind.Reference, locals.scratchReferences)
 }
 
 internal fun LowerContext.storeLaneResults(
@@ -362,14 +362,14 @@ internal fun LowerContext.storeLaneResults(
 ) {
     type.results.types.forEachIndexed { index, result ->
         if (result is ValueType.Reference) {
-            emit.load(Opcodes.ALOAD, locals.scratchReferences)
+            emit.load(LocalKind.Reference, locals.scratchReferences)
             emit.int(index)
-            emit.insn(Opcodes.AALOAD)
+            emit.insn(Instruction.ArrayLoadReference)
             storeObject(base + index)
         } else {
-            emit.load(Opcodes.ALOAD, locals.scratchValues)
+            emit.load(LocalKind.Reference, locals.scratchValues)
             emit.int(index)
-            emit.insn(Opcodes.LALOAD)
+            emit.insn(Instruction.ArrayLoadLong)
             storeLong(base + index)
         }
     }
@@ -382,14 +382,14 @@ internal fun LowerContext.packBorrowedArguments(
 
     val parameters = type.params.types
     loadCallLane()
-    emit.store(Opcodes.ASTORE, locals.scratchValues)
+    emit.store(LocalKind.Reference, locals.scratchValues)
     if ((parameters + type.results.types).any { value -> value is ValueType.Reference }) {
         emit.int(maxOf(parameters.size, type.results.types.size, 1))
         emit.newObjectArray()
     } else {
-        emit.insn(Opcodes.ACONST_NULL)
+        emit.insn(Instruction.PushNull)
     }
-    emit.store(Opcodes.ASTORE, locals.scratchReferences)
+    emit.store(LocalKind.Reference, locals.scratchReferences)
     storeArguments(parameters, arguments)
 }
 
@@ -409,30 +409,30 @@ private fun LowerContext.storeArguments(
 ) {
     arguments.forEachIndexed { index, argument ->
         if (parameters[index] is ValueType.Reference) {
-            emit.load(Opcodes.ALOAD, locals.scratchReferences)
+            emit.load(LocalKind.Reference, locals.scratchReferences)
             emit.int(index)
             pushObject(argument)
-            emit.insn(Opcodes.AASTORE)
+            emit.insn(Instruction.ArrayStoreReference)
         } else {
-            emit.load(Opcodes.ALOAD, locals.scratchValues)
+            emit.load(LocalKind.Reference, locals.scratchValues)
             emit.int(index)
             pushLong(argument)
-            emit.insn(Opcodes.LASTORE)
+            emit.insn(Instruction.ArrayStoreLong)
         }
     }
 }
 
 private fun LowerContext.loadCallLane() {
     val ready = emit.label()
-    emit.load(Opcodes.ALOAD, locals.callLane)
-    emit.insn(Opcodes.DUP)
-    emit.jump(Opcodes.IFNONNULL, ready)
-    emit.insn(Opcodes.POP)
+    emit.load(LocalKind.Reference, locals.callLane)
+    emit.insn(Instruction.Dup)
+    emit.branch(Condition.NotNull, ready)
+    emit.insn(Instruction.Pop)
     emit.int(facts.lanes.valueWords)
     emit.newLongArray()
-    emit.insn(Opcodes.DUP)
-    emit.store(Opcodes.ASTORE, locals.callLane)
-    emit.place(ready, "[J")
+    emit.insn(Instruction.Dup)
+    emit.store(LocalKind.Reference, locals.callLane)
+    emit.place(ready, emit.frameType("[J"))
 }
 
 internal fun LowerContext.newLanes(
@@ -442,25 +442,25 @@ internal fun LowerContext.newLanes(
 
     emit.int(size)
     emit.newLongArray()
-    emit.store(Opcodes.ASTORE, locals.scratchValues)
+    emit.store(LocalKind.Reference, locals.scratchValues)
 
     if (references) {
         emit.int(size)
         emit.newObjectArray()
     } else {
-        emit.insn(Opcodes.ACONST_NULL)
+        emit.insn(Instruction.PushNull)
     }
-    emit.store(Opcodes.ASTORE, locals.scratchReferences)
+    emit.store(LocalKind.Reference, locals.scratchReferences)
 }
 
 internal fun LowerContext.encode(
     descriptor: String,
 ) {
     when (descriptor) {
-        "I" -> emit.insn(Opcodes.I2L)
+        "I" -> emit.insn(Instruction.IntToLong)
         "F" -> {
             emit.invokeStatic(FLOAT_TO_RAW_INT_BITS)
-            emit.insn(Opcodes.I2L)
+            emit.insn(Instruction.IntToLong)
         }
         "D" -> emit.invokeStatic(DOUBLE_TO_RAW_LONG_BITS)
     }

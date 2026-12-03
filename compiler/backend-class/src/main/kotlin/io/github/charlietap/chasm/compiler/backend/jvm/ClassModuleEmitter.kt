@@ -10,6 +10,7 @@ import io.github.charlietap.chasm.compiled.format.trapSitesResource
 import io.github.charlietap.chasm.compiled.format.writeTrapSites
 import io.github.charlietap.chasm.compiler.backend.abi.internalName
 import io.github.charlietap.chasm.compiler.backend.function.SignatureId
+import io.github.charlietap.chasm.compiler.backend.jvm.abi.CLASS_FILE_VERSION
 import io.github.charlietap.chasm.compiler.backend.jvm.abi.entriesClassDescriptor
 import io.github.charlietap.chasm.compiler.backend.jvm.declarations.DeclarationsLowerer
 import io.github.charlietap.chasm.compiler.backend.module.EntryGroup
@@ -25,7 +26,8 @@ import io.github.charlietap.chasm.compiler.backend.target.SealedModule
 import io.github.charlietap.chasm.compiler.backend.target.SourceFacts
 import io.github.charlietap.chasm.parallel.ParallelTaskExecutor
 import io.github.charlietap.chasm.runtime.diagnostic.FunctionTrapSites
-import org.objectweb.asm.ClassTooLargeException
+import io.github.charlietap.klaas.Klaas
+import io.github.charlietap.klaas.KlaasClassFullException
 import java.io.ByteArrayOutputStream
 import java.io.OutputStream
 
@@ -47,22 +49,24 @@ internal class ClassModuleEmitter(
     ): Result<StagedCode<Nothing>, EmissionFailure> {
         return try {
             Ok(writeTypeClasses(backend.typeContext(types), module, types))
-        } catch (tooLarge: ClassTooLargeException) {
-            Err(EmissionFailure.TooLarge(classTooLargeMessage(tooLarge)))
+        } catch (full: KlaasClassFullException) {
+            Err(EmissionFailure.TooLarge(supportClassFullMessage(full)))
         }
     }
 
     override fun signatures(plan: ModulePlan): Result<StagedCode<Nothing>, EmissionFailure> {
         return try {
             val signatures = plan.signatures
+            val klaas = Klaas { classFileVersion = CLASS_FILE_VERSION }
+            val symbols = ClassSymbols()
             val classes = List(signatures.count) { index ->
                 val id = SignatureId(index)
                 val signature = signatures.signatureClass(id)
-                StagedClass(internalName(signature), signatureLowerer.lower(signature, signatures.typedCall(id)))
+                StagedClass(internalName(signature), signatureLowerer.lower(klaas, symbols, signature, signatures.typedCall(id)))
             }
             Ok(StagedCode(generated = classes.map(StagedClass::internalName), classes = classes))
-        } catch (tooLarge: ClassTooLargeException) {
-            Err(EmissionFailure.TooLarge(classTooLargeMessage(tooLarge)))
+        } catch (full: KlaasClassFullException) {
+            Err(EmissionFailure.TooLarge(supportClassFullMessage(full)))
         }
     }
 
@@ -73,15 +77,17 @@ internal class ClassModuleEmitter(
         return try {
             val context = backend.context(plan)
             val signatures = plan.signatures
+            val klaas = Klaas { classFileVersion = CLASS_FILE_VERSION }
+            val symbols = ClassSymbols()
             val classes = groups.map { group ->
                 val entry = entriesClassDescriptor(context.entryPath, group.number)
                 val signature = if (group.signature.exists) signatures.signatureClass(group.signature) else null
                 val methods = group.members.map { function -> context.functionMethod(FunctionIndex(function)) }
-                StagedClass(internalName(entry), entryLowerer.lower(context, entry, methods, group.shape, signature))
+                StagedClass(internalName(entry), entryLowerer.lower(klaas, symbols, context, entry, methods, group.shape, signature))
             }
             Ok(StagedCode(generated = classes.map(StagedClass::internalName), classes = classes))
-        } catch (tooLarge: ClassTooLargeException) {
-            Err(EmissionFailure.TooLarge(classTooLargeMessage(tooLarge)))
+        } catch (full: KlaasClassFullException) {
+            Err(EmissionFailure.TooLarge(supportClassFullMessage(full)))
         }
     }
 
@@ -94,8 +100,8 @@ internal class ClassModuleEmitter(
     ): Result<SealedModule, EmissionFailure> {
         return try {
             Ok(sealModule(backend.context(plan), typeClasses, outcomes, source))
-        } catch (tooLarge: ClassTooLargeException) {
-            Err(EmissionFailure.TooLarge(classTooLargeMessage(tooLarge)))
+        } catch (full: KlaasClassFullException) {
+            Err(EmissionFailure.TooLarge(supportClassFullMessage(full)))
         }
     }
 
@@ -170,6 +176,10 @@ internal class ClassModuleEmitter(
             resources = staged.resources,
         )
     }
+}
+
+private fun supportClassFullMessage(full: KlaasClassFullException): String {
+    return "a generated support class does not fit in one JVM class: ${full.message}"
 }
 
 private class StagedJvmOutput : JvmOutput {

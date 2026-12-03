@@ -17,7 +17,10 @@ import io.github.charlietap.chasm.module.ModuleDeclarationsFactory
 import io.github.charlietap.chasm.parallel.ParallelTaskExecutor
 import io.github.charlietap.chasm.parallel.ParallelTaskScope
 import io.github.charlietap.chasm.parallel.ParallelismPolicy
-import org.objectweb.asm.ClassTooLargeException
+import io.github.charlietap.chasm.runtime.compiled.CHUNK_CLASS_PREFIX
+import io.github.charlietap.klaas.ClassBuilder
+import io.github.charlietap.klaas.Instruction
+import io.github.charlietap.klaas.Klaas
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 import kotlin.test.Test
@@ -37,7 +40,7 @@ class ClassBackendTest {
         val attempted = ArrayList<Int>()
 
         val failure = assertIs<CompileFailure.Functions>(
-            lower { _, _, function, _ ->
+            lower { _, _, _, _, function, _ ->
                 synchronized(attempted) { attempted += function.index.index }
                 FunctionResult.Rejected("unsupported ${function.index.index}")
             },
@@ -61,10 +64,31 @@ class ClassBackendTest {
     }
 
     @Test
-    fun `a class too large for the jvm is reported as too large output`() {
-        val failure = assertIs<CompileFailure.OutputTooLarge>(lower { _, _, _, _ -> throw ClassTooLargeException("Code0", 70_000) })
+    fun `a class that fills up in the middle of a method is reported too large`() {
+        val failure = assertIs<CompileFailure.OutputTooLarge>(
+            lower { _, worker, klass, _, _, method ->
+                val code = klass.beginStaticMethod(worker.symbols.method(method), maxCodeBytes = Int.MAX_VALUE)
+                repeat(Int.MAX_VALUE) { constant ->
+                    code.const("constant$constant")
+                    code.instruction(Instruction.Pop)
+                }
+                error("the constant pool never filled")
+            },
+        )
 
-        assertEquals("generated class Code0 needs 70000 constants, more than the JVM's 65535", failure.message)
+        assertTrue(Regex("generated class .*\\\$Code0 does not fit in one JVM class: More than 65534 constants in one class").matches(failure.message), failure.message)
+    }
+
+    @Test
+    fun `a whole method with more constants than one class holds splits into chunk classes`() {
+
+        val module = decodeNamedModule(distinctConstantsModule(OVERFLOWING_CONSTANTS))
+        val code = ModuleCompiler(module).getOrThrow { error -> IllegalStateException(error.toString()) }
+
+        val generated = lowerModule(module, code, JvmOptions()).generated()
+
+        assertTrue(generated.classes.keys.count { name -> CHUNK_CLASS in name } > 1)
+        GeneratedClassLoader(generated).verifyEveryClass()
     }
 
     @Test
@@ -82,6 +106,59 @@ class ClassBackendTest {
     }
 
     @Test
+    fun `two compiles with parallel helpers give identical classes`() {
+
+        val module = decodeNamedModule(longFunctionModule(DETACHED_STEPS))
+        val code = ModuleCompiler(module).getOrThrow { error -> IllegalStateException(error.toString()) }
+        val options = JvmOptions(splitInstructions = DETACHED_SPLIT)
+
+        val compiles = List(2) {
+            lowerModule(module, code, options, ThreadTaskExecutor(), WorkerBackend(ClassBackend(options))).generated().classes.mapValues { (_, bytes) -> bytes.toList() }
+        }
+
+        assertTrue(compiles.first().keys.count { name -> CHUNK_CLASS in name } > 1)
+        assertEquals(compiles[0], compiles[1])
+    }
+
+    @Test
+    fun `a whole method that fills the batch pool but splits into detached chunks compiles`() {
+
+        val module = decodeNamedModule(distinctConstantsModule(DISTINCT_CONSTANTS))
+        val code = ModuleCompiler(module).getOrThrow { error -> IllegalStateException(error.toString()) }
+        val options = JvmOptions()
+        val shaping = ShapingFunctionLowerer()
+        val filling = FunctionLowerer { context, worker, klass, planner, function, method ->
+            fillPool(worker, klass, method.owner)
+            shaping.lower(context, worker, klass, planner, function, method)
+        }
+
+        val generated = lowerResult(module, code, options, backend = LoweringBackend(ClassBackend(options), filling))
+            .getOrThrow { failure -> LoweringFailed(failure) }
+            .generated()
+
+        assertTrue(generated.classes.keys.count { name -> CHUNK_CLASS in name } > 1)
+        GeneratedClassLoader(generated).verifyEveryClass()
+    }
+
+    @Test
+    fun `detached groups with equally named constants keep their own values after a recut`() {
+
+        val module = decodeNamedModule(separatedJumpTablesModule(LARGE_TABLE_CASES, DETACHED_STEPS))
+        val code = ModuleCompiler(module).getOrThrow { error -> IllegalStateException(error.toString()) }
+        val options = JvmOptions(splitInstructions = DETACHED_SPLIT, overflowingChunks = setOf(0))
+
+        val generated = lowerModule(module, code, options).generated()
+        val loader = GeneratedClassLoader(generated)
+        val groups = generated.classes.keys.filter { name -> CHUNK_CLASS in name }.sortedBy { name -> name.substringAfterLast('$').toInt() }
+        val first = longs(loader, groups.first())
+        val last = longs(loader, groups.last())
+
+        assertTrue(groups.size > 1)
+        assertTrue(!first.contentEquals(last))
+        assertTrue(first.maxOf { entry -> entry ushr TARGET_SHIFT } < last.minOf { entry -> entry ushr TARGET_SHIFT })
+    }
+
+    @Test
     fun `an Android module's function methods stay within the estimated unit limit`() {
 
         val fixtures = listOf("huge" to fixture("huge"), "long function" to longFunctionModule(LARGE_STEPS))
@@ -94,7 +171,7 @@ class ClassBackendTest {
 
             assertTrue(methods.any { method -> CHUNK_METHOD.matches(method.node.name) }, "$name was not split")
             methods.forEach { method ->
-                assertTrue(DexUnitSizeCounter().exact(method.node, method.codeLength) <= 5_150, "$name ${method.node.name}")
+                assertTrue(method.dexUnits <= 5_150, "$name ${method.node.name}")
                 assertTrue(method.codeLength <= 32_767, "$name ${method.node.name}")
             }
         }
@@ -163,7 +240,7 @@ class ClassBackendTest {
         val android = longestDispatcher(DexUnitSizeCounter(), ANDROID_REFUSED_STEPS)
         val jvm = longestDispatcher(BytecodeSizeCounter(), JVM_REFUSED_STEPS)
 
-        assertTrue(DexUnitSizeCounter().exact(android.node, android.codeLength) <= 5_150)
+        assertTrue(android.dexUnits <= 5_150)
         assertTrue(jvm.codeLength in 8_001..32_767, "${jvm.codeLength} bytes")
     }
 
@@ -224,6 +301,31 @@ class ClassBackendTest {
 
         assertFailsWith<LoweringFailed> { forcedSplit(lowered + 1, sizeCounter) }
         return forcedSplit(lowered, sizeCounter).classes.values.flatMap(::measuredMethods).single { method -> method.node.name == "f0" }
+    }
+
+    private fun fillPool(
+        worker: ClassWorkerState,
+        klass: ClassBuilder,
+        owner: String,
+    ) {
+        repeat(FILLER_METHODS) { filler ->
+            val code = klass.beginStaticMethod(worker.symbols.method(MethodRef(owner, "filler$filler", emptyList(), "V")), maxCodeBytes = Int.MAX_VALUE)
+            repeat(FILLER_CONSTANTS) { constant ->
+                code.const("filler $filler $constant")
+                code.instruction(Instruction.Pop)
+            }
+            code.returnVoid()
+            code.finish()
+        }
+    }
+
+    private fun longs(
+        loader: GeneratedClassLoader,
+        name: String,
+    ): LongArray {
+        val field = loader.loadClass(name.replace('/', '.')).getDeclaredField("f0\$longs0")
+        field.isAccessible = true
+        return field.get(null) as LongArray
     }
 
     private fun forcedSplit(
@@ -322,6 +424,15 @@ class ClassBackendTest {
         const val LARGE_STEPS = 20_000
         const val ANDROID_REFUSED_STEPS = 2_000
         const val JVM_REFUSED_STEPS = 4_000
+        const val DETACHED_STEPS = 12_000
+        const val DETACHED_SPLIT = 2_000
+        const val DISTINCT_CONSTANTS = 12_000
+        const val OVERFLOWING_CONSTANTS = 70_000
+        const val FILLER_METHODS = 5
+        const val FILLER_CONSTANTS = 5_600
+        const val LARGE_TABLE_CASES = 1_100
+        const val TARGET_SHIFT = 32
+        const val CHUNK_CLASS = "\$$CHUNK_CLASS_PREFIX"
         val FUNCTION_METHOD = Regex("f\\d+(\\\$c\\d+)?")
         val CHUNK_METHOD = Regex("f\\d+\\\$c\\d+")
     }
@@ -333,6 +444,8 @@ class ClassBackendTest {
         private val entries = EntryClassLowerer()
 
         override fun lower(
+            klaas: Klaas,
+            symbols: ClassSymbols,
             module: ClassModuleContext,
             entry: String,
             methods: List<MethodRef>,
@@ -340,7 +453,7 @@ class ClassBackendTest {
             signature: String?,
         ): ByteArray {
             shapes += shape to methods.map { method -> method.name }
-            return entries.lower(module, entry, methods, shape, signature)
+            return entries.lower(klaas, symbols, module, entry, methods, shape, signature)
         }
     }
 }

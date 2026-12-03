@@ -3,14 +3,6 @@ package io.github.charlietap.chasm.compiler.backend.jvm.size
 import io.github.charlietap.chasm.InternalChasmApi
 import io.github.charlietap.chasm.compiler.backend.jvm.abi.ART_ESTIMATED_METHOD_UNITS
 import io.github.charlietap.chasm.compiler.backend.jvm.abi.MAX_SHORT_BRANCH_METHOD_BYTES
-import org.objectweb.asm.Opcodes
-import org.objectweb.asm.tree.AbstractInsnNode
-import org.objectweb.asm.tree.IntInsnNode
-import org.objectweb.asm.tree.LdcInsnNode
-import org.objectweb.asm.tree.LookupSwitchInsnNode
-import org.objectweb.asm.tree.MethodInsnNode
-import org.objectweb.asm.tree.MethodNode
-import org.objectweb.asm.tree.TableSwitchInsnNode
 
 @InternalChasmApi
 data class DexUnitSizeCounter(
@@ -21,34 +13,11 @@ data class DexUnitSizeCounter(
 
     override val chunkOverhead: Int = 220
 
-    override fun total(method: MethodNode): Int {
-
-        var units = 0
-        var bytes = 0
-        method.instructions.forEach { instruction ->
-            units += dexUnitsOf(instruction)
-            bytes += maximumLength(instruction)
-        }
-
-        return total(bytes, units)
-    }
-
     override fun total(
         bytes: Int,
         dexUnits: Int,
     ): Int {
         return maxOf(dexUnits, scaled(bytes))
-    }
-
-    override fun exact(
-        method: MethodNode,
-        bytecodeLength: Int,
-    ): Int {
-
-        var units = 0
-        method.instructions.forEach { instruction -> units += dexUnitsOf(instruction) }
-
-        return maxOf(units, scaled(bytecodeLength))
     }
 
     override fun describe(size: Int): String {
@@ -60,52 +29,28 @@ data class DexUnitSizeCounter(
     }
 }
 
-internal fun dexUnitsOf(instruction: AbstractInsnNode): Int {
-    return when (instruction.type) {
-        AbstractInsnNode.INSN -> operandlessUnits(instruction.opcode)
-        AbstractInsnNode.VAR_INSN -> VAR_UNITS
-        AbstractInsnNode.INT_INSN -> intOperandUnits(instruction.opcode, (instruction as IntInsnNode).operand)
-        AbstractInsnNode.LDC_INSN -> constantUnits((instruction as LdcInsnNode).cst)
-        AbstractInsnNode.METHOD_INSN -> invokeUnits((instruction as MethodInsnNode).desc)
-        AbstractInsnNode.JUMP_INSN -> jumpUnits(instruction.opcode)
-        AbstractInsnNode.FIELD_INSN -> FIELD_UNITS
-        AbstractInsnNode.TYPE_INSN -> TYPE_UNITS
-        AbstractInsnNode.IINC_INSN,
-        AbstractInsnNode.MULTIANEWARRAY_INSN,
-        -> 2
-        AbstractInsnNode.TABLESWITCH_INSN -> tableSwitchUnits((instruction as TableSwitchInsnNode).labels.size)
-        AbstractInsnNode.LOOKUPSWITCH_INSN -> lookupSwitchUnits((instruction as LookupSwitchInsnNode).labels.size)
-        else -> 0
-    }
-}
-
 internal fun operandlessUnits(opcode: Int): Int {
     return OPERANDLESS_INSTRUCTION_DEX_UNITS[opcode].toInt()
 }
 
-internal fun intOperandUnits(
-    opcode: Int,
-    operand: Int,
-): Int {
-    return if (opcode == Opcodes.NEWARRAY) 2 else intConstantUnits(operand.toLong())
+internal fun intUnits(value: Int): Int {
+    return when (value) {
+        in -8..7 -> 1
+        in Short.MIN_VALUE..Short.MAX_VALUE -> 2
+        else -> 3
+    }
 }
 
-internal fun constantUnits(constant: Any): Int {
-    return when (constant) {
-        is Int -> intConstantUnits(constant.toLong())
-        is Long -> longConstantUnits(constant)
-        is Float -> 3
-        is Double -> 5
-        else -> 2
+internal fun longUnits(value: Long): Int {
+    return when (value) {
+        in Short.MIN_VALUE..Short.MAX_VALUE -> 2
+        in Int.MIN_VALUE..Int.MAX_VALUE -> 3
+        else -> 5
     }
 }
 
 internal fun invokeUnits(descriptor: String): Int {
     return if (descriptor.endsWith(")V")) 3 else 4
-}
-
-internal fun jumpUnits(opcode: Int): Int {
-    return if (opcode == Opcodes.GOTO) 1 else 2
 }
 
 internal fun tableSwitchUnits(targets: Int): Int {
@@ -118,37 +63,63 @@ internal fun lookupSwitchUnits(targets: Int): Int {
 
 internal const val VAR_UNITS = 0
 
+internal const val INCREMENT_UNITS = 2
+
 internal const val FIELD_UNITS = 2
 
 internal const val TYPE_UNITS = 2
 
-private fun intConstantUnits(value: Long): Int {
-    return when (value) {
-        in -8L..7L -> 1
-        in Short.MIN_VALUE..Short.MAX_VALUE -> 2
-        else -> 3
-    }
-}
+internal const val NEW_ARRAY_UNITS = 2
 
-private fun longConstantUnits(value: Long): Int {
-    return when (value) {
-        in Short.MIN_VALUE..Short.MAX_VALUE -> 2
-        in Int.MIN_VALUE..Int.MAX_VALUE -> 3
-        else -> 5
-    }
-}
+internal const val FLOAT_UNITS = 3
 
-private val OPERANDLESS_INSTRUCTION_DEX_UNITS = ByteArray(Opcodes.MONITOREXIT + 1).apply {
-    fill(1, Opcodes.ACONST_NULL, Opcodes.ICONST_5 + 1)
-    fill(2, Opcodes.LCONST_0, Opcodes.LCONST_1 + 1)
-    fill(3, Opcodes.FCONST_0, Opcodes.FCONST_2 + 1)
-    fill(5, Opcodes.DCONST_0, Opcodes.DCONST_1 + 1)
-    fill(2, Opcodes.IALOAD, Opcodes.SALOAD + 1)
-    fill(2, Opcodes.IASTORE, Opcodes.SASTORE + 1)
-    fill(2, Opcodes.IADD, Opcodes.LXOR + 1)
-    fill(1, Opcodes.INEG, Opcodes.DNEG + 1)
-    fill(1, Opcodes.I2L, Opcodes.I2S + 1)
-    fill(2, Opcodes.LCMP, Opcodes.DCMPG + 1)
-    fill(1, Opcodes.IRETURN, Opcodes.RETURN + 1)
-    fill(1, Opcodes.ARRAYLENGTH, Opcodes.ATHROW + 1)
+internal const val DOUBLE_UNITS = 5
+
+internal const val STRING_UNITS = 2
+
+internal const val GOTO_UNITS = 1
+
+internal const val BRANCH_UNITS = 2
+
+internal const val TERMINATOR_UNITS = 1
+
+private const val ACONST_NULL = 0x01
+private const val ICONST_5 = 0x08
+private const val LCONST_0 = 0x09
+private const val LCONST_1 = 0x0A
+private const val FCONST_0 = 0x0B
+private const val FCONST_2 = 0x0D
+private const val DCONST_0 = 0x0E
+private const val DCONST_1 = 0x0F
+private const val IALOAD = 0x2E
+private const val SALOAD = 0x35
+private const val IASTORE = 0x4F
+private const val SASTORE = 0x56
+private const val IADD = 0x60
+private const val LXOR = 0x83
+private const val INEG = 0x74
+private const val DNEG = 0x77
+private const val I2L = 0x85
+private const val I2S = 0x93
+private const val LCMP = 0x94
+private const val DCMPG = 0x98
+private const val IRETURN = 0xAC
+private const val RETURN = 0xB1
+private const val ARRAYLENGTH = 0xBE
+private const val ATHROW = 0xBF
+private const val MONITOREXIT = 0xC3
+
+private val OPERANDLESS_INSTRUCTION_DEX_UNITS = ByteArray(MONITOREXIT + 1).apply {
+    fill(1, ACONST_NULL, ICONST_5 + 1)
+    fill(2, LCONST_0, LCONST_1 + 1)
+    fill(3, FCONST_0, FCONST_2 + 1)
+    fill(5, DCONST_0, DCONST_1 + 1)
+    fill(2, IALOAD, SALOAD + 1)
+    fill(2, IASTORE, SASTORE + 1)
+    fill(2, IADD, LXOR + 1)
+    fill(1, INEG, DNEG + 1)
+    fill(1, I2L, I2S + 1)
+    fill(2, LCMP, DCMPG + 1)
+    fill(1, IRETURN, RETURN + 1)
+    fill(1, ARRAYLENGTH, ATHROW + 1)
 }

@@ -3,17 +3,14 @@ package io.github.charlietap.chasm.compiler.backend.jvm.lower
 import io.github.charlietap.chasm.cir.AggregateInstruction
 import io.github.charlietap.chasm.cir.ReferenceType
 import io.github.charlietap.chasm.cir.TypeIndex
-import io.github.charlietap.chasm.compiler.backend.abi.ALLOCATION_FIELD
-import io.github.charlietap.chasm.compiler.backend.abi.ALLOCATION_METER
-import io.github.charlietap.chasm.compiler.backend.abi.ALLOCATION_REMAINING_FIELD
-import io.github.charlietap.chasm.compiler.backend.abi.ALLOCATION_REMAINING_TYPE
+import io.github.charlietap.chasm.compiler.backend.abi.ALLOCATION_REMAINING
 import io.github.charlietap.chasm.compiler.backend.abi.ARRAY_LENGTH
 import io.github.charlietap.chasm.compiler.backend.abi.ARRAY_OUT_OF_BOUNDS
 import io.github.charlietap.chasm.compiler.backend.abi.CAST_FAILED
 import io.github.charlietap.chasm.compiler.backend.abi.CHECK_ARRAY_LENGTH_WITHIN
 import io.github.charlietap.chasm.compiler.backend.abi.CHECK_DATA_RANGE
 import io.github.charlietap.chasm.compiler.backend.abi.CHECK_ELEMENT_RANGE
-import io.github.charlietap.chasm.compiler.backend.abi.CONTEXT_TYPE
+import io.github.charlietap.chasm.compiler.backend.abi.CONTEXT_ALLOCATION
 import io.github.charlietap.chasm.compiler.backend.abi.COPY_ARRAY
 import io.github.charlietap.chasm.compiler.backend.abi.COPY_DATA
 import io.github.charlietap.chasm.compiler.backend.abi.COPY_ELEMENTS
@@ -28,6 +25,7 @@ import io.github.charlietap.chasm.compiler.backend.abi.MANAGED_ARRAY
 import io.github.charlietap.chasm.compiler.backend.abi.MethodRef
 import io.github.charlietap.chasm.compiler.backend.abi.RTT_TYPE
 import io.github.charlietap.chasm.compiler.backend.abi.Resource
+import io.github.charlietap.chasm.compiler.backend.abi.RuntimeField
 import io.github.charlietap.chasm.compiler.backend.abi.STORAGE_ARRAY_DATA_FIELD
 import io.github.charlietap.chasm.compiler.backend.analysis.form.AggregateForm
 import io.github.charlietap.chasm.compiler.backend.analysis.form.Operand
@@ -49,7 +47,9 @@ import io.github.charlietap.chasm.runtime.execution.arrayBytes
 import io.github.charlietap.chasm.runtime.execution.maximumArrayLength
 import io.github.charlietap.chasm.type.PackedType
 import io.github.charlietap.chasm.type.StorageType
-import org.objectweb.asm.Opcodes
+import io.github.charlietap.klaas.Condition
+import io.github.charlietap.klaas.Instruction
+import io.github.charlietap.klaas.LocalKind
 
 internal fun lowerAggregateInstruction(
     context: LowerContext,
@@ -102,15 +102,13 @@ private fun LowerContext.structNew(
     val storage = module.storagePlans.struct(type.index)
     chargeAllocation(module.structSizes.bytes(storage).toLong())
 
-    emit.visit {
-        allocateStruct(storage) {
-            pushResource(Resource.Rtt(type.index))
-        }
+    emit.allocateStruct(storage) {
+        pushResource(Resource.Rtt(type.index))
     }
 
     if (firstFieldSlot != null) {
         storage.fields.forEachIndexed { index, field ->
-            emit.insn(Opcodes.DUP)
+            emit.insn(Instruction.Dup)
             putField(storage, field, slot(firstFieldSlot + index))
         }
     }
@@ -164,10 +162,8 @@ private fun LowerContext.structGetStructGet(instruction: AggregateInstruction.St
     val first = module.storagePlans.struct(instruction.firstType.index)
     val lane = first.fields[instruction.firstFieldIndex].lanes.single()
     pushReceiver(instruction.addressSlot, first.className, receiverProven())
-    emit.visit {
-        getLane(module.storagePlans, first, lane)
-    }
-    emit.store(Opcodes.ASTORE, locals.scratchObject)
+    emit.getLane(module.storagePlans, first, lane)
+    emit.store(LocalKind.Reference, locals.scratchObject)
 
     val second = module.storagePlans.struct(instruction.secondType.index)
     readField(locals.scratchObject, second, second.fields[instruction.secondFieldIndex], instruction.destinationSlot, Extension.None)
@@ -186,30 +182,24 @@ private fun LowerContext.readField(
     pushCheckedReceiver(receiver, storage.className, receiverProvenNonNull)
 
     if (lanes.size == 2) {
-        emit.insn(Opcodes.DUP)
-        emit.visit {
-            getLane(module.storagePlans, storage, lanes[0])
-        }
-        emit.insn(Opcodes.I2L)
+        emit.insn(Instruction.Dup)
+        emit.getLane(module.storagePlans, storage, lanes[0])
+        emit.insn(Instruction.IntToLong)
         emit.long(LOW_HALF)
-        emit.insn(Opcodes.LAND)
-        emit.store(Opcodes.LSTORE, locals.scratchLong(0))
-        emit.visit {
-            getLane(module.storagePlans, storage, lanes[1])
-        }
-        emit.insn(Opcodes.I2L)
+        emit.insn(Instruction.AndLong)
+        emit.store(LocalKind.Long, locals.scratchLong(0))
+        emit.getLane(module.storagePlans, storage, lanes[1])
+        emit.insn(Instruction.IntToLong)
         emit.int(HALF_BITS)
-        emit.insn(Opcodes.LSHL)
-        emit.load(Opcodes.LLOAD, locals.scratchLong(0))
-        emit.insn(Opcodes.LOR)
+        emit.insn(Instruction.ShlLong)
+        emit.load(LocalKind.Long, locals.scratchLong(0))
+        emit.insn(Instruction.OrLong)
         storeLong(destination)
         return
     }
 
     val lane = lanes.single()
-    emit.visit {
-        getLane(module.storagePlans, storage, lane)
-    }
+    emit.getLane(module.storagePlans, storage, lane)
     if (lane.kind == LaneKind.REFERENCE) {
         storeObject(destination)
         return
@@ -218,8 +208,8 @@ private fun LowerContext.readField(
     val packed = (field.type.storageType as? StorageType.Packed)?.type
     if (extension == Extension.Signed) {
         when (packed) {
-            PackedType.I8 -> emit.insn(Opcodes.I2B)
-            PackedType.I16 -> emit.insn(Opcodes.I2S)
+            PackedType.I8 -> emit.insn(Instruction.IntToByte)
+            PackedType.I16 -> emit.insn(Instruction.IntToShort)
             null -> Unit
         }
     }
@@ -234,13 +224,11 @@ private fun LowerContext.putField(
 
     val lane = field.lanes.first()
 
-    emit.visit {
-        putField(module.storagePlans, storage, field, locals.scratchLong(0)) {
-            when {
-                field.lanes.size == 2 -> pushLong(value)
-                lane.kind == LaneKind.REFERENCE -> pushObject(value)
-                else -> pushInt(value)
-            }
+    emit.putField(module.storagePlans, storage, field, locals.scratchLong(0)) {
+        when {
+            field.lanes.size == 2 -> pushLong(value)
+            lane.kind == LaneKind.REFERENCE -> pushObject(value)
+            else -> pushInt(value)
         }
     }
 }
@@ -251,7 +239,7 @@ private fun LowerContext.chargeAllocation(bytes: Long) {
 
     if (bytes > limit) {
         emit.invokeStatic(GUEST_HEAP_EXHAUSTED)
-        emit.insn(Opcodes.POP)
+        emit.insn(Instruction.Pop)
         return
     }
 
@@ -274,21 +262,21 @@ private fun LowerContext.chargeArray(
     pushInt(length)
     emit.int(maximumArrayLength(shift, limit))
     emit.invokeStatic(CHECK_ARRAY_LENGTH_WITHIN)
-    emit.store(Opcodes.ISTORE, locals.scratchInt)
+    emit.store(LocalKind.Int, locals.scratchInt)
 
     if (limit == null) {
         return
     }
 
     pushAllocationMeter()
-    emit.load(Opcodes.ILOAD, locals.scratchInt)
+    emit.load(LocalKind.Int, locals.scratchInt)
     if (shift != 0) {
         emit.int(shift)
-        emit.insn(Opcodes.ISHL)
+        emit.insn(Instruction.ShlInt)
     }
     emit.int(ARRAY_OVERHEAD)
-    emit.insn(Opcodes.IADD)
-    emit.insn(Opcodes.I2L)
+    emit.insn(Instruction.AddInt)
+    emit.insn(Instruction.IntToLong)
     debitAllocationMeter()
 }
 
@@ -300,25 +288,25 @@ private fun LowerContext.chargeImmediateArray(
 
     if (length < 0 || length > maximumArrayLength(shift, limit)) {
         emit.invokeStatic(GUEST_HEAP_EXHAUSTED)
-        emit.insn(Opcodes.POP)
+        emit.insn(Instruction.Pop)
     } else {
         chargeAllocation(arrayBytes(length, shift))
     }
 
     emit.int(length)
-    emit.store(Opcodes.ISTORE, locals.scratchInt)
+    emit.store(LocalKind.Int, locals.scratchInt)
 }
 
 private fun LowerContext.pushAllocationMeter() {
     pushContext()
-    emit.getField(CONTEXT_TYPE, ALLOCATION_FIELD, ALLOCATION_METER)
-    emit.insn(Opcodes.DUP)
-    emit.getField(ALLOCATION_METER, ALLOCATION_REMAINING_FIELD, ALLOCATION_REMAINING_TYPE)
+    emit.getField(CONTEXT_ALLOCATION)
+    emit.insn(Instruction.Dup)
+    emit.getField(ALLOCATION_REMAINING)
 }
 
 private fun LowerContext.debitAllocationMeter() {
-    emit.insn(Opcodes.LSUB)
-    emit.putField(ALLOCATION_METER, ALLOCATION_REMAINING_FIELD, ALLOCATION_REMAINING_TYPE)
+    emit.insn(Instruction.SubLong)
+    emit.putField(ALLOCATION_REMAINING)
 }
 
 private fun LowerContext.arrayNew(
@@ -332,12 +320,12 @@ private fun LowerContext.arrayNew(
     val element = arrayElement(type)
     val data = locals.storageArrayScratch(element.kind.arrayDescriptor)
     chargeArray(size, storage.elementShift)
-    emit.load(Opcodes.ILOAD, locals.scratchInt)
+    emit.load(LocalKind.Int, locals.scratchInt)
     newElements(element)
-    emit.store(Opcodes.ASTORE, data)
+    emit.store(LocalKind.Reference, data)
 
     if (value != null && !(value is Operand.Immediate && value.bits == 0L)) {
-        emit.load(Opcodes.ALOAD, data)
+        emit.load(LocalKind.Reference, data)
         pushElement(element, value)
         emit.invokeStatic(element.wholeFill)
     }
@@ -358,13 +346,13 @@ private fun LowerContext.arrayNewFixed(
     chargeAllocation(arrayBytes(size, storage.elementShift))
     emit.int(size)
     newElements(element)
-    emit.store(Opcodes.ASTORE, data)
+    emit.store(LocalKind.Reference, data)
 
     for (index in 0 until size) {
-        emit.load(Opcodes.ALOAD, data)
+        emit.load(LocalKind.Reference, data)
         emit.int(index)
         pushElement(element, slot(firstElementSlot + index))
-        emit.insn(element.storeOpcode)
+        emit.insn(element.store)
     }
 
     wrapArray(type, storage.className, element, data, destination)
@@ -390,15 +378,15 @@ private fun LowerContext.arrayNewData(
     emit.invokeStatic(CHECK_DATA_RANGE)
 
     chargeArray(length, storage.elementShift)
-    emit.load(Opcodes.ILOAD, locals.scratchInt)
+    emit.load(LocalKind.Int, locals.scratchInt)
     newElements(element)
-    emit.store(Opcodes.ASTORE, data)
+    emit.store(LocalKind.Reference, data)
 
     pushResource(Resource.Data(dataIndex))
     pushInt(offset)
-    emit.load(Opcodes.ALOAD, data)
+    emit.load(LocalKind.Reference, data)
     emit.int(0)
-    emit.load(Opcodes.ILOAD, locals.scratchInt)
+    emit.load(LocalKind.Int, locals.scratchInt)
     emit.invokeStatic(COPY_DATA)
 
     wrapArray(type, storage.className, element, data, destination)
@@ -422,15 +410,15 @@ private fun LowerContext.arrayNewElement(
     emit.invokeStatic(CHECK_ELEMENT_RANGE)
 
     chargeArray(length, storage.elementShift)
-    emit.load(Opcodes.ILOAD, locals.scratchInt)
+    emit.load(LocalKind.Int, locals.scratchInt)
     newElements(element)
-    emit.store(Opcodes.ASTORE, data)
+    emit.store(LocalKind.Reference, data)
 
     pushResource(Resource.ReferenceSegment(segment))
     pushInt(offset)
-    emit.load(Opcodes.ALOAD, data)
+    emit.load(LocalKind.Reference, data)
     emit.int(0)
-    emit.load(Opcodes.ILOAD, locals.scratchInt)
+    emit.load(LocalKind.Int, locals.scratchInt)
     emit.invokeStatic(COPY_ELEMENTS)
 
     wrapArray(type, storage.className, element, data, destination)
@@ -443,10 +431,10 @@ private fun LowerContext.wrapArray(
     data: Int,
     destination: Int,
 ) {
-    emit.type(Opcodes.NEW, className)
-    emit.insn(Opcodes.DUP)
+    emit.new(className)
+    emit.insn(Instruction.Dup)
     pushResource(Resource.Rtt(type.index))
-    emit.load(Opcodes.ALOAD, data)
+    emit.load(LocalKind.Reference, data)
     emit.invokeSpecial(MethodRef(className, CONSTRUCTOR, listOf(RTT_TYPE, element.kind.arrayDescriptor), "V"))
     storeObject(destination)
 }
@@ -461,9 +449,9 @@ private fun LowerContext.arrayGet(
 
     val element = arrayElement(type)
     val data = checkedElements(addressSlot, type, element, index)
-    emit.load(Opcodes.ALOAD, data)
+    emit.load(LocalKind.Reference, data)
     pushIndex(index)
-    emit.insn(element.loadOpcode)
+    emit.insn(element.load)
 
     when (element) {
         StorageElement.LONG -> storeLong(destination)
@@ -473,10 +461,10 @@ private fun LowerContext.arrayGet(
         StorageElement.BYTE, StorageElement.CHAR, StorageElement.INT -> {
             if (element == StorageElement.BYTE && extension == Extension.Unsigned) {
                 emit.int(BYTE_MASK)
-                emit.insn(Opcodes.IAND)
+                emit.insn(Instruction.AndInt)
             }
             if (element == StorageElement.CHAR && extension == Extension.Signed) {
-                emit.insn(Opcodes.I2S)
+                emit.insn(Instruction.IntToShort)
             }
             storeInt(destination)
         }
@@ -492,10 +480,10 @@ private fun LowerContext.arraySet(
 
     val element = arrayElement(type)
     val data = checkedElements(addressSlot, type, element, index)
-    emit.load(Opcodes.ALOAD, data)
+    emit.load(LocalKind.Reference, data)
     pushIndex(index)
     pushElement(element, value)
-    emit.insn(element.storeOpcode)
+    emit.insn(element.store)
 }
 
 private fun LowerContext.checkedElements(
@@ -508,11 +496,11 @@ private fun LowerContext.checkedElements(
     val className = module.storagePlans.array(type.index).className
     val data = locals.storageArrayScratch(element.kind.arrayDescriptor)
     pushReceiver(addressSlot, className, receiverProven())
-    emit.getField(className, STORAGE_ARRAY_DATA_FIELD, element.kind.arrayDescriptor)
-    emit.store(Opcodes.ASTORE, data)
+    emit.getField(RuntimeField(className, STORAGE_ARRAY_DATA_FIELD, element.kind.arrayDescriptor))
+    emit.store(LocalKind.Reference, data)
     if (index is Operand.Slot && locals.kind(index.slot) != SlotKindFlow.INT) {
         pushInt(index)
-        emit.store(Opcodes.ISTORE, locals.scratchInt)
+        emit.store(LocalKind.Int, locals.scratchInt)
     }
     if (facts.plan.aggregates.indexProvenInBounds(position)) {
         return data
@@ -521,19 +509,19 @@ private fun LowerContext.checkedElements(
     val outOfBounds = trapLabel(ARRAY_OUT_OF_BOUNDS)
     if (index !is Operand.Immediate || index.bits.toInt() < 0) {
         pushIndex(index)
-        emit.jump(Opcodes.IFLT, outOfBounds)
+        emit.branch(Condition.Negative, outOfBounds)
     }
     pushIndex(index)
-    emit.load(Opcodes.ALOAD, data)
-    emit.insn(Opcodes.ARRAYLENGTH)
-    emit.jump(Opcodes.IF_ICMPGE, outOfBounds)
+    emit.load(LocalKind.Reference, data)
+    emit.insn(Instruction.ArrayLength)
+    emit.branch(Condition.IntNotLess, outOfBounds)
 
     return data
 }
 
 private fun LowerContext.pushIndex(index: Operand) {
     if (index is Operand.Slot && locals.kind(index.slot) != SlotKindFlow.INT) {
-        emit.load(Opcodes.ILOAD, locals.scratchInt)
+        emit.load(LocalKind.Int, locals.scratchInt)
     } else {
         pushInt(index)
     }
@@ -554,8 +542,8 @@ private fun LowerContext.arrayLen(
 
     val className = module.storagePlans.array(type.index).className
     pushReceiver(addressSlot, className, receiverProven())
-    emit.getField(className, STORAGE_ARRAY_DATA_FIELD, arrayElement(type).kind.arrayDescriptor)
-    emit.insn(Opcodes.ARRAYLENGTH)
+    emit.getField(RuntimeField(className, STORAGE_ARRAY_DATA_FIELD, arrayElement(type).kind.arrayDescriptor))
+    emit.insn(Instruction.ArrayLength)
     storeInt(destination)
 }
 
@@ -632,8 +620,8 @@ private fun LowerContext.refI31(
         emit.invokeStatic(I31)
     } else {
         chargeAllocation(I31_BYTES)
-        emit.type(Opcodes.NEW, I31_REFERENCE)
-        emit.insn(Opcodes.DUP)
+        emit.new(I31_REFERENCE)
+        emit.insn(Instruction.Dup)
         pushInt(value)
         emit.invokeSpecial(I31_CONSTRUCTOR)
     }
@@ -652,9 +640,9 @@ private fun LowerContext.i31Get(
 
     if (signed) {
         emit.int(1)
-        emit.insn(Opcodes.ISHL)
+        emit.insn(Instruction.ShlInt)
         emit.int(1)
-        emit.insn(Opcodes.ISHR)
+        emit.insn(Instruction.ShrInt)
     }
 
     storeInt(destination)
@@ -676,16 +664,11 @@ private fun LowerContext.pushElement(
         StorageElement.REFERENCE -> pushObject(value)
     }
 
-    val narrowing = element.narrowingOpcode
-    if (narrowing != null) {
-        emit.insn(narrowing)
-    }
+    element.narrow(emit)
 }
 
 private fun LowerContext.newElements(element: StorageElement) {
-    emit.visit {
-        element.newArray(this)
-    }
+    element.newArray(emit)
 }
 
 private enum class Extension {

@@ -5,9 +5,12 @@ import io.github.charlietap.chasm.compiler.backend.abi.CODE_INSTALLATION
 import io.github.charlietap.chasm.compiler.backend.abi.COMPILED_MODULE
 import io.github.charlietap.chasm.compiler.backend.abi.DATA_SOURCE_TYPE
 import io.github.charlietap.chasm.compiler.backend.abi.DECLARATIONS_BUILD
+import io.github.charlietap.chasm.compiler.backend.abi.DECLARATIONS_BUILDER_TYPE
 import io.github.charlietap.chasm.compiler.backend.abi.INSTALL
 import io.github.charlietap.chasm.compiler.backend.abi.MODULE_DECLARATIONS_TYPE
+import io.github.charlietap.chasm.compiler.backend.abi.MethodRef
 import io.github.charlietap.chasm.compiler.backend.abi.ModuleSetting
+import io.github.charlietap.chasm.compiler.backend.abi.RuntimeField
 import io.github.charlietap.chasm.compiler.backend.abi.internalName
 import io.github.charlietap.chasm.compiler.backend.jvm.abi.BUILD_DECLARATIONS
 import io.github.charlietap.chasm.compiler.backend.jvm.abi.CLASS_FILE_VERSION
@@ -16,13 +19,16 @@ import io.github.charlietap.chasm.compiler.backend.jvm.abi.INSTALLS_PER_METHOD
 import io.github.charlietap.chasm.compiler.backend.jvm.abi.MAX_FANOUT
 import io.github.charlietap.chasm.compiler.backend.jvm.abi.RESOURCE_ROOT
 import io.github.charlietap.chasm.compiler.backend.jvm.abi.installClassDescriptor
-import io.github.charlietap.chasm.compiler.backend.jvm.declarations.DECLARATIONS_BUILDER
 import io.github.charlietap.chasm.compiler.backend.jvm.declarations.DECLARE
-import io.github.charlietap.chasm.compiler.backend.jvm.declarations.DECLARE_DESCRIPTOR
+import io.github.charlietap.chasm.compiler.backend.jvm.lower.Emitter
 import io.github.charlietap.chasm.compiler.backend.shape.StagedClass
-import org.objectweb.asm.ClassWriter
-import org.objectweb.asm.MethodVisitor
-import org.objectweb.asm.Opcodes
+import io.github.charlietap.klaas.ClassAccess
+import io.github.charlietap.klaas.ClassBuilder
+import io.github.charlietap.klaas.Instruction
+import io.github.charlietap.klaas.JvmType
+import io.github.charlietap.klaas.Klaas
+import io.github.charlietap.klaas.LocalKind
+import io.github.charlietap.klaas.MemberAccess
 
 internal class InstalledEntry(
     val function: Int,
@@ -54,237 +60,219 @@ internal class ModuleClassFileLowerer : ModuleClassLowerer {
         structsLowerer: ModuleStructsLowerer,
         output: ClassInventory,
     ) {
-        val writer = supportClassWriter()
+        val klaas = Klaas { classFileVersion = CLASS_FILE_VERSION }
+        val symbols = ClassSymbols()
         val owner = internalName(moduleDescriptor)
         val binding = module.bindingType
-        writer.visit(
-            CLASS_FILE_VERSION,
-            Opcodes.ACC_PUBLIC or Opcodes.ACC_FINAL or Opcodes.ACC_SUPER,
-            owner,
-            null,
-            ClassModuleContext.OBJECT,
-            arrayOf(internalName(COMPILED_MODULE)),
+        val klass = klaas.beginClass(
+            symbols.classType(moduleDescriptor),
+            JvmType.Object,
+            symbols.classType(COMPILED_MODULE),
+            access = ClassAccess.PublicFinal,
         )
-        writer.visitField(Opcodes.ACC_PUBLIC or Opcodes.ACC_STATIC or Opcodes.ACC_FINAL, COMPILED_FIELD, moduleDescriptor, null, null).visitEnd()
+        val compiled = RuntimeField(moduleDescriptor, COMPILED_FIELD, moduleDescriptor)
+        val constructor = MethodRef(moduleDescriptor, "<init>", emptyList(), "V")
+        klass.addStaticField(symbols.field(compiled), MemberAccess.Public.final())
 
-        writer.visitMethod(Opcodes.ACC_STATIC, "<clinit>", "()V", null, null).apply {
-            visitCode()
-            visitTypeInsn(Opcodes.NEW, owner)
-            visitInsn(Opcodes.DUP)
-            visitMethodInsn(Opcodes.INVOKESPECIAL, owner, "<init>", "()V", false)
-            visitFieldInsn(Opcodes.PUTSTATIC, owner, COMPILED_FIELD, moduleDescriptor)
-            visitInsn(Opcodes.RETURN)
-            visitMaxs(0, 0)
-            visitEnd()
+        klass.staticInitializer(symbols) {
+            new(moduleDescriptor)
+            insn(Instruction.Dup)
+            invokeSpecial(constructor)
+            putStatic(compiled)
+            returnVoid()
         }
 
-        writer.visitMethod(Opcodes.ACC_PRIVATE, "<init>", "()V", null, null).apply {
-            visitCode()
-            visitVarInsn(Opcodes.ALOAD, 0)
-            visitMethodInsn(Opcodes.INVOKESPECIAL, ClassModuleContext.OBJECT, "<init>", "()V", false)
-            visitInsn(Opcodes.RETURN)
-            visitMaxs(0, 0)
-            visitEnd()
+        klass.constructor(constructor, symbols, MemberAccess.Private) {
+            load(LocalKind.Reference, 0)
+            initializeThis(ClassModuleContext.OBJECT_CONSTRUCTOR)
+            returnVoid()
         }
 
-        writer.visitMethod(Opcodes.ACC_PUBLIC, BUILD_DECLARATIONS, "($DATA_SOURCE_TYPE)$MODULE_DECLARATIONS_TYPE", null, null).apply {
-            visitCode()
-            visitTypeInsn(Opcodes.NEW, DECLARATIONS_BUILDER)
-            visitInsn(Opcodes.DUP)
-            visitMethodInsn(Opcodes.INVOKESPECIAL, DECLARATIONS_BUILDER, "<init>", "()V", false)
-            visitVarInsn(Opcodes.ASTORE, 2)
+        klass.instanceMethod(MethodRef(moduleDescriptor, BUILD_DECLARATIONS, listOf(DATA_SOURCE_TYPE), MODULE_DECLARATIONS_TYPE), symbols) {
+            new(DECLARATIONS_BUILDER_TYPE)
+            insn(Instruction.Dup)
+            invokeSpecial(MethodRef(DECLARATIONS_BUILDER_TYPE, "<init>", emptyList(), "V"))
+            store(LocalKind.Reference, 2)
             declarationClasses.forEach { declaring ->
-                visitVarInsn(Opcodes.ALOAD, 2)
-                visitMethodInsn(Opcodes.INVOKESTATIC, declaring, DECLARE, DECLARE_DESCRIPTOR, false)
+                load(LocalKind.Reference, 2)
+                invokeStatic(MethodRef("L$declaring;", DECLARE, listOf(DECLARATIONS_BUILDER_TYPE), "V"))
             }
-            visitVarInsn(Opcodes.ALOAD, 2)
-            visitVarInsn(Opcodes.ALOAD, 1)
-            visitMethodInsn(Opcodes.INVOKEVIRTUAL, DECLARATIONS_BUILDER, DECLARATIONS_BUILD.name, DECLARATIONS_BUILD.descriptor, false)
-            visitInsn(Opcodes.ARETURN)
-            visitMaxs(0, 0)
-            visitEnd()
+            load(LocalKind.Reference, 2)
+            load(LocalKind.Reference, 1)
+            invokeVirtual(DECLARATIONS_BUILD)
+            returnValue(LocalKind.Reference)
         }
 
         // The path is written here because a shrinker may rename the classes it is derived from.
-        writer.visitMethod(Opcodes.ACC_PUBLIC, RESOURCE_ROOT, "()Ljava/lang/String;", null, null).apply {
-            visitCode()
-            visitLdcInsn(module.entryPath)
-            visitInsn(Opcodes.ARETURN)
-            visitMaxs(0, 0)
-            visitEnd()
+        klass.instanceMethod(MethodRef(moduleDescriptor, RESOURCE_ROOT, emptyList(), STRING_TYPE), symbols) {
+            string(module.entryPath)
+            returnValue(LocalKind.Reference)
         }
 
         module.settings.constants().forEach { setting ->
-            writer.constant(setting)
+            klass.constant(moduleDescriptor, symbols, setting)
         }
 
-        structsLowerer.lower(module, writer, structClasses, output)
+        structsLowerer.lower(module, moduleDescriptor, klass, symbols, structClasses, output)
 
+        val installs = Klaas { classFileVersion = CLASS_FILE_VERSION }
         val chunks = entries.chunked(INSTALLS_PER_METHOD)
         val chunkClasses = chunks.indices.map { chunk -> installClassDescriptor(module.entryPath, chunk) }
-        val chunkDescriptor = "($CODE_INSTALLATION$binding)V"
+        val chunkParameters = listOf(CODE_INSTALLATION, binding)
         chunks.forEachIndexed { chunk, chunkEntries ->
-            val chunkOwner = internalName(chunkClasses[chunk])
-            output.classFile(chunkOwner, installChunkClass(chunkOwner, chunkEntries, binding, chunkDescriptor))
+            val chunkOwner = chunkClasses[chunk]
+            output.classFile(internalName(chunkOwner), installChunkClass(installs, symbols, chunkOwner, chunkEntries, binding, chunkParameters))
         }
-        var installers = chunkClasses.map(::internalName)
+        var installers = chunkClasses
         var groups = 0
         while (installers.size > MAX_FANOUT) {
             installers = installers.chunked(MAX_FANOUT).map { members ->
-                val group = "${module.entryPath}\$InstallGroup${groups++}"
-                output.classFile(group, installGroupClass(group, members, chunkDescriptor))
+                val group = "L${module.entryPath}\$InstallGroup${groups++};"
+                output.classFile(internalName(group), installGroupClass(installs, symbols, group, members, chunkParameters))
                 group
             }
         }
-        writer.visitMethod(Opcodes.ACC_PUBLIC, "install", "($CODE_INSTALLATION)V", null, null).apply {
-            visitCode()
-            visitTypeInsn(Opcodes.NEW, internalName(binding))
-            visitInsn(Opcodes.DUP)
-            visitVarInsn(Opcodes.ALOAD, 1)
-            visitMethodInsn(Opcodes.INVOKESPECIAL, internalName(binding), "<init>", "($CODE_INSTALLATION)V", false)
-            visitVarInsn(Opcodes.ASTORE, 2)
+        klass.instanceMethod(MethodRef(moduleDescriptor, INSTALL_CHUNK, listOf(CODE_INSTALLATION), "V"), symbols) {
+            new(binding)
+            insn(Instruction.Dup)
+            load(LocalKind.Reference, 1)
+            invokeSpecial(MethodRef(binding, "<init>", listOf(CODE_INSTALLATION), "V"))
+            store(LocalKind.Reference, 2)
             installers.forEach { installer ->
-                visitVarInsn(Opcodes.ALOAD, 1)
-                visitVarInsn(Opcodes.ALOAD, 2)
-                visitMethodInsn(Opcodes.INVOKESTATIC, installer, INSTALL_CHUNK, chunkDescriptor, false)
+                load(LocalKind.Reference, 1)
+                load(LocalKind.Reference, 2)
+                invokeStatic(MethodRef(installer, INSTALL_CHUNK, chunkParameters, "V"))
             }
             if (module.constants.needed) {
-                visitVarInsn(Opcodes.ALOAD, 1)
-                visitVarInsn(Opcodes.ALOAD, 2)
-                visitMethodInsn(Opcodes.INVOKESTATIC, internalName(module.names.constants()), INITIALIZE_CONSTANTS, chunkDescriptor, false)
+                load(LocalKind.Reference, 1)
+                load(LocalKind.Reference, 2)
+                invokeStatic(MethodRef(module.names.constants(), INITIALIZE_CONSTANTS, chunkParameters, "V"))
             }
-            visitInsn(Opcodes.RETURN)
-            visitMaxs(0, 0)
-            visitEnd()
+            returnVoid()
         }
 
         val inventory = if (module.options.target == ArtifactTarget.HOTSPOT) output.classNames.toList() else emptyList()
-        writer.classes(owner, inventory)
-        writer.constantMethod(INITIALIZES_EAGERLY, "()Z", Opcodes.IRETURN) {
-            visitInsn(Opcodes.ICONST_0)
+        klass.classes(moduleDescriptor, symbols, inventory)
+        klass.instanceMethod(MethodRef(moduleDescriptor, INITIALIZES_EAGERLY, emptyList(), "Z"), symbols) {
+            int(0)
+            returnValue(LocalKind.Int)
         }
 
-        writer.visitEnd()
-        output.classFile(owner, writer.toByteArray())
+        output.classFile(owner, klass.finish())
     }
 }
 
 private fun installChunkClass(
+    klaas: Klaas,
+    symbols: ClassSymbols,
     owner: String,
     entries: List<InstalledEntry>,
     binding: String,
-    descriptor: String,
+    parameters: List<String>,
 ): ByteArray {
 
-    val writer = supportClassWriter()
-    writer.visit(CLASS_FILE_VERSION, Opcodes.ACC_FINAL or Opcodes.ACC_SUPER, owner, null, ClassModuleContext.OBJECT, null)
+    val klass = klaas.beginClass(symbols.classType(owner), access = ClassAccess.PackageFinal)
 
-    writer.visitMethod(Opcodes.ACC_STATIC, INSTALL_CHUNK, descriptor, null, null).apply {
-
-        visitCode()
+    klass.method(MethodRef(owner, INSTALL_CHUNK, parameters, "V"), symbols, MemberAccess.Package) {
 
         entries.forEach { installed ->
 
-            val entry = internalName(installed.entry)
             val identified = installed.id >= 0
 
-            visitVarInsn(Opcodes.ALOAD, 0)
-            pushInt(installed.function)
-            visitTypeInsn(Opcodes.NEW, entry)
-            visitInsn(Opcodes.DUP)
-            visitVarInsn(Opcodes.ALOAD, 1)
+            load(LocalKind.Reference, 0)
+            int(installed.function)
+            new(installed.entry)
+            insn(Instruction.Dup)
+            load(LocalKind.Reference, 1)
             if (identified) {
-                pushInt(installed.id)
+                int(installed.id)
             }
-            visitMethodInsn(Opcodes.INVOKESPECIAL, entry, "<init>", entryConstructor(binding, identified), false)
-            visitMethodInsn(Opcodes.INVOKEVIRTUAL, internalName(INSTALL.owner), INSTALL.name, INSTALL.descriptor, false)
+            invokeSpecial(MethodRef(installed.entry, "<init>", if (identified) listOf(binding, "I") else listOf(binding), "V"))
+            invokeVirtual(INSTALL)
         }
 
-        visitInsn(Opcodes.RETURN)
-        visitMaxs(0, 0)
-        visitEnd()
+        returnVoid()
     }
-    writer.visitEnd()
 
-    return writer.toByteArray()
+    return klass.finish()
 }
 
-private fun ClassWriter.classes(
+private fun ClassBuilder.classes(
     owner: String,
+    symbols: ClassSymbols,
     names: List<String>,
 ) {
 
     val parts = names.chunked(CLASSES_PER_METHOD)
+    val partMethods = parts.indices.map { part -> MethodRef(owner, "$CLASSES$part", listOf(STRINGS), "V") }
     parts.forEachIndexed { part, partNames ->
-        visitMethod(Opcodes.ACC_PRIVATE or Opcodes.ACC_STATIC, "$CLASSES$part", CLASSES_PART_DESCRIPTOR, null, null).apply {
-            visitCode()
+        method(partMethods[part], symbols, MemberAccess.Private) {
             partNames.forEachIndexed { index, name ->
-                visitVarInsn(Opcodes.ALOAD, 0)
-                pushInt(part * CLASSES_PER_METHOD + index)
-                visitLdcInsn(name)
-                visitInsn(Opcodes.AASTORE)
+                load(LocalKind.Reference, 0)
+                int(part * CLASSES_PER_METHOD + index)
+                string(name)
+                insn(Instruction.ArrayStoreReference)
             }
-            visitInsn(Opcodes.RETURN)
-            visitMaxs(0, 0)
-            visitEnd()
+            returnVoid()
         }
     }
 
-    constantMethod(CLASSES, "()$STRINGS", Opcodes.ARETURN) {
-        pushInt(names.size)
-        visitTypeInsn(Opcodes.ANEWARRAY, STRING)
-        parts.indices.forEach { part ->
-            visitInsn(Opcodes.DUP)
-            visitMethodInsn(Opcodes.INVOKESTATIC, owner, "$CLASSES$part", CLASSES_PART_DESCRIPTOR, false)
+    instanceMethod(MethodRef(owner, CLASSES, emptyList(), STRINGS), symbols) {
+        int(names.size)
+        newArray(STRING_TYPE)
+        partMethods.forEach { partMethod ->
+            insn(Instruction.Dup)
+            invokeStatic(partMethod)
         }
-    }
-}
-
-private fun ClassWriter.constant(setting: ModuleSetting) {
-    when (setting) {
-        is ModuleSetting.IntSetting -> constantMethod(setting.name, "()I", Opcodes.IRETURN) { visitLdcInsn(setting.value) }
-        is ModuleSetting.LongSetting -> constantMethod(setting.name, "()J", Opcodes.LRETURN) { visitLdcInsn(setting.value) }
-        is ModuleSetting.BooleanSetting -> constantMethod(setting.name, "()Z", Opcodes.IRETURN) {
-            visitInsn(if (setting.value) Opcodes.ICONST_1 else Opcodes.ICONST_0)
-        }
+        returnValue(LocalKind.Reference)
     }
 }
 
-private inline fun ClassWriter.constantMethod(
-    name: String,
-    descriptor: String,
-    returnOpcode: Int,
-    push: MethodVisitor.() -> Unit,
+private fun ClassBuilder.constant(
+    owner: String,
+    symbols: ClassSymbols,
+    setting: ModuleSetting,
 ) {
-    visitMethod(Opcodes.ACC_PUBLIC, name, descriptor, null, null).apply {
-        visitCode()
+    when (setting) {
+        is ModuleSetting.IntSetting -> constantMethod(owner, symbols, setting.name, "I", LocalKind.Int) { int(setting.value) }
+        is ModuleSetting.LongSetting -> constantMethod(owner, symbols, setting.name, "J", LocalKind.Long) { long(setting.value) }
+        is ModuleSetting.BooleanSetting -> constantMethod(owner, symbols, setting.name, "Z", LocalKind.Int) {
+            int(if (setting.value) 1 else 0)
+        }
+    }
+}
+
+private inline fun ClassBuilder.constantMethod(
+    owner: String,
+    symbols: ClassSymbols,
+    name: String,
+    returns: String,
+    kind: LocalKind,
+    push: Emitter.() -> Unit,
+) {
+    instanceMethod(MethodRef(owner, name, emptyList(), returns), symbols) {
         push()
-        visitInsn(returnOpcode)
-        visitMaxs(0, 0)
-        visitEnd()
+        returnValue(kind)
     }
 }
 
 private fun installGroupClass(
+    klaas: Klaas,
+    symbols: ClassSymbols,
     owner: String,
     members: List<String>,
-    descriptor: String,
+    parameters: List<String>,
 ): ByteArray {
-    val writer = supportClassWriter()
-    writer.visit(CLASS_FILE_VERSION, Opcodes.ACC_FINAL or Opcodes.ACC_SUPER, owner, null, ClassModuleContext.OBJECT, null)
-    writer.visitMethod(Opcodes.ACC_STATIC, INSTALL_CHUNK, descriptor, null, null).apply {
-        visitCode()
+    val klass = klaas.beginClass(symbols.classType(owner), access = ClassAccess.PackageFinal)
+    klass.method(MethodRef(owner, INSTALL_CHUNK, parameters, "V"), symbols, MemberAccess.Package) {
         members.forEach { member ->
-            visitVarInsn(Opcodes.ALOAD, 0)
-            visitVarInsn(Opcodes.ALOAD, 1)
-            visitMethodInsn(Opcodes.INVOKESTATIC, member, INSTALL_CHUNK, descriptor, false)
+            load(LocalKind.Reference, 0)
+            load(LocalKind.Reference, 1)
+            invokeStatic(MethodRef(member, INSTALL_CHUNK, parameters, "V"))
         }
-        visitInsn(Opcodes.RETURN)
-        visitMaxs(0, 0)
-        visitEnd()
+        returnVoid()
     }
-    writer.visitEnd()
-    return writer.toByteArray()
+    return klass.finish()
 }
 
 private const val INSTALL_CHUNK = "install"
@@ -297,8 +285,6 @@ private const val CLASSES_PER_METHOD = 256
 
 private const val INITIALIZES_EAGERLY = "initializesEagerly"
 
-private const val STRING = "java/lang/String"
+private const val STRING_TYPE = "Ljava/lang/String;"
 
 private const val STRINGS = "[Ljava/lang/String;"
-
-private const val CLASSES_PART_DESCRIPTOR = "($STRINGS)V"

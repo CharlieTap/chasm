@@ -73,6 +73,7 @@ kotlin {
                 implementation(projects.compiler.driver)
                 implementation(projects.compiler.frontend)
                 implementation(projects.decoder)
+                implementation(projects.klaas)
                 implementation(projects.module)
                 implementation(projects.runtime.address)
                 implementation(projects.test.compiled)

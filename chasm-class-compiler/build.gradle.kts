@@ -49,6 +49,8 @@ kotlin {
             dependencies {
                 implementation(projects.chasm)
                 implementation(projects.runtimeCompiled)
+                implementation(libs.asm)
+                implementation(libs.asm.tree)
                 implementation(libs.kotlinx.coroutines.test)
             }
         }

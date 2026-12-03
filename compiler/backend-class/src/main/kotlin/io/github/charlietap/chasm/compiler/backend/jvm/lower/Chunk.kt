@@ -1,7 +1,7 @@
 package io.github.charlietap.chasm.compiler.backend.jvm.lower
 
 import io.github.charlietap.chasm.compiler.backend.shape.ContinuationIds
-import org.objectweb.asm.Label
+import io.github.charlietap.klaas.Label
 
 internal class Chunk(
     val start: Int,
@@ -9,6 +9,7 @@ internal class Chunk(
     val entries: IntArray,
     private val continuations: ContinuationIds,
     val resetsSlots: Boolean,
+    private val emit: Emitter,
     val reloads: BooleanArray? = null,
     val spills: BooleanArray? = null,
     val protects: Boolean = false,
@@ -17,9 +18,9 @@ internal class Chunk(
 
     val dynamicExits = LinkedHashSet<Int>()
 
-    val spill = Label()
+    val spill = emit.label()
 
-    val endMarker = Label()
+    val endMarker = emit.label()
 
     var leavesAnywhere = false
 
@@ -29,7 +30,7 @@ internal class Chunk(
 
     fun exit(
         position: Int,
-    ): Label = exits.getOrPut(position) { Label() }
+    ): Label = exits.getOrPut(position) { emit.label() }
 
     fun continuation(
         position: Int,

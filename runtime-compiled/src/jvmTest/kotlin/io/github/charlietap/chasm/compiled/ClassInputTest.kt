@@ -15,9 +15,10 @@ import io.github.charlietap.chasm.jvm.ClassOutput
 import io.github.charlietap.chasm.jvm.CompileConfig
 import io.github.charlietap.chasm.jvm.MemoryClassOutput
 import io.github.charlietap.chasm.jvm.compile
+import io.github.charlietap.klaas.ClassAccess
+import io.github.charlietap.klaas.ClassType
+import io.github.charlietap.klaas.Klaas
 import kotlinx.coroutines.test.runTest
-import org.objectweb.asm.ClassWriter
-import org.objectweb.asm.Opcodes
 import java.lang.management.ManagementFactory
 import java.nio.file.Files
 import java.nio.file.Path
@@ -267,11 +268,9 @@ class ClassInputTest {
 
     private fun plainClass(name: String): ByteArray {
 
-        val writer = ClassWriter(0)
-        writer.visit(Opcodes.V11, Opcodes.ACC_PUBLIC, name.replace('.', '/'), null, "java/lang/Object", null)
-        writer.visitEnd()
+        val klaas = Klaas { classFileVersion = CLASS_FILE_VERSION }
 
-        return writer.toByteArray()
+        return klaas.beginClass(ClassType("L${name.replace('.', '/')};"), access = ClassAccess.Public).finish()
     }
 
     private fun malformed(reason: String): ChasmResult.Error<ModuleError.Malformed> {
@@ -279,6 +278,7 @@ class ClassInputTest {
     }
 
     private companion object {
+        const val CLASS_FILE_VERSION = 55
         const val ADD = "add"
         const val DECLARATIONS = "declarations"
         const val ACTIVE_DATA = 42

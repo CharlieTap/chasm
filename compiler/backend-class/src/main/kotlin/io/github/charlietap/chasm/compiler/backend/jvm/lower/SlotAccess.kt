@@ -8,7 +8,9 @@ import io.github.charlietap.chasm.compiler.backend.abi.NULL_REFERENCE
 import io.github.charlietap.chasm.compiler.backend.analysis.form.Operand
 import io.github.charlietap.chasm.compiler.backend.function.SlotKindFlow
 import io.github.charlietap.chasm.type.NumberType
-import org.objectweb.asm.Opcodes
+import io.github.charlietap.klaas.Condition
+import io.github.charlietap.klaas.Instruction
+import io.github.charlietap.klaas.LocalKind
 
 internal fun LowerContext.pushInt(
     operand: Operand,
@@ -18,19 +20,19 @@ internal fun LowerContext.pushInt(
         is Operand.Slot -> {
             val local = locals.slot(operand.slot)
             when (locals.kind(operand.slot)) {
-                SlotKindFlow.INT -> emit.load(Opcodes.ILOAD, local)
+                SlotKindFlow.INT -> emit.load(LocalKind.Int, local)
                 SlotKindFlow.FLOAT -> {
-                    emit.load(Opcodes.FLOAD, local)
+                    emit.load(LocalKind.Float, local)
                     emit.invokeStatic(FLOAT_TO_RAW_INT_BITS)
                 }
                 SlotKindFlow.DOUBLE -> {
-                    emit.load(Opcodes.DLOAD, local)
+                    emit.load(LocalKind.Double, local)
                     emit.invokeStatic(DOUBLE_TO_RAW_LONG_BITS)
-                    emit.insn(Opcodes.L2I)
+                    emit.insn(Instruction.LongToInt)
                 }
                 else -> {
-                    emit.load(Opcodes.LLOAD, local)
-                    emit.insn(Opcodes.L2I)
+                    emit.load(LocalKind.Long, local)
+                    emit.insn(Instruction.LongToInt)
                 }
             }
         }
@@ -46,19 +48,19 @@ internal fun LowerContext.pushLong(
             val local = locals.slot(operand.slot)
             when (locals.kind(operand.slot)) {
                 SlotKindFlow.INT -> {
-                    emit.load(Opcodes.ILOAD, local)
-                    emit.insn(Opcodes.I2L)
+                    emit.load(LocalKind.Int, local)
+                    emit.insn(Instruction.IntToLong)
                 }
                 SlotKindFlow.FLOAT -> {
-                    emit.load(Opcodes.FLOAD, local)
+                    emit.load(LocalKind.Float, local)
                     emit.invokeStatic(FLOAT_TO_RAW_INT_BITS)
-                    emit.insn(Opcodes.I2L)
+                    emit.insn(Instruction.IntToLong)
                 }
                 SlotKindFlow.DOUBLE -> {
-                    emit.load(Opcodes.DLOAD, local)
+                    emit.load(LocalKind.Double, local)
                     emit.invokeStatic(DOUBLE_TO_RAW_LONG_BITS)
                 }
-                else -> emit.load(Opcodes.LLOAD, local)
+                else -> emit.load(LocalKind.Long, local)
             }
         }
     }
@@ -69,7 +71,7 @@ internal fun LowerContext.pushFloat(
 ) {
     if (operand is Operand.Immediate) return emit.float(operand.bits.toInt())
     val float = floatHome((operand as Operand.Slot).slot)
-    if (float >= 0) return emit.load(Opcodes.FLOAD, float)
+    if (float >= 0) return emit.load(LocalKind.Float, float)
     pushInt(operand)
     emit.invokeStatic(INT_BITS_TO_FLOAT)
 }
@@ -79,7 +81,7 @@ internal fun LowerContext.pushDouble(
 ) {
     if (operand is Operand.Immediate) return emit.double(operand.bits)
     val double = doubleHome((operand as Operand.Slot).slot)
-    if (double >= 0) return emit.load(Opcodes.DLOAD, double)
+    if (double >= 0) return emit.load(LocalKind.Double, double)
     pushLong(operand)
     emit.invokeStatic(LONG_BITS_TO_DOUBLE)
 }
@@ -101,13 +103,13 @@ internal fun LowerContext.refreshShadows(
     if (float >= 0) {
         pushInt(Operand.Slot(slot))
         emit.invokeStatic(INT_BITS_TO_FLOAT)
-        emit.store(Opcodes.FSTORE, float)
+        emit.store(LocalKind.Float, float)
     }
     val double = locals.doubleShadow(slot)
     if (double >= 0) {
         pushLong(Operand.Slot(slot))
         emit.invokeStatic(LONG_BITS_TO_DOUBLE)
-        emit.store(Opcodes.DSTORE, double)
+        emit.store(LocalKind.Double, double)
     }
 }
 
@@ -118,12 +120,12 @@ internal fun LowerContext.initializeShadows(
     val float = locals.floatShadow(slot)
     if (float >= 0) {
         emit.float(bits.toInt())
-        emit.store(Opcodes.FSTORE, float)
+        emit.store(LocalKind.Float, float)
     }
     val double = locals.doubleShadow(slot)
     if (double >= 0) {
         emit.double(bits)
-        emit.store(Opcodes.DSTORE, double)
+        emit.store(LocalKind.Double, double)
     }
 }
 
@@ -158,14 +160,14 @@ private fun LowerContext.storeOwnInt(
     val local = locals.slot(slot)
     when (locals.kind(slot)) {
         SlotKindFlow.INT -> {
-            emit.store(Opcodes.ISTORE, local)
+            emit.store(LocalKind.Int, local)
         }
         SlotKindFlow.FLOAT -> {
             emit.invokeStatic(INT_BITS_TO_FLOAT)
-            emit.store(Opcodes.FSTORE, local)
+            emit.store(LocalKind.Float, local)
         }
         else -> {
-            emit.insn(Opcodes.I2L)
+            emit.insn(Instruction.IntToLong)
             storeOwnLong(slot)
         }
     }
@@ -177,19 +179,19 @@ private fun LowerContext.storeOwnLong(
     val local = locals.slot(slot)
     when (locals.kind(slot)) {
         SlotKindFlow.INT -> {
-            emit.insn(Opcodes.L2I)
-            emit.store(Opcodes.ISTORE, local)
+            emit.insn(Instruction.LongToInt)
+            emit.store(LocalKind.Int, local)
         }
         SlotKindFlow.FLOAT -> {
-            emit.insn(Opcodes.L2I)
+            emit.insn(Instruction.LongToInt)
             emit.invokeStatic(INT_BITS_TO_FLOAT)
-            emit.store(Opcodes.FSTORE, local)
+            emit.store(LocalKind.Float, local)
         }
         SlotKindFlow.DOUBLE -> {
             emit.invokeStatic(LONG_BITS_TO_DOUBLE)
-            emit.store(Opcodes.DSTORE, local)
+            emit.store(LocalKind.Double, local)
         }
-        else -> emit.store(Opcodes.LSTORE, local)
+        else -> emit.store(LocalKind.Long, local)
     }
 }
 
@@ -197,14 +199,14 @@ internal fun LowerContext.pushObject(
     operand: Operand,
 ) {
     when (operand) {
-        is Operand.Immediate -> emit.insn(Opcodes.ACONST_NULL)
-        is Operand.Slot -> emit.load(Opcodes.ALOAD, locals.objectSlot(operand.slot))
+        is Operand.Immediate -> emit.insn(Instruction.PushNull)
+        is Operand.Slot -> emit.load(LocalKind.Reference, locals.objectSlot(operand.slot))
     }
 }
 
 internal fun LowerContext.storeObject(
     slot: Int,
-) = emit.store(Opcodes.ASTORE, locals.objectSlot(slot))
+) = emit.store(LocalKind.Reference, locals.objectSlot(slot))
 
 internal fun LowerContext.pushReceiver(
     slot: Int,
@@ -218,23 +220,23 @@ internal fun LowerContext.pushCheckedReceiver(
     provenNonNull: Boolean = false,
 ) {
     if (!provenNonNull) {
-        emit.load(Opcodes.ALOAD, local)
-        emit.jump(Opcodes.IFNULL, trapLabel(NULL_REFERENCE))
+        emit.load(LocalKind.Reference, local)
+        emit.branch(Condition.Null, trapLabel(NULL_REFERENCE))
     }
-    emit.load(Opcodes.ALOAD, local)
-    emit.type(Opcodes.CHECKCAST, owner)
+    emit.load(LocalKind.Reference, local)
+    emit.checkCast(owner)
 }
 
 internal fun LowerContext.storeFloat(
     slot: Int,
 ) {
     if (locals.kind(slot) == SlotKindFlow.FLOAT) {
-        return emit.store(Opcodes.FSTORE, locals.slot(slot))
+        return emit.store(LocalKind.Float, locals.slot(slot))
     }
     val shadow = locals.floatShadow(slot)
     if (shadow >= 0) {
-        emit.insn(Opcodes.DUP)
-        emit.store(Opcodes.FSTORE, shadow)
+        emit.insn(Instruction.Dup)
+        emit.store(LocalKind.Float, shadow)
     }
     emit.invokeStatic(FLOAT_TO_RAW_INT_BITS)
     storeOwnInt(slot)
@@ -243,11 +245,11 @@ internal fun LowerContext.storeFloat(
 internal fun LowerContext.storeDouble(
     slot: Int,
 ) {
-    if (locals.kind(slot) == SlotKindFlow.DOUBLE) return emit.store(Opcodes.DSTORE, locals.slot(slot))
+    if (locals.kind(slot) == SlotKindFlow.DOUBLE) return emit.store(LocalKind.Double, locals.slot(slot))
     val shadow = locals.doubleShadow(slot)
     if (shadow >= 0) {
-        emit.insn(Opcodes.DUP2)
-        emit.store(Opcodes.DSTORE, shadow)
+        emit.insn(Instruction.Dup2)
+        emit.store(LocalKind.Double, shadow)
     }
     emit.invokeStatic(DOUBLE_TO_RAW_LONG_BITS)
     storeOwnLong(slot)
@@ -288,14 +290,14 @@ private fun LowerContext.copyNumber(
     val float = locals.floatShadow(destination)
     val sourceFloat = floatHome(source.slot)
     if (float >= 0 && sourceFloat >= 0) {
-        emit.load(Opcodes.FLOAD, sourceFloat)
-        emit.store(Opcodes.FSTORE, float)
+        emit.load(LocalKind.Float, sourceFloat)
+        emit.store(LocalKind.Float, float)
     }
     val double = locals.doubleShadow(destination)
     val sourceDouble = doubleHome(source.slot)
     if (double >= 0 && sourceDouble >= 0) {
-        emit.load(Opcodes.DLOAD, sourceDouble)
-        emit.store(Opcodes.DSTORE, double)
+        emit.load(LocalKind.Double, sourceDouble)
+        emit.store(LocalKind.Double, double)
     }
 }
 
@@ -308,17 +310,17 @@ private fun LowerContext.copyOwn(
         if (kind == locals.kind(destination)) {
             when (kind) {
                 SlotKindFlow.INT -> {
-                    emit.load(Opcodes.ILOAD, locals.slot(source.slot))
+                    emit.load(LocalKind.Int, locals.slot(source.slot))
                     storeInt(destination)
                     return
                 }
                 SlotKindFlow.FLOAT -> {
-                    emit.load(Opcodes.FLOAD, locals.slot(source.slot))
+                    emit.load(LocalKind.Float, locals.slot(source.slot))
                     storeFloat(destination)
                     return
                 }
                 SlotKindFlow.DOUBLE -> {
-                    emit.load(Opcodes.DLOAD, locals.slot(source.slot))
+                    emit.load(LocalKind.Double, locals.slot(source.slot))
                     storeDouble(destination)
                     return
                 }
