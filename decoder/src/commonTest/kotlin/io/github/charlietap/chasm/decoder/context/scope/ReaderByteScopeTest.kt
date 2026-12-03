@@ -7,12 +7,12 @@ import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.annotation.UnsafeResultValueAccess
 import io.github.charlietap.chasm.decoder.error.ReaderDecodeError
 import io.github.charlietap.chasm.decoder.error.WasmDecodeError
+import io.github.charlietap.chasm.decoder.fixture.assertWasmDecodeError
 import io.github.charlietap.chasm.decoder.fixture.decoderContext
 import io.github.charlietap.chasm.decoder.reader.BinaryReader
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertSame
 
 class ReaderByteScopeTest {
@@ -76,7 +76,7 @@ class ReaderByteScopeTest {
         val reader = BinaryReader(byteArrayOf(1, 2))
         val context = decoderContext(reader)
 
-        assertFailsWith<NoSuchElementException> {
+        assertWasmDecodeError(ReaderDecodeError.UnexpectedEnd) {
             ReaderByteScope(context, 1u) { outer ->
                 ReaderByteScope(outer, 2u) { Ok(Unit) }
             }

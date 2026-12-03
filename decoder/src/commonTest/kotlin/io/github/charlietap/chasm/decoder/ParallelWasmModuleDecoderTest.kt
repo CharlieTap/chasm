@@ -18,6 +18,7 @@ import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.concurrent.atomics.incrementAndFetch
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalAtomicApi::class)
@@ -219,6 +220,22 @@ class ParallelWasmModuleDecoderTest {
     }
 
     @Test
+    fun `an exception from the observer is thrown rather than returned as a decode error`() = runTest {
+        val observer = RecordingObserver(onBegin = { throw IllegalStateException() })
+
+        assertFailsWith<IllegalStateException> {
+            ParallelWasmModuleDecoder(
+                config = ModuleConfig(),
+                bytes = TWO_FUNCTION_MODULE,
+                taskExecutor = TestParallelTaskExecutor(),
+                mode = DecodingMode.PARALLEL,
+                availableProcessors = 4,
+                observer = observer,
+            )
+        }
+    }
+
+    @Test
     fun `an unreadable layout is decoded without the observer`() = runTest {
         val observer = RecordingObserver()
         val malformed = TWO_FUNCTION_MODULE.copyOf(TWO_FUNCTION_MODULE.size - 1)
@@ -291,6 +308,7 @@ class ParallelWasmModuleDecoderTest {
     private class RecordingObserver(
         private val observeBodies: Boolean = true,
         private val beforePrelude: () -> Unit = {},
+        private val onBegin: () -> Unit = {},
     ) : ModuleDecodeObserver {
 
         val preludeFunctionCounts = mutableListOf<Int>()
@@ -310,6 +328,7 @@ class ParallelWasmModuleDecoderTest {
             private var current = 0
 
             override fun begin(bodyIndex: Int, locals: List<Local>) {
+                onBegin()
                 current = bodyIndex
                 begun += bodyIndex
             }

@@ -26,6 +26,7 @@ import io.github.charlietap.chasm.fixture.config.moduleConfig
 import io.github.charlietap.chasm.fixture.type.definedType
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.fail
 
 class WasmModuleDecoderTest {
@@ -168,6 +169,20 @@ class WasmModuleDecoderTest {
         assertEquals(Err(error), actual)
         assertEquals(emptyList(), context.types)
         assertEquals(0, context.index)
+    }
+
+    @Test
+    fun `an exception that is not a decode error is thrown rather than returned`() {
+        assertFailsWith<IllegalStateException> {
+            WasmModuleDecoder(
+                context = decoderContext(),
+                magicNumberValidator = { throw IllegalStateException() },
+                versionDecoder = { fail("Version decoder should not be called in this scenario") },
+                sectionTypeDecoder = { fail("Section type decoder should not be called in this scenario") },
+                sectionDecoder = { fail("Section decoder should not be called in this scenario") },
+                scope = { _, _, _ -> fail("Scope should not be called in this scenario") },
+            )
+        }
     }
 
     @Test

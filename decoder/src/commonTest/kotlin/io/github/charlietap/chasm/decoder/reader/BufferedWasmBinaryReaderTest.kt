@@ -1,7 +1,9 @@
 package io.github.charlietap.chasm.decoder.reader
 
+import io.github.charlietap.chasm.decoder.error.ReaderDecodeError
 import io.github.charlietap.chasm.decoder.error.WasmDecodeError
 import io.github.charlietap.chasm.decoder.error.WasmDecodeException
+import io.github.charlietap.chasm.decoder.fixture.assertWasmDecodeError
 import io.github.charlietap.chasm.fake.decoder.FakeSourceReader
 import io.github.charlietap.chasm.stream.SourceReader
 import kotlin.test.Test
@@ -69,7 +71,7 @@ class BufferedWasmBinaryReaderTest {
         assertEquals(5, reader.byte())
         assertEquals(3, reader.byte())
         assertEquals(true, reader.exhausted())
-        assertFailsWith<NoSuchElementException> { reader.byte() }
+        assertWasmDecodeError(ReaderDecodeError.UnexpectedEnd) { reader.byte() }
     }
 
     @Test

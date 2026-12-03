@@ -8,4 +8,6 @@ internal sealed interface ReaderDecodeError : WasmDecodeError {
         val expectedSize: UInt,
         val actualSize: UInt,
     ) : ReaderDecodeError
+
+    data object UnexpectedEnd : ReaderDecodeError
 }

@@ -48,8 +48,6 @@ internal inline fun ComponentCustomSectionDecoder(
             )
         } catch (_: WasmDecodeException) {
             Uninterpreted(name, payload)
-        } catch (_: NoSuchElementException) {
-            Uninterpreted(name, payload)
         }
     } else {
         Uninterpreted(name, payload)
