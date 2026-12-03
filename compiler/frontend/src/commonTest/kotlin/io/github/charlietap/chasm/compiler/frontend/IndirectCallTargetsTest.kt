@@ -38,6 +38,7 @@ import io.github.charlietap.chasm.fixture.type.tableType
 import io.github.charlietap.chasm.parallel.ParallelTaskExecutor
 import io.github.charlietap.chasm.parallel.ParallelTaskScope
 import io.github.charlietap.chasm.parallel.ParallelismPolicy
+import io.github.charlietap.chasm.parallel.availableParallelProcessors
 import io.github.charlietap.chasm.type.AbstractHeapType
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -296,6 +297,8 @@ class IndirectCallTargetsTest {
     }
 
     private class SequentialTaskExecutor : ParallelTaskExecutor {
+
+        override val parallelism: Int = availableParallelProcessors()
 
         override suspend fun <T> execute(tasks: List<ParallelTaskScope.() -> T>): List<T> {
             val scope = ParallelTaskScope {}

@@ -6,6 +6,7 @@ import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.fold
 import com.github.michaelbull.result.getOrElse
 import io.github.charlietap.chasm.InternalChasmApi
+import io.github.charlietap.chasm.ast.module.Module
 import io.github.charlietap.chasm.ast.module.typeResolver
 import io.github.charlietap.chasm.cir.CirFunction
 import io.github.charlietap.chasm.cir.CirModule
@@ -27,6 +28,8 @@ import io.github.charlietap.chasm.declarations.ModuleDeclarations
 import io.github.charlietap.chasm.parallel.ParallelTaskExecutor
 import io.github.charlietap.chasm.parallel.WorkCursor
 import io.github.charlietap.chasm.parallel.claimEach
+import io.github.charlietap.chasm.parallel.executeWorkers
+import io.github.charlietap.chasm.runtime.diagnostic.FunctionTrapSites
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
@@ -36,7 +39,7 @@ class PreparedModule<out F>(
     val typeClasses: StagedCode<F>,
     val code: CirModule,
     val summaries: List<FunctionSummary>,
-    val bodyOffsets: List<IntArray?>?,
+    val trapSites: Map<Int, FunctionTrapSites>,
 )
 
 @InternalChasmApi
@@ -53,14 +56,13 @@ class ModulePreparation<F>(
         referenceTests: ReferenceTests,
         declarations: ModuleDeclarations,
         policy: FrontendPolicy,
-        collectsTrapSites: Boolean,
     ): Result<PreparedModule<F>, CompileFailure> {
 
         val module = source.module
-        val batches = frontendBatches(module)
+        val batches = frontendBatches(module, executor.parallelism)
         val frontend = functionFrontend(module, module.typeResolver(), executor, batches, policy.devirtualiseIndirectCalls, policy.recordProvenance)
-        val preparation = Preparation(module.functions.size)
-        val moduleTasks = ModuleTasks(source, spaces, referenceTests, declarations, typePlanner, emitter, trapSites.takeIf { collectsTrapSites })
+        val preparation = Preparation(module, source.locations, trapSites)
+        val moduleTasks = ModuleTasks(source, spaces, referenceTests, declarations, typePlanner, emitter)
 
         val parallel = batches.batches
         if (parallel == null) {
@@ -75,7 +77,7 @@ class ModulePreparation<F>(
         } else {
             val tasks = ModuleTask.entries
             val cursor = WorkCursor(tasks.size + parallel.count)
-            executor.executeCancellableWorkers(batches.workers) {
+            executor.executeWorkers(batches.workers) {
                 val workspace = FrontendWorkspace()
                 val summarizer = FunctionSummarizer(spaces, referenceTests)
                 claimEach(cursor) { task ->
@@ -111,7 +113,7 @@ class ModulePreparation<F>(
                 typeClasses = typeClasses,
                 code = CirModule(functions = preparation.compiled.map { function -> checkNotNull(function) }),
                 summaries = preparation.summaries.map { summary -> checkNotNull(summary) },
-                bodyOffsets = moduleTasks.bodyOffsets(),
+                trapSites = preparation.trapSites(),
             ),
         )
     }
@@ -119,7 +121,6 @@ class ModulePreparation<F>(
 
 private enum class ModuleTask {
     TYPES,
-    BODY_OFFSETS,
     SOURCE_HASH,
 }
 
@@ -130,14 +131,11 @@ private class ModuleTasks<F>(
     private val declarations: ModuleDeclarations,
     private val typePlanner: TypePlanner,
     private val emitter: ModuleEmitter<F>,
-    private val trapSites: TrapSiteSource?,
 ) {
 
     private var types: TypePlan? = null
 
     private var typeClasses: Result<StagedCode<F>, EmissionFailure>? = null
-
-    private var bodyOffsets: List<IntArray?>? = null
 
     fun run(task: ModuleTask) {
         when (task) {
@@ -145,9 +143,6 @@ private class ModuleTasks<F>(
                 val planned = typePlanner.plan(source.module, declarations, spaces, referenceTests)
                 types = planned
                 typeClasses = emitter.typeClasses(source.module, planned)
-            }
-            ModuleTask.BODY_OFFSETS -> {
-                bodyOffsets = trapSites?.bodyOffsets(source)
             }
             ModuleTask.SOURCE_HASH -> {
                 source.hash
@@ -162,21 +157,21 @@ private class ModuleTasks<F>(
     fun typeClasses(): Result<StagedCode<F>, EmissionFailure> {
         return checkNotNull(typeClasses) { "the type classes were not built" }
     }
-
-    fun bodyOffsets(): List<IntArray?>? {
-        return bodyOffsets
-    }
 }
 
 private class Preparation(
-    functions: Int,
+    private val module: Module,
+    private val locations: SourceLocations,
+    private val trapSites: TrapSiteSource,
 ) {
 
-    val compiled = arrayOfNulls<CirFunction>(functions)
+    val compiled = arrayOfNulls<CirFunction>(module.functions.size)
 
-    val summaries = arrayOfNulls<FunctionSummary>(functions)
+    val summaries = arrayOfNulls<FunctionSummary>(module.functions.size)
 
-    val failures = arrayOfNulls<CompilationError>(functions)
+    val failures = arrayOfNulls<CompilationError>(module.functions.size)
+
+    private val sites = arrayOfNulls<FunctionTrapSites>(if (locations is SourceLocations.Recorded) module.functions.size else 0)
 
     fun prepare(
         function: Int,
@@ -188,8 +183,23 @@ private class Preparation(
             success = { compiledFunction ->
                 compiled[function] = compiledFunction
                 summaries[function] = summarizer.summarize(compiledFunction)
+                if (locations is SourceLocations.Recorded) {
+                    sites[function] = trapSites.sites(module.functions[function], compiledFunction, locations.instructionOffsets[function])
+                }
             },
             failure = { failure -> failures[function] = failure },
         )
+    }
+
+    fun trapSites(): Map<Int, FunctionTrapSites> {
+
+        val byFunction = HashMap<Int, FunctionTrapSites>()
+        sites.forEachIndexed { function, functionSites ->
+            if (functionSites != null) {
+                byFunction[checkNotNull(compiled[function]).index.index] = functionSites
+            }
+        }
+
+        return byFunction
     }
 }

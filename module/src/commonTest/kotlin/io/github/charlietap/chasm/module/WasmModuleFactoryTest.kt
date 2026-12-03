@@ -1,14 +1,22 @@
 package io.github.charlietap.chasm.module
 
+import com.github.michaelbull.result.Err
+import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.fold
 import io.github.charlietap.chasm.ast.module.Module
 import io.github.charlietap.chasm.config.ModuleConfig
+import io.github.charlietap.chasm.decoder.ParallelWasmModuleDecoder
 import io.github.charlietap.chasm.decoder.WasmModuleDecoder
 import io.github.charlietap.chasm.parallel.ParallelTaskExecutor
 import io.github.charlietap.chasm.parallel.ParallelTaskScope
+import io.github.charlietap.chasm.parallel.ParallelismPolicy
+import io.github.charlietap.chasm.parallel.availableParallelProcessors
+import io.github.charlietap.chasm.parallel.coroutines.CallerParticipatingParallelTaskExecutor
 import io.github.charlietap.chasm.validator.WasmModuleValidator
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
+import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -114,6 +122,51 @@ class WasmModuleFactoryTest {
         assertEquals(serialError(bytes), actual.error().toString())
     }
 
+    @Test
+    fun `every executor shape reads a mutated module as the serial reader does`() = runTest {
+        val bodies = Array(MUTATED_BODY_COUNT) { index -> if (index % 7 == 0) VALID_BODY else LARGE_BODY }
+        val fixtures = listOf(
+            module(
+                *bodies,
+                beforeCode = byteArrayOf(0x05, 0x03, 0x01, 0x00, 0x01),
+                afterCode = byteArrayOf(0x0B, 0x07, 0x01, 0x00, 0x41, 0x00, 0x0B, 0x01, 0x00),
+            ),
+            module(*bodies),
+        )
+        val executors = listOf(
+            CallerParticipatingParallelTaskExecutor(Dispatchers.Default, 16),
+            TestParallelTaskExecutor(),
+            TestParallelTaskExecutor(reverse = true),
+            CallerParticipatingParallelTaskExecutor(Dispatchers.Default, 2),
+            CallerParticipatingParallelTaskExecutor(Dispatchers.Default, 3),
+        )
+        val sharing = ParallelismPolicy(minimumWork = 1, workPerWorker = 1)
+        val random = Random(1)
+
+        for (fixture in fixtures) {
+            repeat(MUTANTS) { mutant ->
+                val bytes = fixture.copyOf()
+                when (random.nextInt(4)) {
+                    0 -> bytes[random.nextInt(bytes.size)] = random.nextInt(256).toByte()
+                    1 -> random.nextInt(bytes.size).let { index -> bytes[index] = (bytes[index] + 1).toByte() }
+                    2 -> repeat(3) { bytes[random.nextInt(bytes.size)] = random.nextInt(256).toByte() }
+                    else -> random.nextInt(bytes.size).let { index -> bytes[index] = (bytes[index].toInt() xor (1 shl random.nextInt(8))).toByte() }
+                }
+                val serial = WasmModuleDecoder(config, bytes).fold(
+                    success = { module -> WasmModuleValidator(config, module).fold(success = { Ok(module) }, failure = ::Err) },
+                    failure = ::Err,
+                )
+
+                executors.forEach { executor ->
+                    val actual = WasmModuleFactory(config, bytes, executor) { decoderConfig, decoderBytes, decoderExecutor, observer ->
+                        ParallelWasmModuleDecoder(decoderConfig, decoderBytes, decoderExecutor, observer, sharing)
+                    }
+                    assertEquals(serial.toString(), actual.toString(), "mutant $mutant")
+                }
+            }
+        }
+    }
+
     private fun serialError(bytes: ByteArray): String = WasmModuleDecoder(config, bytes).fold(
         success = { module ->
             WasmModuleValidator(config, module).fold(
@@ -170,6 +223,8 @@ class WasmModuleFactoryTest {
         private val reverse: Boolean = false,
     ) : ParallelTaskExecutor {
 
+        override val parallelism: Int = availableParallelProcessors()
+
         override suspend fun <T> execute(tasks: List<ParallelTaskScope.() -> T>): List<T> {
             val scope = ParallelTaskScope {}
             val indices = if (reverse) tasks.indices.reversed() else tasks.indices
@@ -205,5 +260,8 @@ class WasmModuleFactoryTest {
 
         // enough bodies to be shared between workers where the platform and its processors allow
         const val LARGE_BODY_COUNT = 4500
+
+        const val MUTATED_BODY_COUNT = 200
+        const val MUTANTS = 150
     }
 }

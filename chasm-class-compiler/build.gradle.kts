@@ -48,6 +48,7 @@ kotlin {
         commonTest {
             dependencies {
                 implementation(projects.chasm)
+                implementation(projects.libs.parallelCoroutines)
                 implementation(projects.runtimeCompiled)
                 implementation(libs.asm)
                 implementation(libs.asm.tree)

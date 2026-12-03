@@ -2,31 +2,43 @@
 
 package io.github.charlietap.chasm.decoder.parallel
 
+import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.binding
 import io.github.charlietap.chasm.decoder.ModuleHeaderDecoder
 import io.github.charlietap.chasm.decoder.ModuleSectionsDecoder
 import io.github.charlietap.chasm.decoder.decoder.section.SectionDecoder
+import io.github.charlietap.chasm.decoder.error.ModuleDecodeError
+import io.github.charlietap.chasm.decoder.error.WasmDecodeError
 import io.github.charlietap.chasm.decoder.section.CodeSection
 import io.github.charlietap.chasm.decoder.section.SectionType
+import io.github.charlietap.chasm.parallel.ParallelTaskScope
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 
-internal fun decodeSections(context: ParallelDecoderContext) {
-    var failure = decodePrelude(context)
-    context.observerState.store(if (failure == null) observePrelude(context) else ObserverState.NONE)
-
-    if (failure == null) {
-        failure = decodeRemainder(context)
+internal fun decodeSections(
+    context: ParallelDecoderContext,
+    scope: ParallelTaskScope,
+) {
+    val preludeFailure = decodePrelude(context)
+    if (preludeFailure != null) {
+        context.observerState.store(ObserverState.NONE)
+        context.failures.report(PRELUDE_ORDER, preludeFailure)
+        return
     }
-    if (failure != null) {
-        context.failures.report(failure.offset, failure.error)
+    scope.ensureActive()
+    context.observerState.store(observePrelude(context))
+    scope.ensureActive()
+
+    val remainderFailure = decodeRemainder(context)
+    if (remainderFailure != null) {
+        context.failures.report(REMAINDER_ORDER, remainderFailure)
     } else if (context.observerState.load() == ObserverState.FOLLOWING) {
         context.observer?.remainder(context.builder.decodedDataSegments)
     }
 }
 
 /** Decodes the header and every section ahead of the code section. */
-private fun decodePrelude(context: ParallelDecoderContext): DecodeFailure? = failureOf(context.sectionReader) {
+private fun decodePrelude(context: ParallelDecoderContext): WasmDecodeError? = failureOf {
     binding {
         context.builder = ModuleHeaderDecoder(context.sectionContext).bind()
         context.lastSection = ModuleSectionsDecoder(
@@ -35,11 +47,14 @@ private fun decodePrelude(context: ParallelDecoderContext): DecodeFailure? = fai
             previous = SectionType.Custom,
             until = SectionType.Code,
         ).bind()
+        if (!context.sectionReader.exhausted() && SectionType.Code.ordinal <= context.lastSection.ordinal) {
+            Err(ModuleDecodeError.ModuleMalformed).bind<Unit>()
+        }
     }
 }
 
 /** Decodes every section from the code section on, skipping over the function bodies. */
-private fun decodeRemainder(context: ParallelDecoderContext): DecodeFailure? = failureOf(context.sectionReader) {
+private fun decodeRemainder(context: ParallelDecoderContext): WasmDecodeError? = failureOf {
     binding {
         ModuleSectionsDecoder(
             context = context.sectionContext,

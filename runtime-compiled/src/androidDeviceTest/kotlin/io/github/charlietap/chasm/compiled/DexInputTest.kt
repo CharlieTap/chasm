@@ -30,7 +30,6 @@ import io.github.charlietap.chasm.validator.WasmModuleValidator
 import io.github.charlietap.dexter.DexterOptions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.sync.Semaphore
 import org.junit.Assume.assumeTrue
 import java.nio.ByteBuffer
 import java.nio.file.Files
@@ -266,7 +265,7 @@ class DexInputTest {
 
         val module = decode(bytes)
         val code = frontend(module)
-        val executor = CallerParticipatingParallelTaskExecutor(Dispatchers.Default, Semaphore(LOWERING_WORKERS))
+        val executor = CallerParticipatingParallelTaskExecutor(Dispatchers.Default, LOWERING_WORKERS)
         val options = DexOptions(entryClass = className, runtime = RuntimeConfig(), byteArrayBaseOffset = offset)
 
         return lowerDex(module, code, options, emptyMap(), executor)

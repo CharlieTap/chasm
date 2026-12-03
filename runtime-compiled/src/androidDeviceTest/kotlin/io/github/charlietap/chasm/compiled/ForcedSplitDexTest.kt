@@ -25,7 +25,6 @@ import io.github.charlietap.chasm.runtime.diagnostic.FunctionTrapSites
 import io.github.charlietap.chasm.validator.WasmModuleValidator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.sync.Semaphore
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -126,7 +125,7 @@ class ForcedSplitDexTest {
         val module = WasmModuleValidator(config, decoded).getOrElse { failure -> error("$failure") }
         val code = ModuleCompiler(module, module.typeResolver(), recordProvenance = runtime.stacktraces, devirtualiseIndirectCalls = false)
             .getOrElse { failure -> error("$failure") }
-        val executor = CallerParticipatingParallelTaskExecutor(Dispatchers.Default, Semaphore(LOWERING_WORKERS))
+        val executor = CallerParticipatingParallelTaskExecutor(Dispatchers.Default, LOWERING_WORKERS)
         val options = DexOptions(
             entryClass = className,
             runtime = runtime,

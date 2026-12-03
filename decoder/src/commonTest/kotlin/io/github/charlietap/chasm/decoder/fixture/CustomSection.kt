@@ -6,4 +6,5 @@ import io.github.charlietap.chasm.fixture.ast.module.custom
 
 internal fun customSection(
     custom: Custom = custom(),
-) = CustomSection(custom)
+    payload: UByteArray = ubyteArrayOf(),
+) = CustomSection(custom, payload)

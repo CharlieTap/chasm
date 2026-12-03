@@ -20,6 +20,7 @@ import io.github.charlietap.chasm.compiler.backend.shape.StagedClass
 import io.github.charlietap.chasm.compiler.backend.shape.WholeAttempt
 import io.github.charlietap.chasm.compiler.frontend.ModuleCompiler
 import io.github.charlietap.chasm.module.ModuleDeclarationsFactory
+import io.github.charlietap.chasm.parallel.availableParallelProcessors
 import io.github.charlietap.chasm.runtime.compiled.CHUNK_METHOD_SEPARATOR
 import org.objectweb.asm.ClassReader
 import org.objectweb.asm.tree.ClassNode
@@ -179,7 +180,7 @@ class ClassFunctionEmitterTest {
 
         private val code = ModuleCompiler(module).getOrThrow { error -> IllegalStateException(error.toString()) }
 
-        val lowering = classModuleContext(module, code, ModuleDeclarationsFactory(module), options)
+        val lowering = classModuleContext(module, code, ModuleDeclarationsFactory(module), options, availableParallelProcessors())
 
         val function = code.functions.first()
 

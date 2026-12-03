@@ -40,8 +40,5 @@ inline fun workBatches(
     return WorkBatches(starts.copyOf(count))
 }
 
-@InternalChasmApi
-fun singleBatch(itemCount: Int): WorkBatches = WorkBatches(intArrayOf(0, itemCount))
-
 @PublishedApi
 internal const val INITIAL_BATCH_CAPACITY = 16

@@ -38,6 +38,7 @@ import io.github.charlietap.chasm.module.ModuleDeclarationsFactory
 import io.github.charlietap.chasm.parallel.ParallelTaskExecutor
 import io.github.charlietap.chasm.parallel.ParallelTaskScope
 import io.github.charlietap.chasm.parallel.ParallelismPolicy
+import io.github.charlietap.chasm.parallel.availableParallelProcessors
 import io.github.charlietap.dexter.DexFragment
 import java.io.File
 import java.util.Collections
@@ -583,6 +584,8 @@ class DexBackendTest {
     }
 
     private class ThreadTaskExecutor : ParallelTaskExecutor {
+
+        override val parallelism: Int = availableParallelProcessors()
 
         override suspend fun <T> execute(tasks: List<ParallelTaskScope.() -> T>): List<T> {
 

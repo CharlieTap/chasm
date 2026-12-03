@@ -15,6 +15,7 @@ import io.github.charlietap.chasm.fixture.type.functionRecursiveType
 import io.github.charlietap.chasm.parallel.ParallelTaskExecutor
 import io.github.charlietap.chasm.parallel.ParallelTaskScope
 import io.github.charlietap.chasm.parallel.ParallelismPolicy
+import io.github.charlietap.chasm.parallel.availableParallelProcessors
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -163,6 +164,8 @@ class ParallelWasmModuleValidatorTest {
         private val reverse: Boolean = false,
     ) : ParallelTaskExecutor {
 
+        override val parallelism: Int = availableParallelProcessors()
+
         var taskCount = 0
             private set
 
@@ -178,6 +181,8 @@ class ParallelWasmModuleValidatorTest {
     }
 
     private class CancellingTaskExecutor : ParallelTaskExecutor {
+
+        override val parallelism: Int = availableParallelProcessors()
 
         override suspend fun <T> execute(tasks: List<ParallelTaskScope.() -> T>): List<T> {
             val scope = ParallelTaskScope { throw TestCancellation() }

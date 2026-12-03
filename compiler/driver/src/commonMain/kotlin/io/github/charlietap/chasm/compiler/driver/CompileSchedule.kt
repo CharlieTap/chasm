@@ -17,11 +17,9 @@ import io.github.charlietap.chasm.compiler.backend.target.UnitOutcomes
 import io.github.charlietap.chasm.compiler.backend.target.UnitResult
 import io.github.charlietap.chasm.parallel.EarliestFailure
 import io.github.charlietap.chasm.parallel.ParallelTaskExecutor
-import io.github.charlietap.chasm.parallel.ParallelTaskScope
 import io.github.charlietap.chasm.parallel.WorkCursor
 import io.github.charlietap.chasm.parallel.claimEach
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
+import io.github.charlietap.chasm.parallel.executeWorkers
 import kotlin.coroutines.cancellation.CancellationException
 
 @InternalChasmApi
@@ -49,7 +47,7 @@ class CompileSchedule<F>(
         val workers = classes.workers
 
         val writers = backend.unitWriters(plan, signatures, chunks, ledger)
-        executor.executeCancellableWorkers(workers) {
+        executor.executeWorkers(workers) {
             val writer = writers.create()
             val builder = writer.chunkGroups
             while (true) {
@@ -130,17 +128,4 @@ class CompileSchedule<F>(
 
         return Ok(FunctionOutcomes(outcomes, facts, units, signatures, entryClasses))
     }
-}
-
-internal suspend fun <T> ParallelTaskExecutor.executeCancellableWorkers(
-    count: Int,
-    worker: ParallelTaskScope.() -> T,
-): List<T> {
-
-    if (count > 1) {
-        return execute(List(count) { worker })
-    }
-
-    val context = currentCoroutineContext()
-    return listOf(ParallelTaskScope { context.ensureActive() }.worker())
 }

@@ -3,7 +3,6 @@ package io.github.charlietap.chasm.validator
 import io.github.charlietap.chasm.ast.module.Function
 import io.github.charlietap.chasm.parallel.ParallelismPolicy
 import io.github.charlietap.chasm.parallel.WorkBatches
-import io.github.charlietap.chasm.parallel.availableParallelProcessors
 import io.github.charlietap.chasm.parallel.selectWorkerCount
 import io.github.charlietap.chasm.parallel.workBatches
 
@@ -11,7 +10,7 @@ internal fun selectValidationWorkers(
     functions: List<Function>,
     mode: ValidationMode,
     policy: ParallelismPolicy,
-    availableProcessors: Int = availableParallelProcessors(),
+    availableProcessors: Int,
 ): Int = when (mode) {
     ValidationMode.SERIAL -> 1
     ValidationMode.PARALLEL -> minOf(functions.size, availableProcessors, policy.maximumWorkers).coerceAtLeast(1)

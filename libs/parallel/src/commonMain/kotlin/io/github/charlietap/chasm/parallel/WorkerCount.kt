@@ -12,7 +12,7 @@ fun selectWorkerCount(
     largestItem: Long,
     itemCount: Int,
     policy: ParallelismPolicy,
-    availableProcessors: Int = availableParallelProcessors(),
+    availableProcessors: Int,
 ): Int {
     if (totalWork < policy.minimumWork) return 1
 

@@ -2,28 +2,26 @@ package io.github.charlietap.chasm.decoder.parallel
 
 import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Result
-import com.github.michaelbull.result.fold
+import com.github.michaelbull.result.getError
 import io.github.charlietap.chasm.decoder.error.WasmDecodeError
 import io.github.charlietap.chasm.decoder.error.WasmDecodeException
-import io.github.charlietap.chasm.decoder.reader.BufferedWasmBinaryReader
 
-internal class DecodeFailure(
-    val offset: Int,
-    val error: WasmDecodeError,
-)
-
-/** Runs [block], returning its failure with the offset in the binary [reader] had reached. */
+/** Runs [block], returning the error it failed with. */
 internal inline fun failureOf(
-    reader: BufferedWasmBinaryReader,
     block: () -> Result<Unit, WasmDecodeError>,
-): DecodeFailure? {
+): WasmDecodeError? {
     val result = try {
         block()
     } catch (error: WasmDecodeException) {
         Err(error.error)
     }
-    return result.fold(
-        success = { null },
-        failure = { error -> DecodeFailure(reader.position().toInt(), error) },
-    )
+    return result.getError()
+}
+
+internal const val PRELUDE_ORDER = 0
+
+internal const val REMAINDER_ORDER = Int.MAX_VALUE
+
+internal fun bodyOrder(bodyIndex: Int): Int {
+    return bodyIndex + 1
 }

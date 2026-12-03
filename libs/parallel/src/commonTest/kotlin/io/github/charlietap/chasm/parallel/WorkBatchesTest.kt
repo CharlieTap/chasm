@@ -30,10 +30,5 @@ class WorkBatchesTest {
         assertEquals(0, batches.count)
     }
 
-    @Test
-    fun `a single batch holds every item`() {
-        assertEquals(listOf(0 to 5), singleBatch(5).ranges())
-    }
-
     private fun WorkBatches.ranges(): List<Pair<Int, Int>> = List(count) { batch -> start(batch) to end(batch) }
 }

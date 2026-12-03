@@ -3,164 +3,176 @@ package io.github.charlietap.chasm.compiler.driver
 import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.Result
-import com.github.michaelbull.result.getError
 import com.github.michaelbull.result.getOrElse
-import com.github.michaelbull.result.map
-import com.github.michaelbull.result.mapError
 import io.github.charlietap.chasm.InternalChasmApi
+import io.github.charlietap.chasm.ast.module.DataSegment
 import io.github.charlietap.chasm.ast.module.Import
 import io.github.charlietap.chasm.ast.module.Module
 import io.github.charlietap.chasm.config.Bytes
 import io.github.charlietap.chasm.config.MemoryLimits
 import io.github.charlietap.chasm.config.ModuleConfig
+import io.github.charlietap.chasm.decoder.FunctionBodyObserver
+import io.github.charlietap.chasm.decoder.LocatedFunctionBodyObserver
+import io.github.charlietap.chasm.decoder.ModuleDecodeObserver
 import io.github.charlietap.chasm.decoder.error.ModuleDecoderError
-import io.github.charlietap.chasm.stream.SourceReader
+import io.github.charlietap.chasm.parallel.ParallelTaskExecutor
+import io.github.charlietap.chasm.parallel.ParallelismPolicy
 import io.github.charlietap.chasm.type.AddressType
-import io.github.charlietap.chasm.validator.WasmModuleValidator
-import java.io.FilterInputStream
+import io.github.charlietap.chasm.validator.IncrementalWasmModuleValidator
 import java.io.IOException
-import java.io.InputStream
-import java.nio.channels.Channels
-import java.nio.channels.FileChannel
 import java.nio.file.Files
-import java.nio.file.Path
-import java.nio.file.StandardOpenOption
-import java.security.DigestInputStream
 import java.security.MessageDigest
 
 @InternalChasmApi
-typealias BinaryModuleDecoder = (ModuleConfig, ByteArray) -> Result<Module, ModuleDecoderError>
-
-@InternalChasmApi
-typealias StreamedModuleDecoder = (ModuleConfig, SourceReader) -> Result<Module, ModuleDecoderError>
+typealias ObservedModuleDecoder = suspend (ModuleConfig, ByteArray, ParallelTaskExecutor, ModuleDecodeObserver, ParallelismPolicy) -> Result<Module, ModuleDecoderError>
 
 @InternalChasmApi
 class ModuleSources(
-    private val binaryDecoder: BinaryModuleDecoder,
-    private val streamedDecoder: StreamedModuleDecoder,
-    private val validator: WasmModuleValidator,
+    private val decoder: ObservedModuleDecoder,
+    private val executor: ParallelTaskExecutor,
+    private val policy: ParallelismPolicy,
 ) {
 
-    fun read(
-        input: ByteArray,
+    suspend fun read(
+        input: ModuleInput,
         limits: MemoryLimits,
-    ): Result<SourceModule, SourceFailure> {
-        return validModule(binarySource(input), limits).map { module ->
-            SourceModule(module, input) { MessageDigest.getInstance(HASH_ALGORITHM).digest(input).toHexString() }
-        }
-    }
-
-    fun read(
-        input: Path,
-        keepBinary: Boolean,
-        limits: MemoryLimits,
+        locations: SourceLocationRecording,
     ): Result<SourceModule, SourceFailure> {
 
-        if (keepBinary) {
-            val bytes = try {
-                Files.readAllBytes(input)
+        val binary = when (input) {
+            is ModuleInput.Bytes -> input.bytes
+            is ModuleInput.File -> try {
+                Files.readAllBytes(input.path)
             } catch (failure: IOException) {
-                return Err(unreadable(input, failure))
-            }
-            return read(bytes, limits)
-        }
-
-        val channel = try {
-            FileChannel.open(input, StandardOpenOption.READ)
-        } catch (failure: IOException) {
-            return Err(unreadable(input, failure))
-        }
-
-        return try {
-            channel.use {
-                val digest = MessageDigest.getInstance(HASH_ALGORITHM)
-                var opened: InputStream? = null
-                val source = streamSource {
-                    digest.reset()
-                    DigestInputStream(Channels.newInputStream(channel.position(0)).buffered(), digest).also { stream -> opened = stream }
-                }
-                validModule(source, limits).map { module ->
-                    val hash = drainedHash(checkNotNull(opened), digest)
-                    SourceModule(module, null) { hash }
-                }
-            }
-        } catch (failure: IOException) {
-            Err(unreadable(input, failure))
-        }
-    }
-
-    internal fun streamSource(open: () -> InputStream): ModuleSource {
-        return { config ->
-            val reader = InputStreamSourceReader(ReadGuard(open()))
-            streamedDecoder(config, reader).mapError { failure ->
-                val input = reader.failure
-                if (input != null) {
-                    SourceFailure.Unreadable("cannot read the module's binary: ${input.message}")
-                } else {
-                    SourceFailure.Undecodable(failure.toString())
-                }
+                return Err(SourceFailure.Unreadable("cannot read ${input.path}: ${failure.message}"))
             }
         }
-    }
-
-    private fun binarySource(binary: ByteArray): ModuleSource {
-        return { config ->
-            binaryDecoder(config, binary).mapError { failure -> SourceFailure.Undecodable(failure.toString()) }
-        }
-    }
-
-    private fun validModule(
-        source: ModuleSource,
-        limits: MemoryLimits,
-    ): Result<Module, SourceFailure> {
-
-        val config = ModuleConfig()
-        val decoded = decodeForCompilation(config, source).getOrElse { failure -> return Err(failure) }
-        val module = validator(config, decoded).getOrElse { failure -> return Err(SourceFailure.Invalid(failure.toString())) }
+        val read = read(ModuleConfig(decodeNameSection = true), binary, locations).getOrElse { failure -> return Err(failure) }
+        val module = read.module
         exceededLimit(module, limits)?.let { reason -> return Err(SourceFailure.OverLimit(reason)) }
 
         if (usesMemory64(module)) {
             return Err(SourceFailure.Unsupported("memory64 is unsupported"))
         }
 
-        return Ok(module)
+        return Ok(SourceModule(module, read.locations) { MessageDigest.getInstance(HASH_ALGORITHM).digest(binary).toHexString() })
     }
 
-    private fun drainedHash(
-        input: InputStream,
-        digest: MessageDigest,
-    ): String {
+    private suspend fun read(
+        config: ModuleConfig,
+        binary: ByteArray,
+        locations: SourceLocationRecording,
+    ): Result<ReadModule, SourceFailure> {
 
-        val buffer = ByteArray(HASH_BUFFER_BYTES)
-        while (input.read(buffer) != -1) {
-            continue
+        val validator = IncrementalWasmModuleValidator(config)
+
+        return when (locations) {
+            SourceLocationRecording.NONE -> read(config, binary, validator, ValidatingObserver(validator))
+            SourceLocationRecording.INSTRUCTION_OFFSETS -> read(config, binary, validator, LocatingObserver(validator))
+        }
+    }
+
+    private suspend fun <O> read(
+        config: ModuleConfig,
+        binary: ByteArray,
+        validator: IncrementalWasmModuleValidator,
+        observer: O,
+    ): Result<ReadModule, SourceFailure> where O : ModuleDecodeObserver, O : SourceLocator {
+
+        val module = decoder(config, binary, executor, observer, policy).getOrElse { failure ->
+            return Err(SourceFailure.Undecodable(failure.toString()))
+        }
+        validator.result(module).getOrElse { failure ->
+            return Err(SourceFailure.Invalid(failure.toString()))
         }
 
-        return digest.digest().toHexString()
-    }
-
-    private fun unreadable(
-        input: Path,
-        failure: IOException,
-    ): SourceFailure {
-        return SourceFailure.Unreadable("cannot read $input: ${failure.message}")
+        return Ok(ReadModule(module, observer.locations(module)))
     }
 
     private companion object {
         const val HASH_ALGORITHM = "SHA-256"
-        const val HASH_BUFFER_BYTES = 64 * 1024
     }
 }
 
-internal typealias ModuleSource = (ModuleConfig) -> Result<Module, SourceFailure>
+@InternalChasmApi
+enum class SourceLocationRecording {
+    NONE,
+    INSTRUCTION_OFFSETS,
+}
 
-internal fun decodeForCompilation(
-    config: ModuleConfig,
-    source: ModuleSource,
-): Result<Module, SourceFailure> {
-    val named = source(config.copy(decodeNameSection = true))
-    val failure = named.getError() ?: return named
-    return if (failure is SourceFailure.Unreadable) named else source(config)
+private class ReadModule(
+    val module: Module,
+    val locations: SourceLocations,
+)
+
+private interface SourceLocator {
+
+    fun locations(module: Module): SourceLocations
+}
+
+private class ValidatingObserver(
+    private val validator: IncrementalWasmModuleValidator,
+) : ModuleDecodeObserver.Bodies,
+    SourceLocator {
+
+    override fun prelude(
+        module: Module,
+        dataCount: UInt?,
+    ): Boolean {
+        return validator.validatePrelude(module, dataCount)
+    }
+
+    override fun bodyObserver(): FunctionBodyObserver {
+        return FunctionBodyObserver(validator.functionValidator()::validate)
+    }
+
+    override fun remainder(dataSegments: List<DataSegment>) {
+        validator.validateRemainder(dataSegments)
+    }
+
+    override fun locations(module: Module): SourceLocations {
+        return SourceLocations.Unrecorded
+    }
+}
+
+private class LocatingObserver(
+    private val validator: IncrementalWasmModuleValidator,
+) : ModuleDecodeObserver.LocatedBodies,
+    SourceLocator {
+
+    private var instructionOffsets: Array<IntArray?>? = null
+
+    override fun prelude(
+        module: Module,
+        dataCount: UInt?,
+    ): Boolean {
+
+        instructionOffsets = arrayOfNulls(module.functions.size)
+
+        return validator.validatePrelude(module, dataCount)
+    }
+
+    override fun bodyObserver(): LocatedFunctionBodyObserver {
+
+        val functions = validator.functionValidator()
+        val offsets = checkNotNull(instructionOffsets) { "function bodies are located after the prelude" }
+
+        return LocatedFunctionBodyObserver { bodyIndex, locals, body, bodyOffsets ->
+            offsets[bodyIndex] = bodyOffsets
+            functions.validate(bodyIndex, locals, body)
+        }
+    }
+
+    override fun remainder(dataSegments: List<DataSegment>) {
+        validator.validateRemainder(dataSegments)
+    }
+
+    override fun locations(module: Module): SourceLocations {
+
+        val offsets = instructionOffsets ?: return SourceLocations.Unrecorded
+
+        return SourceLocations.Recorded(Array(module.functions.size) { function -> checkNotNull(offsets[function]) { "function $function was read without its instruction offsets" } })
+    }
 }
 
 private fun exceededLimit(
@@ -196,123 +208,6 @@ private fun usesMemory64(module: Module): Boolean {
         module.tables.map { table -> table.type.addressType }
 
     return (memoryAddressTypes + tableAddressTypes).any { addressType -> addressType == AddressType.I64 }
-}
-
-private class ReadGuard(
-    input: InputStream,
-) : FilterInputStream(input) {
-
-    override fun read(): Int {
-        return guard { super.read() }
-    }
-
-    override fun read(
-        b: ByteArray,
-        off: Int,
-        len: Int,
-    ): Int {
-        return guard { super.read(b, off, len) }
-    }
-
-    override fun skip(n: Long): Long {
-        return guard { super.skip(n) }
-    }
-
-    override fun available(): Int {
-        return guard { super.available() }
-    }
-
-    private inline fun <T> guard(block: () -> T): T {
-        return try {
-            block()
-        } catch (failure: IOException) {
-            throw InputFailure(failure)
-        }
-    }
-}
-
-private class InputFailure(
-    cause: Throwable,
-) : RuntimeException(cause)
-
-private class InputStreamSourceReader(
-    private val input: InputStream,
-) : SourceReader {
-
-    private var next = NOTHING_PEEKED
-
-    var failure: Throwable? = null
-        private set
-
-    override fun byte(): Byte {
-
-        val byte = take()
-        if (byte < 0) {
-            throw NoSuchElementException("the module's binary ends early")
-        }
-
-        return byte.toByte()
-    }
-
-    override fun bytes(amount: Int): ByteArray {
-
-        val bytes = ByteArray(amount)
-        var read = 0
-        if (amount > 0 && next >= 0) {
-            bytes[read++] = next.toByte()
-            next = NOTHING_PEEKED
-        }
-
-        while (read < amount) {
-            val chunk = read { input.read(bytes, read, amount - read) }
-            if (chunk < 0) {
-                break
-            }
-            read += chunk
-        }
-
-        return if (read == amount) bytes else bytes.copyOf(read)
-    }
-
-    override fun exhausted(): Boolean {
-
-        if (next == NOTHING_PEEKED) {
-            next = read { input.read() }
-        }
-
-        return next < 0
-    }
-
-    override fun peek(): SourceReader {
-        throw UnsupportedOperationException("the binary is read once, in order")
-    }
-
-    private fun take(): Int {
-
-        if (next == NOTHING_PEEKED) {
-            return read { input.read() }
-        }
-
-        val peeked = next
-        if (peeked >= 0) {
-            next = NOTHING_PEEKED
-        }
-
-        return peeked
-    }
-
-    private inline fun read(block: () -> Int): Int {
-        return try {
-            block()
-        } catch (input: InputFailure) {
-            failure = input.cause
-            throw input
-        }
-    }
-
-    private companion object {
-        const val NOTHING_PEEKED = -2
-    }
 }
 
 private const val TABLE_ELEMENT_BYTES = 8L

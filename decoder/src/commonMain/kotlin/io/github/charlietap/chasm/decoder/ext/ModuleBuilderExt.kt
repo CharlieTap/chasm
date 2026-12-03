@@ -18,7 +18,7 @@ import io.github.charlietap.chasm.decoder.section.TagSection
 import io.github.charlietap.chasm.decoder.section.TypeSection
 
 internal fun ModuleBuilder.section(section: Section) = when (section) {
-    is CustomSection -> custom(section.custom)
+    is CustomSection -> custom(section.custom, section.payload)
     is DataSection -> dataSegments(section.segments)
     is TypeSection -> types(section.types, section.definedTypes)
     is ImportSection -> imports(section.imports)

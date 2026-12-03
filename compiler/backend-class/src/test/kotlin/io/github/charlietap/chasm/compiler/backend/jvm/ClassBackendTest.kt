@@ -17,6 +17,7 @@ import io.github.charlietap.chasm.module.ModuleDeclarationsFactory
 import io.github.charlietap.chasm.parallel.ParallelTaskExecutor
 import io.github.charlietap.chasm.parallel.ParallelTaskScope
 import io.github.charlietap.chasm.parallel.ParallelismPolicy
+import io.github.charlietap.chasm.parallel.availableParallelProcessors
 import io.github.charlietap.chasm.runtime.compiled.CHUNK_CLASS_PREFIX
 import io.github.charlietap.klaas.ClassBuilder
 import io.github.charlietap.klaas.Instruction
@@ -251,7 +252,7 @@ class ClassBackendTest {
             val bytes = fixture(name)
             val module = decodeNamedModule(bytes)
             val code = ModuleCompiler(module).getOrThrow { error -> IllegalStateException(error.toString()) }
-            val entries = classModuleContext(module, code, ModuleDeclarationsFactory(module), JvmOptions()).plan.entries
+            val entries = classModuleContext(module, code, ModuleDeclarationsFactory(module), JvmOptions(), availableParallelProcessors()).plan.entries
 
             assertEquals(entries.groups.map { group -> group.members.map(::functionName) }, entryMembers(bytes), name)
         }
@@ -398,6 +399,8 @@ class ClassBackendTest {
     }
 
     private class ThreadTaskExecutor : ParallelTaskExecutor {
+
+        override val parallelism: Int = availableParallelProcessors()
 
         override suspend fun <T> execute(tasks: List<ParallelTaskScope.() -> T>): List<T> {
 

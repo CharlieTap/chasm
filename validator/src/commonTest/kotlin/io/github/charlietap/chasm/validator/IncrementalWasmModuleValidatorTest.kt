@@ -7,6 +7,8 @@ import io.github.charlietap.chasm.ast.instruction.Expression
 import io.github.charlietap.chasm.ast.instruction.Instruction
 import io.github.charlietap.chasm.ast.instruction.NumericInstruction
 import io.github.charlietap.chasm.ast.instruction.ParametricInstruction
+import io.github.charlietap.chasm.ast.instruction.VariableInstruction
+import io.github.charlietap.chasm.ast.module.Index
 import io.github.charlietap.chasm.ast.module.Module
 import io.github.charlietap.chasm.config.ModuleConfig
 import io.github.charlietap.chasm.fixture.ast.module.function
@@ -17,13 +19,14 @@ import io.github.charlietap.chasm.fixture.type.functionRecursiveType
 import io.github.charlietap.chasm.validator.error.ModuleValidatorError
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 class IncrementalWasmModuleValidatorTest {
 
     @Test
     fun `a valid function validates as it does serially`() {
-        val body = listOf(NOP to ControlInstruction.Nop, NOP to ControlInstruction.Nop)
+        val body = listOf(ControlInstruction.Nop, ControlInstruction.Nop)
 
         assertEquals(Ok(Unit), validateIncrementally(body))
         assertTrue(validateSerially(body).isOk)
@@ -31,7 +34,7 @@ class IncrementalWasmModuleValidatorTest {
 
     @Test
     fun `an invalid function reports the error a serial validator does`() {
-        val body = listOf(NOP to ControlInstruction.Nop, DROP to ParametricInstruction.Drop)
+        val body = listOf(ControlInstruction.Nop, ParametricInstruction.Drop)
 
         val incremental = validateIncrementally(body)
 
@@ -41,7 +44,7 @@ class IncrementalWasmModuleValidatorTest {
 
     @Test
     fun `a function must leave nothing but its results`() {
-        val body = listOf(I32_CONST to NumericInstruction.I32Const(1))
+        val body = listOf(NumericInstruction.I32Const(1))
 
         val incremental = validateIncrementally(body)
 
@@ -50,43 +53,91 @@ class IncrementalWasmModuleValidatorTest {
     }
 
     @Test
-    fun `a function that is never ended does not affect the next`() {
-        val module = module()
-        val validator = IncrementalWasmModuleValidator(ModuleConfig(), module, null)
+    fun `the first invalid function is reported even when a later one fails first`() {
+        val readsAMissingLocal = Expression(listOf(VariableInstruction.LocalGet(Index.LocalIndex(5u)), ParametricInstruction.Drop))
+        val leavesAnOperand = Expression(listOf(NumericInstruction.I32Const(1)))
+        val recursiveType = functionRecursiveType()
+        val module = module(
+            types = listOf(type(recursiveType = recursiveType)),
+            definedTypes = listOf(definedType(recursiveType = recursiveType)),
+            functions = listOf(
+                function(idx = Index.FunctionIndex(0u)),
+                function(idx = Index.FunctionIndex(1u), body = readsAMissingLocal),
+                function(idx = Index.FunctionIndex(2u), body = leavesAnOperand),
+            ),
+        )
+        val validator = IncrementalWasmModuleValidator(ModuleConfig())
+        assertTrue(validator.validatePrelude(module, null))
         val functionValidator = validator.functionValidator()
 
-        functionValidator.begin(module.functions[0].typeIndex, emptyList())
-        functionValidator.instruction(I32_CONST, NumericInstruction.I32Const(1))
+        functionValidator.validate(2, emptyList(), leavesAnOperand)
+        functionValidator.validate(1, emptyList(), readsAMissingLocal)
+        functionValidator.validate(0, emptyList(), Expression(listOf(ControlInstruction.Nop)))
+        validator.validateRemainder(emptyList())
 
-        functionValidator.begin(module.functions[0].typeIndex, emptyList())
-        functionValidator.instruction(NOP, ControlInstruction.Nop)
+        val result = validator.result(module)
+        assertTrue(result.isErr)
+        assertEquals(WasmModuleValidator(ModuleConfig(), module).toString(), result.toString())
+        assertNotEquals(validateSerially(leavesAnOperand.instructions).toString(), result.toString())
+    }
 
-        assertEquals(Ok(Unit), functionValidator.end())
+    @Test
+    fun `an invalid function does not affect a function validated after it`() {
+        val leavesAnOperand = Expression(listOf(NumericInstruction.I32Const(1), VariableInstruction.LocalGet(Index.LocalIndex(5u))))
+        val recursiveType = functionRecursiveType()
+        val module = module(
+            types = listOf(type(recursiveType = recursiveType)),
+            definedTypes = listOf(definedType(recursiveType = recursiveType)),
+            functions = listOf(
+                function(idx = Index.FunctionIndex(0u)),
+                function(idx = Index.FunctionIndex(1u), body = leavesAnOperand),
+            ),
+        )
+        val validator = IncrementalWasmModuleValidator(ModuleConfig())
+        assertTrue(validator.validatePrelude(module, null))
+        val functionValidator = validator.functionValidator()
+
+        functionValidator.validate(1, emptyList(), leavesAnOperand)
+        functionValidator.validate(0, emptyList(), Expression(listOf(ControlInstruction.Nop)))
+        validator.validateRemainder(emptyList())
+
+        val serial = WasmModuleValidator(ModuleConfig(), module)
+        assertEquals(serial.toString(), validator.result(module).toString())
+        assertNotEquals(validateSerially(listOf(NumericInstruction.I32Const(1))).toString(), serial.toString())
     }
 
     @Test
     fun `the prelude and remainder of a valid module validate`() {
-        val validator = IncrementalWasmModuleValidator(ModuleConfig(), module(), null)
-
-        assertEquals(Ok(Unit), validator.validatePrelude())
-        assertEquals(Ok(Unit), validator.validateRemainder(emptyList()))
-    }
-
-    private fun validateIncrementally(body: List<Pair<Int, Instruction>>): Result<Unit, ModuleValidatorError> {
         val module = module()
-        val validator = IncrementalWasmModuleValidator(ModuleConfig(), module, null)
-        assertEquals(Ok(Unit), validator.validatePrelude())
+        val validator = IncrementalWasmModuleValidator(ModuleConfig())
 
-        val functionValidator = validator.functionValidator()
-        functionValidator.begin(module.functions[0].typeIndex, emptyList())
-        body.forEach { (opcode, instruction) ->
-            functionValidator.instruction(opcode, instruction)
-        }
-        return functionValidator.end()
+        assertTrue(validator.validatePrelude(module, null))
+        validator.validateRemainder(emptyList())
+
+        assertEquals(Ok(Unit), validator.result(module))
     }
 
-    private fun validateSerially(body: List<Pair<Int, Instruction>>): Result<Module, ModuleValidatorError> =
-        WasmModuleValidator(ModuleConfig(), module(Expression(body.map { it.second })))
+    @Test
+    fun `a module nobody followed is validated serially`() {
+        val validator = IncrementalWasmModuleValidator(ModuleConfig())
+
+        assertEquals(Ok(Unit), validator.result(module()))
+        assertTrue(validator.result(module(Expression(listOf(ParametricInstruction.Drop)))).isErr)
+    }
+
+    private fun validateIncrementally(body: List<Instruction>): Result<Unit, ModuleValidatorError> {
+        val module = module()
+        val validator = IncrementalWasmModuleValidator(ModuleConfig())
+        assertTrue(validator.validatePrelude(module, null))
+
+        validator.functionValidator().validate(0, emptyList(), Expression(body))
+        validator.validateRemainder(emptyList())
+
+        return validator.result(module)
+    }
+
+    private fun validateSerially(body: List<Instruction>): Result<Module, ModuleValidatorError> =
+        WasmModuleValidator(ModuleConfig(), module(Expression(body)))
 
     /** A module with one function of type `[] -> []`. */
     private fun module(body: Expression = Expression(emptyList())): Module {
@@ -96,11 +147,5 @@ class IncrementalWasmModuleValidatorTest {
             definedTypes = listOf(definedType(recursiveType = recursiveType)),
             functions = listOf(function(body = body)),
         )
-    }
-
-    private companion object {
-        const val NOP = 0x01
-        const val DROP = 0x1A
-        const val I32_CONST = 0x41
     }
 }

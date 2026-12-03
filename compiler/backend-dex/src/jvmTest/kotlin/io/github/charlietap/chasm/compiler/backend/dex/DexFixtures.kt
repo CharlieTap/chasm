@@ -127,6 +127,8 @@ internal class LoweringFailed(
 
 internal class SerialTaskExecutor : ParallelTaskExecutor {
 
+    override val parallelism: Int = availableParallelProcessors()
+
     override suspend fun <T> execute(tasks: List<ParallelTaskScope.() -> T>): List<T> {
         return tasks.map { task -> task(ParallelTaskScope {}) }
     }

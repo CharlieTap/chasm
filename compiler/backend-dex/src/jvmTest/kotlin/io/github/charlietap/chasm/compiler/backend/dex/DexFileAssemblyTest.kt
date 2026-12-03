@@ -66,6 +66,8 @@ class DexFileAssemblyTest {
 
     private class ThreadTaskExecutor : ParallelTaskExecutor {
 
+        override val parallelism: Int = PROCESSORS
+
         override suspend fun <T> execute(tasks: List<ParallelTaskScope.() -> T>): List<T> {
 
             val results = arrayOfNulls<Any?>(tasks.size)

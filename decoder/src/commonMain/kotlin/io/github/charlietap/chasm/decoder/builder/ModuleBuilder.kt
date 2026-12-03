@@ -14,12 +14,16 @@ import io.github.charlietap.chasm.ast.module.Import
 import io.github.charlietap.chasm.ast.module.Index
 import io.github.charlietap.chasm.ast.module.Memory
 import io.github.charlietap.chasm.ast.module.Module
+import io.github.charlietap.chasm.ast.module.NameData
 import io.github.charlietap.chasm.ast.module.StartFunction
 import io.github.charlietap.chasm.ast.module.Table
 import io.github.charlietap.chasm.ast.module.Tag
 import io.github.charlietap.chasm.ast.module.Type
+import io.github.charlietap.chasm.ast.module.Uninterpreted
 import io.github.charlietap.chasm.ast.module.Version
+import io.github.charlietap.chasm.ast.value.NameValue
 import io.github.charlietap.chasm.decoder.decoder.section.code.FunctionBody
+import io.github.charlietap.chasm.decoder.decoder.section.custom.NAME_SECTION
 import io.github.charlietap.chasm.decoder.decoder.section.function.FunctionHeader
 import io.github.charlietap.chasm.decoder.error.ModuleDecodeError
 import io.github.charlietap.chasm.decoder.error.SectionDecodeError
@@ -41,6 +45,7 @@ internal class ModuleBuilder(private val version: Version) {
     private var exports: MutableList<Export> = []
     private var imports: MutableList<Import> = []
     private var customs: MutableList<Custom> = []
+    private var customPayloads: MutableList<UByteArray> = []
     private var dataCount: UInt? = null
 
     fun types(
@@ -73,7 +78,13 @@ internal class ModuleBuilder(private val version: Version) {
 
     fun start(startFunction: StartFunction) = apply { this.startFunctions += startFunction }
 
-    fun custom(custom: Custom) = apply { customs.add(custom) }
+    fun custom(
+        custom: Custom,
+        payload: UByteArray,
+    ) = apply {
+        customs.add(custom)
+        customPayloads.add(payload)
+    }
 
     fun dataCount(count: UInt) = apply { dataCount = count }
 
@@ -130,6 +141,7 @@ internal class ModuleBuilder(private val version: Version) {
         }
 
         val functionImports = imports.count { it.descriptor is Import.Descriptor.Function }
+        val namesFailed = customs.any { custom -> custom is Uninterpreted && custom.name.name == NAME_SECTION }
 
         val functions = functionHeaders.mapIndexed { index, header ->
             val body = functionBodies[index]
@@ -155,7 +167,13 @@ internal class ModuleBuilder(private val version: Version) {
             startFunction = startFunctions.firstOrNull(),
             exports = exports,
             imports = imports,
-            customs = customs,
+            customs = if (namesFailed) {
+                customs.mapIndexed { index, custom ->
+                    if (custom is NameData) Uninterpreted(NameValue(NAME_SECTION), customPayloads[index]) else custom
+                }
+            } else {
+                customs
+            },
         )
     }
 }

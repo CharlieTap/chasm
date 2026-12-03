@@ -49,7 +49,7 @@ class ClassBackend(
         return TypePlanner(profile.storage, profile.target, DeclarationPlanner())
     }
 
-    fun linkPlanner(): LinkPlanner {
+    fun linkPlanner(processors: Int): LinkPlanner {
 
         val entryPath = options.entryClass.replace('.', '/')
         val names = GeneratedClassNames(entryPath)
@@ -65,6 +65,7 @@ class ClassBackend(
                 chunkGroupInstructions = profile.limits.chunkGroupInstructions,
                 helpedGroups = true,
                 parallelism = parallelism,
+                processors = processors,
                 methods = FunctionMethods { owner, function, type -> functionMethod(owner, bindingType, function, type) },
                 partition = FilePartition { work -> work.indices.map { batch -> batch..batch } },
             ),

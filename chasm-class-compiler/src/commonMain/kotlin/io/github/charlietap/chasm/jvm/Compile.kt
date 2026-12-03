@@ -28,14 +28,14 @@ import io.github.charlietap.chasm.compiler.driver.ModuleSources
 import io.github.charlietap.chasm.compiler.driver.StagedArtifact
 import io.github.charlietap.chasm.compiler.driver.StagedFile
 import io.github.charlietap.chasm.compiler.driver.TrapSiteSource
+import io.github.charlietap.chasm.compiler.driver.compileDecodePolicy
 import io.github.charlietap.chasm.compiler.driver.compileExecutor
-import io.github.charlietap.chasm.compiler.frontend.diagnostic.TrapSiteTables
+import io.github.charlietap.chasm.compiler.frontend.diagnostic.FunctionTrapSiteTable
 import io.github.charlietap.chasm.declarations.moduleInfo
-import io.github.charlietap.chasm.decoder.WasmFunctionBodyOffsets
-import io.github.charlietap.chasm.decoder.WasmModuleDecoder
+import io.github.charlietap.chasm.decoder.ParallelWasmModuleDecoder
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.chasm.jvm.CompileError.Stage
-import io.github.charlietap.chasm.validator.WasmModuleValidator
+import io.github.charlietap.chasm.parallel.ParallelTaskExecutor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -65,7 +65,7 @@ suspend fun compile(
 internal fun classCompilation(): ClassCompilation {
     return ClassCompilation(ClassNames()) { options ->
         val backend = ClassBackend(options)
-        moduleCompilation(backend, backend.typePlanner(), backend.linkPlanner())
+        moduleCompilation(backend, backend.typePlanner(), backend.linkPlanner(compileExecutor.parallelism), compileExecutor)
     }
 }
 
@@ -73,18 +73,18 @@ internal fun <F> moduleCompilation(
     backend: TargetBackend<F>,
     typePlanner: TypePlanner,
     linkPlanner: LinkPlanner,
+    executor: ParallelTaskExecutor,
 ): ModuleCompilation<F> {
 
-    val trapSites = TrapSiteSource(::WasmFunctionBodyOffsets, ::TrapSiteTables)
+    val trapSites = TrapSiteSource(::FunctionTrapSiteTable)
 
     return ModuleCompilation(
-        sources = ModuleSources(::WasmModuleDecoder, ::WasmModuleDecoder, ::WasmModuleValidator),
-        trapSites = trapSites,
-        preparation = ModulePreparation(compileExecutor, typePlanner, backend.moduleEmitter, trapSites),
+        sources = ModuleSources(::ParallelWasmModuleDecoder, executor, compileDecodePolicy),
+        preparation = ModulePreparation(executor, typePlanner, backend.moduleEmitter, trapSites),
         linkPlanner = linkPlanner,
-        schedule = CompileSchedule(compileExecutor, SilentShapeLedger(), backend),
+        schedule = CompileSchedule(executor, SilentShapeLedger(), backend),
         emitter = backend.moduleEmitter,
-        executor = compileExecutor,
+        executor = executor,
     )
 }
 

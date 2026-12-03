@@ -41,7 +41,6 @@ class CompiledArtifact(
 @InternalChasmApi
 class ModuleCompilation<F>(
     private val sources: ModuleSources,
-    private val trapSites: TrapSiteSource,
     private val preparation: ModulePreparation<F>,
     private val linkPlanner: LinkPlanner,
     private val schedule: CompileSchedule<F>,
@@ -54,7 +53,8 @@ class ModuleCompilation<F>(
         runtime: RuntimeConfig,
     ): Result<CompiledArtifact, CompileFailure> {
 
-        val source = read(input, runtime).getOrElse { failure ->
+        val locations = if (runtime.stacktraces) SourceLocationRecording.INSTRUCTION_OFFSETS else SourceLocationRecording.NONE
+        val source = sources.read(input, runtime.limits.memory, locations).getOrElse { failure ->
             return Err(CompileFailure.Source(failure))
         }
         currentCoroutineContext().ensureActive()
@@ -69,7 +69,6 @@ class ModuleCompilation<F>(
             referenceTests = referenceTests,
             declarations = declarations,
             policy = FrontendPolicy.of(runtime),
-            collectsTrapSites = runtime.stacktraces,
         ).getOrElse { failure ->
             return Err(failure)
         }
@@ -86,22 +85,11 @@ class ModuleCompilation<F>(
             return Err(CompileFailure.Functions(rejected))
         }
 
-        val sites = prepared.bodyOffsets?.let { offsets -> trapSites.sites(module, prepared.code, offsets) }.orEmpty()
-        val sealed = emitter.seal(plan, prepared.typeClasses, outcomes, SourceFacts(module, sites), executor).getOrElse { failure ->
+        val sealed = emitter.seal(plan, prepared.typeClasses, outcomes, SourceFacts(module, prepared.trapSites), executor).getOrElse { failure ->
             return Err(CompileFailure.of(failure))
         }
         currentCoroutineContext().ensureActive()
 
         return Ok(CompiledArtifact(sealed, declarations, source.hash))
-    }
-
-    private fun read(
-        input: ModuleInput,
-        runtime: RuntimeConfig,
-    ): Result<SourceModule, SourceFailure> {
-        return when (input) {
-            is ModuleInput.Bytes -> sources.read(input.bytes, runtime.limits.memory)
-            is ModuleInput.File -> sources.read(input.path, runtime.stacktraces, runtime.limits.memory)
-        }
     }
 }

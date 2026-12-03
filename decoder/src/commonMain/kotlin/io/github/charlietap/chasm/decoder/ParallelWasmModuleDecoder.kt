@@ -13,12 +13,12 @@ import io.github.charlietap.chasm.decoder.parallel.BodyWorker
 import io.github.charlietap.chasm.decoder.parallel.ObserverState
 import io.github.charlietap.chasm.decoder.parallel.ParallelDecoderContext
 import io.github.charlietap.chasm.decoder.parallel.decodeSections
+import io.github.charlietap.chasm.decoder.parallel.decodedBodyObserver
 import io.github.charlietap.chasm.decoder.parallel.replayBatch
 import io.github.charlietap.chasm.parallel.ParallelTaskExecutor
 import io.github.charlietap.chasm.parallel.ParallelTaskScope
 import io.github.charlietap.chasm.parallel.ParallelismPolicy
 import io.github.charlietap.chasm.parallel.WorkCursor
-import io.github.charlietap.chasm.parallel.availableParallelProcessors
 import io.github.charlietap.chasm.parallel.claimEach
 import io.github.charlietap.chasm.parallel.executeWorkers
 import io.github.charlietap.chasm.parallel.workersForBatches
@@ -46,12 +46,22 @@ suspend fun ParallelWasmModuleDecoder(
 ): Result<Module, ModuleDecoderError> =
     ParallelWasmModuleDecoder(config, bytes, taskExecutor, DecodingMode.AUTO, observer = observer)
 
+@InternalChasmApi
+suspend fun ParallelWasmModuleDecoder(
+    config: ModuleConfig,
+    bytes: ByteArray,
+    taskExecutor: ParallelTaskExecutor,
+    observer: ModuleDecodeObserver,
+    policy: ParallelismPolicy,
+): Result<Module, ModuleDecoderError> =
+    ParallelWasmModuleDecoder(config, bytes, taskExecutor, DecodingMode.AUTO, observer = observer, policy = policy)
+
 internal suspend fun ParallelWasmModuleDecoder(
     config: ModuleConfig,
     bytes: ByteArray,
     taskExecutor: ParallelTaskExecutor,
     mode: DecodingMode,
-    availableProcessors: Int = availableParallelProcessors(),
+    availableProcessors: Int = taskExecutor.parallelism,
     observer: ModuleDecodeObserver? = null,
     policy: ParallelismPolicy = decodingParallelism(observed = observer != null),
 ): Result<Module, ModuleDecoderError> {
@@ -60,7 +70,7 @@ internal suspend fun ParallelWasmModuleDecoder(
     val selectedWorkers = selectDecodingWorkers(ranges, mode, policy, availableProcessors)
     if (selectedWorkers == 1 && observer == null) return WasmModuleDecoder(config, bytes)
 
-    val batches = batchBodies(ranges, selectedWorkers)
+    val batches = batchBodies(ranges)
     val sectionsAndBatches = batches.count + 1
     val workerCount = if (mode == DecodingMode.AUTO) {
         workersForBatches(selectedWorkers, sectionsAndBatches, policy)
@@ -77,7 +87,7 @@ internal suspend fun ParallelWasmModuleDecoder(
     if (unobserved.isNotEmpty() && observer != null && context.observerState.load() == ObserverState.FOLLOWING) {
         val cursor = WorkCursor(unobserved.size)
         taskExecutor.executeWorkers(minOf(workerCount, unobserved.size)) {
-            val bodyObserver = observer.bodyObserver()
+            val bodyObserver = decodedBodyObserver(observer)
             claimEach(cursor) { claimed -> replayBatch(context, unobserved[claimed], bodyObserver) }
         }
     }
@@ -94,9 +104,9 @@ private class DecodeTaskResult(
 
 private fun ParallelTaskScope.decodeModule(context: ParallelDecoderContext): DecodeTaskResult {
     val decodedSections = context.sectionsClaimed.compareAndSet(expectedValue = false, newValue = true)
-    if (decodedSections) decodeSections(context)
+    if (decodedSections) decodeSections(context, this)
 
-    val worker = BodyWorker(context)
+    val worker = BodyWorker(context, this)
     claimEach(context.cursor) { batch -> worker.decode(batch) }
 
     return DecodeTaskResult(

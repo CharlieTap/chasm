@@ -10,7 +10,6 @@ import io.github.charlietap.chasm.compiler.frontend.context.createCompilerContex
 import io.github.charlietap.chasm.declarations.ModuleTypeResolver
 import io.github.charlietap.chasm.parallel.ParallelTaskExecutor
 import io.github.charlietap.chasm.parallel.WorkBatches
-import io.github.charlietap.chasm.parallel.availableParallelProcessors
 import io.github.charlietap.chasm.parallel.workersForBatches
 
 @InternalChasmApi
@@ -35,10 +34,13 @@ class FrontendBatches internal constructor(
 )
 
 @InternalChasmApi
-fun frontendBatches(module: Module): FrontendBatches {
+fun frontendBatches(
+    module: Module,
+    parallelism: Int,
+): FrontendBatches {
 
     val policy = compilationParallelism()
-    val selected = selectCompilationWorkers(module.functions, CompilationMode.AUTO, policy, availableParallelProcessors())
+    val selected = selectCompilationWorkers(module.functions, CompilationMode.AUTO, policy, parallelism)
     if (selected <= 1) {
         return FrontendBatches(null, 1)
     }

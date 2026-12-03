@@ -1,14 +1,14 @@
 package io.github.charlietap.chasm.decoder
 
 import io.github.charlietap.chasm.InternalChasmApi
-import io.github.charlietap.chasm.ast.instruction.Instruction
+import io.github.charlietap.chasm.ast.instruction.Expression
 import io.github.charlietap.chasm.ast.module.DataSegment
 import io.github.charlietap.chasm.ast.module.Local
 import io.github.charlietap.chasm.ast.module.Module
 
 /** Follows a module while [ParallelWasmModuleDecoder] decodes it. Implementations must not throw. */
 @InternalChasmApi
-interface ModuleDecodeObserver {
+sealed interface ModuleDecodeObserver {
 
     /**
      * Called once, before any body is observed, with the module as it stands ahead of the
@@ -19,33 +19,42 @@ interface ModuleDecodeObserver {
      */
     fun prelude(module: Module, dataCount: UInt?): Boolean
 
-    /** Called by each thread that decodes bodies, for an observer of its own. */
-    fun bodyObserver(): FunctionBodyObserver
-
     /**
      * Called once the sections after the code section have decoded, which may be while
      * bodies are still being observed on other threads.
      */
     fun remainder(dataSegments: List<DataSegment>)
+
+    interface Bodies : ModuleDecodeObserver {
+
+        /** Called by each thread that decodes bodies, for an observer of its own. */
+        fun bodyObserver(): FunctionBodyObserver
+    }
+
+    interface LocatedBodies : ModuleDecodeObserver {
+
+        /** Called by each thread that decodes bodies, for an observer of its own. */
+        fun bodyObserver(): LocatedFunctionBodyObserver
+    }
 }
 
-/**
- * Follows function bodies on one thread: [begin] once a body's locals are known, [instruction]
- * for each instruction with the opcode it was decoded from or [UNKNOWN_OPCODE], and [end] when
- * the body has decoded completely. A body that fails to decode is never ended.
- */
 @InternalChasmApi
-interface FunctionBodyObserver {
+fun interface FunctionBodyObserver {
 
-    fun begin(bodyIndex: Int, locals: List<Local>)
+    fun body(
+        bodyIndex: Int,
+        locals: List<Local>,
+        body: Expression,
+    )
+}
 
-    fun instruction(opcode: Int, instruction: Instruction)
+@InternalChasmApi
+fun interface LocatedFunctionBodyObserver {
 
-    fun end()
-
-    companion object {
-
-        /** Stands in for an opcode that is not known. No instruction is encoded with it. */
-        const val UNKNOWN_OPCODE: Int = 0xFF
-    }
+    fun body(
+        bodyIndex: Int,
+        locals: List<Local>,
+        body: Expression,
+        instructionOffsets: IntArray,
+    )
 }

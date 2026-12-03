@@ -26,6 +26,7 @@ kotlin {
         commonTest {
             dependencies {
                 implementation(libs.kotlinx.coroutines.test)
+                implementation(projects.libs.parallelCoroutines)
                 implementation(projects.test.fixture.ast)
             }
         }

@@ -28,6 +28,7 @@ import io.github.charlietap.chasm.fixture.type.definedType
 import io.github.charlietap.chasm.fixture.type.functionRecursiveType
 import io.github.charlietap.chasm.parallel.ParallelTaskExecutor
 import io.github.charlietap.chasm.parallel.ParallelTaskScope
+import io.github.charlietap.chasm.parallel.availableParallelProcessors
 import io.github.charlietap.chasm.runtime.error.InstantiationError
 import io.github.charlietap.chasm.runtime.instance.FunctionInstance
 import kotlinx.coroutines.Dispatchers
@@ -233,6 +234,8 @@ class ParallelInstantiationTest {
     private class TestParallelTaskExecutor(
         private val concurrent: Boolean,
     ) : ParallelTaskExecutor {
+
+        override val parallelism: Int = availableParallelProcessors()
 
         var executionCount = 0
             private set

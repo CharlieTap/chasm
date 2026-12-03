@@ -21,7 +21,6 @@ kotlin {
                 api(projects.libs.parallel)
                 api(projects.module)
                 api(projects.runtime.compiledFormat)
-                api(projects.stream)
                 api(projects.validator)
                 api(libs.result)
 

@@ -9,7 +9,6 @@ import io.github.charlietap.chasm.compiler.backend.abi.MethodRef
 import io.github.charlietap.chasm.compiler.backend.analysis.ModuleIndexSpaces
 import io.github.charlietap.chasm.compiler.backend.analysis.functionBatches
 import io.github.charlietap.chasm.parallel.ParallelismPolicy
-import io.github.charlietap.chasm.parallel.availableParallelProcessors
 import io.github.charlietap.chasm.parallel.selectWorkerCount
 import io.github.charlietap.chasm.type.FunctionType
 
@@ -74,7 +73,7 @@ class ClassPlanner(
     private val chunkGroupInstructions: Int,
     private val helpedGroups: Boolean,
     private val parallelism: ParallelismPolicy,
-    private val processors: Int = availableParallelProcessors(),
+    private val processors: Int,
     private val methods: FunctionMethods,
     private val partition: FilePartition,
 ) {

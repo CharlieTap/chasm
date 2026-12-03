@@ -24,10 +24,8 @@ internal class InstructionBlockBuilder {
         instructions[size++] = instruction
     }
 
-    fun appendEnd(count: Int): Instruction {
-        val end: Instruction = ControlInstruction.End(count)
-        append(end)
-        return end
+    fun appendEnd(count: Int) {
+        append(ControlInstruction.End(count))
     }
 
     @Suppress("UNCHECKED_CAST")

@@ -72,16 +72,9 @@ class selectDecodingStrategyTest {
 
     @Test
     fun `batches bodies in the order they appear`() {
-        val batches = batchBodies(bodyRanges(6000, 6000, 100, 9000, 100), workerCount = 2)
+        val batches = batchBodies(bodyRanges(6000, 6000, 100, 9000, 100))
 
         assertEquals(listOf(0 to 2, 2 to 4, 4 to 5), List(batches.count) { batches.start(it) to batches.end(it) })
-    }
-
-    @Test
-    fun `a single worker has every body in one batch`() {
-        val batches = batchBodies(bodyRanges(6000, 6000, 100, 9000, 100), workerCount = 1)
-
-        assertEquals(listOf(0 to 5), List(batches.count) { batches.start(it) to batches.end(it) })
     }
 
     private fun bodyRanges(vararg sizes: Int): CodeBodyRanges = CodeBodyRanges(

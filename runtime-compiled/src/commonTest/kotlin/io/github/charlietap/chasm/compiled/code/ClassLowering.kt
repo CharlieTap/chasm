@@ -31,7 +31,7 @@ internal fun lowerClasses(
     val referenceTests = ReferenceTests(module.definedTypes)
     val summaries = code.functions.map(FunctionSummarizer(spaces, referenceTests)::summarize)
     val types = backend.typePlanner().plan(module, ModuleDeclarationsFactory(module), spaces, referenceTests)
-    val plan = backend.linkPlanner().link(types, code, summaries)
+    val plan = backend.linkPlanner(compileExecutor.parallelism).link(types, code, summaries)
     val typeClasses = backend.moduleEmitter.typeClasses(module, types).getOrElse { failure -> throw GenerationFailed(emissionFailure(failure)) }
     val outcomes = CompileSchedule(compileExecutor, SilentShapeLedger(), backend).emit(plan).getOrElse { failure ->
         throw GenerationFailed(failure)

@@ -1,11 +1,14 @@
 package io.github.charlietap.chasm.decoder.decoder.section.custom
 
+import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Ok
 import io.github.charlietap.chasm.ast.module.NameData
 import io.github.charlietap.chasm.ast.value.NameValue
+import io.github.charlietap.chasm.decoder.context.scope.NameScope
 import io.github.charlietap.chasm.decoder.context.scope.ScopedDecoder
 import io.github.charlietap.chasm.decoder.decoder.Decoder
 import io.github.charlietap.chasm.decoder.decoder.ReaderDecoder
+import io.github.charlietap.chasm.decoder.error.SectionDecodeError
 import io.github.charlietap.chasm.decoder.fixture.assertWasmDecodeError
 import io.github.charlietap.chasm.decoder.fixture.customSection
 import io.github.charlietap.chasm.decoder.fixture.decoderContext
@@ -30,7 +33,7 @@ class CustomSectionDecoderTest {
         val nameValue = nameValue("custom")
         val sectionBytes = "section".encodeToByteArray().asUByteArray()
         val custom = uninterpreted(nameValue, sectionBytes)
-        val expected = Ok(customSection(custom))
+        val expected = Ok(customSection(custom, sectionBytes))
 
         val reader = FakeWasmBinaryReader(
             fakeUBytesReader = { bytesRequested ->
@@ -61,15 +64,16 @@ class CustomSectionDecoderTest {
     @Test
     fun `can decode a namedata section when config decodeNameSection is true`() {
 
-        val sectionSize = sectionSize(7u)
+        val sectionSize = sectionSize(3u)
         val nameValue = nameValue("name")
         val nameData = nameData(emptyList())
-        val expected = Ok(customSection(nameData))
+        val sectionBytes = ubyteArrayOf()
+        val expected = Ok(customSection(nameData, sectionBytes))
 
         val reader = FakeWasmBinaryReader(
             fakeUBytesReader = { bytesRequested ->
                 assertEquals(0u, bytesRequested)
-                Ok(ubyteArrayOf())
+                Ok(sectionBytes)
             },
             fakePositionReader = sequenceOf(0u, 3u).iterator()::next,
         )
@@ -95,13 +99,91 @@ class CustomSectionDecoderTest {
     }
 
     @Test
+    fun `returns uninterpreted when the name data fails to decode`() {
+
+        val nameValue = nameValue("name")
+        val sectionBytes = ubyteArrayOf(1u, 2u, 3u, 4u)
+        val context = decoderContext(
+            reader = FakeWasmBinaryReader(
+                fakeUBytesReader = { Ok(sectionBytes) },
+                fakePositionReader = sequenceOf(0u, 3u).iterator()::next,
+            ),
+            config = moduleConfig(decodeNameSection = true),
+            sectionSize = sectionSize(7u),
+        )
+
+        val actual = CustomSectionDecoder(
+            context = context,
+            nameDataDecoder = { Err(SectionDecodeError.SectionSizeMismatch) },
+            nameScope = ::NameScope,
+            nameValueDecoder = { Ok(nameValue) },
+        )
+
+        assertEquals(Ok(customSection(uninterpreted(nameValue, sectionBytes), sectionBytes)), actual)
+    }
+
+    @Test
+    fun `returns uninterpreted when the name data reads past the section`() {
+
+        val nameValue = nameValue("name")
+        val sectionBytes = ubyteArrayOf(1u, 2u, 3u, 4u)
+        val context = decoderContext(
+            reader = FakeWasmBinaryReader(
+                fakeUBytesReader = { Ok(sectionBytes) },
+                fakePositionReader = sequenceOf(0u, 3u).iterator()::next,
+            ),
+            config = moduleConfig(decodeNameSection = true),
+            sectionSize = sectionSize(7u),
+        )
+
+        val actual = CustomSectionDecoder(
+            context = context,
+            nameDataDecoder = { nameContext ->
+                nameContext.reader.bytes(5)
+                Ok(nameData(emptyList()))
+            },
+            nameScope = ::NameScope,
+            nameValueDecoder = { Ok(nameValue) },
+        )
+
+        assertEquals(Ok(customSection(uninterpreted(nameValue, sectionBytes), sectionBytes)), actual)
+    }
+
+    @Test
+    fun `returns uninterpreted when the name data leaves bytes unread`() {
+
+        val nameValue = nameValue("name")
+        val sectionBytes = ubyteArrayOf(1u, 2u, 3u, 4u)
+        val context = decoderContext(
+            reader = FakeWasmBinaryReader(
+                fakeUBytesReader = { Ok(sectionBytes) },
+                fakePositionReader = sequenceOf(0u, 3u).iterator()::next,
+            ),
+            config = moduleConfig(decodeNameSection = true),
+            sectionSize = sectionSize(7u),
+        )
+
+        val actual = CustomSectionDecoder(
+            context = context,
+            nameDataDecoder = { nameContext ->
+                nameContext.reader.bytes(3)
+                Ok(nameData(emptyList()))
+            },
+            nameScope = ::NameScope,
+            nameValueDecoder = { Ok(nameValue) },
+        )
+
+        assertEquals(Ok(customSection(uninterpreted(nameValue, sectionBytes), sectionBytes)), actual)
+    }
+
+    @Test
     fun `returns uninterpreted when config decodeNameSection is false`() {
 
         val sectionSize = sectionSize(7u)
         val nameValue = nameValue("name")
         val sectionBytes = ubyteArrayOf(1u, 2u, 3u, 4u)
         val custom = uninterpreted(nameValue, sectionBytes)
-        val expected = Ok(customSection(custom))
+        val expected = Ok(customSection(custom, sectionBytes))
 
         val reader = FakeWasmBinaryReader(
             fakeUBytesReader = { bytesRequested ->

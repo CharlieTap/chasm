@@ -37,7 +37,7 @@ class SectionDecoderTest {
         val sectionType = SectionType.Custom
         val sectionSize = SectionSize(117u)
 
-        val expectedSection = CustomSection(Uninterpreted(NameValue(""), ubyteArrayOf()))
+        val expectedSection = CustomSection(Uninterpreted(NameValue(""), ubyteArrayOf()), ubyteArrayOf())
 
         val positions = sequenceOf(0u, sectionSize.size).iterator()
         val reader = FakePositionReader {

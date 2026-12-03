@@ -58,6 +58,7 @@ import io.github.charlietap.chasm.module.ModuleDeclarationsFactory
 import io.github.charlietap.chasm.parallel.ParallelTaskExecutor
 import io.github.charlietap.chasm.parallel.ParallelTaskScope
 import io.github.charlietap.chasm.parallel.ParallelismPolicy
+import io.github.charlietap.chasm.parallel.availableParallelProcessors
 import io.github.charlietap.chasm.validator.WasmModuleValidator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -287,12 +288,11 @@ class CompileScheduleTest {
     ): Result<PreparedModule<Nothing>, CompileFailure> {
         return runBlocking {
             ModulePreparation(ThreadTaskExecutor(), TypePlanner(STORAGE_FAMILY, ArtifactTarget.HOTSPOT, DeclarationPlanner()), emitter, NO_TRAP_SITES).prepare(
-                source = SourceModule(prepared, null) { "" },
+                source = SourceModule(prepared, SourceLocations.Unrecorded) { "" },
                 spaces = ModuleIndexSpaces(prepared),
                 referenceTests = ReferenceTests(prepared.definedTypes),
                 declarations = ModuleDeclarationsFactory(prepared),
                 policy = POLICY,
-                collectsTrapSites = false,
             )
         }
     }
@@ -487,6 +487,8 @@ class CompileScheduleTest {
 
     private class SerialTaskExecutor : ParallelTaskExecutor {
 
+        override val parallelism: Int = availableParallelProcessors()
+
         override suspend fun <T> execute(tasks: List<ParallelTaskScope.() -> T>): List<T> {
             val context = currentCoroutineContext()
             return tasks.map { task -> task(ParallelTaskScope { context.ensureActive() }) }
@@ -494,6 +496,8 @@ class CompileScheduleTest {
     }
 
     private class ThreadTaskExecutor : ParallelTaskExecutor {
+
+        override val parallelism: Int = availableParallelProcessors()
 
         override suspend fun <T> execute(tasks: List<ParallelTaskScope.() -> T>): List<T> {
 
@@ -588,7 +592,7 @@ class CompileScheduleTest {
     }
 
     private companion object {
-        val NO_TRAP_SITES = TrapSiteSource({ _, _ -> emptyList() }, { _, _, _ -> emptyMap() })
+        val NO_TRAP_SITES = TrapSiteSource { _, _, _ -> null }
         const val FUNCTIONS = 12
         const val OTHER_FUNCTIONS = 7
         const val SIMD_FUNCTIONS = 6

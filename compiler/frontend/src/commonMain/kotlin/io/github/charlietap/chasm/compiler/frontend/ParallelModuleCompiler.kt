@@ -20,7 +20,6 @@ import io.github.charlietap.chasm.parallel.ParallelTaskScope
 import io.github.charlietap.chasm.parallel.ParallelismPolicy
 import io.github.charlietap.chasm.parallel.WorkBatches
 import io.github.charlietap.chasm.parallel.WorkCursor
-import io.github.charlietap.chasm.parallel.availableParallelProcessors
 import io.github.charlietap.chasm.parallel.claimEach
 import io.github.charlietap.chasm.parallel.executeWorkers
 import io.github.charlietap.chasm.parallel.workersForBatches
@@ -41,7 +40,7 @@ suspend fun ParallelModuleCompiler(
         types = types,
         taskExecutor = taskExecutor,
         mode = CompilationMode.AUTO,
-        availableProcessors = availableParallelProcessors(),
+        availableProcessors = taskExecutor.parallelism,
         policy = compilationParallelism(),
         devirtualiseIndirectCalls = devirtualiseIndirectCalls,
         recordProvenance = recordProvenance,

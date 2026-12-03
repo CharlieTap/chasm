@@ -27,6 +27,8 @@ internal class ParallelDecoderContext(
 ) {
     val cursor = WorkCursor(batches.count)
     val decodedBodies = arrayOfNulls<FunctionBody>(bodies.size)
+    val locatesInstructions = observer is ModuleDecodeObserver.LocatedBodies
+    val instructionOffsets = arrayOfNulls<IntArray>(if (locatesInstructions) bodies.size else 0)
     val failures = EarliestFailure<WasmDecodeError>()
     val sectionsClaimed = AtomicBoolean(false)
     val observerState = AtomicReference(if (observer == null) ObserverState.NONE else ObserverState.PENDING)

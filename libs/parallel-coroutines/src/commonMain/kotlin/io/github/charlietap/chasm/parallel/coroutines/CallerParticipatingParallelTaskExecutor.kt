@@ -13,8 +13,10 @@ import kotlinx.coroutines.sync.Semaphore
 @InternalChasmApi
 class CallerParticipatingParallelTaskExecutor(
     private val dispatcher: CoroutineDispatcher,
-    private val permits: Semaphore,
+    override val parallelism: Int,
 ) : ParallelTaskExecutor {
+
+    private val permits = Semaphore(parallelism)
 
     override suspend fun <T> execute(tasks: List<ParallelTaskScope.() -> T>): List<T> {
 

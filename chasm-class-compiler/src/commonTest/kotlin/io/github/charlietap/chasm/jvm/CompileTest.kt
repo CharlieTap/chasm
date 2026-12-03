@@ -27,6 +27,7 @@ import io.github.charlietap.chasm.compiler.backend.target.SourceFacts
 import io.github.charlietap.chasm.compiler.backend.target.TargetBackend
 import io.github.charlietap.chasm.compiler.driver.ClassNames
 import io.github.charlietap.chasm.compiler.driver.ModuleInput
+import io.github.charlietap.chasm.compiler.driver.compileExecutor
 import io.github.charlietap.chasm.config.CpuLimits
 import io.github.charlietap.chasm.config.GrowthFailureStrategy
 import io.github.charlietap.chasm.config.KB
@@ -41,6 +42,7 @@ import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.chasm.embedding.shapes.expect
 import io.github.charlietap.chasm.jvm.CompileError.Stage
 import io.github.charlietap.chasm.parallel.ParallelTaskExecutor
+import io.github.charlietap.chasm.parallel.coroutines.CallerParticipatingParallelTaskExecutor
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
@@ -633,6 +635,23 @@ class CompileTest {
     }
 
     @Test
+    fun `a module compiles to the same output whatever the permit count`() = runTest {
+
+        val outputs = listOf(1, 2, 3, 16).map { permits ->
+            val executor = CallerParticipatingParallelTaskExecutor(Dispatchers.Default, permits)
+            val compilation = ClassCompilation(ClassNames()) { options ->
+                val backend = ClassBackend(options)
+                moduleCompilation(backend, backend.typePlanner(), backend.linkPlanner(permits), executor)
+            }
+            val output = ClassOutput.memory()
+            compilation.compile(ModuleInput.Bytes(longFunctionModule(PERMIT_STEPS, PERMIT_FUNCTIONS)), output, CompileConfig("test.permits.Module", runtime = TRACED)).expect("compiles")
+            output.entries().mapValues { (_, bytes) -> bytes.toList() }
+        }
+
+        outputs.drop(1).forEach { output -> assertEquals(outputs.first(), output) }
+    }
+
+    @Test
     fun `a failed compilation leaves earlier output alone`() = runTest {
         val directory = Files.createTempDirectory("compile")
         val jar = directory.resolve("module.jar")
@@ -805,7 +824,7 @@ class CompileTest {
 
         val compilation = ClassCompilation(ClassNames()) { options ->
             val backend = ClassBackend(options.copy(splitInstructions = 1))
-            moduleCompilation(backend, backend.typePlanner(), backend.linkPlanner())
+            moduleCompilation(backend, backend.typePlanner(), backend.linkPlanner(compileExecutor.parallelism), compileExecutor)
         }
 
         return compilation.compile(ModuleInput.Bytes(longFunctionModule(REFUSED_STEPS)), output, config)
@@ -819,7 +838,7 @@ class CompileTest {
 
         val compilation = ClassCompilation(ClassNames()) { options ->
             val backend = ClassBackend(options)
-            moduleCompilation(SealingBackend(backend, seal), backend.typePlanner(), backend.linkPlanner())
+            moduleCompilation(SealingBackend(backend, seal), backend.typePlanner(), backend.linkPlanner(compileExecutor.parallelism), compileExecutor)
         }
 
         return compilation.compile(ModuleInput.Bytes(EMPTY_MODULE), output, config)
@@ -952,7 +971,10 @@ class CompileTest {
         }
     }
 
-    private fun longFunctionModule(steps: Int): ByteArray {
+    private fun longFunctionModule(
+        steps: Int,
+        functions: Int = 1,
+    ): ByteArray {
 
         val body = ArrayList<Byte>()
         body.bytes(0x00, 0x20, 0x00, 0x41, 0x01, 0x20, 0x01, 0x6e, 0x6a, 0x21, 0x00)
@@ -968,14 +990,22 @@ class CompileTest {
         val module = ArrayList<Byte>()
         module.bytes(0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00)
         module.section(1, listOf(0x01, 0x60, 0x02, 0x7f, 0x7f, 0x01, 0x7f).map(Int::toByte))
-        module.section(3, listOf<Byte>(0x01, 0x00))
+        module.section(
+            3,
+            ArrayList<Byte>().apply {
+                leb(functions)
+                repeat(functions) { bytes(0x00) }
+            },
+        )
         module.section(7, listOf(0x01, 0x03, 'r'.code, 'u'.code, 'n'.code, 0x00, 0x00).map(Int::toByte))
         module.section(
             10,
             ArrayList<Byte>().apply {
-                bytes(0x01)
-                leb(body.size)
-                addAll(body)
+                leb(functions)
+                repeat(functions) {
+                    leb(body.size)
+                    addAll(body)
+                }
             },
         )
 
@@ -1050,6 +1080,8 @@ class CompileTest {
     private companion object {
         const val LARGE_STEPS = 20_000
         const val REFUSED_STEPS = 4_000
+        const val PERMIT_STEPS = 120
+        const val PERMIT_FUNCTIONS = 96
         val FUNCTION_METHOD = Regex("f\\d+(\\\$c\\d+)?")
         val TRACED = RuntimeConfig(stacktraces = true)
     }

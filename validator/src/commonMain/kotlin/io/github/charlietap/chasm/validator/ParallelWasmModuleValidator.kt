@@ -14,7 +14,6 @@ import io.github.charlietap.chasm.parallel.ParallelTaskScope
 import io.github.charlietap.chasm.parallel.ParallelismPolicy
 import io.github.charlietap.chasm.parallel.WorkBatches
 import io.github.charlietap.chasm.parallel.WorkCursor
-import io.github.charlietap.chasm.parallel.availableParallelProcessors
 import io.github.charlietap.chasm.parallel.claimEach
 import io.github.charlietap.chasm.parallel.executeWorkers
 import io.github.charlietap.chasm.parallel.workersForBatches
@@ -40,7 +39,7 @@ internal suspend fun ParallelWasmModuleValidator(
     module: Module,
     taskExecutor: ParallelTaskExecutor,
     mode: ValidationMode,
-    availableProcessors: Int = availableParallelProcessors(),
+    availableProcessors: Int = taskExecutor.parallelism,
     policy: ParallelismPolicy = validationParallelism(),
 ): Result<Module, ModuleValidatorError> {
     val selectedWorkers = selectValidationWorkers(module.functions, mode, policy, availableProcessors)

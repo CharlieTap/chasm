@@ -4,7 +4,6 @@ import io.github.charlietap.chasm.parallel.ParallelTaskExecutor
 import io.github.charlietap.chasm.parallel.ParallelTaskScope
 import io.github.charlietap.chasm.parallel.coroutines.CallerParticipatingParallelTaskExecutor
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.sync.Semaphore
 import java.util.concurrent.atomic.AtomicInteger
 
 internal interface CodeClassInitializer {
@@ -26,7 +25,7 @@ internal class SharedCodeClassInitializer : CodeClassInitializer {
 
     private companion object {
         val shared: CodeClassInitializer by lazy {
-            ParallelCodeClassInitializer(CallerParticipatingParallelTaskExecutor(Dispatchers.Default, Semaphore(MAXIMUM_WORKERS)))
+            ParallelCodeClassInitializer(CallerParticipatingParallelTaskExecutor(Dispatchers.Default, MAXIMUM_WORKERS))
         }
     }
 }

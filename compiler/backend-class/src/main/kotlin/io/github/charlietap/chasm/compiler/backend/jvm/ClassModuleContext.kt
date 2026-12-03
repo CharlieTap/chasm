@@ -114,6 +114,7 @@ internal fun classModuleContext(
     code: CirModule,
     declarations: ModuleDeclarations,
     options: JvmOptions,
+    processors: Int,
 ): ClassModuleContext {
 
     val backend = ClassBackend(options)
@@ -121,7 +122,7 @@ internal fun classModuleContext(
     val referenceTests = ReferenceTests(module.definedTypes)
     val summaries = code.functions.map(FunctionSummarizer(spaces, referenceTests)::summarize)
     val types = backend.typePlanner().plan(module, declarations, spaces, referenceTests)
-    val plan = backend.linkPlanner().link(types, code, summaries)
+    val plan = backend.linkPlanner(processors).link(types, code, summaries)
 
     return backend.context(plan)
 }

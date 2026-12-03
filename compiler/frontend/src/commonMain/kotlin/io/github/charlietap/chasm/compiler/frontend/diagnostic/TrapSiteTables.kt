@@ -2,7 +2,9 @@ package io.github.charlietap.chasm.compiler.frontend.diagnostic
 
 import io.github.charlietap.chasm.InternalChasmApi
 import io.github.charlietap.chasm.ast.instruction.Instruction
+import io.github.charlietap.chasm.ast.module.Function
 import io.github.charlietap.chasm.ast.module.Module
+import io.github.charlietap.chasm.cir.CirFunction
 import io.github.charlietap.chasm.cir.CirModule
 import io.github.charlietap.chasm.cir.Provenance
 
@@ -29,6 +31,21 @@ fun TrapSiteTables(
         tables[function.index.index] = trapSiteTable(body, provenance, offsets) ?: return@forEachIndexed
     }
     return tables
+}
+
+@InternalChasmApi
+typealias FunctionTrapSiteTable = (Function, CirFunction, IntArray) -> TrapSiteTable?
+
+@InternalChasmApi
+fun FunctionTrapSiteTable(
+    function: Function,
+    compiled: CirFunction,
+    instructionOffsets: IntArray,
+): TrapSiteTable? {
+
+    val provenance = compiled.provenance ?: return null
+
+    return trapSiteTable(function.body.instructions, provenance, instructionOffsets)
 }
 
 internal fun trapSiteTable(

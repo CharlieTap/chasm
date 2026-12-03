@@ -60,6 +60,7 @@ import io.github.charlietap.chasm.decoder.WasmModuleDecoder
 import io.github.charlietap.chasm.module.ModuleDeclarationsFactory
 import io.github.charlietap.chasm.parallel.ParallelTaskExecutor
 import io.github.charlietap.chasm.parallel.ParallelTaskScope
+import io.github.charlietap.chasm.parallel.availableParallelProcessors
 import io.github.charlietap.chasm.runtime.diagnostic.FunctionTrapSites
 import io.github.charlietap.chasm.validator.WasmModuleValidator
 import io.github.charlietap.klaas.Instruction
@@ -120,7 +121,7 @@ internal fun lowerResult(
     val referenceTests = ReferenceTests(module.definedTypes)
     val summaries = code.functions.map(FunctionSummarizer(spaces, referenceTests)::summarize)
     val types = planning.typePlanner().plan(module, ModuleDeclarationsFactory(module), spaces, referenceTests)
-    val plan = planning.linkPlanner().link(types, code, summaries)
+    val plan = planning.linkPlanner(executor.parallelism).link(types, code, summaries)
     val typeClasses = backend.moduleEmitter.typeClasses(module, types).getOrElse { failure ->
         return@runBlocking Err(emissionFailure(failure))
     }
@@ -153,6 +154,8 @@ internal class LoweringFailed(
     )
 
 internal class SerialTaskExecutor : ParallelTaskExecutor {
+
+    override val parallelism: Int = availableParallelProcessors()
 
     override suspend fun <T> execute(tasks: List<ParallelTaskScope.() -> T>): List<T> {
         return tasks.map { task -> task(ParallelTaskScope {}) }
@@ -382,7 +385,7 @@ internal class ScratchProbe(
     init {
         val module = decodeModule(fixture(SCRATCH_FIXTURE))
         val code = ModuleCompiler(module).getOrThrow { error -> IllegalStateException(error.toString()) }
-        val lowering = classModuleContext(module, code, ModuleDeclarationsFactory(module), JvmOptions())
+        val lowering = classModuleContext(module, code, ModuleDeclarationsFactory(module), JvmOptions(), availableParallelProcessors())
         val plan = lowering.functionPlanner(FunctionWorkspace()).plan(code.functions.first())
         val flow = plan.kinds(FrameEntry.Restored)
         val kinds = LocalKinds(flow)
