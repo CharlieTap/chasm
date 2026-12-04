@@ -5,14 +5,14 @@ import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.Result
 import io.github.charlietap.chasm.ast.module.Module
 import io.github.charlietap.chasm.cir.FunctionIndex
-import io.github.charlietap.chasm.compiled.format.dataResource
+import io.github.charlietap.chasm.compiled.format.moduleResource
 import io.github.charlietap.chasm.compiled.format.trapSitesResource
 import io.github.charlietap.chasm.compiled.format.writeTrapSites
 import io.github.charlietap.chasm.compiler.backend.abi.internalName
+import io.github.charlietap.chasm.compiler.backend.analysis.declarations.ModuleResourceWriter
 import io.github.charlietap.chasm.compiler.backend.function.SignatureId
 import io.github.charlietap.chasm.compiler.backend.jvm.abi.CLASS_FILE_VERSION
 import io.github.charlietap.chasm.compiler.backend.jvm.abi.entriesClassDescriptor
-import io.github.charlietap.chasm.compiler.backend.jvm.declarations.DeclarationsLowerer
 import io.github.charlietap.chasm.compiler.backend.module.EntryGroup
 import io.github.charlietap.chasm.compiler.backend.module.ModulePlan
 import io.github.charlietap.chasm.compiler.backend.module.TypePlan
@@ -37,10 +37,10 @@ internal class ClassModuleEmitter(
     private val entryLowerer: EntryLowerer,
     private val constantsLowerer: ConstantsLowerer,
     private val bindingLowerer: BindingLowerer,
-    private val declarationsLowerer: DeclarationsLowerer,
     private val moduleClassLowerer: ModuleClassLowerer,
     private val structsLowerer: ModuleStructsLowerer,
     private val structGroupsLowerer: StructGroupsLowerer,
+    private val moduleResources: ModuleResourceWriter,
 ) : ModuleEmitter<Nothing> {
 
     override fun typeClasses(
@@ -112,13 +112,10 @@ internal class ClassModuleEmitter(
     ): StagedCode<Nothing> {
 
         val staged = StagedJvmOutput()
-        val declarationClasses = declarationsLowerer.lower(types.declarations.calls, context.names, staged)
         structGroupsLowerer.lower(context, staged)
         constantsLowerer.lower(context, module, staged)
-        val data = types.declarations.data
-        val resources = if (data != null) listOf(StagedResource(dataResource(context.entryPath), data)) else emptyList()
 
-        return StagedCode(generated = declarationClasses, classes = staged.classes, resources = resources)
+        return StagedCode(generated = emptyList(), classes = staged.classes, resources = emptyList())
     }
 
     private fun sealModule(
@@ -129,11 +126,8 @@ internal class ClassModuleEmitter(
     ): SealedModule {
 
         val structCount = structGroups(context.structLanes).size
-        val constantsCount = if (context.constants.needed) 1 else 0
-        val declareCount = typeClasses.classes.size - structCount - constantsCount
-        val declareClasses = typeClasses.classes.subList(0, declareCount)
-        val structClasses = typeClasses.classes.subList(declareCount, declareCount + structCount)
-        val constantsClasses = typeClasses.classes.subList(declareCount + structCount, typeClasses.classes.size)
+        val structClasses = typeClasses.classes.subList(0, structCount)
+        val constantsClasses = typeClasses.classes.subList(structCount, typeClasses.classes.size)
 
         val staged = StagedJvmOutput()
         val inventory = ClassInventory(staged)
@@ -154,9 +148,8 @@ internal class ClassModuleEmitter(
 
         constantsClasses.forEach { constants -> inventory.classFile(constants.internalName, constants.bytes) }
         bindingLowerer.lower(context, outcomes.facts.used, inventory)
-        typeClasses.resources.forEach { resource -> inventory.resource(resource.path) { stream -> stream.write(resource.bytes) } }
-        declareClasses.forEach { declare -> inventory.classFile(declare.internalName, declare.bytes) }
-        val declarationClasses = typeClasses.generated
+        val resource = moduleResources.write(context.plan.types, context.plan.binding, outcomes.facts.used)
+        inventory.resource(moduleResource(context.entryPath)) { stream -> stream.write(resource.bytes) }
         if (context.options.stacktraces) {
             val sites = context.batches.flatten().associate { function ->
                 val index = function.index.index
@@ -166,7 +159,7 @@ internal class ClassModuleEmitter(
             inventory.resource(trapSitesResource(context.entryPath)) { stream -> writeTrapSites(stream, sites) }
         }
         val moduleDescriptor = context.names.module()
-        moduleClassLowerer.lower(context, moduleDescriptor, declarationClasses, entries, structClasses, structsLowerer, inventory)
+        moduleClassLowerer.lower(context, moduleDescriptor, resource.key, entries, structClasses, structsLowerer, inventory)
 
         return SealedModule(
             moduleClass = internalName(moduleDescriptor).replace('/', '.'),

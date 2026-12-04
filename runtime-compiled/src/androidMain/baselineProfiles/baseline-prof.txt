@@ -1,3 +1,7 @@
+HSPLio/github/charlietap/chasm/ast/module/**->**(**)**
+Lio/github/charlietap/chasm/ast/module/**;
+HSPLio/github/charlietap/chasm/ast/value/**->**(**)**
+Lio/github/charlietap/chasm/ast/value/**;
 HSPLio/github/charlietap/chasm/compiled/**->**(**)**
 Lio/github/charlietap/chasm/compiled/**;
 HSPLio/github/charlietap/chasm/config/**->**(**)**
@@ -24,8 +28,8 @@ HSPLio/github/charlietap/chasm/runtime/address/**->**(**)**
 Lio/github/charlietap/chasm/runtime/address/**;
 HSPLio/github/charlietap/chasm/runtime/compiled/*->**(**)**
 Lio/github/charlietap/chasm/runtime/compiled/*;
-HSPLio/github/charlietap/chasm/runtime/compiled/gc/*->**(**)**
-Lio/github/charlietap/chasm/runtime/compiled/gc/*;
+HSPLio/github/charlietap/chasm/runtime/compiled/gc/**->**(**)**
+Lio/github/charlietap/chasm/runtime/compiled/gc/**;
 HSPLio/github/charlietap/chasm/runtime/diagnostic/**->**(**)**
 Lio/github/charlietap/chasm/runtime/diagnostic/**;
 HSPLio/github/charlietap/chasm/runtime/dispatch/**->**(**)**
@@ -68,5 +72,7 @@ HSPLio/github/charlietap/chasm/runtime/type/**->**(**)**
 Lio/github/charlietap/chasm/runtime/type/**;
 HSPLio/github/charlietap/chasm/runtime/value/**->**(**)**
 Lio/github/charlietap/chasm/runtime/value/**;
+HSPLio/github/charlietap/chasm/sse2/**->**(**)**
+Lio/github/charlietap/chasm/sse2/**;
 HSPLio/github/charlietap/chasm/type/**->**(**)**
 Lio/github/charlietap/chasm/type/**;

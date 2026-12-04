@@ -16,6 +16,7 @@ class Interpreter : Engine {
     override suspend fun module(
         bytes: ByteArray,
         config: RuntimeConfig,
+        stages: EngineStages,
     ): Module {
         return module(bytes).expect("the module is valid")
     }

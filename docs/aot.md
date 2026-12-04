@@ -131,16 +131,16 @@ traces:
 ```text
 com/example/parser/ParserModule.class
 com/example/parser/ParserModule$Code0.class
-com/example/parser/ParserModule.chasmdata
+com/example/parser/ParserModule.chasmmodule
 com/example/parser/ParserModule.sites
 META-INF/proguard/com.example.parser.ParserModule.pro
 ```
 
 Every other generated class is nested under the entry class with `$`. The
-`.chasmdata` resource holds the module's data segments and is only written when
-the module has some. The `.sites` resource and the shrinker rules, which keep
-the code a stack trace needs, are only written with stack traces; the rules are
-also returned as `CompiledModuleInfo.shrinkerRules`.
+`.chasmmodule` resource holds the module's declarations and its data segments.
+The `.sites` resource and the shrinker rules, which keep the code a stack trace
+needs, are only written with stack traces; the rules are also returned as
+`CompiledModuleInfo.shrinkerRules`.
 
 ## Method size
 

@@ -11,6 +11,7 @@ interface Engine {
     suspend fun module(
         bytes: ByteArray,
         config: RuntimeConfig,
+        stages: EngineStages,
     ): Module
 
     fun store(

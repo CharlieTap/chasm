@@ -2,7 +2,7 @@ package io.github.charlietap.chasm.compiled.code
 
 import io.github.charlietap.chasm.compiled.CompiledModule
 import io.github.charlietap.chasm.compiled.format.LineRange
-import io.github.charlietap.chasm.compiled.format.dataResource
+import io.github.charlietap.chasm.compiled.format.moduleResource
 import io.github.charlietap.chasm.compiled.format.trapLinesKey
 import io.github.charlietap.chasm.compiled.format.trapLinesResource
 import io.github.charlietap.chasm.compiled.format.writeTrapLines
@@ -13,6 +13,7 @@ import io.github.charlietap.chasm.compiler.backend.jvm.JvmOptions
 import io.github.charlietap.chasm.config.RuntimeConfig
 import io.github.charlietap.chasm.embedding.error.ExecutionError
 import io.github.charlietap.chasm.embedding.error.ModuleError
+import io.github.charlietap.chasm.embedding.error.TrapReason
 import io.github.charlietap.chasm.embedding.error.WasmFrame
 import io.github.charlietap.chasm.embedding.exports
 import io.github.charlietap.chasm.embedding.instance
@@ -78,40 +79,41 @@ class CompiledModuleTest {
     }
 
     @Test
-    fun `each instance reads the data resource and a missing one fails at module()`() = runBlocking<Unit> {
+    fun `the module resource is read once per module and a missing one fails at module()`() = runBlocking<Unit> {
         val generated = generate(fixture("declarations"))
-        val present = CountingLoader(generated, generated.resources.getValue(generated.dataPath()))
+        val present = CountingLoader(generated, generated.resources.getValue(moduleResource(generated.moduleClass.replace('.', '/'))))
         val missing = CountingLoader(generated, null)
 
         val presentModule = present.compiledModule()
+        val readsAtLoad = present.reads
         repeat(2) {
             instance(store(presentModule), presentModule).expect("instantiates")
         }
         val result = missing.loaded()
 
-        assertEquals(3, present.reads)
+        assertEquals(readsAtLoad, present.reads)
         assertIs<ChasmResult.Error<*>>(result)
-        assertTrue("WasmModule.chasmdata is missing" in result.error.toString(), result.error.toString())
+        assertTrue("WasmModule.chasmmodule is missing" in result.error.toString(), result.error.toString())
         assertEquals(1, missing.reads)
     }
 
     @Test
-    fun `a truncated data resource fails at module()`() {
+    fun `a truncated module resource fails at module()`() {
         val generated = generate(fixture("declarations"))
-        val data = generated.resources.getValue(generated.dataPath())
+        val resource = generated.resources.getValue(moduleResource(generated.moduleClass.replace('.', '/')))
 
-        val result = CountingLoader(generated, data.copyOf(data.size - 1)).loaded()
+        val result = CountingLoader(generated, resource.copyOf(resource.size - 1)).loaded()
 
         val malformed = assertIs<ModuleError.Malformed>(assertIs<ChasmResult.Error<ModuleError>>(result).error)
-        assertTrue("holds ${data.size - 1} bytes" in malformed.message, malformed.message)
+        assertTrue("holds ${resource.size - 1} bytes" in malformed.message, malformed.message)
     }
 
     @Test
-    fun `instances made at once from many threads share one module and read nothing for a module without data`() {
+    fun `instances made at once from many threads share one module and read no resources`() {
         val generated = generate(fixture("add"))
-        assertTrue(generated.resources.keys.none { path -> path.endsWith(".chasmdata") })
-        val loader = CountingLoader(generated, null)
+        val loader = CountingLoader(generated, generated.resources.getValue(moduleResource(generated.moduleClass.replace('.', '/'))))
         val compiled = loader.compiledModule()
+        val readsAtLoad = loader.reads
         val start = CountDownLatch(1)
         val results = ConcurrentLinkedQueue<List<ExecutionValue>>()
 
@@ -127,7 +129,7 @@ class CompiledModuleTest {
         threads.forEach(Thread::join)
 
         assertEquals((1..8).map { listOf(I32(it)) }.toSet(), results.toSet())
-        assertEquals(0, loader.reads)
+        assertEquals(readsAtLoad, loader.reads)
     }
 
     @Test
@@ -283,10 +285,10 @@ class CompiledModuleTest {
     }
 
     @Test
-    fun `a truncated data resource stored uncompressed fails at module()`() {
+    fun `a truncated module resource stored uncompressed fails at module()`() {
         val generated = generate(fixture("declarations"), JvmOptions(entryClass = "chasm.aot.truncated.WasmModule"))
-        val data = generated.dataPath()
-        generated.resources[data] = generated.resources.getValue(data).copyOf(1)
+        val path = moduleResource(generated.moduleClass.replace('.', '/'))
+        generated.resources[path] = generated.resources.getValue(path).copyOf(1)
 
         withJarLoader(listOf(generated), stored = true) { loader ->
             val compiled = loader.loadClass(generated.moduleClass).getField("COMPILED").get(null) as CompiledModule
@@ -294,7 +296,7 @@ class CompiledModuleTest {
             val result = module(compiled)
 
             val malformed = assertIs<ModuleError.Malformed>(assertIs<ChasmResult.Error<ModuleError>>(result).error)
-            assertTrue("holds 1 bytes" in malformed.message, malformed.message)
+            assertTrue("the header is cut short" in malformed.message, malformed.message)
         }
     }
 
@@ -331,10 +333,6 @@ class CompiledModuleTest {
         } finally {
             Files.delete(jar)
         }
-    }
-
-    private fun Generated.dataPath(): String {
-        return dataResource(moduleClass.replace('.', '/'))
     }
 
     @Test
@@ -378,6 +376,22 @@ class CompiledModuleTest {
         val frames = checkNotNull(trapped.trap.stackTrace).frames
         assertEquals(listOf("boom" to 0, "start" to 1), frames.map { frame -> frame.functionName to frame.functionIndex })
         assertTrue(frames.all { frame -> frame.wasmOffset == null })
+    }
+
+    @Test
+    fun `a valid artifact whose start function traps reports the guest trap with its names`() = runBlocking<Unit> {
+        val compiled = generate(fixture("start_trap"), JvmOptions(runtime = DIAGNOSTICS)).compiledModule()
+
+        val result = instance(store(compiled), compiled)
+
+        assertIs<ChasmResult.Error<*>>(result)
+        val trapped = assertIs<ExecutionError.Trapped>(result.error)
+        val frames = checkNotNull(trapped.trap.stackTrace).frames
+        assertEquals(TrapReason.UNREACHABLE, trapped.trap.reason)
+        assertEquals(
+            listOf(Triple("start_trap", "boom", 0), Triple("start_trap", "start", 1)),
+            frames.map { frame -> Triple(frame.moduleName, frame.functionName, frame.functionIndex) },
+        )
     }
 
     private fun JarOutputStream.entry(

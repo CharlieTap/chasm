@@ -77,7 +77,7 @@ class DeviceProbeTest {
     private companion object {
         const val SERIAL = "R5CXB04Y57E"
         const val FINGERPRINT = "samsung/r12sxxx/r12s:16/BP2A.250605.031/S721BXXU5CYK1:user/release-keys"
-        val CONDITIONS = mapOf("fixedPerformanceMode" to "true", "threadPriority" to "-8", "allowedCpus" to "0-9")
+        val CONDITIONS = mapOf("fixedPerformanceMode" to "true", "threadPriority" to "-8")
 
         val PROPERTIES = listOf(
             "[ro.build.fingerprint]: [$FINGERPRINT]",

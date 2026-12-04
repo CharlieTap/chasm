@@ -19,7 +19,7 @@ class WasmCorpusPlugin : Plugin<Project> {
         }
         project.pluginManager.withPlugin(ANDROID_KOTLIN_MULTIPLATFORM_LIBRARY_PLUGIN_ID) {
             AndroidTestResources(project, fixtures).register()
-            AndroidDeviceEnvironment(project, extension, environments).register()
+            AndroidDeviceEnvironment(project, extension, runProperties, environments).register()
         }
     }
 

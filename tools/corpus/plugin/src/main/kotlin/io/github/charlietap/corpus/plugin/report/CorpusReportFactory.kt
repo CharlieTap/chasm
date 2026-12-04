@@ -71,6 +71,12 @@ class CorpusReportFactory {
             moduleNanos = timings.sumOf { timing -> timing.moduleNanos },
             instantiateNanos = timings.sumOf { timing -> timing.instantiateNanos },
             executeNanos = timings.sumOf { timing -> timing.executeNanos },
+            compileNanos = timings.sumOf { timing -> timing.compileNanos },
+            inputNanos = timings.sumOf { timing -> timing.inputNanos },
+            loadNanos = timings.sumOf { timing -> timing.loadNanos },
+            firstInstantiateNanos = timings.sumOf { timing -> timing.firstInstantiateNanos },
+            firstCallNanos = timings.sumOf { timing -> timing.firstCallNanos },
+            firstResultNanos = timings.sumOf { timing -> timing.firstResultNanos },
         )
     }
 

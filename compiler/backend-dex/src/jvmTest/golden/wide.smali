@@ -348,129 +348,6 @@
     return-wide v0
 .end method
 
-.class final Lchasm/dex/WasmModule$Declare0;
-.super Ljava/lang/Object;
-
-
-# direct methods
-.method static declare(Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;)V
-    .registers 12
-
-    move-object v0, p0
-
-    const-string v1, "add128sub128mul_wide_smul_wide_uchain"
-
-    invoke-virtual/range {v0 .. v1}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->strings(Ljava/lang/String;)V
-
-    const-string v1, "\u0006\u0006\n\n\u0005"
-
-    invoke-virtual/range {v0 .. v1}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->stringLengths(Ljava/lang/String;)V
-
-    invoke-virtual/range {v0 .. v0}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->endStrings()V
-
-    const/4 v1, 0x1
-
-    invoke-virtual/range {v0 .. v1}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->group(I)V
-
-    const/4 v1, 0x1
-
-    invoke-virtual/range {v0 .. v1}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->group(I)V
-
-    const/4 v1, 0x1
-
-    invoke-virtual/range {v0 .. v1}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->numberType(I)V
-
-    const/4 v1, 0x1
-
-    invoke-virtual/range {v0 .. v1}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->numberType(I)V
-
-    const/4 v1, 0x1
-
-    invoke-virtual/range {v0 .. v1}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->numberType(I)V
-
-    const/4 v1, 0x1
-
-    invoke-virtual/range {v0 .. v1}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->numberType(I)V
-
-    const/4 v1, 0x2
-
-    const/4 v2, 0x2
-
-    invoke-virtual/range {v0 .. v2}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->functionComposite(II)V
-
-    const/4 v1, 0x1
-
-    const/4 v2, 0x0
-
-    invoke-virtual/range {v0 .. v2}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->subType(ZI)V
-
-    const/4 v1, 0x0
-
-    const/4 v2, 0x1
-
-    invoke-virtual/range {v0 .. v2}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->groupBody(II)V
-
-    const/4 v1, 0x0
-
-    const-string v2, "4517b5814f1fe280b841e0a436838b90"
-
-    invoke-virtual/range {v0 .. v2}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->groupKey(ILjava/lang/String;)V
-
-    const/4 v1, 0x1
-
-    invoke-virtual/range {v0 .. v1}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->numberType(I)V
-
-    const/4 v1, 0x1
-
-    invoke-virtual/range {v0 .. v1}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->numberType(I)V
-
-    const/4 v1, 0x1
-
-    invoke-virtual/range {v0 .. v1}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->numberType(I)V
-
-    const/4 v1, 0x2
-
-    const/4 v2, 0x1
-
-    invoke-virtual/range {v0 .. v2}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->functionComposite(II)V
-
-    const/4 v1, 0x1
-
-    const/4 v2, 0x0
-
-    invoke-virtual/range {v0 .. v2}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->subType(ZI)V
-
-    const/4 v1, 0x1
-
-    const/4 v2, 0x1
-
-    invoke-virtual/range {v0 .. v2}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->groupBody(II)V
-
-    const/4 v1, 0x1
-
-    const-string v2, "908385d9121956062a8797f8d6580f8f"
-
-    invoke-virtual/range {v0 .. v2}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->groupKey(ILjava/lang/String;)V
-
-    const-string v1, "\u0000\u0000\u0000\u0000\u0001"
-
-    invoke-virtual/range {v0 .. v1}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->functions(Ljava/lang/String;)V
-
-    const-string v1, "\u0000\u0000\u0000\u0000\u0000"
-
-    invoke-virtual/range {v0 .. v1}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->exportKinds(Ljava/lang/String;)V
-
-    const-string v1, "\u0000\u0001\u0002\u0003\u0004"
-
-    invoke-virtual/range {v0 .. v1}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->exportIndices(Ljava/lang/String;)V
-
-    const-string v1, "\u0000\u0001\u0002\u0003\u0004"
-
-    invoke-virtual/range {v0 .. v1}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->exportNames(Ljava/lang/String;)V
-
-    return-void
-.end method
-
 .class public final Lchasm/dex/WasmModule$Entry0;
 .super Lio/github/charlietap/chasm/runtime/compiled/ObjectEntry;
 
@@ -798,33 +675,11 @@
 
     aput-object v1, p0, v0
 
-    const/4 v0, 0x5
-
-    const-string v1, "chasm.dex.WasmModule$Declare0"
-
-    aput-object v1, p0, v0
-
     return-void
 .end method
 
 
 # virtual methods
-.method public buildDeclarations(Lio/github/charlietap/chasm/declarations/DataSource;)Lio/github/charlietap/chasm/declarations/ModuleDeclarations;
-    .registers 3
-
-    new-instance v0, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;
-
-    invoke-direct {v0}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;-><init>()V
-
-    invoke-static {v0}, Lchasm/dex/WasmModule$Declare0;->declare(Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;)V
-
-    invoke-virtual {v0, p1}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->build(Lio/github/charlietap/chasm/declarations/DataSource;)Lio/github/charlietap/chasm/declarations/ModuleDeclarations;
-
-    move-result-object v0
-
-    return-object v0
-.end method
-
 .method public byteArrayBaseOffset()J
     .registers 3
 
@@ -836,7 +691,7 @@
 .method public classes()[Ljava/lang/String;
     .registers 3
 
-    const/4 v0, 0x6
+    const/4 v0, 0x5
 
     new-array v1, v0, [Ljava/lang/String;
 
@@ -905,6 +760,14 @@
     return v0
 .end method
 
+.method public moduleKey()J
+    .registers 3
+
+    const-wide v0, -0x395d0fc1007dcd15L    # -1.9205881441534667E32
+
+    return-wide v0
+.end method
+
 .method public newStruct(ILjava/lang/Object;)Ljava/lang/Object;
     .registers 5
 
@@ -926,7 +789,7 @@
 .method public runtimeAbi()I
     .registers 3
 
-    const/4 v0, 0x7
+    const/16 v0, 0x8
 
     return v0
 .end method
@@ -945,16 +808,6 @@
     const/4 v0, 0x1
 
     return v0
-.end method
-
-.method public structLanes()[J
-    .registers 3
-
-    const/4 v0, 0x0
-
-    new-array v1, v0, [J
-
-    return-object v1
 .end method
 
 .method public tableBytes()J

@@ -44,7 +44,7 @@ class RuntimeAbiTest {
     @Test
     fun `only accessors of runtime objects are instance methods`() {
 
-        val instanceOwners = setOf(UNSAFE_TYPE, BYTE_BUFFER_TYPE, CODE_INSTALLATION, OBJECT_ENTRY, COMPILED_MODULE, DECLARATIONS_BUILDER_TYPE)
+        val instanceOwners = setOf(UNSAFE_TYPE, BYTE_BUFFER_TYPE, CODE_INSTALLATION, OBJECT_ENTRY, COMPILED_MODULE)
 
         (catalogue.methods + catalogue.platformMethods).forEach { method ->
             val resolved = checkNotNull(resolve(method)) { method.toString() }
@@ -95,7 +95,6 @@ class RuntimeAbiTest {
 
         unkept += catalogue.classes.filter { owner -> !rules.keepsClass(owner) && !rules.keepsThroughDescriptor(owner, keptMembers) }
         unkept += members.filterNot(rules::keeps).map(RuntimeMember::toString)
-        unkept += catalogue.fullyExposedClasses.filterNot { owner -> rules.keepsEveryPublicMember(owner) }
         unkept += catalogue.fullyExposedPackages.filterNot { prefix -> rules.keepsPackage(prefix) }
 
         return unkept
@@ -217,11 +216,6 @@ private class ConsumerRules(text: String) {
         }
     }
 
-    fun keepsEveryPublicMember(owner: String): Boolean {
-        val name = javaName(owner)
-        return rules.any { rule -> rule.keepsMembers && rule.matches(name) && rule.keepsEveryPublicMember() }
-    }
-
     fun keepsPackage(prefix: String): Boolean {
         val probe = javaName(prefix) + "Probe"
         return rules.any { rule -> rule.keepsMembers && rule.matches(probe) }
@@ -277,10 +271,6 @@ private class KeepRule(
     fun keeps(member: RuntimeMember): Boolean {
         return members.any { spec -> spec.matches(member) }
     }
-
-    fun keepsEveryPublicMember(): Boolean {
-        return members.any { spec -> spec.coversEveryPublicMember() }
-    }
 }
 
 private class MemberSpec(text: String) {
@@ -305,10 +295,6 @@ private class MemberSpec(text: String) {
             !isMethod && parts.size == 2 -> member.isField && member.name == parts[1] && typeMatches(parts[0], member.descriptor)
             else -> false
         }
-    }
-
-    fun coversEveryPublicMember(): Boolean {
-        return STATIC !in modifiers && parts == listOf(WILDCARD)
     }
 
     private fun argumentsMatch(member: RuntimeMember): Boolean {

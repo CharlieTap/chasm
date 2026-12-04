@@ -1,6 +1,7 @@
 package io.github.charlietap.corpus.plugin.task
 
 import io.github.charlietap.corpus.lib.CorpusPhase
+import io.github.charlietap.corpus.lib.DexInputKind
 import io.github.charlietap.corpus.lib.report.CorpusConfiguration
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -57,7 +58,7 @@ abstract class PrepareCorpusResourcesTask : DefaultTask() {
     abstract val rounds: Property<Int>
 
     @get:Input
-    abstract val pin: Property<Boolean>
+    abstract val dexInput: Property<DexInputKind>
 
     @get:Input
     abstract val versions: ListProperty<String>
@@ -141,7 +142,7 @@ abstract class PrepareCorpusResourcesTask : DefaultTask() {
             engines = engines.get().toList(),
             warmups = warmups.get(),
             rounds = rounds.get(),
-            pin = pin.get(),
+            dexInput = dexInput.get(),
             versions = versions.get(),
             languages = languages.get(),
             requiredFeatures = requiredFeatures.get(),

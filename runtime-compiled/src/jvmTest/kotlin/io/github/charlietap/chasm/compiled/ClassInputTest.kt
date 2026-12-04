@@ -26,6 +26,7 @@ import java.nio.file.StandardCopyOption
 import java.util.jar.JarEntry
 import java.util.jar.JarFile
 import java.util.jar.JarOutputStream
+import java.util.zip.ZipEntry
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -52,6 +53,32 @@ class ClassInputTest {
         val module = module(ClassInput.jar(jar), ENTRY_CLASS).expect("loads")
 
         assertEquals(listOf(I32(ACTIVE_DATA)), activeData(module))
+    }
+
+    @Test
+    fun `a jar module loads with its module resource stored`() = runTest {
+
+        val jar = directory.resolve("module.jar")
+        compile(fixture(DECLARATIONS), ClassOutput.jar(jar), CompileConfig(ENTRY_CLASS)).expect("compiles")
+
+        val method = JarFile(jar.toFile()).use { compiled -> compiled.getJarEntry(MODULE_PATH).method }
+        val module = module(ClassInput.jar(jar), ENTRY_CLASS).expect("loads")
+
+        assertEquals(ZipEntry.STORED, method)
+        assertEquals(listOf(I32(ACTIVE_DATA)), activeData(module))
+    }
+
+    @Test
+    fun `a jar whose module resource comes from another module with the same class name is malformed`() = runTest {
+
+        val declarations = compiled(DECLARATIONS, ENTRY_CLASS)
+        val adder = compiled(ADD, ENTRY_CLASS)
+        val jar = directory.resolve("swapped.jar")
+        writeJar(jar, declarations.classFiles, declarations.resources + (MODULE_PATH to adder.resources.getValue(MODULE_PATH)))
+
+        val result = module(ClassInput.jar(jar), ENTRY_CLASS)
+
+        assertEquals(malformed("resource $MODULE_PATH belongs to another build of the module"), result)
     }
 
     @Test
@@ -157,8 +184,36 @@ class ClassInputTest {
         Files.move(replacement, jar, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
 
         assertEquals(listOf(I32(ACTIVE_DATA)), activeData(module))
-        val replacedData = JarFile(jar.toFile()).use { replaced -> replaced.getInputStream(replaced.getJarEntry(DATA_PATH)).readBytes() }
+        val replacedData = JarFile(jar.toFile()).use { replaced -> replaced.getInputStream(replaced.getJarEntry(MODULE_PATH)).readBytes() }
         assertTrue(replacedData.all { byte -> byte == 0.toByte() })
+    }
+
+    @Test
+    fun `a module with a passive data segment after an active one loads from a jar`() = runTest {
+
+        val jar = directory.resolve("module.jar")
+        compile(fixture("data_passive_after_active"), ClassOutput.jar(jar), CompileConfig(ENTRY_CLASS)).expect("compiles")
+
+        val module = module(ClassInput.jar(jar), ENTRY_CLASS).expect("loads")
+        val instance = instance(store(module), module).expect("instantiates")
+
+        assertEquals(listOf(I32(100)), invoke(instance, "read_passive").expect("read_passive"))
+    }
+
+    @Test
+    fun `dropping a passive data segment in one instance leaves another instance of the module intact`() = runTest {
+
+        val output = ClassOutput.memory()
+        compile(fixture("segment_passive_isolation"), output, CompileConfig("test.isolation.Module")).expect("compiles")
+        val module = module(ClassInput.memory(output.classFiles, output.resources), "test.isolation.Module").expect("loads")
+        val store = store(module)
+        val first = instance(store, module).expect("instantiates")
+        val second = instance(store, module).expect("instantiates")
+
+        invoke(first, "drop").expect("drops")
+
+        assertEquals(listOf(I32(100)), invoke(second, "init").expect("init"))
+        assertIs<ChasmResult.Error<*>>(invoke(first, "init"))
     }
 
     @Test
@@ -178,13 +233,13 @@ class ClassInputTest {
     }
 
     @Test
-    fun `a data resource the parent also serves is read from the input`() = runTest {
+    fun `a module resource the parent also serves is read from the input`() = runTest {
 
         val output = compiled(DECLARATIONS, SHADOWED_DATA_ENTRY)
-        val parentData = checkNotNull(ClassInputTest::class.java.classLoader.getResource(SHADOWED_DATA_PATH)) {
-            "the parent serves no $SHADOWED_DATA_PATH"
+        val parentResource = checkNotNull(ClassInputTest::class.java.classLoader.getResource(SHADOWED_MODULE_PATH)) {
+            "the parent serves no $SHADOWED_MODULE_PATH"
         }
-        assertTrue(parentData.readBytes().size < output.resources.getValue(SHADOWED_DATA_PATH).size)
+        assertTrue(parentResource.readBytes().size < output.resources.getValue(SHADOWED_MODULE_PATH).size)
 
         val module = module(ClassInput.memory(output.classFiles, output.resources), SHADOWED_DATA_ENTRY).expect("loads")
 
@@ -284,10 +339,10 @@ class ClassInputTest {
         const val ACTIVE_DATA = 42
         const val REJECTIONS = 32
         const val ENTRY_CLASS = "chasm.compiled.input.WasmModule"
-        const val DATA_PATH = "chasm/compiled/input/WasmModule.chasmdata"
+        const val MODULE_PATH = "chasm/compiled/input/WasmModule.chasmmodule"
         const val PLAIN_CLASS = "chasm.compiled.input.Plain"
         const val NESTED_SHADOW_ENTRY = "io.github.charlietap.chasm.compiled.NestedShadow"
         const val SHADOWED_DATA_ENTRY = "chasm.compiled.shadowed.WasmModule"
-        const val SHADOWED_DATA_PATH = "chasm/compiled/shadowed/WasmModule.chasmdata"
+        const val SHADOWED_MODULE_PATH = "chasm/compiled/shadowed/WasmModule.chasmmodule"
     }
 }

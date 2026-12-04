@@ -19,7 +19,6 @@ import io.github.charlietap.chasm.ast.module.NameData
 import io.github.charlietap.chasm.ast.module.NameSubsection
 import io.github.charlietap.chasm.declarations.ConstantExpression
 import io.github.charlietap.chasm.declarations.ConstantInstruction
-import io.github.charlietap.chasm.declarations.DataPayload
 import io.github.charlietap.chasm.declarations.DataSegmentDeclaration
 import io.github.charlietap.chasm.declarations.ElementSegmentDeclaration
 import io.github.charlietap.chasm.declarations.GlobalDeclaration
@@ -68,7 +67,7 @@ private fun elementSegment(
 private fun dataSegment(
     segment: DataSegment,
 ): DataSegmentDeclaration = DataSegmentDeclaration(
-    payload = DataPayload.Inline(segment.initData.asByteArray()),
+    bytes = segment.initData.asByteArray(),
     mode = when (val mode = segment.mode) {
         DataSegment.Mode.Passive -> DataSegmentDeclaration.Mode.Passive
         is DataSegment.Mode.Active -> DataSegmentDeclaration.Mode.Active(

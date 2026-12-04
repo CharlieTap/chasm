@@ -82,7 +82,7 @@ private val EMPTY_MODULE = byteArrayOf(0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00,
 class CompileTest {
 
     @Test
-    fun `a compiled module lists its class and the data resource it wrote`() = runTest {
+    fun `a compiled module lists its class and the module resource it wrote`() = runTest {
 
         val output = ClassOutput.memory()
 
@@ -90,19 +90,19 @@ class CompileTest {
 
         assertTrue("test.compiled.declarations.Module" in info.classes)
         assertTrue(info.classes.all { name -> name == "test.compiled.declarations.Module" || name.startsWith("test.compiled.declarations.Module\$") })
-        assertTrue("test/compiled/declarations/Module.chasmdata" in info.resources)
-        assertTrue(output.resources.getValue("test/compiled/declarations/Module.chasmdata").isNotEmpty())
+        assertTrue("test/compiled/declarations/Module.chasmmodule" in info.resources)
+        assertTrue(output.resources.getValue("test/compiled/declarations/Module.chasmmodule").isNotEmpty())
     }
 
     @Test
-    fun `a module without data segments writes no data resource`() = runTest {
+    fun `a module without data segments still writes its module resource`() = runTest {
 
         val output = ClassOutput.memory()
 
         val info = compile(EMPTY_MODULE, output, CompileConfig("test.empty.Module")).expect("compiles")
 
-        assertTrue(info.resources.none { path -> path.endsWith(".chasmdata") })
-        assertTrue(output.resources.keys.none { path -> path.endsWith(".chasmdata") })
+        assertTrue("test/empty/Module.chasmmodule" in info.resources)
+        assertTrue(output.resources.getValue("test/empty/Module.chasmmodule").isNotEmpty())
     }
 
     @Test
@@ -227,11 +227,11 @@ class CompileTest {
         assertTrue(first.classFiles.keys.all { name -> name == "test.shared.First" || name.startsWith("test.shared.First\$") })
         assertTrue(second.classFiles.keys.all { name -> name == "test.shared.Second" || name.startsWith("test.shared.Second\$") })
         assertEquals(
-            setOf("test/shared/First.chasmdata", trapSitesResource("test/shared/First"), "META-INF/proguard/test.shared.First.pro"),
+            setOf("test/shared/First.chasmmodule", trapSitesResource("test/shared/First"), "META-INF/proguard/test.shared.First.pro"),
             first.resources.keys,
         )
         assertEquals(
-            setOf("test/shared/Second.chasmdata", trapSitesResource("test/shared/Second"), "META-INF/proguard/test.shared.Second.pro"),
+            setOf("test/shared/Second.chasmmodule", trapSitesResource("test/shared/Second"), "META-INF/proguard/test.shared.Second.pro"),
             second.resources.keys,
         )
     }
@@ -525,7 +525,7 @@ class CompileTest {
         assertEquals(decoded.exports, fromBytes.exports)
         assertEquals(sha256, fromBytes.sourceHash)
         assertEquals(sha256, fromFile.sourceHash)
-        assertEquals(7, fromBytes.runtimeAbi)
+        assertEquals(COMPILED_RUNTIME_ABI, fromBytes.runtimeAbi)
         assertTrue(fromBytes.compilerVersion.isNotBlank())
         assertEquals(null, fromBytes.diagnostics)
         assertEquals(Diagnostics("test/info/traced/Module.sites", "test/info/traced/Module.lines"), traced.diagnostics)
@@ -559,7 +559,7 @@ class CompileTest {
     }
 
     @Test
-    fun `a jar stores the data resource uncompressed and compresses everything else`() = runTest {
+    fun `a jar stores the module resource uncompressed and compresses everything else`() = runTest {
 
         val jar = Files.createTempDirectory("compile").resolve("module.jar")
 
@@ -568,11 +568,11 @@ class CompileTest {
 
         JarFile(jar.toFile()).use { file ->
 
-            val data = file.getJarEntry("test/stored/Module.chasmdata")
-            val others = file.entries().toList().filter { entry -> entry.name != data.name }
+            val resource = file.getJarEntry("test/stored/Module.chasmmodule")
+            val others = file.entries().toList().filter { entry -> entry.name != resource.name }
 
-            assertEquals(ZipEntry.STORED, data.method)
-            assertEquals(data.size, data.compressedSize)
+            assertEquals(ZipEntry.STORED, resource.method)
+            assertEquals(resource.size, resource.compressedSize)
             assertTrue(others.isNotEmpty())
             assertTrue(others.all { entry -> entry.method == ZipEntry.DEFLATED }, others.map { entry -> entry.name to entry.method }.toString())
         }

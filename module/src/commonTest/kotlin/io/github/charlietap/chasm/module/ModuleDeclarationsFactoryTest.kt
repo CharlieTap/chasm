@@ -28,7 +28,6 @@ import io.github.charlietap.chasm.ast.name.NameAssociation
 import io.github.charlietap.chasm.ast.value.NameValue
 import io.github.charlietap.chasm.declarations.ConstantExpression
 import io.github.charlietap.chasm.declarations.ConstantInstruction
-import io.github.charlietap.chasm.declarations.DataPayload
 import io.github.charlietap.chasm.declarations.DataSegmentDeclaration
 import io.github.charlietap.chasm.declarations.ElementSegmentDeclaration
 import io.github.charlietap.chasm.declarations.GlobalDeclaration
@@ -127,13 +126,13 @@ class ModuleDeclarationsFactoryTest {
             ),
             dataSegments = listOf(
                 DataSegmentDeclaration(
-                    DataPayload.Inline(byteArrayOf(1, 2, -1)),
+                    byteArrayOf(1, 2, -1),
                     DataSegmentDeclaration.Mode.Active(
                         Index.MemoryIndex(1u),
                         constantExpression(ConstantInstruction.GlobalGet(Index.GlobalIndex(0u))),
                     ),
                 ),
-                DataSegmentDeclaration(DataPayload.Inline(byteArrayOf()), DataSegmentDeclaration.Mode.Passive),
+                DataSegmentDeclaration(byteArrayOf(), DataSegmentDeclaration.Mode.Passive),
             ),
             names = ModuleNames.NONE,
         )

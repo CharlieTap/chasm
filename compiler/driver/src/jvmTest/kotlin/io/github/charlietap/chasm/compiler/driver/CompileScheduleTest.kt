@@ -18,7 +18,6 @@ import io.github.charlietap.chasm.compiler.backend.function.MemoryMode
 import io.github.charlietap.chasm.compiler.backend.module.BindingLimits
 import io.github.charlietap.chasm.compiler.backend.module.ClassPlanner
 import io.github.charlietap.chasm.compiler.backend.module.CodeUnit
-import io.github.charlietap.chasm.compiler.backend.module.DeclarationPlanner
 import io.github.charlietap.chasm.compiler.backend.module.EmissionFacts
 import io.github.charlietap.chasm.compiler.backend.module.EntryGroup
 import io.github.charlietap.chasm.compiler.backend.module.EntryGrouping
@@ -260,7 +259,7 @@ class CompileScheduleTest {
 
         assertEquals(early.typeClasses.generated, delayed.typeClasses.generated)
         assertEquals(early.code.functions, delayed.code.functions)
-        assertEquals(early.types.declarations.calls.size, delayed.types.declarations.calls.size)
+        assertEquals(early.types.declarations, delayed.types.declarations)
     }
 
     @Test
@@ -287,7 +286,7 @@ class CompileScheduleTest {
         emitter: ModuleEmitter<Nothing>,
     ): Result<PreparedModule<Nothing>, CompileFailure> {
         return runBlocking {
-            ModulePreparation(ThreadTaskExecutor(), TypePlanner(STORAGE_FAMILY, ArtifactTarget.HOTSPOT, DeclarationPlanner()), emitter, NO_TRAP_SITES).prepare(
+            ModulePreparation(ThreadTaskExecutor(), TypePlanner(STORAGE_FAMILY, ArtifactTarget.HOTSPOT), emitter, NO_TRAP_SITES).prepare(
                 source = SourceModule(prepared, SourceLocations.Unrecorded) { "" },
                 spaces = ModuleIndexSpaces(prepared),
                 referenceTests = ReferenceTests(prepared.definedTypes),
@@ -310,7 +309,7 @@ class CompileScheduleTest {
             if (failure != null) {
                 return Err(failure)
             }
-            val generated = listOf("functions ${types.spaces.functionCount}", "calls ${types.declarations.calls.size}")
+            val generated = listOf("functions ${types.spaces.functionCount}", "types ${types.declarations.definedTypes.size}")
             return Ok(StagedCode(generated, emptyList(), emptyList(), emptyList(), emptyList()))
         }
 
@@ -342,7 +341,7 @@ class CompileScheduleTest {
         val plannedReferenceTests = ReferenceTests(planned.definedTypes)
         val code = ModuleCompiler(planned).getOrThrow { failure -> IllegalStateException(failure.toString()) }
         val summaries = code.functions.map(FunctionSummarizer(plannedSpaces, plannedReferenceTests)::summarize)
-        val types = TypePlanner(STORAGE_FAMILY, ArtifactTarget.HOTSPOT, DeclarationPlanner())
+        val types = TypePlanner(STORAGE_FAMILY, ArtifactTarget.HOTSPOT)
             .plan(planned, ModuleDeclarationsFactory(planned), plannedSpaces, plannedReferenceTests)
         val names = GeneratedClassNames("chasm/schedule/WasmModule")
 

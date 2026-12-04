@@ -6,13 +6,15 @@ import com.android.tools.smali.dexlib2.dexbacked.DexBackedDexFile
 import com.android.tools.smali.dexlib2.iface.Method
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.WideLiteralInstruction
-import com.android.tools.smali.dexlib2.iface.instruction.formats.ArrayPayload
-import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.iface.reference.StringReference
 import com.github.michaelbull.result.getError
 import com.github.michaelbull.result.getOrThrow
 import io.github.charlietap.chasm.compiled.format.ArtifactTarget
+import io.github.charlietap.chasm.compiled.format.HeapTypeDecoder
+import io.github.charlietap.chasm.compiled.format.MODULE_TABLE_HEADER_BYTES
+import io.github.charlietap.chasm.compiled.format.ModuleTableReader
 import io.github.charlietap.chasm.compiled.format.UNPINNED_OFFSET
+import io.github.charlietap.chasm.compiled.format.moduleResource
 import io.github.charlietap.chasm.compiler.backend.abi.COMPILED_MODULE
 import io.github.charlietap.chasm.compiler.backend.abi.ModuleSetting
 import io.github.charlietap.chasm.compiler.backend.abi.ModuleSettings
@@ -95,8 +97,11 @@ class ModuleClassTest {
     @Test
     fun `settings read back`() {
 
-        val entry = classes(generate(decodeModule(fixture("memory")), OPTIONS).dex).getValue(ENTRY)
-        val expected = ModuleSettings(OPTIONS.runtime, ArtifactTarget.ART, BYTE_ARRAY_BASE, mapsFaults = true).constants()
+        val generated = generate(decodeModule(fixture("memory")), OPTIONS)
+        val entry = classes(generated.dex).getValue(ENTRY)
+        val resource = checkNotNull(generated.resource(moduleResource("chasm/dex/WasmModule")))
+        val moduleKey = ModuleTableReader(HeapTypeDecoder()).header(resource.copyOf(MODULE_TABLE_HEADER_BYTES)).key
+        val expected = ModuleSettings(OPTIONS.runtime, ArtifactTarget.ART, BYTE_ARRAY_BASE, mapsFaults = true).constants(moduleKey)
 
         expected.forEach { setting ->
             val literal = literal(entry.method(setting.name))
@@ -137,26 +142,14 @@ class ModuleClassTest {
     fun `struct lanes match the storage plans`() {
 
         val module = decodeModule(fixture("gc"))
-        val entry = classes(generate(module, OPTIONS).dex).getValue(ENTRY)
-        val payload = entry.method("structLanes").implementation!!.instructions.filterIsInstance<ArrayPayload>().single()
+        val resource = checkNotNull(generate(module, OPTIONS).resource(moduleResource("chasm/dex/WasmModule")))
+        val reader = ModuleTableReader(HeapTypeDecoder())
+        val header = reader.header(resource.copyOf(MODULE_TABLE_HEADER_BYTES))
+        val lanes = reader.table(resource.copyOf(header.tableLength)).structLanes()
         val expected = StructLanes(StoragePlans(module.definedTypes, RttKeys(module.definedTypes), STORAGE_FAMILY), module.definedTypes, StructSizes(ArtifactTarget.ART)).encode()
 
         assertTrue(expected.isNotEmpty())
-        assertContentEquals(expected, payload.arrayElements.map(Number::toLong).toLongArray())
-    }
-
-    @Test
-    fun `declarations are split across declare classes`() {
-
-        val classes = classes(generate(decodeModule(globalsModule(GLOBALS)), OPTIONS).dex)
-        val declares = classes.keys.filter { type -> type.contains("\$Declare") }.sorted()
-        val called = classes.getValue(ENTRY).method("buildDeclarations").implementation!!.instructions
-            .mapNotNull { instruction -> ((instruction as? ReferenceInstruction)?.reference as? MethodReference) }
-            .filter { method -> method.name == "declare" }
-            .map(MethodReference::getDefiningClass)
-
-        assertTrue(declares.size > 1, "declares: $declares")
-        assertEquals(declares, called)
+        assertContentEquals(expected, lanes)
     }
 
     @Test
@@ -201,46 +194,9 @@ class ModuleClassTest {
             .mapNotNull { instruction -> ((instruction as? ReferenceInstruction)?.reference as? StringReference)?.string }
     }
 
-    private fun globalsModule(count: Int): ByteArray {
-
-        val globals = ArrayList<Byte>()
-        globals.leb(count)
-        repeat(count) {
-            globals.bytes(I32, IMMUTABLE, I32_CONST, 0, END)
-        }
-
-        val module = ArrayList<Byte>()
-        module.bytes(0x00, 0x61, 0x73, 0x6D, 0x01, 0x00, 0x00, 0x00)
-        module.bytes(GLOBAL_SECTION)
-        module.leb(globals.size)
-        module.addAll(globals)
-
-        return module.toByteArray()
-    }
-
-    private fun ArrayList<Byte>.bytes(vararg values: Int) {
-        values.forEach { value -> add(value.toByte()) }
-    }
-
-    private fun ArrayList<Byte>.leb(value: Int) {
-
-        var remaining = value
-        do {
-            val byte = remaining and 0x7F
-            remaining = remaining ushr 7
-            add((if (remaining != 0) byte or 0x80 else byte).toByte())
-        } while (remaining != 0)
-    }
-
     private companion object {
         const val ENTRY = "Lchasm/dex/WasmModule;"
         const val BYTE_ARRAY_BASE = 16L
-        const val GLOBALS = 400
-        const val GLOBAL_SECTION = 6
-        const val I32 = 0x7F
-        const val IMMUTABLE = 0x00
-        const val I32_CONST = 0x41
-        const val END = 0x0B
 
         val OPTIONS = DexOptions(
             runtime = RuntimeConfig(

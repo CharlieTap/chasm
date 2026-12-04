@@ -11,38 +11,9 @@ import io.github.charlietap.chasm.decoder.WasmModuleDecoder
 import io.github.charlietap.chasm.module.ModuleDeclarationsFactory
 import io.github.charlietap.chasm.validator.WasmModuleValidator
 import kotlin.test.Test
-import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
 
 class TypePlannerTest {
-
-    @Test
-    fun `the declaration calls name each recursion group by the plan's RTT key`() {
-
-        val module = module("type_plan")
-        val plan = plan(module)
-        val groups = module.definedTypes.map { type -> type.recursiveType }.distinct()
-        val keys = plan.declarations.calls.filter { call -> call.methodName == "groupKey" }.map { call -> call.arguments[1] }
-
-        assertEquals(groups.map(plan.rttKeys::groupKey), keys)
-    }
-
-    @Test
-    fun `the declarations hold the bytes of the data segments`() {
-
-        val plan = plan(module("type_plan"))
-
-        assertContentEquals("type plan".encodeToByteArray(), plan.declarations.data)
-    }
-
-    @Test
-    fun `a module without data segments plans no data`() {
-
-        val plan = plan(module("rtt_keys"))
-
-        assertNull(plan.declarations.data)
-    }
 
     @Test
     fun `the constants record a global initialised by an allocation`() {
@@ -53,7 +24,7 @@ class TypePlannerTest {
     }
 
     private fun plan(module: Module): TypePlan {
-        return TypePlanner(STORAGE_FAMILY, ArtifactTarget.ART, DeclarationPlanner()).plan(
+        return TypePlanner(STORAGE_FAMILY, ArtifactTarget.ART).plan(
             module = module,
             moduleDeclarations = ModuleDeclarationsFactory(module),
             spaces = ModuleIndexSpaces(module),

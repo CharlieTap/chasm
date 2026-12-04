@@ -32,6 +32,8 @@ kotlin {
                 implementation(projects.decoder)
                 implementation(projects.module)
                 implementation(projects.runtimeCompiled)
+                implementation(projects.test.fixture.executor.instantiator)
+                implementation(projects.test.fixture.typeSystem)
                 implementation(projects.validator)
             }
         }

@@ -14,6 +14,7 @@ import com.squareup.kotlinpoet.joinToCode
 import io.github.charlietap.corpus.lib.CorpusPhase
 import io.github.charlietap.corpus.lib.CorpusResult
 import io.github.charlietap.corpus.lib.CorpusSettings
+import io.github.charlietap.corpus.lib.DexInputKind
 
 data class GeneratedFixture(
     val name: String,
@@ -47,7 +48,7 @@ fun corpusTestFileSpec(
         add("engines = setOf(%L),\n", engines)
         add("warmups = %L,\n", settings.warmups)
         add("rounds = %L,\n", settings.rounds)
-        add("pin = %L,\n", settings.pin)
+        add("dexInput = %T.%L,\n", DexInputKind::class.asClassName(), settings.dexInput.name)
         add(")")
     }
     val settingsProperty = PropertySpec.builder("settings", CorpusSettings::class)

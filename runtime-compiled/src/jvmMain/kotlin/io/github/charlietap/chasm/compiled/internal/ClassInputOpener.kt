@@ -6,13 +6,12 @@ import io.github.charlietap.chasm.compiled.JarClassInput
 import io.github.charlietap.chasm.compiled.MemoryClassInput
 import io.github.charlietap.chasm.embedding.error.ModuleError
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
-import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
-import java.util.jar.JarFile
 
 internal class ClassInputOpener(
     private val parent: ClassLoader,
+    private val jars: JarInputOpener,
 ) {
 
     fun open(
@@ -42,23 +41,15 @@ internal class ClassInputOpener(
         path: Path,
         className: String,
     ): ChasmResult<OpenedInput, ModuleError> {
-
-        val jar = try {
-            JarFile(path.toFile())
-        } catch (_: IOException) {
-            return unreadable(path)
-        }
-
-        return opened(className, JarClasses(jar), JarResources(jar), jar)
+        return jars.open(path) { jar -> ArtifactClassLoader(className, JarClasses(jar), parent) }
     }
 
     private fun opened(
         className: String,
         classes: ClassSource,
         resources: ModuleResources,
-        jar: JarFile? = null,
     ): ChasmResult<OpenedInput, ModuleError> {
-        return ChasmResult.Success(OpenedInput(ArtifactClassLoader(className, classes, parent), resources, jar))
+        return ChasmResult.Success(OpenedInput(ArtifactClassLoader(className, classes, parent), resources))
     }
 
     private fun unreadable(path: Path): ChasmResult.Error<ModuleError.Malformed> {

@@ -4,8 +4,6 @@ import io.github.charlietap.chasm.InternalChasmApi
 import io.github.charlietap.chasm.ast.module.Module
 import io.github.charlietap.chasm.compiled.format.ArtifactTarget
 import io.github.charlietap.chasm.compiler.backend.analysis.ModuleIndexSpaces
-import io.github.charlietap.chasm.compiler.backend.analysis.declarations.BuilderCall
-import io.github.charlietap.chasm.compiler.backend.analysis.declarations.DeclarationCallWriter
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.ConstantExpressions
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.ReferenceTests
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.RttKeys
@@ -15,7 +13,6 @@ import io.github.charlietap.chasm.compiler.backend.analysis.gc.StoragePlans
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.StructLanes
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.StructSizes
 import io.github.charlietap.chasm.declarations.ModuleDeclarations
-import java.io.ByteArrayOutputStream
 
 @InternalChasmApi
 class TypePlan(
@@ -27,14 +24,13 @@ class TypePlan(
     val rttTests: RttTests,
     val referenceTests: ReferenceTests,
     val constants: ConstantExpressions,
-    val declarations: DeclarationPlan,
+    val declarations: ModuleDeclarations,
 )
 
 @InternalChasmApi
 class TypePlanner(
     private val storageFamily: StorageFamily,
     private val target: ArtifactTarget,
-    private val declarations: DeclarationPlanner,
 ) {
 
     fun plan(
@@ -57,29 +53,7 @@ class TypePlanner(
             rttTests = RttTests(module.definedTypes),
             referenceTests = referenceTests,
             constants = ConstantExpressions(module),
-            declarations = declarations.plan(moduleDeclarations, rttKeys),
+            declarations = moduleDeclarations,
         )
-    }
-}
-
-@InternalChasmApi
-class DeclarationPlan(
-    val calls: List<BuilderCall>,
-    val data: ByteArray?,
-)
-
-@InternalChasmApi
-class DeclarationPlanner {
-
-    fun plan(
-        declarations: ModuleDeclarations,
-        keys: RttKeys,
-    ): DeclarationPlan {
-
-        val payloads = ByteArrayOutputStream()
-        val calls = DeclarationCallWriter(declarations, keys, payloads).write()
-        val data = if (declarations.dataSegments.isNotEmpty()) payloads.toByteArray() else null
-
-        return DeclarationPlan(calls, data)
     }
 }

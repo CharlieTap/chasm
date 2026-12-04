@@ -2,6 +2,7 @@ package io.github.charlietap.corpus.plugin.spec
 
 import io.github.charlietap.corpus.lib.CorpusPhase
 import io.github.charlietap.corpus.lib.CorpusSettings
+import io.github.charlietap.corpus.lib.DexInputKind
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -52,13 +53,29 @@ class CorpusTestFileSpecTest {
         )
     }
 
+    @Test
+    fun `bakes the DEX input into the settings`() {
+
+        val settings = CorpusSettings(
+            phase = CorpusPhase.INVOCATION,
+            engines = setOf("compiled"),
+            warmups = 0,
+            rounds = 0,
+            dexInput = DexInputKind.FIXED,
+        )
+
+        val generated = corpusTestFileSpec(PACKAGE, RUNNER, settings, listOf(GeneratedFixture("sqlite3", "2.0", "c/sqlite3.wasm"))).toString()
+
+        assertContains(generated, "dexInput = DexInputKind.FIXED,")
+    }
+
     private fun settings(): CorpusSettings {
         return CorpusSettings(
             phase = CorpusPhase.INVOCATION,
             engines = linkedSetOf("interpreter", "compiled"),
             warmups = 3,
             rounds = 5,
-            pin = true,
+            dexInput = DexInputKind.JAR,
         )
     }
 
@@ -73,6 +90,7 @@ class CorpusTestFileSpecTest {
             |import io.github.charlietap.corpus.lib.CorpusPhase
             |import io.github.charlietap.corpus.lib.CorpusResult
             |import io.github.charlietap.corpus.lib.CorpusSettings
+            |import io.github.charlietap.corpus.lib.DexInputKind
             |import kotlin.String
             |import kotlin.test.Test
             |import kotlin.test.assertTrue
@@ -99,7 +117,7 @@ class CorpusTestFileSpecTest {
             |                engines = setOf("interpreter", "compiled"),
             |                warmups = 3,
             |                rounds = 5,
-            |                pin = true,
+            |                dexInput = DexInputKind.JAR,
             |                )
             |    }
             |}

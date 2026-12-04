@@ -13,7 +13,6 @@ class MeasurementThreadTest {
             thread = RecordingFixtureThread(events),
             scheduling = FakeThreadScheduling(events),
             conditions = RecordingThreadConditions(events),
-            pin = false,
         )
 
         val result = thread.run {
@@ -27,47 +26,7 @@ class MeasurementThreadTest {
                 "thread started",
                 "priority raised",
                 "priority read",
-                "cpus read",
-                "recorded priority=-4 cpus=0-7 pinnedCpu=null",
-                "body",
-                "thread finished",
-            ),
-            events,
-        )
-    }
-
-    @Test
-    fun `pins the fixture thread to the fastest allowed cpu and records the cpus read back after pinning`() {
-
-        val events = mutableListOf<String>()
-        val thread = MeasurementThread(
-            thread = RecordingFixtureThread(events),
-            scheduling = FakeThreadScheduling(events),
-            conditions = RecordingThreadConditions(events),
-            pin = true,
-        )
-
-        thread.run {
-            events += "body"
-        }
-
-        assertEquals(
-            listOf(
-                "thread started",
-                "priority raised",
-                "cpus read",
-                "frequency of 0 read",
-                "frequency of 1 read",
-                "frequency of 2 read",
-                "frequency of 3 read",
-                "frequency of 4 read",
-                "frequency of 5 read",
-                "frequency of 6 read",
-                "frequency of 7 read",
-                "pinned to 6",
-                "priority read",
-                "cpus read",
-                "recorded priority=-4 cpus=6 pinnedCpu=6",
+                "recorded priority=-4",
                 "body",
                 "thread finished",
             ),
@@ -93,8 +52,6 @@ class MeasurementThreadTest {
         private val events: MutableList<String>,
     ) : CurrentThreadScheduling {
 
-        private var allowedCpus = "0-7"
-
         override fun raisePriority() {
             events += "priority raised"
         }
@@ -105,38 +62,14 @@ class MeasurementThreadTest {
 
             return -4
         }
-
-        override fun allowedCpus(): String {
-
-            events += "cpus read"
-
-            return allowedCpus
-        }
-
-        override fun maxFrequencyKhz(cpu: Int): Long {
-
-            events += "frequency of $cpu read"
-
-            return if (cpu < 6) 1_800_000 else 2_900_000
-        }
-
-        override fun pin(cpu: Int) {
-
-            events += "pinned to $cpu"
-            allowedCpus = cpu.toString()
-        }
     }
 
     private class RecordingThreadConditions(
         private val events: MutableList<String>,
     ) : ThreadConditions {
 
-        override fun record(
-            priority: Int,
-            cpus: String,
-            pinnedCpu: Int?,
-        ) {
-            events += "recorded priority=$priority cpus=$cpus pinnedCpu=$pinnedCpu"
+        override fun record(priority: Int) {
+            events += "recorded priority=$priority"
         }
     }
 }

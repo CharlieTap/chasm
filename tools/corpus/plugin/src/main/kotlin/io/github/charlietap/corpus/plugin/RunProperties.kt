@@ -1,6 +1,8 @@
 package io.github.charlietap.corpus.plugin
 
 import io.github.charlietap.corpus.lib.CorpusPhase
+import io.github.charlietap.corpus.lib.DexInputKind
+import io.github.charlietap.corpus.plugin.device.RequestedSettings
 import org.gradle.api.provider.Provider
 import org.gradle.api.provider.ProviderFactory
 
@@ -35,9 +37,19 @@ class RunProperties(
         .orElse(if (baselineRequested) extension.baselineRounds else extension.rounds)
         .zip(warmups) { roundCount, warmupCount -> rounds(roundCount, warmupCount) }
 
-    val pin: Provider<Boolean> = providers.gradleProperty(PROP_PIN)
-        .map { value -> flag(PROP_PIN, value) }
-        .orElse(extension.pin)
+    val dexInput: Provider<DexInputKind> = providers.gradleProperty(PROP_DEX_INPUT)
+        .map { value -> dexInput(value) }
+        .orElse(extension.dexInput)
+
+    val requestedSettings: Provider<RequestedSettings> = providers.provider {
+        RequestedSettings(
+            phase = providers.gradleProperty(PROP_PHASE).orNull?.let { value -> phase(value).name.lowercase() },
+            engines = providers.gradleProperty(PROP_ENGINES).orNull?.let { value -> commaSeparated(value).toSet() },
+            warmups = providers.gradleProperty(PROP_WARMUPS).orNull?.let { value -> count(PROP_WARMUPS, value) },
+            rounds = providers.gradleProperty(PROP_ROUNDS).orNull?.let { value -> count(PROP_ROUNDS, value) },
+            dexInput = providers.gradleProperty(PROP_DEX_INPUT).orNull?.let { value -> dexInput(value) },
+        )
+    }
 
     val label: Provider<String> = providers.gradleProperty(PROP_LABEL)
 
@@ -60,22 +72,6 @@ class RunProperties(
 
         return requireNotNull(count?.takeIf { parsed -> parsed >= 0 }) {
             "Invalid $property value '$value'. Expected a count of zero or more"
-        }
-    }
-
-    private fun flag(
-        property: String,
-        value: String,
-    ): Boolean {
-
-        val enabled = when (value.trim().lowercase()) {
-            "", "true" -> true
-            "false" -> false
-            else -> null
-        }
-
-        return requireNotNull(enabled) {
-            "Invalid $property value '$value'. Expected true or false"
         }
     }
 
@@ -104,13 +100,22 @@ class RunProperties(
         }
     }
 
+    private fun dexInput(value: String): DexInputKind {
+
+        val names = DexInputKind.entries.associateBy { entry -> entry.name.lowercase() }
+
+        return requireNotNull(names[value.trim().lowercase()]) {
+            "Invalid $PROP_DEX_INPUT value '$value'. Expected one of: ${names.keys.joinToString()}"
+        }
+    }
+
     private companion object {
+        const val PROP_DEX_INPUT = "wasmCorpus.dexInput"
         const val PROP_PHASE = "wasmCorpus.phase"
         const val PROP_TARGETS = "wasmCorpus.targets"
         const val PROP_ENGINES = "wasmCorpus.engines"
         const val PROP_WARMUPS = "wasmCorpus.warmups"
         const val PROP_ROUNDS = "wasmCorpus.rounds"
-        const val PROP_PIN = "wasmCorpus.pin"
         const val PROP_LABEL = "wasmCorpus.label"
         const val PROP_BEFORE = "wasmCorpus.before"
         const val PROP_AFTER = "wasmCorpus.after"

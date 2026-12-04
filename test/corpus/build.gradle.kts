@@ -73,6 +73,12 @@ kotlin {
             }
         }
 
+        jvmMain {
+            dependencies {
+                implementation(projects.chasmDexCompiler)
+            }
+        }
+
         named("jvmHostTest") {
             dependencies {
                 implementation(projects.chasmClassCompiler)
@@ -92,6 +98,10 @@ kotlin {
 }
 
 corpus {
+    fixedDexCompilerMainClass = "io.github.charlietap.chasm.corpus.fixed.FixedDexCompilerKt"
+    fixedDexCompilerClasspath.from(
+        kotlin.jvm().compilations.named("main").map { compilation -> compilation.output.allOutputs + compilation.runtimeDependencyFiles },
+    )
     deviceKeepRules.from(
         layout.projectDirectory.file("harness-rules.pro"),
         layout.settingsDirectory.file("runtime-compiled/consumer-rules.pro"),

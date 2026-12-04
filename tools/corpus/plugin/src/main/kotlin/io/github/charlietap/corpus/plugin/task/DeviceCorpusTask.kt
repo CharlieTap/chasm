@@ -3,6 +3,7 @@ package io.github.charlietap.corpus.plugin.task
 import io.github.charlietap.corpus.lib.report.CorpusEnvironment
 import io.github.charlietap.corpus.plugin.device.AdbDeviceShell
 import io.github.charlietap.corpus.plugin.device.ApkCorpusFiles
+import io.github.charlietap.corpus.plugin.device.BakedSettingsCheck
 import io.github.charlietap.corpus.plugin.device.DeviceConditions
 import io.github.charlietap.corpus.plugin.device.DeviceProbe
 import io.github.charlietap.corpus.plugin.device.DeviceReadiness
@@ -12,6 +13,7 @@ import io.github.charlietap.corpus.plugin.device.ExecAdb
 import io.github.charlietap.corpus.plugin.device.InstrumentationOutput
 import io.github.charlietap.corpus.plugin.device.InstrumentationProgress
 import io.github.charlietap.corpus.plugin.device.MeasurementFileWriter
+import io.github.charlietap.corpus.plugin.device.RequestedSettings
 import kotlinx.serialization.json.Json
 import org.gradle.api.DefaultTask
 import org.gradle.api.GradleException
@@ -65,6 +67,9 @@ abstract class DeviceCorpusTask
         @get:Optional
         abstract val requestedDevice: Property<String>
 
+        @get:Input
+        abstract val requestedSettings: Property<RequestedSettings>
+
         @get:OutputDirectory
         abstract val outputDirectory: DirectoryProperty
 
@@ -77,8 +82,14 @@ abstract class DeviceCorpusTask
 
             val apk = apk()
             val apkFiles = ApkCorpusFiles(apk)
-            output.resolve(RUN_FILE).writeText(apkFiles.runJson())
+            val runJson = apkFiles.runJson()
+            output.resolve(RUN_FILE).writeText(runJson)
             output.resolve(FIXTURES_INDEX).writeText(apkFiles.fixturesIndexJson())
+
+            val mismatches = BakedSettingsCheck(Json { ignoreUnknownKeys = true }).mismatches(runJson, requestedSettings.get())
+            if (mismatches.isNotEmpty()) {
+                throw GradleException("${apk.name} does not match this run:\n" + mismatches.joinToString("\n"))
+            }
 
             val adb = ExecAdb(execOperations, adbExecutable.get().asFile.path)
             val device = DeviceSelector(adb).select(requestedDevice.orNull)

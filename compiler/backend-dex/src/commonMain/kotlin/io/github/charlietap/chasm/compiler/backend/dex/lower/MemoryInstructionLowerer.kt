@@ -13,7 +13,6 @@ import io.github.charlietap.chasm.compiler.backend.abi.UNSAFE_GET_INT
 import io.github.charlietap.chasm.compiler.backend.abi.UNSAFE_GET_LONG
 import io.github.charlietap.chasm.compiler.backend.abi.UNSAFE_PUT_INT
 import io.github.charlietap.chasm.compiler.backend.abi.UNSAFE_PUT_LONG
-import io.github.charlietap.chasm.compiler.backend.abi.memoryAccess
 import io.github.charlietap.chasm.compiler.backend.analysis.form.BulkMemory
 import io.github.charlietap.chasm.compiler.backend.analysis.form.MemoryAccess
 import io.github.charlietap.chasm.compiler.backend.analysis.form.MemoryOperation
@@ -65,13 +64,13 @@ private fun LowerContext.memoryAccess(
 ) {
     if (analysis.usesInlineMemory && access.memory == worker.inlineMemory) return inlineAccess(access)
     val type = descriptor(access.operation.type)
-    val name = access.operation.helperName
+    val method = access.operation.helperMethod
     loadMemory(Registers.OBJECT, access.memory)
     loadInt(Registers.I0, Registers.W0, access.address)
     emit.const(Registers.I1, access.offset)
     val value = access.value
     if (value == null) {
-        emit.invoke(memoryAccess(name, value = null, result = type), Registers.OBJECT, Registers.I0, Registers.I1)
+        emit.invoke(method, Registers.OBJECT, Registers.I0, Registers.I1)
         when (type) {
             "I" -> {
                 emit.moveResult(Registers.I2)
@@ -95,19 +94,19 @@ private fun LowerContext.memoryAccess(
     when (type) {
         "I" -> {
             loadInt(Registers.I2, Registers.W1, value)
-            emit.invoke(memoryAccess(name, value = type, result = null), Registers.OBJECT, Registers.I0, Registers.I1, Registers.I2)
+            emit.invoke(method, Registers.OBJECT, Registers.I0, Registers.I1, Registers.I2)
         }
         "F" -> {
             loadFloat(Registers.I2, Registers.W1, value)
-            emit.invoke(memoryAccess(name, value = type, result = null), Registers.OBJECT, Registers.I0, Registers.I1, Registers.I2)
+            emit.invoke(method, Registers.OBJECT, Registers.I0, Registers.I1, Registers.I2)
         }
         "D" -> {
             loadDouble(Registers.W1, value)
-            emit.invoke(memoryAccess(name, value = type, result = null), Registers.OBJECT, Registers.I0, Registers.I1, Registers.W1, Registers.W1 + 1)
+            emit.invoke(method, Registers.OBJECT, Registers.I0, Registers.I1, Registers.W1, Registers.W1 + 1)
         }
         else -> {
             loadWide(Registers.W1, value)
-            emit.invoke(memoryAccess(name, value = type, result = null), Registers.OBJECT, Registers.I0, Registers.I1, Registers.W1, Registers.W1 + 1)
+            emit.invoke(method, Registers.OBJECT, Registers.I0, Registers.I1, Registers.W1, Registers.W1 + 1)
         }
     }
 }

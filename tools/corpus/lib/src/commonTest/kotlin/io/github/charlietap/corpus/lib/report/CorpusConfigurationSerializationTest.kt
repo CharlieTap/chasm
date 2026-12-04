@@ -1,46 +1,53 @@
 package io.github.charlietap.corpus.lib.report
 
+import io.github.charlietap.corpus.lib.DexInputKind
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 
 class CorpusConfigurationSerializationTest {
 
     @Test
-    fun `an unpinned configuration still records pin`() {
+    fun `a configuration recorded before the dex input existed decodes as memory`() {
 
-        val encoded = Json.encodeToString(CorpusConfiguration.serializer(), configuration(pin = false))
+        val encoded = Json.encodeToString(CorpusConfiguration.serializer(), configuration())
+        val withoutDexInput = JsonObject(Json.parseToJsonElement(encoded).jsonObject.minus("dexInput"))
 
-        assertFalse(Json.parseToJsonElement(encoded).jsonObject.getValue("pin").jsonPrimitive.boolean)
+        val decoded = Json.decodeFromString(CorpusConfiguration.serializer(), withoutDexInput.toString())
+
+        assertEquals(DexInputKind.MEMORY, decoded.dexInput)
     }
 
     @Test
-    fun `a configuration recorded before pin existed decodes as unpinned`() {
+    fun `a configuration recorded with pinning decodes without it`() {
 
-        val encoded = Json.encodeToString(CorpusConfiguration.serializer(), configuration(pin = false))
-        val withoutPin = JsonObject(Json.parseToJsonElement(encoded).jsonObject.minus("pin"))
+        val encoded = Json.encodeToString(CorpusConfiguration.serializer(), configuration())
+        val pinned = JsonObject(
+            Json.parseToJsonElement(encoded).jsonObject + mapOf("pin" to JsonPrimitive(true), "pinScope" to JsonPrimitive("execute")),
+        )
 
-        val decoded = Json.decodeFromString(CorpusConfiguration.serializer(), withoutPin.toString())
+        val decoded = Json { ignoreUnknownKeys = true }.decodeFromString(CorpusConfiguration.serializer(), pinned.toString())
 
-        assertEquals(configuration(pin = false), decoded)
+        assertEquals(configuration(), decoded)
     }
 
     @Test
-    fun `a pinned configuration decodes back to the same configuration`() {
+    fun `a jar configuration round trips in lower case`() {
 
-        val configuration = configuration(pin = true)
+        val configuration = configuration().copy(dexInput = DexInputKind.JAR)
 
         val encoded = Json.encodeToString(CorpusConfiguration.serializer(), configuration)
+        val fields = Json.parseToJsonElement(encoded).jsonObject
 
+        assertEquals("jar", fields.getValue("dexInput").jsonPrimitive.content)
         assertEquals(configuration, Json.decodeFromString(CorpusConfiguration.serializer(), encoded))
     }
 
-    private fun configuration(pin: Boolean): CorpusConfiguration {
+    private fun configuration(): CorpusConfiguration {
         return CorpusConfiguration(
             repositoryUrl = "https://github.com/CharlieTap/wasm-corpus.git",
             revision = "13f6c9049f35df5430516691f9ee0a69ad5d573a",
@@ -48,7 +55,6 @@ class CorpusConfigurationSerializationTest {
             engines = listOf("compiled"),
             warmups = 0,
             rounds = 0,
-            pin = pin,
             versions = listOf("1.0"),
             languages = emptyList(),
             requiredFeatures = emptyList(),

@@ -6,6 +6,7 @@ import kotlinx.coroutines.sync.withLock
 internal class EagerClasses(
     private val loader: ClassLoader?,
     private val classes: List<String>,
+    private val resolver: ClassResolver,
     private val initializer: CodeClassInitializer,
 ) {
 
@@ -22,7 +23,7 @@ internal class EagerClasses(
 
         mutex.withLock {
             if (!initialized) {
-                initializer.initialize(checkNotNull(loader), classes)
+                initializer.initialize(checkNotNull(loader), classes, resolver)
                 initialized = true
             }
         }

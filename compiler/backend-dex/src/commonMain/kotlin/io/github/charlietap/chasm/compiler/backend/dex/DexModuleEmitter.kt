@@ -6,11 +6,12 @@ import com.github.michaelbull.result.Result
 import io.github.charlietap.chasm.ast.module.Module
 import io.github.charlietap.chasm.cir.FunctionIndex
 import io.github.charlietap.chasm.compiled.format.UNPINNED_OFFSET
-import io.github.charlietap.chasm.compiled.format.dataResource
+import io.github.charlietap.chasm.compiled.format.moduleResource
 import io.github.charlietap.chasm.compiled.format.trapSitesResource
 import io.github.charlietap.chasm.compiled.format.writeTrapSites
 import io.github.charlietap.chasm.compiler.backend.abi.GeneratedClassNames
 import io.github.charlietap.chasm.compiler.backend.abi.binaryName
+import io.github.charlietap.chasm.compiler.backend.analysis.declarations.ModuleResourceWriter
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.UnsupportedShape
 import io.github.charlietap.chasm.compiler.backend.dex.abi.DexReferences
 import io.github.charlietap.chasm.compiler.backend.dex.gc.ConstantsWriter
@@ -41,6 +42,7 @@ internal class DexModuleEmitter(
     private val referenceDescriptor: String,
     private val entryLowerer: EntryLowerer,
     private val installLowerer: InstallLowerer,
+    private val moduleResources: ModuleResourceWriter,
 ) : ModuleEmitter<DexFragment> {
 
     override fun typeClasses(
@@ -85,13 +87,10 @@ internal class DexModuleEmitter(
 
     private fun writeTypeClasses(types: TypePlan): StagedCode<DexFragment> {
 
-        val declareClasses = DeclarationsWriter(names).owners(types.declarations.calls)
         val structClasses = StructsWriter(names, types.lanes).owners()
         val constants = names.constants().takeIf { types.constants.needed }
-        val data = types.declarations.data
-        val resources = if (data != null) listOf(StagedResource(dataResource(entryPath), data)) else emptyList()
 
-        return StagedCode(generated = declareClasses + structClasses + listOfNotNull(constants), resources = resources)
+        return StagedCode(generated = structClasses + listOfNotNull(constants), resources = emptyList())
     }
 
     private suspend fun sealModule(
@@ -103,10 +102,11 @@ internal class DexModuleEmitter(
     ): SealedModule {
 
         val types = TypeClassesWriter(source.module, context.plan.types, context.names, context.gcHeapLimit)
+        val resource = moduleResources.write(context.plan.types, context.plan.binding, outcomes.facts.used)
         val written = if (context.plan.classes.files.size == 1) {
-            singleFile(context, types, outcomes)
+            singleFile(context, types, outcomes, resource.key)
         } else {
-            plannedFiles(context, types, outcomes, executor)
+            plannedFiles(context, types, outcomes, executor, resource.key)
         }
 
         return SealedModule(
@@ -114,7 +114,7 @@ internal class DexModuleEmitter(
             classes = (written.value + context.names.module()).map(::binaryName),
             classFiles = emptyList(),
             dexFiles = written.files,
-            resources = typeClasses.resources + resources(context, outcomes, source),
+            resources = listOf(StagedResource(moduleResource(context.entryPath), resource.bytes)) + resources(context, outcomes, source),
         )
     }
 
@@ -122,12 +122,13 @@ internal class DexModuleEmitter(
         context: DexModuleContext,
         types: TypeClassesWriter,
         outcomes: FunctionOutcomes<DexFragment>,
+        moduleKey: Long,
     ): WrittenFiles<List<String>> {
 
         val assembly = DexFileAssembly(context.dexters)
         val code = codeFragments(outcomes, file = 0)
         val direct = assembly.writeAfter(code) { destination ->
-            writeMetadata(context, destination, types, outcomes, writeEntries(context, destination, outcomes))
+            writeMetadata(context, destination, types, outcomes, writeEntries(context, destination, outcomes), moduleKey)
         }
         if (direct != null) {
             return direct
@@ -136,7 +137,7 @@ internal class DexModuleEmitter(
         val entryFragments = FragmentMetadataClasses(context.dexters)
         val entries = writeEntries(context, entryFragments, outcomes)
         val metadata = FragmentMetadataClasses(context.dexters)
-        val generated = writeMetadata(context, metadata, types, outcomes, entries)
+        val generated = writeMetadata(context, metadata, types, outcomes, entries, moduleKey)
 
         return WrittenFiles(assembly.assemble(code + entryFragments.fragments + metadata.fragments), generated)
     }
@@ -146,6 +147,7 @@ internal class DexModuleEmitter(
         types: TypeClassesWriter,
         outcomes: FunctionOutcomes<DexFragment>,
         executor: ParallelTaskExecutor,
+        moduleKey: Long,
     ): WrittenFiles<List<String>> {
 
         val files = context.plan.classes.files
@@ -172,7 +174,7 @@ internal class DexModuleEmitter(
             }
         }
         val metadataTask = tasks.size
-        tasks += { ownFile(context) { destination -> writeMetadata(context, destination, types, outcomes, collectedEntries) } }
+        tasks += { ownFile(context) { destination -> writeMetadata(context, destination, types, outcomes, collectedEntries, moduleKey) } }
 
         val results = executor.execute(tasks)
         assembled.forEachIndexed { index, file -> finished[file] += results[index].files }
@@ -255,9 +257,9 @@ internal class DexModuleEmitter(
         types: TypeClassesWriter,
         outcomes: FunctionOutcomes<DexFragment>,
         entries: WrittenEntries,
+        moduleKey: Long,
     ): List<String> {
 
-        val declareClasses = types.writeDeclarations(destination)
         val structClasses = types.writeStructs(destination)
         val bindingClasses = BindingWriter(context.plan.binding, context.names).write(destination, outcomes.facts.used)
         val installEntries = installLowerer.lower(destination, context.entryPath, context.bindingType, entries.refs)
@@ -270,14 +272,14 @@ internal class DexModuleEmitter(
         val signatureClasses = List(signatures.count) { index -> signatures.signatureClass(SignatureId(index)) }
         val codeClasses = context.batches.indices.map(context.names::code) + chunkClasses
         val generated = codeClasses + signatureClasses + entries.classes + installEntries + bindingClasses +
-            declareClasses + structClasses + listOfNotNull(constants)
+            structClasses + listOfNotNull(constants)
         val offset = if (outcomes.facts.embedsByteArrayBase) {
             checkNotNull(context.options.byteArrayBaseOffset)
         } else {
             UNPINNED_OFFSET
         }
         ModuleClassWriter(context, offset)
-            .write(destination, declareClasses, structClasses, generated.map(::binaryName), installEntries, constants)
+            .write(destination, moduleKey, structClasses, generated.map(::binaryName), installEntries, constants)
 
         return generated
     }
@@ -331,10 +333,6 @@ internal class TypeClassesWriter(
     private val names: GeneratedClassNames,
     private val gcHeapLimit: Long?,
 ) {
-
-    fun writeDeclarations(destination: MetadataClasses): List<String> {
-        return DeclarationsWriter(names).write(destination, types.declarations.calls)
-    }
 
     fun writeStructs(destination: MetadataClasses): List<String> {
         return StructsWriter(names, types.lanes).write(destination)

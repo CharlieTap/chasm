@@ -1,0 +1,10 @@
+(module
+  (import "env" "offset" (global $offset i32))
+  (memory 1)
+  (table 8 funcref)
+  (type $value (func (result i32)))
+  (func $f (result i32) (i32.const 9))
+  (data (global.get $offset) "z")
+  (elem (global.get $offset) $f)
+  (func (export "read") (param i32) (result i32) (i32.load8_u (local.get 0)))
+  (func (export "call") (param i32) (result i32) (call_indirect (type $value) (local.get 0))))

@@ -9,12 +9,11 @@ class RuntimeCatalogue(
     val fields: List<RuntimeField>,
     val constructors: List<MethodRef>,
     val platformMethods: List<MethodRef>,
-    val fullyExposedClasses: List<String>,
     val fullyExposedPackages: List<String>,
 ) {
 
     fun exposes(owner: String): Boolean {
-        return owner in fullyExposedClasses || fullyExposedPackages.any(owner::startsWith)
+        return fullyExposedPackages.any(owner::startsWith)
     }
 }
 
@@ -48,12 +47,6 @@ internal val RUNTIME_CLASSES = listOf(
     CODE_INSTALLATION,
     OBJECT_ENTRY,
     COMPILED_FUNCTION,
-    MODULE_DECLARATIONS_TYPE,
-    DATA_SOURCE_TYPE,
-)
-
-internal val FULLY_EXPOSED_CLASSES = listOf(
-    DECLARATIONS_BUILDER_TYPE,
 )
 
 internal val RUNTIME_METHODS = listOf(
@@ -154,9 +147,7 @@ internal val RUNTIME_METHODS = listOf(
     MANAGED_TABLE_INIT,
     MANAGED_ELEMENT_DROP,
     MANAGED_INDIRECT_FUNCTION,
-    MODULE_STRUCT_LANES,
     MODULE_NEW_STRUCT,
-    DECLARATIONS_BUILD,
     ENTRY_CALL_OBJECTS,
     INSTALL,
     INSTALLATION_INSTANCE,

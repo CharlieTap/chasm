@@ -2,10 +2,11 @@ package io.github.charlietap.chasm.compiler.backend.jvm
 
 import com.github.michaelbull.result.getError
 import com.github.michaelbull.result.getOrThrow
+import io.github.charlietap.chasm.compiled.format.ModuleTableWriter
 import io.github.charlietap.chasm.compiler.backend.abi.EntryShape
 import io.github.charlietap.chasm.compiler.backend.abi.MethodRef
+import io.github.charlietap.chasm.compiler.backend.analysis.declarations.ModuleResourceWriter
 import io.github.charlietap.chasm.compiler.backend.jvm.abi.functionName
-import io.github.charlietap.chasm.compiler.backend.jvm.declarations.DeclareClassesLowerer
 import io.github.charlietap.chasm.compiler.backend.jvm.size.BytecodeSizeCounter
 import io.github.charlietap.chasm.compiler.backend.jvm.size.DexUnitSizeCounter
 import io.github.charlietap.chasm.compiler.backend.jvm.size.SizeCounter
@@ -371,10 +372,10 @@ class ClassBackendTest {
                 entryLowerer = RecordingEntryLowerer(shapes),
                 constantsLowerer = ConstantsClassLowerer(),
                 bindingLowerer = BindingClassLowerer(),
-                declarationsLowerer = DeclareClassesLowerer(),
                 moduleClassLowerer = ModuleClassFileLowerer(),
                 structsLowerer = ModuleStructMethodsLowerer(),
                 structGroupsLowerer = StructGroupClassesLowerer(),
+                moduleResources = ModuleResourceWriter(ModuleTableWriter()),
             ),
         )
         lowerModule(module, code, options, backend = backend)

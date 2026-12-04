@@ -3,10 +3,7 @@ package io.github.charlietap.chasm.compiler.backend.dex
 import io.github.charlietap.chasm.compiled.format.ArtifactTarget
 import io.github.charlietap.chasm.compiler.backend.abi.CODE_INSTALLATION
 import io.github.charlietap.chasm.compiler.backend.abi.COMPILED_MODULE
-import io.github.charlietap.chasm.compiler.backend.abi.DATA_SOURCE_TYPE
-import io.github.charlietap.chasm.compiler.backend.abi.DECLARATIONS_BUILD
 import io.github.charlietap.chasm.compiler.backend.abi.INSTALLATION_MEMORY
-import io.github.charlietap.chasm.compiler.backend.abi.MODULE_DECLARATIONS_TYPE
 import io.github.charlietap.chasm.compiler.backend.abi.ModuleSetting
 import io.github.charlietap.chasm.compiler.backend.abi.ModuleSettings
 import io.github.charlietap.chasm.compiler.backend.abi.REQUIRE_BYTE_ARRAY
@@ -36,18 +33,18 @@ internal class ModuleClassWriter(
 
     fun write(
         destination: MetadataClasses,
-        declareClasses: List<String>,
+        moduleKey: Long,
         structClasses: List<String>,
         classes: List<String>,
         installEntries: List<String>,
         constants: String?,
     ) {
-        destination.write { file -> writeClass(file, declareClasses, structClasses, classes, installEntries, constants) }
+        destination.write { file -> writeClass(file, moduleKey, structClasses, classes, installEntries, constants) }
     }
 
     private fun writeClass(
         file: DexFile,
-        declareClasses: List<String>,
+        moduleKey: Long,
         structClasses: List<String>,
         classes: List<String>,
         installEntries: List<String>,
@@ -57,12 +54,10 @@ internal class ModuleClassWriter(
         val builder = file.addClass(owner, DexType.Object, ClassType(COMPILED_MODULE))
 
         instance(builder)
-        settings(builder)
+        settings(builder, moduleKey)
         resourceRoot(builder)
         classes(builder, classes)
         initializesEagerly(builder)
-        buildDeclarations(builder, declareClasses)
-        structLanes(builder)
         newStruct(builder, structClasses)
         install(builder, installEntries, constants)
     }
@@ -89,11 +84,14 @@ internal class ModuleClassWriter(
         }
     }
 
-    private fun settings(builder: ClassBuilder) {
+    private fun settings(
+        builder: ClassBuilder,
+        moduleKey: Long,
+    ) {
 
         val settings = ModuleSettings(context.options.runtime, ArtifactTarget.ART, byteArrayBaseOffset, mapsFaults = true)
 
-        settings.constants().forEach { setting ->
+        settings.constants(moduleKey).forEach { setting ->
             when (setting) {
                 is ModuleSetting.IntSetting -> constant(builder, setting.name, DexType.Int) {
                     const(FIRST, setting.value)
@@ -147,52 +145,6 @@ internal class ModuleClassWriter(
     private fun initializesEagerly(builder: ClassBuilder) {
         constant(builder, INITIALIZES_EAGERLY, DexType.Boolean) {
             const(FIRST, 1)
-        }
-    }
-
-    private fun buildDeclarations(
-        builder: ClassBuilder,
-        declareClasses: List<String>,
-    ) {
-
-        val parts = declareClasses.chunked(DECLARES_PER_METHOD)
-        val calls = if (parts.size <= 1) {
-            declareClasses.map(::declareMethod)
-        } else {
-            parts.mapIndexed { part, members ->
-                val method = DexMethod(owner, "$BUILD_DECLARATIONS$part", DexType.Void, DECLARATIONS_BUILDER)
-                builder.beginStaticMethod(method, registerCount = 1, access = MemberAccess.Private).apply {
-                    members.forEach { member -> invokeStatic(declareMethod(member), parameter(0)) }
-                    returnVoid()
-                    finish()
-                }
-                method
-            }
-        }
-
-        builder.beginInstanceMethod(DexMethod(owner, BUILD_DECLARATIONS, MODULE_DECLARATIONS, DATA_SOURCE), registerCount = 3).apply {
-            newInstance(FIRST, DECLARATIONS_BUILDER)
-            invokeConstructor(DexConstructor(DECLARATIONS_BUILDER), FIRST)
-            calls.forEach { call -> invokeStatic(call, FIRST) }
-            invokeVirtual(DECLARATIONS_BUILD.method, FIRST, parameter(0))
-            moveResult(FIRST)
-            returnValue(FIRST)
-            finish()
-        }
-    }
-
-    private fun structLanes(builder: ClassBuilder) {
-
-        val lanes = context.plan.types.lanes.encode()
-
-        builder.beginInstanceMethod(DexMethod(owner, STRUCT_LANES, LONGS), registerCount = 3).apply {
-            const(FIRST, lanes.size)
-            newArray(SECOND, FIRST, LONGS)
-            if (lanes.isNotEmpty()) {
-                fillArrayData(SECOND, lanes)
-            }
-            returnValue(SECOND)
-            finish()
         }
     }
 
@@ -287,12 +239,9 @@ internal class ModuleClassWriter(
         const val RESOURCE_ROOT = "resourceRoot"
         const val CLASSES = "classes"
         const val INITIALIZES_EAGERLY = "initializesEagerly"
-        const val BUILD_DECLARATIONS = "buildDeclarations"
-        const val STRUCT_LANES = "structLanes"
         const val INSTALL = "install"
         const val INITIALIZE = "initialize"
         const val CLASSES_PER_METHOD = 256
-        const val DECLARES_PER_METHOD = 256
 
         val FIRST = Reg(0)
         val SECOND = Reg(1)
@@ -300,8 +249,5 @@ internal class ModuleClassWriter(
         val INSTALLATION = ClassType(CODE_INSTALLATION)
         val RTT = ClassType(RTT_TYPE)
         val STRINGS = DexType.String.array()
-        val LONGS = DexType.Long.array()
-        val MODULE_DECLARATIONS = ClassType(MODULE_DECLARATIONS_TYPE)
-        val DATA_SOURCE = ClassType(DATA_SOURCE_TYPE)
     }
 }

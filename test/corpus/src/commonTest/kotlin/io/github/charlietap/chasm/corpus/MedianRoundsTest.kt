@@ -4,6 +4,7 @@ import io.github.charlietap.chasm.corpus.engine.INTERPRETER
 import io.github.charlietap.corpus.lib.CorpusPhase
 import io.github.charlietap.corpus.lib.CorpusResult
 import io.github.charlietap.corpus.lib.CorpusSettings
+import io.github.charlietap.corpus.lib.DexInputKind
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -67,7 +68,7 @@ class MedianRoundsTest {
         warmups: Int,
         rounds: Int,
     ): CorpusSettings {
-        return CorpusSettings(CorpusPhase.INVOCATION, setOf(INTERPRETER), warmups, rounds, pin = false)
+        return CorpusSettings(CorpusPhase.INVOCATION, setOf(INTERPRETER), warmups, rounds, dexInput = DexInputKind.MEMORY)
     }
 
     private companion object {

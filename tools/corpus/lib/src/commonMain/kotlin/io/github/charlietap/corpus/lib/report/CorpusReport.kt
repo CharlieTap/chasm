@@ -1,5 +1,6 @@
 package io.github.charlietap.corpus.lib.report
 
+import io.github.charlietap.corpus.lib.DexInputKind
 import io.github.charlietap.corpus.lib.measurement.Measurement
 import io.github.charlietap.corpus.lib.measurement.Timings
 import kotlinx.serialization.EncodeDefault
@@ -49,7 +50,7 @@ data class CorpusConfiguration(
     val warmups: Int,
     val rounds: Int,
     @EncodeDefault
-    val pin: Boolean = false,
+    val dexInput: DexInputKind = DexInputKind.MEMORY,
     val versions: List<String>,
     val languages: List<String>,
     val requiredFeatures: List<String>,

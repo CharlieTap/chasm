@@ -6,6 +6,8 @@ import io.github.charlietap.chasm.compiled.code.fixture
 import io.github.charlietap.chasm.compiled.code.generate
 import io.github.charlietap.chasm.compiled.format.ArtifactTarget
 import io.github.charlietap.chasm.compiled.format.COMPILED_RUNTIME_ABI
+import io.github.charlietap.chasm.compiled.format.HeapTypeDecoder
+import io.github.charlietap.chasm.compiled.format.ModuleTableReader
 import io.github.charlietap.chasm.compiled.format.TARGET_ART
 import io.github.charlietap.chasm.compiled.format.TARGET_HOTSPOT
 import io.github.charlietap.chasm.compiled.format.UNPINNED_OFFSET
@@ -26,11 +28,16 @@ class CompiledModuleReaderTest {
         byteArrayLayout = FixedByteArrayLayout(BYTE_ARRAY_BASE),
         ownership = ClassOwnership(),
         settings = RuntimeSettings(),
-        checks = ResourceChecks(),
+        trapSites = TrapSitesReader(),
         initializer = RefusingInitializer(),
+        ownedClasses = OwnedClassResolver(),
+        loaderClasses = LoaderClassResolver(),
+        tables = ModuleTableOpener(ModuleTableReader(HeapTypeDecoder())),
+        definitions = ModuleDefinitions(),
+        plans = InstantiationPlanReader(ProgramDecoder(HeapTypeDecoder())),
     )
 
-    private val resources = MemoryResources(emptyMap())
+    private val resources = FakeCompiledModule.emptyResources()
 
     private val otherAbi = "the module was compiled for runtime ABI ${COMPILED_RUNTIME_ABI + 1} " +
         "but this runtime supports $COMPILED_RUNTIME_ABI"
@@ -80,8 +87,13 @@ class CompiledModuleReaderTest {
             byteArrayLayout = FixedByteArrayLayout(BYTE_ARRAY_BASE),
             ownership = ClassOwnership(),
             settings = RuntimeSettings(),
-            checks = ResourceChecks(),
+            trapSites = TrapSitesReader(),
             initializer = RefusingInitializer(),
+            ownedClasses = OwnedClassResolver(),
+            loaderClasses = LoaderClassResolver(),
+            tables = ModuleTableOpener(ModuleTableReader(HeapTypeDecoder())),
+            definitions = ModuleDefinitions(),
+            plans = InstantiationPlanReader(ProgramDecoder(HeapTypeDecoder())),
         )
 
         val result = previous.read(FakeCompiledModule(target = TARGET_HOTSPOT), resources, artifact = null)
@@ -100,8 +112,13 @@ class CompiledModuleReaderTest {
             byteArrayLayout = FixedByteArrayLayout(BYTE_ARRAY_BASE),
             ownership = ClassOwnership(),
             settings = RuntimeSettings(),
-            checks = ResourceChecks(),
+            trapSites = TrapSitesReader(),
             initializer = RefusingInitializer(),
+            ownedClasses = OwnedClassResolver(),
+            loaderClasses = LoaderClassResolver(),
+            tables = ModuleTableOpener(ModuleTableReader(HeapTypeDecoder())),
+            definitions = ModuleDefinitions(),
+            plans = InstantiationPlanReader(ProgramDecoder(HeapTypeDecoder())),
         )
 
         val result = previous.read(compiled, resources, artifact = null)
@@ -133,6 +150,16 @@ class CompiledModuleReaderTest {
             malformed("class $BROKEN_CLASS of the module is missing from the input, does not link, or is defined by another class loader"),
             result,
         )
+    }
+
+    @Test
+    fun `an eager module with a class that fails to link loads and leaves the check to its first instantiation`() {
+
+        val compiled = FakeCompiledModule(target = TARGET_HOTSPOT, initializesEagerly = true, classes = { arrayOf(BROKEN_CLASS) })
+
+        val result = reader.read(compiled, resources, artifact = BrokenClasses())
+
+        assertIs<ChasmResult.Success<*>>(result)
     }
 
     @Test
@@ -173,8 +200,13 @@ class CompiledModuleReaderTest {
             byteArrayLayout = RefusingByteArrayLayout(),
             ownership = ClassOwnership(),
             settings = RuntimeSettings(),
-            checks = ResourceChecks(),
+            trapSites = TrapSitesReader(),
             initializer = RefusingInitializer(),
+            ownedClasses = OwnedClassResolver(),
+            loaderClasses = LoaderClassResolver(),
+            tables = ModuleTableOpener(ModuleTableReader(HeapTypeDecoder())),
+            definitions = ModuleDefinitions(),
+            plans = InstantiationPlanReader(ProgramDecoder(HeapTypeDecoder())),
         )
         val unpinned = FakeCompiledModule(target = TARGET_HOTSPOT, byteArrayBaseOffset = UNPINNED_OFFSET)
 
@@ -190,24 +222,21 @@ class CompiledModuleReaderTest {
     }
 
     @Test
-    fun `declarations that throw are malformed`() {
+    fun `a module without its module resource is malformed`() {
 
-        val compiled = FakeCompiledModule(target = TARGET_HOTSPOT, declarations = { throw IllegalStateException("broken declarations") })
+        val result = reader.read(FakeCompiledModule(target = TARGET_HOTSPOT), MemoryResources(emptyMap()), artifact = null)
 
-        val result = reader.read(compiled, resources, artifact = null)
-
-        assertEquals(malformed("broken declarations"), result)
+        assertEquals(malformed("resource chasm/compiled/FakeModule.chasmmodule is missing"), result)
     }
 
     @Test
-    fun `declarations that fail to link are malformed`() {
+    fun `a module resource written for another build is malformed`() {
 
-        val failure = NoClassDefFoundError("io/github/charlietap/chasm/declarations/Missing")
-        val compiled = FakeCompiledModule(target = TARGET_HOTSPOT, declarations = { throw failure })
+        val compiled = FakeCompiledModule(target = TARGET_HOTSPOT, moduleKey = FakeCompiledModule.EMPTY_MODULE.key + 1)
 
         val result = reader.read(compiled, resources, artifact = null)
 
-        assertEquals(malformed("the module's declarations do not link against this runtime: $failure"), result)
+        assertEquals(malformed("resource chasm/compiled/FakeModule.chasmmodule belongs to another build of the module"), result)
     }
 
     private class FixedByteArrayLayout(
@@ -231,6 +260,7 @@ class CompiledModuleReaderTest {
         override suspend fun initialize(
             loader: ClassLoader,
             classes: List<String>,
+            resolver: ClassResolver,
         ) {
             fail("reading a module initialises no classes")
         }

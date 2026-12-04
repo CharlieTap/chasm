@@ -52,6 +52,12 @@ internal class MedianRounds(
             moduleNanos = middle(samples.map { sample -> sample.moduleNanos }),
             instantiateNanos = middle(samples.map { sample -> sample.instantiateNanos }),
             executeNanos = middle(samples.map { sample -> sample.executeNanos }),
+            compileNanos = middle(samples.map { sample -> sample.compileNanos }),
+            inputNanos = middle(samples.map { sample -> sample.inputNanos }),
+            loadNanos = middle(samples.map { sample -> sample.loadNanos }),
+            firstInstantiateNanos = middle(samples.map { sample -> sample.firstInstantiateNanos }),
+            firstCallNanos = middle(samples.map { sample -> sample.firstCallNanos }),
+            firstResultNanos = middle(samples.map { sample -> sample.firstResultNanos }),
         )
     }
 

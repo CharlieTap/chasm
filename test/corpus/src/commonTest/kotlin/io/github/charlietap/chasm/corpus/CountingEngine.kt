@@ -2,6 +2,7 @@ package io.github.charlietap.chasm.corpus
 
 import io.github.charlietap.chasm.config.RuntimeConfig
 import io.github.charlietap.chasm.corpus.engine.Engine
+import io.github.charlietap.chasm.corpus.engine.EngineStages
 import io.github.charlietap.chasm.embedding.shapes.Module
 import io.github.charlietap.chasm.embedding.shapes.Store
 
@@ -22,11 +23,12 @@ class CountingEngine(
     override suspend fun module(
         bytes: ByteArray,
         config: RuntimeConfig,
+        stages: EngineStages,
     ): Module {
 
         moduleCount++
 
-        return engine.module(bytes, config)
+        return engine.module(bytes, config, stages)
     }
 
     override fun store(

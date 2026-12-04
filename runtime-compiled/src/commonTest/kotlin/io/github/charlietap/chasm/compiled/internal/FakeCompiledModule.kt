@@ -1,17 +1,18 @@
 package io.github.charlietap.chasm.compiled.internal
 
-import com.github.michaelbull.result.getOrThrow
 import io.github.charlietap.chasm.compiled.CompiledModule
 import io.github.charlietap.chasm.compiled.format.COMPILED_RUNTIME_ABI
+import io.github.charlietap.chasm.compiled.format.FunctionSection
+import io.github.charlietap.chasm.compiled.format.GlobalSection
+import io.github.charlietap.chasm.compiled.format.ModuleResourceBytes
+import io.github.charlietap.chasm.compiled.format.ModuleTableContent
+import io.github.charlietap.chasm.compiled.format.ModuleTableWriter
+import io.github.charlietap.chasm.compiled.format.NameSection
+import io.github.charlietap.chasm.compiled.format.TypeSection
 import io.github.charlietap.chasm.compiled.format.UNPINNED_OFFSET
 import io.github.charlietap.chasm.compiled.format.UNSET_LONG
-import io.github.charlietap.chasm.config.ModuleConfig
-import io.github.charlietap.chasm.declarations.DataSource
-import io.github.charlietap.chasm.declarations.ModuleDeclarations
-import io.github.charlietap.chasm.decoder.WasmModuleDecoder
-import io.github.charlietap.chasm.module.ModuleDeclarationsFactory
+import io.github.charlietap.chasm.compiled.format.moduleResource
 import io.github.charlietap.chasm.runtime.compiled.CodeInstallation
-import io.github.charlietap.chasm.validator.WasmModuleValidator
 
 internal class FakeCompiledModule(
     private val abi: Int = COMPILED_RUNTIME_ABI,
@@ -21,8 +22,7 @@ internal class FakeCompiledModule(
     private val initializesEagerly: Boolean = false,
     private val fuel: Long = UNSET_LONG,
     private val stacktraces: Boolean = false,
-    private val lanes: LongArray = LongArray(0),
-    private val declarations: (DataSource) -> ModuleDeclarations = { emptyDeclarations() },
+    private val moduleKey: Long = EMPTY_MODULE.key,
 ) : CompiledModule {
 
     override fun runtimeAbi(): Int {
@@ -85,12 +85,8 @@ internal class FakeCompiledModule(
         return initializesEagerly
     }
 
-    override fun buildDeclarations(data: DataSource): ModuleDeclarations {
-        return declarations(data)
-    }
-
-    override fun structLanes(): LongArray {
-        return lanes
+    override fun moduleKey(): Long {
+        return moduleKey
     }
 
     override fun newStruct(
@@ -108,14 +104,29 @@ internal class FakeCompiledModule(
 
         const val RESOURCE_ROOT = "chasm/compiled/FakeModule"
 
-        fun emptyDeclarations(): ModuleDeclarations {
+        val EMPTY_MODULE: ModuleResourceBytes = ModuleTableWriter().write(
+            ModuleTableContent(
+                types = TypeSection(emptyList(), emptyList()),
+                imports = emptyList(),
+                exports = emptyList(),
+                functions = FunctionSection(null, intArrayOf()),
+                tables = emptyList(),
+                memories = emptyList(),
+                tags = intArrayOf(),
+                globals = GlobalSection(emptyList(), emptyList()),
+                elements = emptyList(),
+                data = emptyList(),
+                tableSteps = emptyList(),
+                memorySteps = emptyList(),
+                programs = emptyList(),
+                structLanes = longArrayOf(),
+                names = NameSection(null, intArrayOf(), emptyList(), intArrayOf(), emptyList(), emptyMap()),
+            ),
+            byteArrayOf(),
+        )
 
-            val bytes = byteArrayOf(0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00)
-            val config = ModuleConfig()
-            val module = WasmModuleDecoder(config, bytes).getOrThrow { error -> IllegalStateException(error.toString()) }
-            val validated = WasmModuleValidator(config, module).getOrThrow { error -> IllegalStateException(error.toString()) }
-
-            return ModuleDeclarationsFactory(validated)
+        fun emptyResources(): MemoryResources {
+            return MemoryResources(mapOf(moduleResource(RESOURCE_ROOT) to EMPTY_MODULE.bytes))
         }
     }
 }

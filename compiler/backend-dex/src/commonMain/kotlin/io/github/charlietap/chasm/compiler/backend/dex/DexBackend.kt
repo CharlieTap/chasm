@@ -1,10 +1,11 @@
 package io.github.charlietap.chasm.compiler.backend.dex
 
 import io.github.charlietap.chasm.InternalChasmApi
+import io.github.charlietap.chasm.compiled.format.ModuleTableWriter
 import io.github.charlietap.chasm.compiler.backend.abi.GeneratedClassNames
+import io.github.charlietap.chasm.compiler.backend.analysis.declarations.ModuleResourceWriter
 import io.github.charlietap.chasm.compiler.backend.dex.abi.functionMethod
 import io.github.charlietap.chasm.compiler.backend.module.ClassPlanner
-import io.github.charlietap.chasm.compiler.backend.module.DeclarationPlanner
 import io.github.charlietap.chasm.compiler.backend.module.EntryPlanner
 import io.github.charlietap.chasm.compiler.backend.module.FilePartition
 import io.github.charlietap.chasm.compiler.backend.module.FunctionMethods
@@ -55,11 +56,12 @@ class DexBackend(
             referenceDescriptor = profile.referenceDescriptor,
             entryLowerer = entryLowerer,
             installLowerer = installLowerer,
+            moduleResources = ModuleResourceWriter(ModuleTableWriter()),
         )
     }
 
     fun typePlanner(): TypePlanner {
-        return TypePlanner(profile.storage, profile.target, DeclarationPlanner())
+        return TypePlanner(profile.storage, profile.target)
     }
 
     fun linkPlanner(

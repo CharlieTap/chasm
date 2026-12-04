@@ -34,8 +34,10 @@ internal fun ModuleCodeInstallation(
     instance: ModuleInstance,
     runtimeTypes: RuntimeTypeMap,
     rtts: List<Rtt>,
+    elementSegments: IntArray,
+    dataSegments: IntArray,
 ): Result<Unit, ModuleTrapError> {
-    val installation = Installation(store, definedFunctions, instance, runtimeTypes, rtts)
+    val installation = Installation(store, definedFunctions, instance, runtimeTypes, rtts, elementSegments, dataSegments)
     try {
         install(installation)
     } catch (failure: IllegalArgumentException) {
@@ -58,6 +60,8 @@ private class Installation(
     override val instance: ModuleInstance,
     private val runtimeTypes: RuntimeTypeMap,
     private val rtts: List<Rtt>,
+    private val elementSegments: IntArray,
+    private val dataSegments: IntArray,
 ) : CodeInstallation() {
 
     private val importedFunctions = instance.functionAddresses.size - definedFunctions
@@ -81,11 +85,15 @@ private class Installation(
 
     override fun element(
         index: Int,
-    ): ElementInstance = store.elements[instance.elemAddresses[index].address]
+    ): ElementInstance {
+        return store.elements[instance.elemAddresses[ordinal(elementSegments, index)].address]
+    }
 
     override fun data(
         index: Int,
-    ): DataInstance = store.data[instance.dataAddresses[index].address]
+    ): DataInstance {
+        return store.data[instance.dataAddresses[ordinal(dataSegments, index)].address]
+    }
 
     override fun referenceGlobal(
         index: Int,
@@ -138,6 +146,17 @@ private class Installation(
         require(defined in entries.indices) { "function $index is not defined by the module" }
         require(entries[defined] == null) { "function $index installed twice" }
         entries[defined] = entry
+    }
+
+    private fun ordinal(
+        segments: IntArray,
+        index: Int,
+    ): Int {
+
+        val ordinal = segments.binarySearch(index)
+        require(ordinal >= 0) { "segment $index has no instance" }
+
+        return ordinal
     }
 
     private fun managedStore(): ManagedStore = checkNotNull(store.referenceStorage as? ManagedStore) { "store has no managed references" }

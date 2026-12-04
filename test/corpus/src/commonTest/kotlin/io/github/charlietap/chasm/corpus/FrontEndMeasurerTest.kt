@@ -5,6 +5,7 @@ import io.github.charlietap.chasm.corpus.engine.INTERPRETER
 import io.github.charlietap.corpus.lib.CorpusPhase
 import io.github.charlietap.corpus.lib.CorpusResult
 import io.github.charlietap.corpus.lib.CorpusSettings
+import io.github.charlietap.corpus.lib.DexInputKind
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -14,7 +15,7 @@ class FrontEndMeasurerTest {
     @Test
     fun `decoding measures no validation`() {
 
-        val settings = CorpusSettings(CorpusPhase.DECODING, setOf(INTERPRETER), warmups = 0, rounds = 0, pin = false)
+        val settings = CorpusSettings(CorpusPhase.DECODING, setOf(INTERPRETER), warmups = 0, rounds = 0, dexInput = DexInputKind.MEMORY)
         val measurer = FrontEndMeasurer(settings, ModuleConfig(), MedianRounds(settings, NoSettling()), NoSettling())
 
         val measured = measurer.measure(fixture(), EMPTY_MODULE)
@@ -26,7 +27,7 @@ class FrontEndMeasurerTest {
     @Test
     fun `a truncated module fails to decode`() {
 
-        val settings = CorpusSettings(CorpusPhase.VALIDATION, setOf(INTERPRETER), warmups = 0, rounds = 0, pin = false)
+        val settings = CorpusSettings(CorpusPhase.VALIDATION, setOf(INTERPRETER), warmups = 0, rounds = 0, dexInput = DexInputKind.MEMORY)
         val measurer = FrontEndMeasurer(settings, ModuleConfig(), MedianRounds(settings, NoSettling()), NoSettling())
 
         val measured = measurer.measure(fixture(), EMPTY_MODULE.copyOf(6))

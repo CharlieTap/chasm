@@ -4,6 +4,7 @@ import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class MeasurementSerializationTest {
 
@@ -24,6 +25,30 @@ class MeasurementSerializationTest {
         val encoded = Json.encodeToString(Measurement.serializer(), measurement)
 
         assertEquals(measurement, Json.decodeFromString(Measurement.serializer(), encoded))
+    }
+
+    @Test
+    fun `stage timers are written only when they were measured`() {
+
+        val unmeasured = Json.encodeToString(Measurement.serializer(), measurement())
+        val measured = Json.encodeToString(
+            Measurement.serializer(),
+            measurement().copy(
+                cold = measurement().cold.copy(compileNanos = 41, firstResultNanos = 97),
+                fixedJarMaterialised = true,
+                instantiationPair = InstantiationPair(firstNanos = 30, secondNanos = 40),
+            ),
+        )
+
+        assertFalse("compileNanos" in unmeasured, unmeasured)
+        assertFalse("firstResultNanos" in unmeasured, unmeasured)
+        assertFalse("fixedJarMaterialised" in unmeasured, unmeasured)
+        assertFalse("instantiationPair" in unmeasured, unmeasured)
+        assertTrue("\"compileNanos\":41" in measured, measured)
+        assertTrue("\"firstResultNanos\":97" in measured, measured)
+        assertTrue("\"fixedJarMaterialised\":true" in measured, measured)
+        assertTrue("\"instantiationPair\":{\"firstNanos\":30,\"secondNanos\":40}" in measured, measured)
+        assertFalse("loadNanos" in measured, measured)
     }
 
     private fun measurement(): Measurement {

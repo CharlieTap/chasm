@@ -10,6 +10,8 @@ HSPLio/github/charlietap/chasm/dex/**->**(**)**
 Lio/github/charlietap/chasm/dex/**;
 HSPLio/github/charlietap/chasm/module/**->**(**)**
 Lio/github/charlietap/chasm/module/**;
+HSPLio/github/charlietap/chasm/stack/**->**(**)**
+Lio/github/charlietap/chasm/stack/**;
 HSPLio/github/charlietap/chasm/stream/**->**(**)**
 Lio/github/charlietap/chasm/stream/**;
 HSPLio/github/charlietap/chasm/validator/**->**(**)**

@@ -13,6 +13,10 @@ internal actual val compileTarget: CompileTarget = CompileTarget.HOTSPOT
 internal actual fun loadClassFiles(
     output: MemoryClassOutput,
     className: String,
+    stages: EngineStages,
 ): ChasmResult<Module, ModuleError> {
-    return module(ClassInput.memory(output.classFiles, output.resources), className)
+
+    val input = stages.input { ClassInput.memory(output.classFiles, output.resources) }
+
+    return stages.load { module(input, className) }
 }

@@ -53,6 +53,7 @@ kotlin {
                 implementation(projects.runtime.compiledFormat)
                 implementation(projects.runtime.host)
                 implementation(projects.runtime.operations)
+                implementation(projects.runtime.resources)
 
                 implementation(projects.executor.callCore)
                 implementation(projects.executor.instantiator)

@@ -2,7 +2,6 @@ package io.github.charlietap.chasm.compiler.backend.jvm
 
 import io.github.charlietap.chasm.compiler.backend.abi.COMPILED_STRUCT
 import io.github.charlietap.chasm.compiler.backend.abi.MODULE_NEW_STRUCT
-import io.github.charlietap.chasm.compiler.backend.abi.MODULE_STRUCT_LANES
 import io.github.charlietap.chasm.compiler.backend.abi.MethodRef
 import io.github.charlietap.chasm.compiler.backend.abi.RTT_TYPE
 import io.github.charlietap.chasm.compiler.backend.abi.UNREACHABLE
@@ -10,7 +9,6 @@ import io.github.charlietap.chasm.compiler.backend.abi.internalName
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.StructLanes
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.StructStorage
 import io.github.charlietap.chasm.compiler.backend.jvm.abi.CLASS_FILE_VERSION
-import io.github.charlietap.chasm.compiler.backend.jvm.binding.pushLongs
 import io.github.charlietap.chasm.compiler.backend.jvm.gc.allocateStruct
 import io.github.charlietap.chasm.compiler.backend.jvm.lower.Emitter
 import io.github.charlietap.chasm.compiler.backend.jvm.lower.labelTable
@@ -45,10 +43,6 @@ internal class ModuleStructMethodsLowerer : ModuleStructsLowerer {
         output: JvmOutput,
     ) {
 
-        klass.instanceMethod(MODULE_STRUCT_LANES.copy(owner = owner), symbols) {
-            pushLongs(module.structLanes.encode())
-            returnValue(LocalKind.Reference)
-        }
         klass.instanceMethod(MODULE_NEW_STRUCT.copy(owner = owner), symbols) {
             newStruct(module, structGroups(module.structLanes).keys.sorted())
         }

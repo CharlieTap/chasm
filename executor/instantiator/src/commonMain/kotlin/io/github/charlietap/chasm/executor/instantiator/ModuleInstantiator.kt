@@ -136,7 +136,7 @@ internal inline fun PrepareModuleInstantiation(
 
     compatibilityChecker(module).bind()
     checkStoreLimits(store, module).bind()
-    val data = dataPayloadPreparer(module).bind()
+    val data = dataPayloadPreparer(module)
 
     try {
         val runtimeTypes = typeAllocator(module, store)

@@ -9,6 +9,7 @@ import io.github.charlietap.corpus.lib.CorpusPhase
 import io.github.charlietap.corpus.lib.CorpusResult
 import io.github.charlietap.corpus.lib.CorpusSettings
 import io.github.charlietap.corpus.lib.fixture.Fixture
+import io.github.charlietap.corpus.lib.measurement.InstantiationPair
 import kotlinx.coroutines.runBlocking
 import kotlin.time.TimeSource
 
@@ -41,7 +42,36 @@ internal class FixtureMeasurer(
             null
         }
 
-        return MeasuredFixture(result, measurement(fixture, engine.name(), bytes, coldRecorder.moduleBuildCount, result, cold, warm))
+        val instantiationPair = if (result == CorpusResult.Success) {
+            instantiationPair(fixture, bytes)
+        } else {
+            null
+        }
+
+        val measurement = measurement(fixture, engine.name(), bytes, coldRecorder.moduleBuildCount, result, cold, warm)
+
+        return MeasuredFixture(result, measurement.copy(instantiationPair = instantiationPair))
+    }
+
+    private fun instantiationPair(
+        fixture: Fixture,
+        bytes: ByteArray,
+    ): InstantiationPair {
+
+        val recorder = CorpusTimingRecorder()
+        val context = FixtureContext(fixture, CorpusPhase.INSTANTIATION, engine, config, recorder)
+        val module = prepare(context, bytes)
+        val test = fixture.tests.withIndex().firstOrNull()
+
+        val first = testRunner(context, module, test)
+        check(first == CorpusResult.Success) { "the first of the paired instantiations did not repeat the cold result: $first" }
+        val firstNanos = recorder.timings(0).instantiateNanos
+
+        val second = testRunner(context, module, test)
+        check(second == CorpusResult.Success) { "the second of the paired instantiations did not repeat the cold result: $second" }
+        val secondNanos = recorder.timings(0).instantiateNanos - firstNanos
+
+        return InstantiationPair(firstNanos, secondNanos)
     }
 
     private fun round(
@@ -66,7 +96,7 @@ internal class FixtureMeasurer(
         bytes: ByteArray,
     ): Module {
         return context.timings.module {
-            runBlocking { engine.module(bytes, config) }
+            runBlocking { engine.module(bytes, config, context.timings) }
         }
     }
 

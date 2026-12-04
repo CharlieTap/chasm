@@ -40,22 +40,27 @@ class ReportComparison(
         after: List<CorpusReport>,
     ): EngineComparison {
 
+        val sizes = (before + after).flatMap { report -> report.fixtures }
+            .filter { measurement -> measurement.engine == engine }
+            .associate { measurement -> measurement.fixture to measurement.binaryBytes }
         val metrics = Metric.entries.mapNotNull { metric ->
-            compareMetric(metric, medians(before, engine, metric), medians(after, engine, metric))
+            val nanos = { measurement: Measurement -> metricNanos(measurement, metric) }
+            compareMetric(metric, medians(before, engine, nanos), medians(after, engine, nanos), sizes)
         }
+        val oncePerModule = compareOncePerModule(medians(before, engine, ::oncePerModuleNanos), medians(after, engine, ::oncePerModuleNanos), sizes)
 
-        return EngineComparison(engine, metrics)
+        return EngineComparison(engine, metrics, oncePerModule)
     }
 
     private fun medians(
         reports: List<CorpusReport>,
         engine: String,
-        metric: Metric,
+        nanos: (Measurement) -> Long?,
     ): Map<String, Long> {
         return reports.flatMap { report -> report.fixtures }
             .filter { measurement -> measurement.engine == engine && measurement.outcome == Outcome.Passed }
-            .mapNotNull { measurement -> metricNanos(measurement, metric)?.let { nanos -> measurement.fixture to nanos } }
-            .groupBy({ (fixture, _) -> fixture }, { (_, nanos) -> nanos })
+            .mapNotNull { measurement -> nanos(measurement)?.let { value -> measurement.fixture to value } }
+            .groupBy({ (fixture, _) -> fixture }, { (_, value) -> value })
             .mapValues { (_, values) -> median(values) }
     }
 
@@ -63,11 +68,36 @@ class ReportComparison(
         measurement: Measurement,
         metric: Metric,
     ): Long? {
-        return when (metric) {
-            Metric.Instantiation -> measurement.cold.moduleNanos + measurement.cold.instantiateNanos
-            Metric.ColdExecute -> measurement.cold.executeNanos
-            Metric.WarmExecute -> measurement.warm?.executeNanos
+
+        val cold = measurement.cold
+        val fileOpenToReady = cold.inputNanos + cold.loadNanos + cold.firstInstantiateNanos
+        val nanos = when (metric) {
+            Metric.Instantiation -> cold.moduleNanos + cold.instantiateNanos
+            Metric.ColdExecute -> cold.executeNanos
+            Metric.WarmExecute -> measurement.warm?.executeNanos ?: 0
+            Metric.FileOpenToReady -> {
+                if (cold.loadNanos > 0) {
+                    fileOpenToReady
+                } else {
+                    0
+                }
+            }
+            Metric.CompileToReady -> {
+                if (cold.loadNanos > 0 && cold.compileNanos > 0) {
+                    cold.compileNanos + fileOpenToReady
+                } else {
+                    0
+                }
+            }
+            Metric.TimeToFirstResult -> cold.firstResultNanos
+            Metric.FirstCall -> cold.firstCallNanos
         }
+
+        return nanos.takeIf { value -> value > 0 }
+    }
+
+    private fun oncePerModuleNanos(measurement: Measurement): Long? {
+        return measurement.instantiationPair?.let { pair -> pair.firstNanos - pair.secondNanos }
     }
 
     private fun median(values: List<Long>): Long {
@@ -86,12 +116,12 @@ class ReportComparison(
         metric: Metric,
         before: Map<String, Long>,
         after: Map<String, Long>,
+        sizes: Map<String, Long>,
     ): MetricComparison? {
 
         val changes = before.keys.filter { fixture -> fixture in after }
             .sorted()
             .map { fixture -> FixtureChange(fixture, before.getValue(fixture), after.getValue(fixture)) }
-            .filter { change -> change.beforeNanos > 0 && change.afterNanos > 0 }
         val noisy = changes.filter { change -> change.fixture in noisyTargets }
         val compared = changes.filter { change -> change.fixture !in noisyTargets && change.beforeNanos >= FLOOR_NANOS }
 
@@ -100,22 +130,79 @@ class ReportComparison(
         }
 
         val ranked = compared.sortedBy(FixtureChange::ratio)
-        val beforeNanos = compared.sumOf(FixtureChange::beforeNanos)
-        val afterNanos = compared.sumOf(FixtureChange::afterNanos)
+        val bands = if (metric in BANDED_METRICS) {
+            compared.groupBy { change -> SizeBand.entries.first { band -> sizes.getValue(change.fixture) < band.maximumBytes } }
+                .toSortedMap()
+                .map { (band, bandChanges) -> compareBand(band, bandChanges) }
+        } else {
+            emptyList()
+        }
 
         return MetricComparison(
             metric = metric,
             fixtureCount = compared.size,
-            geomean = exp(compared.sumOf { change -> ln(change.ratio) } / compared.size),
-            timeWeighted = afterNanos.toDouble() / beforeNanos,
+            geomean = geomean(compared),
+            timeWeighted = compared.sumOf(FixtureChange::afterNanos).toDouble() / compared.sumOf(FixtureChange::beforeNanos),
             fasterCount = compared.count { change -> change.ratio < 1 - CHANGE_THRESHOLD },
             slowerCount = compared.count { change -> change.ratio > 1 + CHANGE_THRESHOLD },
-            beforeNanos = beforeNanos,
-            afterNanos = afterNanos,
+            beforeNanos = compared.sumOf(FixtureChange::beforeNanos),
+            afterNanos = compared.sumOf(FixtureChange::afterNanos),
             best = ranked.take(FIXTURES_SHOWN),
             worst = ranked.takeLast(FIXTURES_SHOWN).reversed(),
             noisy = noisy,
+            bands = bands,
         )
+    }
+
+    private fun compareBand(
+        band: SizeBand,
+        changes: List<FixtureChange>,
+    ): BandComparison {
+
+        val beforeNanos = changes.sumOf(FixtureChange::beforeNanos)
+        val afterNanos = changes.sumOf(FixtureChange::afterNanos)
+
+        return BandComparison(band, changes.size, geomean(changes), afterNanos.toDouble() / beforeNanos, beforeNanos, afterNanos)
+    }
+
+    private fun compareOncePerModule(
+        before: Map<String, Long>,
+        after: Map<String, Long>,
+        sizes: Map<String, Long>,
+    ): SignedComparison? {
+
+        val changes = before.keys.filter { fixture -> fixture in after }
+            .sorted()
+            .map { fixture -> SignedChange(fixture, before.getValue(fixture), after.getValue(fixture)) }
+        val noisy = changes.filter { change -> change.fixture in noisyTargets }
+        val compared = changes.filter { change -> change.fixture !in noisyTargets }
+
+        if (compared.isEmpty()) {
+            return null
+        }
+
+        val ranked = compared.sortedBy(SignedChange::differenceNanos)
+        val bands = compared.groupBy { change -> SizeBand.entries.first { band -> sizes.getValue(change.fixture) < band.maximumBytes } }
+            .toSortedMap()
+            .map { (band, bandChanges) ->
+                SignedBandComparison(band, bandChanges.size, bandChanges.sumOf(SignedChange::beforeNanos), bandChanges.sumOf(SignedChange::afterNanos))
+            }
+
+        return SignedComparison(
+            fixtureCount = compared.size,
+            beforeNanos = compared.sumOf(SignedChange::beforeNanos),
+            afterNanos = compared.sumOf(SignedChange::afterNanos),
+            negativeBefore = compared.count { change -> change.beforeNanos < 0 },
+            negativeAfter = compared.count { change -> change.afterNanos < 0 },
+            largestIncreases = ranked.takeLast(FIXTURES_SHOWN).reversed().filter { change -> change.differenceNanos > 0 },
+            largestDecreases = ranked.take(FIXTURES_SHOWN).filter { change -> change.differenceNanos < 0 },
+            noisy = noisy,
+            bands = bands,
+        )
+    }
+
+    private fun geomean(changes: List<FixtureChange>): Double {
+        return exp(changes.sumOf { change -> ln(change.ratio) } / changes.size)
     }
 
     private companion object {
@@ -123,6 +210,7 @@ class ReportComparison(
         const val CHANGE_THRESHOLD = 0.03
         const val FIXTURES_SHOWN = 6
         const val ALL_TARGETS = "all"
+        val BANDED_METRICS = setOf(Metric.FileOpenToReady, Metric.CompileToReady, Metric.TimeToFirstResult, Metric.FirstCall)
         val COMPARED_PROPERTIES = listOf<Pair<String, (CorpusReport) -> String>>(
             "environment" to { report -> report.environment.name },
             "model" to { report -> report.environment.machine.model.toString() },
@@ -131,7 +219,7 @@ class ReportComparison(
             "targets" to { report -> report.configuration.targets.sorted().joinToString().ifEmpty { ALL_TARGETS } },
             "warm-ups" to { report -> report.configuration.warmups.toString() },
             "rounds" to { report -> report.configuration.rounds.toString() },
-            "pin" to { report -> report.configuration.pin.toString() },
+            "DEX input" to { report -> report.configuration.dexInput.name.lowercase() },
             "corpus revision" to { report -> report.configuration.revision },
         )
     }

@@ -4,13 +4,21 @@ import io.github.charlietap.chasm.compiled.code.GeneratedClassLoader
 import io.github.charlietap.chasm.compiled.code.fixture
 import io.github.charlietap.chasm.compiled.code.generate
 import io.github.charlietap.chasm.compiled.format.COMPILED_RUNTIME_ABI
+import io.github.charlietap.chasm.compiled.format.HeapTypeDecoder
+import io.github.charlietap.chasm.compiled.format.ModuleTableReader
 import io.github.charlietap.chasm.compiled.internal.ClassOwnership
+import io.github.charlietap.chasm.compiled.internal.ClassResolver
 import io.github.charlietap.chasm.compiled.internal.CodeClassInitializer
 import io.github.charlietap.chasm.compiled.internal.CompiledModuleReader
 import io.github.charlietap.chasm.compiled.internal.FakeCompiledModule
-import io.github.charlietap.chasm.compiled.internal.MemoryResources
-import io.github.charlietap.chasm.compiled.internal.ResourceChecks
+import io.github.charlietap.chasm.compiled.internal.InstantiationPlanReader
+import io.github.charlietap.chasm.compiled.internal.LoaderClassResolver
+import io.github.charlietap.chasm.compiled.internal.ModuleDefinitions
+import io.github.charlietap.chasm.compiled.internal.ModuleTableOpener
+import io.github.charlietap.chasm.compiled.internal.OwnedClassResolver
+import io.github.charlietap.chasm.compiled.internal.ProgramDecoder
 import io.github.charlietap.chasm.compiled.internal.RuntimeSettings
+import io.github.charlietap.chasm.compiled.internal.TrapSitesReader
 import io.github.charlietap.chasm.compiled.internal.VmByteArrayLayout
 import io.github.charlietap.chasm.compiled.internal.platformTarget
 import io.github.charlietap.chasm.compiler.backend.jvm.JvmOptions
@@ -189,13 +197,18 @@ class SameNameTest {
             byteArrayLayout = VmByteArrayLayout(),
             ownership = ClassOwnership(),
             settings = RuntimeSettings(),
-            checks = ResourceChecks(),
+            trapSites = TrapSitesReader(),
             initializer = initializer,
+            ownedClasses = OwnedClassResolver(),
+            loaderClasses = LoaderClassResolver(),
+            tables = ModuleTableOpener(ModuleTableReader(HeapTypeDecoder())),
+            definitions = ModuleDefinitions(),
+            plans = InstantiationPlanReader(ProgramDecoder(HeapTypeDecoder())),
         )
         val eagerClasses = arrayOf(FakeCompiledModule.RESOURCE_ROOT.replace('/', '.'))
         val compiled = FakeCompiledModule(classes = { eagerClasses }, initializesEagerly = true)
 
-        return reader.read(compiled, MemoryResources(emptyMap()), artifact = null).expect("loads")
+        return reader.read(compiled, FakeCompiledModule.emptyResources(), artifact = null).expect("loads")
     }
 
     private fun sameName(className: String): String {
@@ -207,6 +220,7 @@ class SameNameTest {
         override suspend fun initialize(
             loader: ClassLoader,
             classes: List<String>,
+            resolver: ClassResolver,
         ) {
             awaitCancellation()
         }

@@ -1,6 +1,7 @@
 package io.github.charlietap.chasm.compiler.backend.analysis.gc
 
 import io.github.charlietap.chasm.InternalChasmApi
+import io.github.charlietap.chasm.compiled.format.TypeGroupKey
 import io.github.charlietap.chasm.type.AbstractHeapType
 import io.github.charlietap.chasm.type.CompositeType
 import io.github.charlietap.chasm.type.ConcreteHeapType
@@ -15,6 +16,7 @@ import io.github.charlietap.chasm.type.ResultType
 import io.github.charlietap.chasm.type.StorageType
 import io.github.charlietap.chasm.type.SubType
 import io.github.charlietap.chasm.type.ValueType
+import java.nio.ByteBuffer
 import java.security.MessageDigest
 import java.util.IdentityHashMap
 
@@ -22,23 +24,35 @@ import java.util.IdentityHashMap
 class RttKeys(
     private val types: List<DefinedType>,
 ) {
-    private val groups = IdentityHashMap<RecursiveType, String>()
+    private val groups = IdentityHashMap<RecursiveType, TypeGroupKey>()
+    private val groupTexts = IdentityHashMap<RecursiveType, String>()
 
     operator fun get(index: Int): String {
         return key(types[index])
     }
 
     fun key(type: DefinedType): String {
-        return groupKey(type.recursiveType) + "_" + type.recursiveTypeIndex
+        return TypeGroupKey.memberKey(groupKey(type.recursiveType), type.recursiveTypeIndex)
     }
 
     fun groupKey(group: RecursiveType): String {
+
+        groupTexts[group]?.let { text -> return text }
+
+        val text = typeGroupKey(group).text()
+        groupTexts[group] = text
+
+        return text
+    }
+
+    fun typeGroupKey(group: RecursiveType): TypeGroupKey {
 
         groups[group]?.let { key -> return key }
 
         val digest = MessageDigest.getInstance("SHA-256")
         GroupEncoder(digest, group).encode()
-        val key = digest.digest().copyOf(KEY_BYTES).joinToString("") { byte -> HEX[byte.toInt() shr 4 and 0xF].toString() + HEX[byte.toInt() and 0xF] }
+        val hash = ByteBuffer.wrap(digest.digest())
+        val key = TypeGroupKey(hash.getLong(), hash.getLong())
         groups[group] = key
 
         return key
@@ -178,8 +192,6 @@ class RttKeys(
 
     private companion object {
         const val FORMAT_VERSION = 2
-        const val KEY_BYTES = 16
-        const val HEX = "0123456789abcdef"
 
         const val FINAL = 1
         const val OPEN = 2

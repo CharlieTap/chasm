@@ -1,5 +1,7 @@
 package io.github.charlietap.corpus.plugin
 
+import io.github.charlietap.corpus.lib.DexInputKind
+import io.github.charlietap.corpus.plugin.task.BuildFixedDexJarsTask
 import io.github.charlietap.corpus.plugin.task.CorpusMatrixTask
 import io.github.charlietap.corpus.plugin.task.GenerateCorpusTestsTask
 import io.github.charlietap.corpus.plugin.task.PrepareCorpusResourcesTask
@@ -13,6 +15,7 @@ import org.gradle.kotlin.dsl.register
 data class RegisteredFixtures(
     val prepareResources: TaskProvider<PrepareCorpusResourcesTask>,
     val generateTests: TaskProvider<GenerateCorpusTestsTask>,
+    val buildFixedDexJars: TaskProvider<BuildFixedDexJarsTask>,
 )
 
 class FixtureTasks(
@@ -60,7 +63,7 @@ class FixtureTasks(
             engines.set(runProperties.engines)
             warmups.set(runProperties.warmups)
             rounds.set(runProperties.rounds)
-            pin.set(runProperties.pin)
+            dexInput.set(runProperties.dexInput)
             versions.set(extension.versions)
             languages.set(extension.languages)
             requiredFeatures.set(extension.requiredFeatures)
@@ -85,8 +88,28 @@ class FixtureTasks(
             engines.set(runProperties.engines)
             warmups.set(runProperties.warmups)
             rounds.set(runProperties.rounds)
-            pin.set(runProperties.pin)
+            dexInput.set(runProperties.dexInput)
             outputDirectory.set(extension.corpusTestsDirectory)
+        }
+
+        val noCompilerClasspath = project.files()
+        val buildFixedDexJars = project.tasks.register<BuildFixedDexJarsTask>(TASK_BUILD_FIXED_DEX_JARS) {
+            group = GROUP
+            description = "Compiles the selected fixtures to DEX jars on this machine when dexInput is fixed"
+
+            corpusResources.set(prepare.flatMap { task -> task.outputDirectory })
+            dexInput.set(runProperties.dexInput)
+            compilerClasspath.from(
+                runProperties.dexInput.map { kind ->
+                    if (kind == DexInputKind.FIXED) {
+                        extension.fixedDexCompilerClasspath
+                    } else {
+                        noCompilerClasspath
+                    }
+                },
+            )
+            compilerMainClass.set(extension.fixedDexCompilerMainClass)
+            outputDirectory.set(extension.corpusFixedDexDirectory)
         }
 
         project.tasks.register<CorpusMatrixTask>(TASK_MATRIX) {
@@ -103,11 +126,12 @@ class FixtureTasks(
             delete(extension.corpusFixtureDirectory)
             delete(extension.corpusTestsDirectory)
             delete(extension.corpusResourcesDirectory)
+            delete(extension.corpusFixedDexDirectory)
             delete(extension.corpusMeasurementsDirectory)
             delete(extension.corpusReportsDirectory)
         }
 
-        return RegisteredFixtures(prepare, generate)
+        return RegisteredFixtures(prepare, generate, buildFixedDexJars)
     }
 
     private companion object {
@@ -115,6 +139,7 @@ class FixtureTasks(
         const val TASK_RESOLVE = "resolveCorpusFixtures"
         const val TASK_PREPARE = "prepareCorpusResources"
         const val TASK_GENERATE = "generateCorpusTests"
+        const val TASK_BUILD_FIXED_DEX_JARS = "buildCorpusFixedDexJars"
         const val TASK_MATRIX = "corpusMatrix"
         const val TASK_CLEAN = "cleanCorpusTests"
         const val FIXTURES_FILE = "fixtures.json"

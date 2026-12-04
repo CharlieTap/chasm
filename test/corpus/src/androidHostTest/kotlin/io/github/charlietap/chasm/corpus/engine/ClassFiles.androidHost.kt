@@ -14,8 +14,12 @@ internal actual val compileTarget: CompileTarget = CompileTarget.ART
 internal actual fun loadClassFiles(
     output: MemoryClassOutput,
     className: String,
+    stages: EngineStages,
 ): ChasmResult<Module, ModuleError> {
-    return module(MemoryClassLoader(output), className)
+
+    val loader = stages.input { MemoryClassLoader(output) }
+
+    return stages.load { module(loader, className) }
 }
 
 private class MemoryClassLoader(

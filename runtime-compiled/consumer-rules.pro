@@ -11,8 +11,6 @@
 -if class io.github.charlietap.chasm.compiled.internal.RuntimeLoadedCode
 -keep,includedescriptorclasses class io.github.charlietap.chasm.compiled.CompiledModule { *; }
 -if class io.github.charlietap.chasm.compiled.internal.RuntimeLoadedCode
--keep,includedescriptorclasses class io.github.charlietap.chasm.declarations.construction.DeclarationsBuilder { public *; }
--if class io.github.charlietap.chasm.compiled.internal.RuntimeLoadedCode
 -keep,includedescriptorclasses class io.github.charlietap.chasm.runtime.compiled.Compiled* { public static *; }
 -if class io.github.charlietap.chasm.compiled.internal.RuntimeLoadedCode
 -keep,includedescriptorclasses class io.github.charlietap.chasm.runtime.compiled.CodeInstallation { public *; }

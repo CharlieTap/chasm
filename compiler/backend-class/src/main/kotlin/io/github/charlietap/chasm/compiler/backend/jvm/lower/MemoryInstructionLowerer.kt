@@ -38,7 +38,6 @@ import io.github.charlietap.chasm.compiler.backend.abi.UNSAFE_GET_LONG
 import io.github.charlietap.chasm.compiler.backend.abi.UNSAFE_PUT_BYTE
 import io.github.charlietap.chasm.compiler.backend.abi.UNSAFE_PUT_INT
 import io.github.charlietap.chasm.compiler.backend.abi.UNSAFE_PUT_LONG
-import io.github.charlietap.chasm.compiler.backend.abi.memoryAccess
 import io.github.charlietap.chasm.compiler.backend.analysis.form.BulkMemory
 import io.github.charlietap.chasm.compiler.backend.analysis.form.MemoryAccess
 import io.github.charlietap.chasm.compiler.backend.analysis.form.MemoryOperation
@@ -104,11 +103,11 @@ private fun LowerContext.memoryAccess(
     emit.int(access.offset)
     val value = access.value
     if (value == null) {
-        emit.invokeStatic(memoryAccess(operation.helperName, value = null, result = descriptor(type)))
+        emit.invokeStatic(operation.helperMethod)
         store(type, access.destination)
     } else {
         push(type, value)
-        emit.invokeStatic(memoryAccess(operation.helperName, value = descriptor(type), result = null))
+        emit.invokeStatic(operation.helperMethod)
     }
 }
 
@@ -526,14 +525,4 @@ private fun LowerContext.memoryFill(
     pushInt(fill.value)
     pushInt(fill.count)
     emit.invokeStatic(MEMORY_FILL)
-}
-
-private fun descriptor(
-    type: NumberType,
-): String = when (type) {
-    NumberType.I32 -> "I"
-    NumberType.I64 -> "J"
-    NumberType.F32 -> "F"
-    NumberType.F64 -> "D"
-    else -> throw Unsupported("$type memory accesses")
 }

@@ -15,10 +15,6 @@ internal class DirectoryResources(
 
     private val opened = HashMap<String, ByteBuffer>()
 
-    override fun contains(path: String): Boolean {
-        return mapped(path) != null
-    }
-
     override fun length(path: String): Long? {
         return mapped(path)?.capacity()?.toLong()
     }
@@ -27,11 +23,11 @@ internal class DirectoryResources(
         return mapped(path)?.let(::MappedInputStream)
     }
 
-    override fun data(path: String): DataSource {
-        return DataSource {
-            val bytes = mapped(path) ?: throw IllegalStateException("resource $path is missing")
-            MappedReader(path, bytes)
-        }
+    override fun data(path: String): DataSource? {
+
+        val bytes = mapped(path) ?: return null
+
+        return DataSource { MappedReader(path, bytes) }
     }
 
     @Synchronized

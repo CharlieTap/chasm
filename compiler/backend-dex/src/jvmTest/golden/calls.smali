@@ -931,329 +931,6 @@
     return-void
 .end method
 
-.class final Lchasm/dex/WasmModule$Declare0;
-.super Ljava/lang/Object;
-
-
-# direct methods
-.method static declare(Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;)V
-    .registers 12
-
-    move-object v0, p0
-
-    const-string v1, "fibevendispatchpair_sumrunawayswap_argstable_ops"
-
-    invoke-virtual/range {v0 .. v1}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->strings(Ljava/lang/String;)V
-
-    const-string v1, "\u0003\u0004\u0008\u0008\u0007\t\t"
-
-    invoke-virtual/range {v0 .. v1}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->stringLengths(Ljava/lang/String;)V
-
-    invoke-virtual/range {v0 .. v0}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->endStrings()V
-
-    const/4 v1, 0x1
-
-    invoke-virtual/range {v0 .. v1}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->group(I)V
-
-    const/4 v1, 0x1
-
-    invoke-virtual/range {v0 .. v1}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->group(I)V
-
-    const/4 v1, 0x1
-
-    invoke-virtual/range {v0 .. v1}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->group(I)V
-
-    const/4 v1, 0x1
-
-    invoke-virtual/range {v0 .. v1}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->group(I)V
-
-    const/4 v1, 0x1
-
-    invoke-virtual/range {v0 .. v1}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->group(I)V
-
-    const/4 v1, 0x1
-
-    invoke-virtual/range {v0 .. v1}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->group(I)V
-
-    const/4 v1, 0x0
-
-    invoke-virtual/range {v0 .. v1}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->numberType(I)V
-
-    const/4 v1, 0x0
-
-    invoke-virtual/range {v0 .. v1}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->numberType(I)V
-
-    const/4 v1, 0x0
-
-    invoke-virtual/range {v0 .. v1}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->numberType(I)V
-
-    const/4 v1, 0x2
-
-    const/4 v2, 0x1
-
-    invoke-virtual/range {v0 .. v2}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->functionComposite(II)V
-
-    const/4 v1, 0x1
-
-    const/4 v2, 0x0
-
-    invoke-virtual/range {v0 .. v2}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->subType(ZI)V
-
-    const/4 v1, 0x0
-
-    const/4 v2, 0x1
-
-    invoke-virtual/range {v0 .. v2}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->groupBody(II)V
-
-    const/4 v1, 0x0
-
-    const-string v2, "cf82dc9bf03d8bcf2bd2284ea54f52fa"
-
-    invoke-virtual/range {v0 .. v2}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->groupKey(ILjava/lang/String;)V
-
-    const/4 v1, 0x0
-
-    invoke-virtual/range {v0 .. v1}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->numberType(I)V
-
-    const/4 v1, 0x1
-
-    invoke-virtual/range {v0 .. v1}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->numberType(I)V
-
-    const/4 v1, 0x1
-
-    const/4 v2, 0x1
-
-    invoke-virtual/range {v0 .. v2}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->functionComposite(II)V
-
-    const/4 v1, 0x1
-
-    const/4 v2, 0x0
-
-    invoke-virtual/range {v0 .. v2}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->subType(ZI)V
-
-    const/4 v1, 0x1
-
-    const/4 v2, 0x1
-
-    invoke-virtual/range {v0 .. v2}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->groupBody(II)V
-
-    const/4 v1, 0x1
-
-    const-string v2, "f4ca4f5a2991bec9ca3a69a0c464f9b4"
-
-    invoke-virtual/range {v0 .. v2}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->groupKey(ILjava/lang/String;)V
-
-    const/4 v1, 0x0
-
-    invoke-virtual/range {v0 .. v1}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->numberType(I)V
-
-    const/4 v1, 0x0
-
-    invoke-virtual/range {v0 .. v1}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->numberType(I)V
-
-    const/4 v1, 0x1
-
-    const/4 v2, 0x1
-
-    invoke-virtual/range {v0 .. v2}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->functionComposite(II)V
-
-    const/4 v1, 0x1
-
-    const/4 v2, 0x0
-
-    invoke-virtual/range {v0 .. v2}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->subType(ZI)V
-
-    const/4 v1, 0x2
-
-    const/4 v2, 0x1
-
-    invoke-virtual/range {v0 .. v2}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->groupBody(II)V
-
-    const/4 v1, 0x2
-
-    const-string v2, "0ef75fe501975ab105bb8f78dea59994"
-
-    invoke-virtual/range {v0 .. v2}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->groupKey(ILjava/lang/String;)V
-
-    const/4 v1, 0x0
-
-    invoke-virtual/range {v0 .. v1}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->numberType(I)V
-
-    const/4 v1, 0x0
-
-    invoke-virtual/range {v0 .. v1}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->numberType(I)V
-
-    const/4 v1, 0x0
-
-    invoke-virtual/range {v0 .. v1}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->numberType(I)V
-
-    const/4 v1, 0x0
-
-    invoke-virtual/range {v0 .. v1}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->numberType(I)V
-
-    const/4 v1, 0x3
-
-    const/4 v2, 0x1
-
-    invoke-virtual/range {v0 .. v2}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->functionComposite(II)V
-
-    const/4 v1, 0x1
-
-    const/4 v2, 0x0
-
-    invoke-virtual/range {v0 .. v2}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->subType(ZI)V
-
-    const/4 v1, 0x3
-
-    const/4 v2, 0x1
-
-    invoke-virtual/range {v0 .. v2}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->groupBody(II)V
-
-    const/4 v1, 0x3
-
-    const-string v2, "276d71474c53807bccc0fca223bf020d"
-
-    invoke-virtual/range {v0 .. v2}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->groupKey(ILjava/lang/String;)V
-
-    const/4 v1, 0x0
-
-    invoke-virtual/range {v0 .. v1}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->numberType(I)V
-
-    const/4 v1, 0x0
-
-    invoke-virtual/range {v0 .. v1}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->numberType(I)V
-
-    const/4 v1, 0x0
-
-    invoke-virtual/range {v0 .. v1}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->numberType(I)V
-
-    const/4 v1, 0x1
-
-    const/4 v2, 0x2
-
-    invoke-virtual/range {v0 .. v2}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->functionComposite(II)V
-
-    const/4 v1, 0x1
-
-    const/4 v2, 0x0
-
-    invoke-virtual/range {v0 .. v2}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->subType(ZI)V
-
-    const/4 v1, 0x4
-
-    const/4 v2, 0x1
-
-    invoke-virtual/range {v0 .. v2}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->groupBody(II)V
-
-    const/4 v1, 0x4
-
-    const-string v2, "a698b3542e1c54717a890aa0d73d4427"
-
-    invoke-virtual/range {v0 .. v2}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->groupKey(ILjava/lang/String;)V
-
-    const/4 v1, 0x0
-
-    const/4 v2, 0x0
-
-    invoke-virtual/range {v0 .. v2}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->functionComposite(II)V
-
-    const/4 v1, 0x1
-
-    const/4 v2, 0x0
-
-    invoke-virtual/range {v0 .. v2}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->subType(ZI)V
-
-    const/4 v1, 0x5
-
-    const/4 v2, 0x1
-
-    invoke-virtual/range {v0 .. v2}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->groupBody(II)V
-
-    const/4 v1, 0x5
-
-    const-string v2, "c663c838ba102d405623fdadf53aeb86"
-
-    invoke-virtual/range {v0 .. v2}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->groupKey(ILjava/lang/String;)V
-
-    const-string v1, "\u0000\u0000\u0000\u0001\u0002\u0002\u0003\u0004\u0002\u0005\u0000\u0002"
-
-    invoke-virtual/range {v0 .. v1}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->functions(Ljava/lang/String;)V
-
-    const/4 v1, 0x0
-
-    invoke-virtual/range {v0 .. v1}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->abstractHeapType(I)V
-
-    const/4 v1, 0x1
-
-    invoke-virtual/range {v0 .. v1}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->referenceType(Z)V
-
-    const-wide/16 v1, 0x4
-
-    const/4 v3, 0x0
-
-    const-wide/16 v4, 0x0
-
-    invoke-virtual/range {v0 .. v5}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->limits(JZJ)V
-
-    const/4 v1, 0x0
-
-    invoke-virtual/range {v0 .. v1}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->tableType(Z)V
-
-    const/4 v1, 0x0
-
-    invoke-virtual/range {v0 .. v1}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->abstractHeapType(I)V
-
-    invoke-virtual/range {v0 .. v0}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->refNull()V
-
-    const/4 v1, 0x1
-
-    invoke-virtual/range {v0 .. v1}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->constantExpression(I)V
-
-    invoke-virtual/range {v0 .. v0}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->table()V
-
-    const-string v1, "\u0000\u0000\u0000\u0000\u0000\u0000\u0000"
-
-    invoke-virtual/range {v0 .. v1}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->exportKinds(Ljava/lang/String;)V
-
-    const-string v1, "\u0003\u0004\u0006\u0008\t\n\u000b"
-
-    invoke-virtual/range {v0 .. v1}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->exportIndices(Ljava/lang/String;)V
-
-    const-string v1, "\u0000\u0001\u0002\u0003\u0004\u0005\u0006"
-
-    invoke-virtual/range {v0 .. v1}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->exportNames(Ljava/lang/String;)V
-
-    const/4 v1, 0x0
-
-    invoke-virtual/range {v0 .. v1}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->abstractHeapType(I)V
-
-    const/4 v1, 0x0
-
-    invoke-virtual/range {v0 .. v1}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->referenceType(Z)V
-
-    const/4 v1, 0x0
-
-    invoke-virtual/range {v0 .. v1}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->i32Const(I)V
-
-    const/4 v1, 0x1
-
-    invoke-virtual/range {v0 .. v1}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->constantExpression(I)V
-
-    const-string v1, "\u0000\u0001\u0002"
-
-    invoke-virtual/range {v0 .. v1}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->refFuncConstantExpressions(Ljava/lang/String;)V
-
-    const/4 v1, 0x1
-
-    const/4 v2, 0x0
-
-    const/4 v3, 0x3
-
-    invoke-virtual/range {v0 .. v3}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->elementSegment(III)V
-
-    return-void
-.end method
-
 .class public final Lchasm/dex/WasmModule$Entry0;
 .super Lio/github/charlietap/chasm/runtime/compiled/ObjectEntry;
 
@@ -2081,33 +1758,11 @@
 
     aput-object v1, p0, v0
 
-    const/16 v0, 0xa
-
-    const-string v1, "chasm.dex.WasmModule$Declare0"
-
-    aput-object v1, p0, v0
-
     return-void
 .end method
 
 
 # virtual methods
-.method public buildDeclarations(Lio/github/charlietap/chasm/declarations/DataSource;)Lio/github/charlietap/chasm/declarations/ModuleDeclarations;
-    .registers 3
-
-    new-instance v0, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;
-
-    invoke-direct {v0}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;-><init>()V
-
-    invoke-static {v0}, Lchasm/dex/WasmModule$Declare0;->declare(Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;)V
-
-    invoke-virtual {v0, p1}, Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;->build(Lio/github/charlietap/chasm/declarations/DataSource;)Lio/github/charlietap/chasm/declarations/ModuleDeclarations;
-
-    move-result-object v0
-
-    return-object v0
-.end method
-
 .method public byteArrayBaseOffset()J
     .registers 3
 
@@ -2119,7 +1774,7 @@
 .method public classes()[Ljava/lang/String;
     .registers 3
 
-    const/16 v0, 0xb
+    const/16 v0, 0xa
 
     new-array v1, v0, [Ljava/lang/String;
 
@@ -2188,6 +1843,14 @@
     return v0
 .end method
 
+.method public moduleKey()J
+    .registers 3
+
+    const-wide v0, 0x78b5c7fa30e2abaeL    # 2.9457583177814547E273
+
+    return-wide v0
+.end method
+
 .method public newStruct(ILjava/lang/Object;)Ljava/lang/Object;
     .registers 5
 
@@ -2209,7 +1872,7 @@
 .method public runtimeAbi()I
     .registers 3
 
-    const/4 v0, 0x7
+    const/16 v0, 0x8
 
     return v0
 .end method
@@ -2228,16 +1891,6 @@
     const/4 v0, 0x1
 
     return v0
-.end method
-
-.method public structLanes()[J
-    .registers 3
-
-    const/4 v0, 0x0
-
-    new-array v1, v0, [J
-
-    return-object v1
 .end method
 
 .method public tableBytes()J

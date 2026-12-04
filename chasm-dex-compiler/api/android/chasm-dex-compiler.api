@@ -74,6 +74,14 @@ public final class io/github/charlietap/chasm/dex/CompiledModuleInfo {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class io/github/charlietap/chasm/dex/DexCompression : java/lang/Enum {
+	public static final field DEFLATE Lio/github/charlietap/chasm/dex/DexCompression;
+	public static final field NONE Lio/github/charlietap/chasm/dex/DexCompression;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/charlietap/chasm/dex/DexCompression;
+	public static fun values ()[Lio/github/charlietap/chasm/dex/DexCompression;
+}
+
 public abstract interface class io/github/charlietap/chasm/dex/DexOutput {
 	public static final field Companion Lio/github/charlietap/chasm/dex/DexOutput$Companion;
 	public abstract fun dexFile (Ljava/lang/String;[B)V
@@ -82,7 +90,8 @@ public abstract interface class io/github/charlietap/chasm/dex/DexOutput {
 
 public final class io/github/charlietap/chasm/dex/DexOutput$Companion {
 	public final fun directory (Ljava/nio/file/Path;)Lio/github/charlietap/chasm/dex/DexOutput;
-	public final fun jar (Ljava/nio/file/Path;)Lio/github/charlietap/chasm/dex/DexOutput;
+	public final fun jar (Ljava/nio/file/Path;Lio/github/charlietap/chasm/dex/DexCompression;)Lio/github/charlietap/chasm/dex/DexOutput;
+	public static synthetic fun jar$default (Lio/github/charlietap/chasm/dex/DexOutput$Companion;Ljava/nio/file/Path;Lio/github/charlietap/chasm/dex/DexCompression;ILjava/lang/Object;)Lio/github/charlietap/chasm/dex/DexOutput;
 	public final fun memory ()Lio/github/charlietap/chasm/dex/MemoryDexOutput;
 }
 

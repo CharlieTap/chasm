@@ -1,18 +1,17 @@
 package io.github.charlietap.chasm.compiled.internal
 
 import com.github.michaelbull.result.Result
+import io.github.charlietap.chasm.compiled.internal.instantiation.CompiledModuleInstantiator
 import io.github.charlietap.chasm.config.RuntimeConfig
 import io.github.charlietap.chasm.embedding.compiled.internal.ManagedGlobal
 import io.github.charlietap.chasm.embedding.compiled.internal.ManagedInstances
 import io.github.charlietap.chasm.embedding.compiled.internal.ManagedMemory
 import io.github.charlietap.chasm.embedding.compiled.internal.ManagedTable
-import io.github.charlietap.chasm.embedding.compiled.internal.runStartFunction
 import io.github.charlietap.chasm.embedding.diagnostic.CompiledTrapSource
 import io.github.charlietap.chasm.embedding.diagnostic.TrapSource
 import io.github.charlietap.chasm.embedding.internal.ModuleInstallation
 import io.github.charlietap.chasm.embedding.shapes.Importable
 import io.github.charlietap.chasm.embedding.shapes._payload
-import io.github.charlietap.chasm.executor.instantiator.ModuleInstantiator
 import io.github.charlietap.chasm.reference.ExceptionReference
 import io.github.charlietap.chasm.runtime.compiled.ModuleCodeInstallation
 import io.github.charlietap.chasm.runtime.compiled.ModuleCompiledFrames
@@ -31,9 +30,8 @@ internal class CompiledModuleInstallation(
     private val managedStore: ManagedStore,
     private val registry: RttRegistry,
     private val instances: ManagedInstances,
+    private val instantiator: CompiledModuleInstantiator,
 ) : ModuleInstallation {
-
-    private val declarations = payload.declarations
 
     override fun external(importable: Importable): ExternalValue {
         return when (val external = importable._payload()) {
@@ -49,7 +47,7 @@ internal class CompiledModuleInstallation(
     }
 
     override fun trapSource(instance: ModuleInstance): TrapSource {
-        return CompiledTrapSource(instance, { declarations.names }) { function ->
+        return CompiledTrapSource(instance, { payload.names }) { function ->
             payload.trapSites?.function(function)
         }
     }
@@ -63,14 +61,9 @@ internal class CompiledModuleInstallation(
         runtime: RuntimeStore,
         imports: List<RuntimeImport>,
     ): Result<ModuleInstance, ModuleTrapError> {
-        return ModuleInstantiator(
-            config = config,
-            store = runtime,
-            module = declarations,
-            imports = imports,
-            codeInstaller = { store, instance, runtimeTypes, _ -> installCode(config, store, instance, runtimeTypes) },
-            startInvoker = ::runStartFunction,
-        )
+        return instantiator.instantiate(config, runtime, managedStore, payload, imports) { instance, runtimeTypes ->
+            installCode(config, runtime, instance, runtimeTypes)
+        }
     }
 
     private fun installCode(
@@ -79,6 +72,8 @@ internal class CompiledModuleInstallation(
         instance: ModuleInstance,
         runtimeTypes: RuntimeTypeMap,
     ): Result<Unit, ModuleTrapError> {
+
+        val definedTypes = payload.declared.types.definedTypes
 
         instance.compiledFrames = ModuleCompiledFrames(
             classPrefix = payload.classPrefix,
@@ -90,11 +85,11 @@ internal class CompiledModuleInstallation(
             mapsFaults = payload.compiled.mapsFaults(),
         )
 
-        declarations.definedTypes.forEachIndexed { index, definedType ->
+        definedTypes.forEachIndexed { index, definedType ->
             managedStore.register(runtimeTypes[index].value, definedType)
         }
 
-        val rtts = registry.register(declarations.definedTypes, declarations.rttKeys, runtimeTypes) { index ->
+        val rtts = registry.register(definedTypes, payload.rttKeys, runtimeTypes) { index ->
             payload.structLayouts.layout(index)
         }
 
@@ -104,10 +99,12 @@ internal class CompiledModuleInstallation(
                 payload.compiled.install(installation)
             },
             store = store,
-            definedFunctions = declarations.functionTypeIndices.size,
+            definedFunctions = payload.plan.definedFunctionCount,
             instance = instance,
             runtimeTypes = runtimeTypes,
             rtts = rtts,
+            elementSegments = payload.plan.elementSegments,
+            dataSegments = payload.plan.dataSegments,
         )
     }
 }

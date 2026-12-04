@@ -3,12 +3,14 @@ package io.github.charlietap.chasm.compiled.internal
 import io.github.charlietap.chasm.embedding.error.ModuleError
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.chasm.embedding.shapes.Module
+import java.nio.channels.FileChannel
 import java.util.jar.JarFile
 
 internal data class OpenedInput(
     val loader: ClassLoader,
     val resources: ModuleResources,
     val jar: JarFile? = null,
+    val archive: FileChannel? = null,
 )
 
 internal class LoadedModules(
@@ -34,6 +36,7 @@ internal class LoadedModules(
         val result = load(opened, className)
         if (result is ChasmResult.Error) {
             opened.jar?.close()
+            opened.archive?.close()
         }
 
         return result
@@ -44,7 +47,15 @@ internal class LoadedModules(
         className: String,
     ): ChasmResult<Module, ModuleError> {
 
-        val compiled = when (val loaded = code.compiled(opened.loader, className)) {
+        val entry = when (val resolved = code.entry(opened.loader, className)) {
+            is ChasmResult.Success -> resolved.result
+            is ChasmResult.Error -> return resolved
+        }
+        if (entry.classLoader !== opened.loader) {
+            return malformed("$className is already defined by the runtime's class loader")
+        }
+
+        val compiled = when (val loaded = code.compiled(entry)) {
             is ChasmResult.Success -> loaded.result
             is ChasmResult.Error -> return loaded
         }
