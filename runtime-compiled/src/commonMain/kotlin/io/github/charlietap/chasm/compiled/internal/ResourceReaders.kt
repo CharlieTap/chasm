@@ -1,7 +1,6 @@
 package io.github.charlietap.chasm.compiled.internal
 
 import io.github.charlietap.chasm.declarations.DataReader
-import java.io.EOFException
 import java.io.IOException
 import java.io.InputStream
 import java.nio.Buffer
@@ -42,51 +41,6 @@ internal class MappedReader(
 
     override fun close() {
         return
-    }
-}
-
-internal class StreamReader(
-    private val path: String,
-    private val stream: InputStream,
-) : DataReader {
-
-    private var position = 0L
-
-    override fun read(
-        offset: Long,
-        size: Int,
-    ): ByteArray {
-
-        require(offset >= position) { "payload at $offset read after $position in $path" }
-        var skip = offset - position
-        while (skip > 0) {
-            val skipped = stream.skip(skip)
-            if (skipped <= 0) {
-                if (stream.read() < 0) {
-                    throw EOFException("resource $path ends before $offset")
-                }
-                skip--
-            } else {
-                skip -= skipped
-            }
-        }
-
-        val bytes = ByteArray(size)
-        var read = 0
-        while (read < size) {
-            val chunk = stream.read(bytes, read, size - read)
-            if (chunk < 0) {
-                throw EOFException("resource $path ends inside the payload at $offset")
-            }
-            read += chunk
-        }
-
-        position = offset + size
-        return bytes
-    }
-
-    override fun close() {
-        stream.close()
     }
 }
 

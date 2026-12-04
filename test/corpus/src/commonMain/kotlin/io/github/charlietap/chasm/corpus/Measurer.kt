@@ -35,7 +35,7 @@ fun measurers(
         CorpusPhase.DECODING, CorpusPhase.VALIDATION -> listOf(FrontEndMeasurer(settings, ModuleConfig(), rounds, settling))
         CorpusPhase.INSTANTIATION, CorpusPhase.INVOCATION ->
             engines
-                .filter { engine -> engine.name() in settings.engines }
+                .filter { engine -> measuresEngine(settings, engine.name()) }
                 .map { engine -> FixtureMeasurer(engine, settings, RuntimeConfig(), rounds, settling, ::TestRunner) }
     }
     require(measurers.isNotEmpty()) {
@@ -43,4 +43,14 @@ fun measurers(
     }
 
     return measurers
+}
+
+fun measuresEngine(
+    settings: CorpusSettings,
+    engine: String,
+): Boolean {
+
+    val enginePhase = settings.phase == CorpusPhase.INSTANTIATION || settings.phase == CorpusPhase.INVOCATION
+
+    return enginePhase && engine in settings.engines
 }

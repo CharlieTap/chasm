@@ -22,7 +22,7 @@ class StructLanesTest {
     private val types = definedTypes("storage_plans")
     private val sizes = StructSizes(ArtifactTarget.ART)
     private val lanes = StructLanes(StoragePlans(types, RttKeys(types), STORAGE_FAMILY), types, sizes)
-    private val layouts = CompiledStructLayouts(types, FakeCompiledModule(lanes = lanes.encode()))
+    private val layouts = CompiledStructLayouts(types, lanes.encode(), FakeCompiledModule())
 
     @Test
     fun `the runtime reads back the lanes packed for every struct the compiler can store`() {

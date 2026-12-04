@@ -17,6 +17,14 @@ data class Measurement(
     val instances: Int,
     val cold: Timings,
     val warm: Timings?,
+    val fixedJarMaterialised: Boolean? = null,
+    val instantiationPair: InstantiationPair? = null,
+)
+
+@Serializable
+data class InstantiationPair(
+    val firstNanos: Long,
+    val secondNanos: Long,
 )
 
 @Serializable
@@ -34,4 +42,10 @@ data class Timings(
     val moduleNanos: Long,
     val instantiateNanos: Long,
     val executeNanos: Long,
+    val compileNanos: Long = 0,
+    val inputNanos: Long = 0,
+    val loadNanos: Long = 0,
+    val firstInstantiateNanos: Long = 0,
+    val firstCallNanos: Long = 0,
+    val firstResultNanos: Long = 0,
 )

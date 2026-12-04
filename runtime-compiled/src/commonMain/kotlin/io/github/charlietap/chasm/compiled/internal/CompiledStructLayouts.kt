@@ -14,6 +14,7 @@ import io.github.charlietap.chasm.type.ext.structType
 
 internal class CompiledStructLayouts(
     private val types: List<DefinedType>,
+    private val lanes: LongArray,
     private val structs: CompiledModule,
 ) {
 
@@ -36,16 +37,15 @@ internal class CompiledStructLayouts(
 
     private fun decode(): Map<Int, StructLanes> {
 
-        val values = structs.structLanes()
         val decoded = HashMap<Int, StructLanes>()
         var position = 0
 
-        while (position < values.size) {
-            val type = values[position].toInt()
-            val bytes = values[position + 1].toInt()
-            val count = values[position + 2].toInt()
+        while (position < lanes.size) {
+            val type = lanes[position].toInt()
+            val bytes = lanes[position + 1].toInt()
+            val count = lanes[position + 2].toInt()
             val firstLane = position + LANES_OFFSET
-            decoded[type] = StructLanes(bytes, List(count) { lane -> storageLane(values[firstLane + lane]) })
+            decoded[type] = StructLanes(bytes, List(count) { lane -> storageLane(lanes[firstLane + lane]) })
             position = firstLane + count
         }
 

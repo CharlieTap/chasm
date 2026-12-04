@@ -27,8 +27,34 @@ class ComparisonSummary {
 
         val header = "  ${engine.engine}"
         val metrics = engine.metrics.map { metric -> describeMetric(metric) }
+        val oncePerModule = listOfNotNull(engine.oncePerModule?.let { comparison -> describeOncePerModule(comparison) })
 
-        return (listOf(header) + metrics).joinToString("\n")
+        return (listOf(header) + metrics + oncePerModule).joinToString("\n")
+    }
+
+    private fun describeOncePerModule(comparison: SignedComparison): String {
+
+        val totals = "    once per module, first minus second of a paired instantiation: ${comparison.fixtureCount} fixtures, " +
+            "total ${milliseconds(comparison.beforeNanos)} -> ${milliseconds(comparison.afterNanos)} ms, " +
+            "negative in ${comparison.negativeBefore} -> ${comparison.negativeAfter} fixtures"
+        val increases = "      largest increases: ${describeSignedChanges(comparison.largestIncreases)}"
+        val decreases = "      largest decreases: ${describeSignedChanges(comparison.largestDecreases)}"
+        val noisy = if (comparison.noisy.isEmpty()) {
+            emptyList()
+        } else {
+            listOf("      noisy, not in the totals: ${describeSignedChanges(comparison.noisy)}")
+        }
+        val bands = comparison.bands.map { band ->
+            "      ${band.band.label}: ${band.fixtureCount} fixtures, total ${milliseconds(band.beforeNanos)} -> ${milliseconds(band.afterNanos)} ms"
+        }
+
+        return (listOf(totals, increases, decreases) + noisy + bands).joinToString("\n")
+    }
+
+    private fun describeSignedChanges(changes: List<SignedChange>): String {
+        return changes.joinToString { change ->
+            "${change.fixture} ${milliseconds(change.beforeNanos)} -> ${milliseconds(change.afterNanos)} ms"
+        }
     }
 
     private fun describeMetric(metric: MetricComparison): String {
@@ -45,7 +71,12 @@ class ComparisonSummary {
             listOf("      noisy, not in the ratios: ${describeChanges(metric.noisy)}")
         }
 
-        return (listOf(ratios, best, worst) + noisy).joinToString("\n")
+        val bands = metric.bands.map { band ->
+            "      ${band.band.label}: ${band.fixtureCount} fixtures, geomean ${ratio(band.geomean)}, " +
+                "time-weighted ${ratio(band.timeWeighted)}, total ${milliseconds(band.beforeNanos)} -> ${milliseconds(band.afterNanos)} ms"
+        }
+
+        return (listOf(ratios, best, worst) + noisy + bands).joinToString("\n")
     }
 
     private fun describeChanges(changes: List<FixtureChange>): String {

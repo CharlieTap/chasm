@@ -3,6 +3,8 @@ package io.github.charlietap.chasm.compiler.backend.analysis.form
 import io.github.charlietap.chasm.InternalChasmApi
 import io.github.charlietap.chasm.cir.MemoryIndex
 import io.github.charlietap.chasm.cir.MemoryInstruction
+import io.github.charlietap.chasm.compiler.backend.abi.MethodRef
+import io.github.charlietap.chasm.compiler.backend.abi.memoryAccess
 import io.github.charlietap.chasm.compiler.backend.analysis.form.MemoryOperation.F32Load
 import io.github.charlietap.chasm.compiler.backend.analysis.form.MemoryOperation.F32Store
 import io.github.charlietap.chasm.compiler.backend.analysis.form.MemoryOperation.F64Load
@@ -72,7 +74,11 @@ enum class MemoryOperation(
     I64Store32(NumberType.I64, 4, isStore = true),
     ;
 
-    val helperName: String = name.replaceFirstChar { it.lowercase() }
+    val helperMethod: MethodRef = memoryAccess(
+        name = name.replaceFirstChar { character -> character.lowercase() },
+        value = if (isStore) numberDescriptor(type) else null,
+        result = if (isStore) null else numberDescriptor(type),
+    )
 }
 
 @InternalChasmApi
@@ -236,3 +242,12 @@ internal fun MemoryInstruction.accessedMemory(): Int {
 internal const val NO_ACCESSED_MEMORY = -1
 
 private const val NO_DESTINATION = -1
+
+private fun numberDescriptor(type: NumberType): String {
+    return when (type) {
+        NumberType.I32 -> "I"
+        NumberType.I64 -> "J"
+        NumberType.F32 -> "F"
+        NumberType.F64 -> "D"
+    }
+}

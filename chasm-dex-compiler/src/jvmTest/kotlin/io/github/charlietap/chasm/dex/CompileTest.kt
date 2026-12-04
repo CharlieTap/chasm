@@ -39,6 +39,8 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import java.io.IOException
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.nio.file.Files
 import java.nio.file.Path
 import java.security.MessageDigest
@@ -72,8 +74,8 @@ class CompileTest {
         val info = compile(bytes, output, CompileConfig("test.compiled.declarations.Module")).expect("compiles")
 
         assertEquals(List(output.dexFiles.size) { index -> if (index == 0) "classes.dex" else "classes${index + 1}.dex" }, info.dexFiles)
-        assertEquals(listOf("test/compiled/declarations/Module.chasmdata"), info.resources)
-        assertTrue(output.resources.getValue("test/compiled/declarations/Module.chasmdata").isNotEmpty())
+        assertEquals(listOf("test/compiled/declarations/Module.chasmmodule"), info.resources)
+        assertTrue(output.resources.getValue("test/compiled/declarations/Module.chasmmodule").isNotEmpty())
         assertTrue("test.compiled.declarations.Module" in info.classes)
         assertTrue(info.classes.all { name -> name.startsWith("test.compiled.declarations.Module") })
         assertTrue("Ltest/compiled/declarations/Module;" in classTypes(output.dexFiles))
@@ -83,14 +85,14 @@ class CompileTest {
     }
 
     @Test
-    fun `a module without data segments writes no data resource`() = runTest {
+    fun `a module without data segments still writes its module resource`() = runTest {
 
         val output = DexOutput.memory()
 
         val info = compile(EMPTY_MODULE, output, CompileConfig("test.empty.Module")).expect("compiles")
 
-        assertTrue(info.resources.isEmpty())
-        assertTrue(output.resources.isEmpty())
+        assertEquals(listOf("test/empty/Module.chasmmodule"), info.resources)
+        assertEquals(setOf("test/empty/Module.chasmmodule"), output.resources.keys)
         assertEquals(listOf("classes.dex"), info.dexFiles)
     }
 
@@ -227,7 +229,108 @@ class CompileTest {
         JarFile(jar.toFile()).use { file ->
             val names = file.entries().toList().map { entry -> entry.name }
             assertEquals(info.dexFiles + info.resources, names)
-            assertEquals(ZipEntry.STORED, file.getJarEntry("test/jar/Module.chasmdata").method)
+            assertEquals(ZipEntry.STORED, file.getJarEntry("test/jar/Module.chasmmodule").method)
+        }
+    }
+
+    @Test
+    fun `a jar stores its DEX files uncompressed by default and deflates them when asked`() = runTest {
+
+        val stored = directory.resolve("stored.jar")
+        val deflated = directory.resolve("deflated.jar")
+
+        compile(module("declarations"), DexOutput.jar(stored), CompileConfig("test.stored.Module")).expect("compiles stored")
+        val deflatedOutput = DexOutput.jar(deflated, DexCompression.DEFLATE)
+        compile(module("declarations"), deflatedOutput, CompileConfig("test.deflated.Module")).expect("compiles deflated")
+
+        JarFile(stored.toFile()).use { file ->
+            assertEquals(ZipEntry.STORED, file.getJarEntry("classes.dex").method)
+            assertEquals(ZipEntry.STORED, file.getJarEntry("test/stored/Module.chasmmodule").method)
+        }
+        JarFile(deflated.toFile()).use { file ->
+            assertEquals(ZipEntry.DEFLATED, file.getJarEntry("classes.dex").method)
+            assertEquals(ZipEntry.STORED, file.getJarEntry("test/deflated/Module.chasmmodule").method)
+        }
+    }
+
+    @Test
+    fun `every uncompressed DEX file starts on a four byte boundary`() {
+
+        val dexFirst: (JarDexOutput) -> Unit = { output ->
+            output.dexFile("classes.dex", ByteArray(5) { index -> index.toByte() })
+            output.resource("é/Ünïcode.sites", ByteArray(5) { index -> index.toByte() })
+            output.dexFile("classes2.dex", ByteArray(7) { index -> index.toByte() })
+            output.resource("a/Module.sites", ByteArray(9) { index -> index.toByte() })
+            output.resource("a/Module.chasmmodule", ByteArray(3))
+            output.dexFile("classes3.dex", ByteArray(1))
+        }
+        val resourceFirst: (JarDexOutput) -> Unit = { output ->
+            output.resource("é/Ünïcode.sites", ByteArray(5) { index -> index.toByte() })
+            output.dexFile("classes.dex", ByteArray(5) { index -> index.toByte() })
+            output.resource("a/Module.sites", ByteArray(9) { index -> index.toByte() })
+            output.dexFile("classes2.dex", ByteArray(7) { index -> index.toByte() })
+            output.resource("a/Module.chasmmodule", ByteArray(3))
+            output.dexFile("classes3.dex", ByteArray(1))
+        }
+
+        listOf(dexFirst, resourceFirst).forEachIndexed { order, write ->
+
+            val jar = directory.resolve("aligned$order.jar")
+            val output = JarDexOutput(jar, DexCompression.NONE)
+            write(output)
+            output.commit()
+
+            val bytes = Files.readAllBytes(jar)
+            val buffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+            val endOfDirectory = (bytes.size - 22 downTo 0).first { candidate -> buffer.getInt(candidate) == 0x06054b50 }
+            val entryCount = buffer.getShort(endOfDirectory + 10).toInt()
+            val dexDataOffsets = mutableMapOf<String, Int>()
+            val dexMethods = mutableMapOf<String, Int>()
+            val alignmentValues = mutableMapOf<String, Int>()
+            var magicFields = 0
+            var directoryOffset = buffer.getInt(endOfDirectory + 16)
+            repeat(entryCount) {
+
+                val method = buffer.getShort(directoryOffset + 10).toInt()
+                val nameLength = buffer.getShort(directoryOffset + 28).toInt()
+                val directoryExtraLength = buffer.getShort(directoryOffset + 30).toInt()
+                val commentLength = buffer.getShort(directoryOffset + 32).toInt()
+                val localOffset = buffer.getInt(directoryOffset + 42)
+                val name = String(bytes, directoryOffset + 46, nameLength, Charsets.UTF_8)
+
+                val localNameLength = buffer.getShort(localOffset + 26).toInt()
+                val localExtraLength = buffer.getShort(localOffset + 28).toInt()
+                val extraStart = localOffset + 30 + localNameLength
+                var fieldOffset = extraStart
+                while (fieldOffset < extraStart + localExtraLength) {
+                    val fieldId = buffer.getShort(fieldOffset).toInt() and 0xFFFF
+                    val fieldLength = buffer.getShort(fieldOffset + 2).toInt()
+                    if (fieldId == 0xCAFE) {
+                        magicFields += 1
+                    }
+                    if (fieldId == 0xD935) {
+                        alignmentValues[name] = buffer.getShort(fieldOffset + 4).toInt()
+                    }
+                    fieldOffset += 4 + fieldLength
+                }
+
+                if (name.endsWith(".dex")) {
+                    dexDataOffsets[name] = extraStart + localExtraLength
+                    dexMethods[name] = method
+                }
+                directoryOffset += 46 + nameLength + directoryExtraLength + commentLength
+            }
+
+            assertEquals(setOf("classes.dex", "classes2.dex", "classes3.dex"), dexDataOffsets.keys)
+            dexDataOffsets.forEach { (name, dataOffset) -> assertEquals(0, dataOffset % 4, "$name starts at $dataOffset") }
+            assertEquals(mapOf("classes.dex" to 0, "classes2.dex" to 0, "classes3.dex" to 0), dexMethods)
+            assertEquals(mapOf("classes.dex" to 4, "classes2.dex" to 4, "classes3.dex" to 4), alignmentValues)
+            assertEquals(1, magicFields)
+            JarFile(jar.toFile()).use { file ->
+                assertContentEquals(ByteArray(5) { index -> index.toByte() }, file.getInputStream(file.getJarEntry("é/Ünïcode.sites")).readBytes())
+                assertContentEquals(ByteArray(7) { index -> index.toByte() }, file.getInputStream(file.getJarEntry("classes2.dex")).readBytes())
+                assertEquals(ZipEntry.DEFLATED, file.getJarEntry("a/Module.sites").method)
+            }
         }
     }
 
@@ -270,7 +373,7 @@ class CompileTest {
     fun `a directory write that fails part way removes what it wrote`() = runTest {
 
         val classes = directory.resolve("classes")
-        val staged = StagedArtifact(listOf(StagedFile("classes.dex", byteArrayOf(1))), listOf(StagedResource("classes.dex/Module.chasmdata", byteArrayOf(2))))
+        val staged = StagedArtifact(listOf(StagedFile("classes.dex", byteArrayOf(1))), listOf(StagedResource("classes.dex/Module.chasmmodule", byteArrayOf(2))))
 
         val failure = staged.commit(DexArtifactDestination(DexOutput.directory(classes))).getError()
 
@@ -320,7 +423,7 @@ class CompileTest {
         compile(EMPTY_MODULE, DexOutput.jar(jar), CompileConfig("test.second.Module")).expect("compiles second")
 
         JarFile(jar.toFile()).use { file ->
-            assertEquals(listOf("classes.dex"), file.entries().toList().map { entry -> entry.name })
+            assertEquals(listOf("classes.dex", "test/second/Module.chasmmodule"), file.entries().toList().map { entry -> entry.name })
         }
         Files.list(directory).use { files -> assertEquals(listOf(jar), files.toList()) }
     }

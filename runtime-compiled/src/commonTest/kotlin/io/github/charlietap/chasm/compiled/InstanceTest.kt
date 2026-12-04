@@ -1,21 +1,20 @@
 package io.github.charlietap.chasm.compiled
 
-import com.github.michaelbull.result.getOrThrow
 import io.github.charlietap.chasm.compiled.code.fixture
 import io.github.charlietap.chasm.compiled.code.generate
 import io.github.charlietap.chasm.compiled.format.COMPILED_RUNTIME_ABI
 import io.github.charlietap.chasm.compiled.format.UNPINNED_OFFSET
 import io.github.charlietap.chasm.compiled.format.UNSET_LONG
+import io.github.charlietap.chasm.compiled.format.moduleResource
+import io.github.charlietap.chasm.compiled.internal.FakeCompiledModule.Companion.EMPTY_MODULE
+import io.github.charlietap.chasm.compiled.internal.MemoryResources
+import io.github.charlietap.chasm.compiled.internal.compiledModuleReader
 import io.github.charlietap.chasm.compiled.internal.platformTarget
 import io.github.charlietap.chasm.compiler.backend.jvm.JvmOptions
 import io.github.charlietap.chasm.config.Bytes
 import io.github.charlietap.chasm.config.Limits
 import io.github.charlietap.chasm.config.MemoryLimits
-import io.github.charlietap.chasm.config.ModuleConfig
 import io.github.charlietap.chasm.config.RuntimeConfig
-import io.github.charlietap.chasm.declarations.DataSource
-import io.github.charlietap.chasm.declarations.ModuleDeclarations
-import io.github.charlietap.chasm.decoder.WasmModuleDecoder
 import io.github.charlietap.chasm.embedding.error.ExecutionError
 import io.github.charlietap.chasm.embedding.error.ModuleError
 import io.github.charlietap.chasm.embedding.error.TrapReason
@@ -25,9 +24,7 @@ import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.chasm.embedding.shapes.Module
 import io.github.charlietap.chasm.embedding.shapes.expect
 import io.github.charlietap.chasm.embedding.value.NumberValue.I32
-import io.github.charlietap.chasm.module.ModuleDeclarationsFactory
 import io.github.charlietap.chasm.runtime.compiled.CodeInstallation
-import io.github.charlietap.chasm.validator.WasmModuleValidator
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -38,10 +35,8 @@ import kotlin.test.fail
 
 class InstanceTest {
 
-    private val emptyDeclarations = emptyModuleDeclarations()
-
     @Test
-    fun `a module is instantiated from its declarations into the store`() = runBlocking<Unit> {
+    fun `a module is instantiated from its module table into the store`() = runBlocking<Unit> {
 
         val compiled = FakeCompiledModule()
         val module = loaded(compiled)
@@ -49,8 +44,23 @@ class InstanceTest {
         val result = instance(store(module), module)
 
         assertIs<ChasmResult.Success<*>>(result)
-        assertTrue(compiled.declarationsBuilt)
+        assertTrue(compiled.keyRead)
         assertTrue(compiled.installed)
+    }
+
+    @Test
+    fun `an eager module from an input with a class missing from it fails its first instantiation`() = runBlocking<Unit> {
+
+        val missing = "chasm.aot.FakeModule\$Code0"
+        val compiled = FakeCompiledModule(classes = arrayOf(missing), initializesEagerly = true)
+        val resources = MemoryResources(mapOf(moduleResource("chasm/aot/FakeModule") to EMPTY_MODULE.bytes))
+        val module = compiledModuleReader().read(compiled, resources, artifact = InstanceTest::class.java.classLoader).expect("loads")
+
+        val result = instance(store(module), module)
+
+        val message = "class $missing of the module is missing from the input, does not link, or is defined by another class loader"
+        assertEquals(ChasmResult.Error(ExecutionError.Unsupported(message)), result)
+        assertFalse(compiled.installed)
     }
 
     @Test
@@ -64,7 +74,7 @@ class InstanceTest {
             malformed("the module was compiled for runtime ABI ${COMPILED_RUNTIME_ABI + 1} but this runtime supports $COMPILED_RUNTIME_ABI"),
             result,
         )
-        assertFalse(compiled.declarationsBuilt, "a rejected module built its declarations")
+        assertFalse(compiled.keyRead, "a rejected module opened its module table")
     }
 
     @Test
@@ -75,7 +85,7 @@ class InstanceTest {
         val result = module(compiled)
 
         assertEquals(malformed("the module was compiled for an older runtime"), result)
-        assertFalse(compiled.declarationsBuilt, "a rejected module built its declarations")
+        assertFalse(compiled.keyRead, "a rejected module opened its module table")
     }
 
     @Test
@@ -91,7 +101,7 @@ class InstanceTest {
 
         modules.forEach { compiled ->
             assertEquals(malformed("the module's settings are invalid"), module(compiled))
-            assertFalse(compiled.declarationsBuilt, "a rejected module built its declarations")
+            assertFalse(compiled.keyRead, "a rejected module opened its module table")
         }
     }
 
@@ -111,7 +121,10 @@ class InstanceTest {
     }
 
     private fun loaded(compiled: FakeCompiledModule): Module {
-        return module(compiled).expect("loads")
+
+        val resources = MemoryResources(mapOf(moduleResource("chasm/aot/FakeModule") to EMPTY_MODULE.bytes))
+
+        return compiledModuleReader().read(compiled, resources, artifact = null).expect("loads")
     }
 
     private fun malformed(reason: String): ChasmResult.Error<ModuleError.Malformed> {
@@ -127,9 +140,11 @@ class InstanceTest {
         private val gcHeapBytes: Long = UNSET_LONG,
         private val tableBytes: Long = UNSET_LONG,
         private val stackBytes: Long = UNSET_LONG,
+        private val classes: Array<String> = emptyArray(),
+        private val initializesEagerly: Boolean = false,
     ) : CompiledModule {
 
-        var declarationsBuilt = false
+        var keyRead = false
 
         var installed = false
 
@@ -137,9 +152,9 @@ class InstanceTest {
             installed = true
         }
 
-        override fun buildDeclarations(data: DataSource): ModuleDeclarations {
-            declarationsBuilt = true
-            return emptyDeclarations
+        override fun moduleKey(): Long {
+            keyRead = true
+            return EMPTY_MODULE.key
         }
 
         override fun resourceRoot(): String {
@@ -155,15 +170,11 @@ class InstanceTest {
         }
 
         override fun classes(): Array<String> {
-            return setting { emptyArray() }
+            return setting { classes }
         }
 
         override fun initializesEagerly(): Boolean {
-            return setting { false }
-        }
-
-        override fun structLanes(): LongArray {
-            return LongArray(0)
+            return setting { initializesEagerly }
         }
 
         override fun newStruct(
@@ -226,16 +237,6 @@ class InstanceTest {
 
             return value()
         }
-    }
-
-    private fun emptyModuleDeclarations(): ModuleDeclarations {
-
-        val bytes = byteArrayOf(0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00)
-        val config = ModuleConfig()
-        val module = WasmModuleDecoder(config, bytes).getOrThrow { IllegalStateException(it.toString()) }
-        val validated = WasmModuleValidator(config, module).getOrThrow { IllegalStateException(it.toString()) }
-
-        return ModuleDeclarationsFactory(validated)
     }
 
     private companion object {

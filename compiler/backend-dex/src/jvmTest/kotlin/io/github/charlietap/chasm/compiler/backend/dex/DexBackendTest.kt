@@ -122,15 +122,15 @@ class DexBackendTest {
     }
 
     @Test
-    fun `stack traces add a sites resource and data segments a data resource`() {
+    fun `stack traces add a sites resource beside the module resource`() {
         val module = decodeModule(fixture("memory"))
         val code = ModuleCompiler(module).getOrThrow { IllegalStateException(it.toString()) }
 
         val traced = lower(module, code, TRACED)
         val untraced = lower(module, code, DexOptions())
 
-        assertEquals(setOf("chasm/dex/WasmModule.chasmdata", "chasm/dex/WasmModule.sites"), traced.resources.map { resource -> resource.path }.toSet())
-        assertEquals(setOf("chasm/dex/WasmModule.chasmdata"), untraced.resources.map { resource -> resource.path }.toSet())
+        assertEquals(setOf("chasm/dex/WasmModule.chasmmodule", "chasm/dex/WasmModule.sites"), traced.resources.map { resource -> resource.path }.toSet())
+        assertEquals(setOf("chasm/dex/WasmModule.chasmmodule"), untraced.resources.map { resource -> resource.path }.toSet())
     }
 
     @Test

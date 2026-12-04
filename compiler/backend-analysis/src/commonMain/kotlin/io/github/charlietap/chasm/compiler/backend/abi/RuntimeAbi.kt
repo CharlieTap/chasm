@@ -196,17 +196,18 @@ val BUFFER_I32_STORE = compiledBufferMemory.method("i32Store", BYTE_BUFFER_TYPE,
 @InternalChasmApi
 val BUFFER_I64_STORE = compiledBufferMemory.method("i64Store", BYTE_BUFFER_TYPE, "I", "I", "I", "J", returns = "V")
 
-@InternalChasmApi
-fun memoryAccess(
+internal fun memoryAccess(
     name: String,
     value: String?,
     result: String?,
-) = MethodRef(
-    compiledMemory.descriptor,
-    name,
-    if (value == null) listOf(MEMORY_INSTANCE, "I", "I") else listOf(MEMORY_INSTANCE, "I", "I", value),
-    result ?: "V",
-)
+): MethodRef {
+    return MethodRef(
+        compiledMemory.descriptor,
+        name,
+        if (value == null) listOf(MEMORY_INSTANCE, "I", "I") else listOf(MEMORY_INSTANCE, "I", "I", value),
+        result ?: "V",
+    )
+}
 
 @InternalChasmApi
 val OPEN_FRAME = compiledCalls.method("openFrame", CONTEXT_TYPE, "I", returns = "J")
@@ -587,9 +588,6 @@ val MANAGED_INDIRECT_FUNCTION = managedTables.method("indirectFunction", CONTEXT
 const val COMPILED_MODULE = "Lio/github/charlietap/chasm/compiled/CompiledModule;"
 
 @InternalChasmApi
-val MODULE_STRUCT_LANES = MethodRef(COMPILED_MODULE, "structLanes", emptyList(), "[J")
-
-@InternalChasmApi
 val MODULE_NEW_STRUCT = MethodRef(COMPILED_MODULE, "newStruct", listOf("I", OBJECT_TYPE), OBJECT_TYPE)
 
 @InternalChasmApi
@@ -674,15 +672,3 @@ val EXCEPTION_REFERENCES = RuntimeField(WASM_EXCEPTION_TYPE, WASM_EXCEPTION_REFE
 val MANAGED_FUNCTION_ENTRY = RuntimeField(MANAGED_FUNCTION, "entry", COMPILED_FUNCTION)
 
 val MANAGED_FUNCTION_INSTANCE = RuntimeField(MANAGED_FUNCTION, "instance", FUNCTION_INSTANCE)
-
-@InternalChasmApi
-const val DECLARATIONS_BUILDER_TYPE = "Lio/github/charlietap/chasm/declarations/construction/DeclarationsBuilder;"
-
-@InternalChasmApi
-const val MODULE_DECLARATIONS_TYPE = "Lio/github/charlietap/chasm/declarations/ModuleDeclarations;"
-
-@InternalChasmApi
-const val DATA_SOURCE_TYPE = "Lio/github/charlietap/chasm/declarations/DataSource;"
-
-@InternalChasmApi
-val DECLARATIONS_BUILD = MethodRef(DECLARATIONS_BUILDER_TYPE, "build", listOf(DATA_SOURCE_TYPE), MODULE_DECLARATIONS_TYPE)

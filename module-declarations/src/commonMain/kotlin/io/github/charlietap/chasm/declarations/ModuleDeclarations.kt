@@ -22,8 +22,6 @@ class ModuleDeclarations(
     val elementSegments: List<ElementSegmentDeclaration>,
     val dataSegments: List<DataSegmentDeclaration>,
     val names: ModuleNames,
-    val dataSource: DataSource? = null,
-    val rttKeys: List<String> = emptyList(),
 ) {
 
     override fun equals(

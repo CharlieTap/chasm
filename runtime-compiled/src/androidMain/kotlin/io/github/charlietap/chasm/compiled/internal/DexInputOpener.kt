@@ -10,14 +10,13 @@ import io.github.charlietap.chasm.compiled.format.dexFileName
 import io.github.charlietap.chasm.embedding.error.ModuleError
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import java.io.File
-import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.file.Path
-import java.util.jar.JarFile
 
 internal class DexInputOpener(
     private val parent: ClassLoader,
     private val sdk: Int,
+    private val jars: JarInputOpener,
 ) {
 
     fun open(input: DexInput): ChasmResult<OpenedInput, ModuleError> {
@@ -75,13 +74,7 @@ internal class DexInputOpener(
             return malformed(writableMessage(writable))
         }
 
-        val jar = try {
-            JarFile(file)
-        } catch (_: IOException) {
-            return unreadable(path)
-        }
-
-        return ChasmResult.Success(OpenedInput(PathClassLoader(file.path, parent), JarResources(jar), jar))
+        return jars.open(path) { _ -> PathClassLoader(file.path, parent) }
     }
 
     private fun writable(files: List<File>): File? {

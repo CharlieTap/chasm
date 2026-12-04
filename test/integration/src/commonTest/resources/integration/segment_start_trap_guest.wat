@@ -1,0 +1,10 @@
+(module
+  (import "owner" "memory" (memory 1))
+  (import "owner" "table" (table 4 funcref))
+  (func $applied (result i32)
+    (memory.init $only (i32.const 16) (i32.const 0) (i32.const 1))
+    (i32.const 0))
+  (func $trap unreachable)
+  (elem (i32.const 0) $applied)
+  (data $only (i32.const 0) "ab")
+  (start $trap))

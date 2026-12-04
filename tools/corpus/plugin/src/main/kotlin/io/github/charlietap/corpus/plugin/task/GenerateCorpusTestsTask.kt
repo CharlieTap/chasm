@@ -2,6 +2,7 @@ package io.github.charlietap.corpus.plugin.task
 
 import io.github.charlietap.corpus.lib.CorpusPhase
 import io.github.charlietap.corpus.lib.CorpusSettings
+import io.github.charlietap.corpus.lib.DexInputKind
 import io.github.charlietap.corpus.plugin.spec.GeneratedFixture
 import io.github.charlietap.corpus.plugin.spec.corpusTestFileSpec
 import kotlinx.serialization.json.Json
@@ -47,7 +48,7 @@ abstract class GenerateCorpusTestsTask : DefaultTask() {
     abstract val rounds: Property<Int>
 
     @get:Input
-    abstract val pin: Property<Boolean>
+    abstract val dexInput: Property<DexInputKind>
 
     @get:OutputDirectory
     abstract val outputDirectory: DirectoryProperty
@@ -63,7 +64,7 @@ abstract class GenerateCorpusTestsTask : DefaultTask() {
                 path = descriptor.getValue("path").jsonPrimitive.content,
             )
         }
-        val settings = CorpusSettings(phase.get(), engines.get(), warmups.get(), rounds.get(), pin.get())
+        val settings = CorpusSettings(phase.get(), engines.get(), warmups.get(), rounds.get(), dexInput.get())
 
         outputDirectory.get().asFile.deleteRecursively()
         corpusTestFileSpec(testPackageName.get(), corpusRunner.get(), settings, fixtures)

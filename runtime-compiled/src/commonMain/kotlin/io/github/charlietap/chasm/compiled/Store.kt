@@ -3,6 +3,7 @@ package io.github.charlietap.chasm.compiled
 import io.github.charlietap.chasm.compiled.internal.CompiledInstantiator
 import io.github.charlietap.chasm.compiled.internal.CompiledModulePayload
 import io.github.charlietap.chasm.compiled.internal.StoreModuleNames
+import io.github.charlietap.chasm.compiled.internal.instantiation.compiledModuleInstantiator
 import io.github.charlietap.chasm.embedding.compiled.internal.ManagedStoreEngine
 import io.github.charlietap.chasm.embedding.internal.StoreRuntime
 import io.github.charlietap.chasm.embedding.shapes.Module
@@ -18,6 +19,6 @@ fun store(module: Module): Store {
     val managedStore = ManagedStore(storeRuntime.store)
 
     return ManagedStoreEngine(storeRuntime, managedStore) { instances ->
-        CompiledInstantiator(payload, storeRuntime, managedStore, managedStore.types.registry, instances, StoreModuleNames())
+        CompiledInstantiator(payload, storeRuntime, managedStore, managedStore.types.registry, instances, StoreModuleNames(), compiledModuleInstantiator())
     }.store
 }

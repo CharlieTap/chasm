@@ -29,6 +29,12 @@ kotlin {
                 api(projects.embeddingApi)
             }
         }
+
+        named("jvmAndAndroidTest") {
+            dependencies {
+                implementation(projects.test.fixture.typeSystem)
+            }
+        }
     }
 }
 

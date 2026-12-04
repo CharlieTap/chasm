@@ -37,13 +37,14 @@ class ModuleSettings(
     private val mapsFaults: Boolean,
 ) {
 
-    fun constants(): List<ModuleSetting> {
+    fun constants(moduleKey: Long): List<ModuleSetting> {
 
         val memory = runtime.limits.memory
 
         return listOf(
             ModuleSetting.IntSetting("runtimeAbi", COMPILED_RUNTIME_ABI),
             ModuleSetting.IntSetting("target", target.code),
+            ModuleSetting.LongSetting("moduleKey", moduleKey),
             ModuleSetting.LongSetting("byteArrayBaseOffset", byteArrayBaseOffset),
             ModuleSetting.BooleanSetting("interrupts", runtime.interrupts),
             ModuleSetting.BooleanSetting("stacktraces", runtime.stacktraces),

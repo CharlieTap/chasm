@@ -1,5 +1,6 @@
 package io.github.charlietap.chasm.compiled.internal
 
+import io.github.charlietap.chasm.compiled.internal.instantiation.CompiledModuleInstantiator
 import io.github.charlietap.chasm.embedding.compiled.internal.ManagedInstances
 import io.github.charlietap.chasm.embedding.compiled.internal.ManagedInstantiator
 import io.github.charlietap.chasm.embedding.error.ExecutionError
@@ -23,6 +24,7 @@ internal class CompiledInstantiator(
     private val registry: RttRegistry,
     private val instances: ManagedInstances,
     private val names: StoreModuleNames,
+    private val instantiator: CompiledModuleInstantiator,
 ) : ManagedInstantiator {
 
     override suspend fun instantiate(
@@ -62,9 +64,12 @@ internal class CompiledInstantiator(
     ): ChasmResult<InstantiatedModule, InstantiationError> {
         return try {
             payload.eagerClasses.initialize()
-            store.instantiate(managedStore.engine, imports, CompiledModuleInstallation(payload, managedStore, registry, instances))
+            store.instantiate(managedStore.engine, imports, CompiledModuleInstallation(payload, managedStore, registry, instances, instantiator))
         } catch (failure: LinkageError) {
             ChasmResult.Error(ExecutionError.Unsupported("the compiled module does not link against this runtime: $failure"))
+        } catch (failure: ForeignClassException) {
+            val reason = "class ${failure.className} of the module is missing from the input, does not link, or is defined by another class loader"
+            ChasmResult.Error(ExecutionError.Unsupported(reason))
         } catch (_: OutOfMemoryError) {
             val message = InvocationError.GuestHeapOutOfMemory.toString()
             ChasmResult.Error(ExecutionError.Trapped(Trap(TrapReason.GUEST_HEAP_EXHAUSTED, message, null, null)))

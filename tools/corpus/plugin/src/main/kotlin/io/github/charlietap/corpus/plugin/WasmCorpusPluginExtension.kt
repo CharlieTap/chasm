@@ -1,6 +1,7 @@
 package io.github.charlietap.corpus.plugin
 
 import io.github.charlietap.corpus.lib.CorpusPhase
+import io.github.charlietap.corpus.lib.DexInputKind
 import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.ProjectLayout
@@ -33,7 +34,7 @@ open class WasmCorpusPluginExtension
 
         val rounds: Property<Int> = objects.property(Int::class.javaObjectType).convention(0)
 
-        val pin: Property<Boolean> = objects.property(Boolean::class.javaObjectType).convention(true)
+        val dexInput: Property<DexInputKind> = objects.property(DexInputKind::class.java).convention(DexInputKind.JAR)
 
         val baselineWarmups: Property<Int> = objects.property(Int::class.javaObjectType).convention(1)
 
@@ -64,6 +65,10 @@ open class WasmCorpusPluginExtension
 
         val deviceKeepRules: ConfigurableFileCollection = objects.fileCollection()
 
+        val fixedDexCompilerClasspath: ConfigurableFileCollection = objects.fileCollection()
+
+        val fixedDexCompilerMainClass: Property<String> = objects.property(String::class.java)
+
         val corpusDirectory: DirectoryProperty = objects.directoryProperty().convention(
             layout.buildDirectory.dir(DIR_CORPUS),
         )
@@ -78,6 +83,10 @@ open class WasmCorpusPluginExtension
 
         val corpusResourcesDirectory: DirectoryProperty = objects.directoryProperty().convention(
             layout.buildDirectory.dir(DIR_CORPUS_RESOURCES),
+        )
+
+        val corpusFixedDexDirectory: DirectoryProperty = objects.directoryProperty().convention(
+            layout.buildDirectory.dir(DIR_CORPUS_FIXED_DEX),
         )
 
         val corpusMeasurementsDirectory: DirectoryProperty = objects.directoryProperty().convention(
@@ -97,6 +106,7 @@ open class WasmCorpusPluginExtension
             const val DIR_CORPUS_FIXTURES = "wasm-corpus-fixtures"
             const val DIR_CORPUS_TESTS = "wasm-corpus-tests"
             const val DIR_CORPUS_RESOURCES = "wasm-corpus-resources"
+            const val DIR_CORPUS_FIXED_DEX = "wasm-corpus-fixed-dex"
             const val DIR_CORPUS_MEASUREMENTS = "corpus/measurements"
             const val DIR_CORPUS_REPORTS = "reports/corpus"
             const val DIR_CORPUS_BASELINE = "baselines/corpus"

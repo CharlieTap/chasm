@@ -75,7 +75,7 @@ class EntryPlannerTest {
         val referenceTests = ReferenceTests(module.definedTypes)
         val code = ModuleCompiler(module).getOrThrow { error -> IllegalStateException(error.toString()) }
         val summaries = code.functions.map(FunctionSummarizer(spaces, referenceTests)::summarize)
-        val types = TypePlanner(STORAGE_FAMILY, ArtifactTarget.HOTSPOT, DeclarationPlanner()).plan(module, ModuleDeclarationsFactory(module), spaces, referenceTests)
+        val types = TypePlanner(STORAGE_FAMILY, ArtifactTarget.HOTSPOT).plan(module, ModuleDeclarationsFactory(module), spaces, referenceTests)
         val signatures = SignaturePlanner(GeneratedClassNames("chasm/plan/WasmModule"), OBJECT_TYPE).plan(spaces, summaries)
 
         return EntryPlanner(limits, OBJECT_TYPE).plan(types, code, summaries, signatures)

@@ -5,6 +5,7 @@ import io.github.charlietap.chasm.corpus.engine.INTERPRETER
 import io.github.charlietap.chasm.corpus.engine.Interpreter
 import io.github.charlietap.corpus.lib.CorpusPhase
 import io.github.charlietap.corpus.lib.CorpusSettings
+import io.github.charlietap.corpus.lib.DexInputKind
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -16,8 +17,8 @@ class MeasurersTest {
 
         val engines = setOf(Interpreter(), NamedEngine(COMPILED, Interpreter()))
 
-        val decodingSettings = CorpusSettings(CorpusPhase.DECODING, setOf(COMPILED), warmups = 0, rounds = 0, pin = false)
-        val validationSettings = CorpusSettings(CorpusPhase.VALIDATION, setOf(INTERPRETER), warmups = 0, rounds = 0, pin = false)
+        val decodingSettings = CorpusSettings(CorpusPhase.DECODING, setOf(COMPILED), warmups = 0, rounds = 0, dexInput = DexInputKind.MEMORY)
+        val validationSettings = CorpusSettings(CorpusPhase.VALIDATION, setOf(INTERPRETER), warmups = 0, rounds = 0, dexInput = DexInputKind.MEMORY)
 
         val decoding = measurers(engines, decodingSettings, ::NoSettling)
         val validation = measurers(engines, validationSettings, ::NoSettling)
@@ -30,7 +31,7 @@ class MeasurersTest {
     fun `engine phases measure only the selected engines`() {
 
         val engines = setOf(Interpreter(), NamedEngine(COMPILED, Interpreter()))
-        val settings = CorpusSettings(CorpusPhase.INVOCATION, setOf(COMPILED), warmups = 0, rounds = 0, pin = false)
+        val settings = CorpusSettings(CorpusPhase.INVOCATION, setOf(COMPILED), warmups = 0, rounds = 0, dexInput = DexInputKind.MEMORY)
 
         val measurers = measurers(engines, settings, ::NoSettling)
 
@@ -41,8 +42,8 @@ class MeasurersTest {
     fun `only a run with timed rounds settles the runtime`() {
 
         val engines = setOf(Interpreter())
-        val untimed = CorpusSettings(CorpusPhase.INVOCATION, setOf(INTERPRETER), warmups = 0, rounds = 0, pin = false)
-        val timed = CorpusSettings(CorpusPhase.INVOCATION, setOf(INTERPRETER), warmups = 0, rounds = 1, pin = false)
+        val untimed = CorpusSettings(CorpusPhase.INVOCATION, setOf(INTERPRETER), warmups = 0, rounds = 0, dexInput = DexInputKind.MEMORY)
+        val timed = CorpusSettings(CorpusPhase.INVOCATION, setOf(INTERPRETER), warmups = 0, rounds = 1, dexInput = DexInputKind.MEMORY)
         val untimedEvents = mutableListOf<String>()
         val timedEvents = mutableListOf<String>()
 
@@ -57,7 +58,7 @@ class MeasurersTest {
     fun `a selection that matches no engine on the platform fails`() {
 
         val engines = setOf(Interpreter())
-        val settings = CorpusSettings(CorpusPhase.INSTANTIATION, setOf(COMPILED), warmups = 0, rounds = 0, pin = false)
+        val settings = CorpusSettings(CorpusPhase.INSTANTIATION, setOf(COMPILED), warmups = 0, rounds = 0, dexInput = DexInputKind.MEMORY)
 
         val failure = assertFailsWith<IllegalArgumentException> {
             measurers(engines, settings, ::NoSettling)

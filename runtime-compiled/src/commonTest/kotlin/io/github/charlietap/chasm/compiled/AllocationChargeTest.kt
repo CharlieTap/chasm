@@ -7,6 +7,7 @@ import io.github.charlietap.chasm.compiled.code.generate
 import io.github.charlietap.chasm.compiled.internal.CompiledInstantiator
 import io.github.charlietap.chasm.compiled.internal.CompiledModulePayload
 import io.github.charlietap.chasm.compiled.internal.StoreModuleNames
+import io.github.charlietap.chasm.compiled.internal.instantiation.compiledModuleInstantiator
 import io.github.charlietap.chasm.compiler.backend.jvm.JvmOptions
 import io.github.charlietap.chasm.config.Limits
 import io.github.charlietap.chasm.config.MB
@@ -77,7 +78,7 @@ class AllocationChargeTest {
         val storeRuntime = StoreRuntime(RuntimeStore(config = payload.config))
         val managedStore = ManagedStore(storeRuntime.store)
         val store = ManagedStoreEngine(storeRuntime, managedStore) { instances ->
-            CompiledInstantiator(payload, storeRuntime, managedStore, managedStore.types.registry, instances, StoreModuleNames())
+            CompiledInstantiator(payload, storeRuntime, managedStore, managedStore.types.registry, instances, StoreModuleNames(), compiledModuleInstantiator())
         }.store
         val instance = runBlocking { instance(store, module, emptyList()) }.expect("heap_limit_charges instantiates")
 

@@ -5,11 +5,9 @@ import java.io.InputStream
 
 internal interface ModuleResources {
 
-    fun contains(path: String): Boolean
-
     fun length(path: String): Long?
 
     fun open(path: String): InputStream?
 
-    fun data(path: String): DataSource
+    fun data(path: String): DataSource?
 }

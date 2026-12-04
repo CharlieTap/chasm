@@ -28,10 +28,6 @@ class GeneratedClassNames(
         return "L$entryPath\$Sig$index;"
     }
 
-    fun declare(index: Int): String {
-        return "L$entryPath\$Declare$index;"
-    }
-
     fun structs(group: Int): String {
         return "L$entryPath\$Structs$group;"
     }

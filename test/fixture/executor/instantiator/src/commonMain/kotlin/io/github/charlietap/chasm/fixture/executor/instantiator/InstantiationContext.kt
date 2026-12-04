@@ -1,7 +1,6 @@
 package io.github.charlietap.chasm.fixture.executor.instantiator
 
 import io.github.charlietap.chasm.config.RuntimeConfig
-import io.github.charlietap.chasm.declarations.DataPayload
 import io.github.charlietap.chasm.declarations.ModuleDeclarations
 import io.github.charlietap.chasm.executor.instantiator.allocation.data.DataPayloads
 import io.github.charlietap.chasm.executor.instantiator.context.InstantiationContext
@@ -18,8 +17,7 @@ fun instantiationContext(
     runtimeTypes: RuntimeTypeMap = store.heap.registerRuntimeTypes(module.definedTypes),
     instance: ModuleInstance? = null,
     data: DataPayloads = DataPayloads(
-        Array(module.dataSegments.size) { index -> (module.dataSegments[index].payload as DataPayload.Inline).bytes },
-        null,
+        Array(module.dataSegments.size) { index -> module.dataSegments[index].bytes },
     ),
 ): InstantiationContext = InstantiationContext(
     store = store,

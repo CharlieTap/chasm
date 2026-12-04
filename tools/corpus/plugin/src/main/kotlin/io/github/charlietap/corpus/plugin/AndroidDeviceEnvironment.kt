@@ -16,6 +16,7 @@ import java.time.Duration
 class AndroidDeviceEnvironment(
     private val project: Project,
     private val extension: WasmCorpusPluginExtension,
+    private val runProperties: RunProperties,
     private val environments: Environments,
 ) {
 
@@ -64,6 +65,7 @@ class AndroidDeviceEnvironment(
                     requestedDevice.set(
                         project.providers.gradleProperty(PROP_DEVICE).orElse(project.providers.environmentVariable(ANDROID_SERIAL)),
                     )
+                    requestedSettings.set(runProperties.requestedSettings)
                     outputDirectory.set(measurementsDirectory)
                     timeout.set(Duration.ofMinutes(TIMEOUT_MINUTES))
                     doNotTrackState("a corpus run is a measurement")

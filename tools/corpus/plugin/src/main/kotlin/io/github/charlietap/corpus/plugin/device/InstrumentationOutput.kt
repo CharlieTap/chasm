@@ -13,14 +13,13 @@ class InstrumentationOutput(
     private val measurements: MeasurementWriter,
 ) {
 
+    private val json = Json { ignoreUnknownKeys = true }
     private val statusEntries = mutableMapOf<String, StringBuilder>()
     private val resultEntries = mutableMapOf<String, StringBuilder>()
     private var openValue: StringBuilder? = null
     private var runningTest: String? = null
 
     private val priorities = linkedSetOf<String>()
-    private val cpus = linkedSetOf<String>()
-    private val pinnedCpus = linkedSetOf<String>()
     private val recordedFailures = mutableListOf<InstrumentationFailure>()
 
     var completed = false
@@ -65,13 +64,7 @@ class InstrumentationOutput(
         return if (priorities.isEmpty()) {
             emptyMap()
         } else {
-            buildMap {
-                put(THREAD_PRIORITY, priorities.joinToString(DISTINCT_SEPARATOR))
-                put(ALLOWED_CPUS, cpus.joinToString(DISTINCT_SEPARATOR))
-                if (pinnedCpus.isNotEmpty()) {
-                    put(PINNED_CPU, pinnedCpus.joinToString(DISTINCT_SEPARATOR))
-                }
-            }
+            mapOf(THREAD_PRIORITY to priorities.joinToString(DISTINCT_SEPARATOR))
         }
     }
 
@@ -107,7 +100,7 @@ class InstrumentationOutput(
 
         val measurement = entries[MEASUREMENT]
         if (measurement != null) {
-            measurements.write(Json.decodeFromString(Measurement.serializer(), measurement))
+            measurements.write(json.decodeFromString(Measurement.serializer(), measurement))
             measurementCount++
         }
 
@@ -133,12 +126,6 @@ class InstrumentationOutput(
         val fields = thread.split(' ').associate { field -> field.substringBefore('=') to field.substringAfter('=') }
 
         priorities += fields.getValue(PRIORITY)
-        cpus += fields.getValue(CPUS)
-
-        val pinnedCpu = fields[PINNED_CPU]
-        if (pinnedCpu != null) {
-            pinnedCpus += pinnedCpu
-        }
     }
 
     private fun ending(): String {
@@ -167,10 +154,7 @@ class InstrumentationOutput(
         const val STACK = "stack"
 
         const val PRIORITY = "priority"
-        const val CPUS = "cpus"
-        const val PINNED_CPU = "pinnedCpu"
         const val THREAD_PRIORITY = "threadPriority"
-        const val ALLOWED_CPUS = "allowedCpus"
         const val DISTINCT_SEPARATOR = "; "
     }
 }

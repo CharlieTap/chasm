@@ -58,7 +58,7 @@ fixtures, so the same properties work on every platform.
 | `-PwasmCorpus.engines` | `interpreter,compiled` | which of the platform's engines run |
 | `-PwasmCorpus.warmups` | `0` | untimed passes before the measured rounds; needs rounds |
 | `-PwasmCorpus.rounds` | `0` | measured passes; `warm` is their median |
-| `-PwasmCorpus.pin` | `true` | on a phone, pins the fixture thread to its fastest allowed CPU; `false` opts out |
+| `-PwasmCorpus.dexInput` | `jar` | on a phone, how the compiled engine hands DEX to the runtime: `jar`, a fresh jar in the app's files directory; `memory`, byte arrays in memory; `fixed`, a jar built on this machine and kept across runs |
 | `-PwasmCorpus.label` | none | suffix of the report file, for keeping several runs |
 | `-PwasmCorpus.device` | the only attached device | serial or model of the phone |
 | `-PwasmCorpus.apk` | the built test APK | a prebuilt corpus APK to run instead |
@@ -93,6 +93,29 @@ Each `Timings` holds the total, decoding, validation, module preparation
 (bytes to `Module` through the engine), instantiation and execution. `cold` is
 the first pass; `warm` is the per-field median of the measured rounds. The
 summary prints instantiation as module preparation plus instantiation.
+
+The compiled engines also time the stages inside module preparation, and the
+first of each kind of work. A timing that was not measured is zero, and a zero
+field is left out of the report:
+
+| Field | Measured around |
+|---|---|
+| `compileNanos` | compiling the module; zero when a `fixed` jar is loaded |
+| `inputNanos` | building the `DexInput` or `ClassInput`; on the memory path, the copy of the arrays |
+| `loadNanos` | `module(input, className)` |
+| `firstInstantiateNanos` | the first instantiation of the pass |
+| `firstCallNanos` | the first guest function invocation of the pass, less harness time inside it |
+| `firstResultNanos` | from the first input opened to the end of the first guest invocation; zero when the pass opens no input or invokes nothing |
+
+A passing fixture also records `instantiationPair`. After the cold pass and
+any rounds, outside every total, the harness prepares the module once more and
+instantiates it exactly twice, each time with a fresh store and the imports of
+its first test, with no guest steps in between. `firstNanos` and `secondNanos`
+time those two instantiations.
+
+A device measurement of a `fixed` run also records `fixedJarMaterialised`: `true` when
+that process copied the jar out of the APK, `false` when it found it already
+there.
 
 Timings written during `./gradlew test` share the machine with every other
 test. They show a fixture that became pathological; comparisons come from the
@@ -138,8 +161,30 @@ geomean and time-weighted ratios of after over before, how many moved beyond
 ±3 %, the totals, and the six best and worst fixtures. The `noisyTargets` from
 the `corpus {}` block (`lzma_wasm` and `brotli_codec`) are left out of the
 ratios and listed separately. It warns when the reports differ in environment,
-phone model, phase, engines, targets, warm-ups, rounds, pinning or corpus
+phone model, phase, engines, targets, warm-ups, rounds, DEX input or corpus
 revision.
+
+When the reports carry stage timers it also prints four views of the cold
+pass, each overall and per band of the fixture's Wasm size (under 100 KB,
+100 KB to 1 MB, over 1 MB):
+
+| View | Sum |
+|---|---|
+| file open to ready | `inputNanos + loadNanos + firstInstantiateNanos` |
+| compile to ready | `compileNanos` plus file open to ready, only when `compileNanos` is not zero |
+| time to first result | `firstResultNanos` |
+| first call | `firstCallNanos` |
+
+A fixture whose value is zero on either side, which means not measured, is
+left out of every view.
+
+When both sides carry instantiation pairs it also prints the once per module
+view: `firstNanos - secondNanos` for each fixture, kept with its sign, so a
+second instantiation slower than the first shows as a negative value. It
+prints the totals before and after, how many fixtures are negative on each
+side, the six largest increases and decreases, and the totals per size band.
+It takes no ratios and applies no 1 ms floor; the noisy targets are listed
+separately.
 
 An A/B on a phone builds two APKs and runs them in ABBA order:
 
@@ -197,19 +242,26 @@ when the run fails. The fixture thread runs at
 `THREAD_PRIORITY_URGENT_DISPLAY`. The report's `environment` names the phone,
 its Android and ART versions, and its `conditions` record what took effect:
 `debuggable`, `powered`, `fixedPerformanceMode`, `compilerFilter`, thermal
-status and battery temperature before and after, and the priority and allowed
-CPUs read back on the fixture thread.
+status and battery temperature before and after, and the priority read back on
+the fixture thread. The harness never changes which CPUs a thread may run on.
 
-Device runs and baselines are pinned by default, so a run never lands on a
-little core; `-PwasmCorpus.pin=false` (or `pin = false` in the `corpus {}`
-block) opts out. The setting is compiled into the APK and recorded as the
-configuration's `pin`. When pinned, the fixture thread reads its `Cpus_allowed_list`, picks the allowed CPU with the
-highest `cpuinfo_max_freq` (the lowest index on a tie) and pins itself there
-with `taskset -p` on its own thread id; a failed `taskset` fails the fixtures
-with its exit code and output.
-The allowed CPUs read back then show the single CPU and `conditions` add
-`pinnedCpu`. Compilation still runs on unpinned `Dispatchers.Default` threads.
-The JVM, Android host and native runs ignore it.
+A prebuilt APK passed with `-PwasmCorpus.apk` is checked before it is
+installed: every setting passed on the command line (`phase`, `engines`,
+`warmups`, `rounds`, `dexInput`) must match the `corpus/run.json` the APK was
+built with. A mismatch fails the run and names each setting.
+
+`-PwasmCorpus.dexInput` picks how the compiled engine reaches the DEX: `jar`
+(the default) compiles each fixture to a jar in the app's files and opens it,
+`memory` compiles to an in memory DEX, and `fixed` loads a jar compiled on the
+Mac. For `fixed`, `buildCorpusFixedDexJars` compiles every selected fixture
+with the project's JVM `chasm-dex-compiler` and packages the jars in the test
+APK with `corpus/fixed/manifest.json`, which records each jar's fixture,
+compile settings, SHA-256 and entry class. On the phone, and only when the
+compiled engine runs the instantiation or invocation phase, each jar is copied
+once, untimed, to `files/corpus-fixed/<sha256>/module.jar` and made read only;
+an existing file is never rewritten. The SHA-256 is checked before timing and a
+missing or mismatched jar fails the fixture. Each compiled measurement records
+`fixedJarMaterialised`, true when that run copied the jar.
 
 The USB, wireless and `ip:port` transports of one phone count as one device,
 and USB is used when present. An emulator is chosen only when no phone is

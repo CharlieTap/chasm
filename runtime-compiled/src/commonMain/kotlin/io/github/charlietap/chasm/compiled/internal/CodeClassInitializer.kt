@@ -6,11 +6,56 @@ import io.github.charlietap.chasm.parallel.coroutines.CallerParticipatingParalle
 import kotlinx.coroutines.Dispatchers
 import java.util.concurrent.atomic.AtomicInteger
 
+internal class ForeignClassException(
+    val className: String,
+) : RuntimeException("class $className of the module is missing from the input, does not link, or is defined by another class loader")
+
+internal interface ClassResolver {
+
+    fun resolve(
+        name: String,
+        loader: ClassLoader,
+    ): Class<*>
+}
+
+internal class OwnedClassResolver : ClassResolver {
+
+    override fun resolve(
+        name: String,
+        loader: ClassLoader,
+    ): Class<*> {
+
+        val resolved = try {
+            Class.forName(name, false, loader)
+        } catch (_: ClassNotFoundException) {
+            throw ForeignClassException(name)
+        } catch (_: LinkageError) {
+            throw ForeignClassException(name)
+        }
+        if (resolved.classLoader !== loader) {
+            throw ForeignClassException(name)
+        }
+
+        return resolved
+    }
+}
+
+internal class LoaderClassResolver : ClassResolver {
+
+    override fun resolve(
+        name: String,
+        loader: ClassLoader,
+    ): Class<*> {
+        return Class.forName(name, false, loader)
+    }
+}
+
 internal interface CodeClassInitializer {
 
     suspend fun initialize(
         loader: ClassLoader,
         classes: List<String>,
+        resolver: ClassResolver,
     )
 }
 
@@ -19,8 +64,9 @@ internal class SharedCodeClassInitializer : CodeClassInitializer {
     override suspend fun initialize(
         loader: ClassLoader,
         classes: List<String>,
+        resolver: ClassResolver,
     ) {
-        shared.initialize(loader, classes)
+        shared.initialize(loader, classes, resolver)
     }
 
     private companion object {
@@ -37,6 +83,15 @@ internal class ParallelCodeClassInitializer(
     override suspend fun initialize(
         loader: ClassLoader,
         classes: List<String>,
+        resolver: ClassResolver,
+    ) {
+        forEachInParallel(classes) { name -> resolver.resolve(name, loader) }
+        forEachInParallel(classes) { name -> Class.forName(name, true, loader) }
+    }
+
+    private suspend fun forEachInParallel(
+        classes: List<String>,
+        action: (String) -> Unit,
     ) {
 
         val next = AtomicInteger()
@@ -47,7 +102,7 @@ internal class ParallelCodeClassInitializer(
                     break
                 }
                 ensureActive()
-                Class.forName(classes[index], true, loader)
+                action(classes[index])
             }
         }
 

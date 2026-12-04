@@ -3,23 +3,17 @@ package io.github.charlietap.chasm.compiler.backend.jvm
 import io.github.charlietap.chasm.compiled.format.ArtifactTarget
 import io.github.charlietap.chasm.compiler.backend.abi.CODE_INSTALLATION
 import io.github.charlietap.chasm.compiler.backend.abi.COMPILED_MODULE
-import io.github.charlietap.chasm.compiler.backend.abi.DATA_SOURCE_TYPE
-import io.github.charlietap.chasm.compiler.backend.abi.DECLARATIONS_BUILD
-import io.github.charlietap.chasm.compiler.backend.abi.DECLARATIONS_BUILDER_TYPE
 import io.github.charlietap.chasm.compiler.backend.abi.INSTALL
-import io.github.charlietap.chasm.compiler.backend.abi.MODULE_DECLARATIONS_TYPE
 import io.github.charlietap.chasm.compiler.backend.abi.MethodRef
 import io.github.charlietap.chasm.compiler.backend.abi.ModuleSetting
 import io.github.charlietap.chasm.compiler.backend.abi.RuntimeField
 import io.github.charlietap.chasm.compiler.backend.abi.internalName
-import io.github.charlietap.chasm.compiler.backend.jvm.abi.BUILD_DECLARATIONS
 import io.github.charlietap.chasm.compiler.backend.jvm.abi.CLASS_FILE_VERSION
 import io.github.charlietap.chasm.compiler.backend.jvm.abi.INITIALIZE_CONSTANTS
 import io.github.charlietap.chasm.compiler.backend.jvm.abi.INSTALLS_PER_METHOD
 import io.github.charlietap.chasm.compiler.backend.jvm.abi.MAX_FANOUT
 import io.github.charlietap.chasm.compiler.backend.jvm.abi.RESOURCE_ROOT
 import io.github.charlietap.chasm.compiler.backend.jvm.abi.installClassDescriptor
-import io.github.charlietap.chasm.compiler.backend.jvm.declarations.DECLARE
 import io.github.charlietap.chasm.compiler.backend.jvm.lower.Emitter
 import io.github.charlietap.chasm.compiler.backend.shape.StagedClass
 import io.github.charlietap.klaas.ClassAccess
@@ -41,7 +35,7 @@ internal interface ModuleClassLowerer {
     fun lower(
         module: ClassModuleContext,
         moduleDescriptor: String,
-        declarationClasses: List<String>,
+        moduleKey: Long,
         entries: List<InstalledEntry>,
         structClasses: List<StagedClass>,
         structsLowerer: ModuleStructsLowerer,
@@ -54,7 +48,7 @@ internal class ModuleClassFileLowerer : ModuleClassLowerer {
     override fun lower(
         module: ClassModuleContext,
         moduleDescriptor: String,
-        declarationClasses: List<String>,
+        moduleKey: Long,
         entries: List<InstalledEntry>,
         structClasses: List<StagedClass>,
         structsLowerer: ModuleStructsLowerer,
@@ -88,28 +82,13 @@ internal class ModuleClassFileLowerer : ModuleClassLowerer {
             returnVoid()
         }
 
-        klass.instanceMethod(MethodRef(moduleDescriptor, BUILD_DECLARATIONS, listOf(DATA_SOURCE_TYPE), MODULE_DECLARATIONS_TYPE), symbols) {
-            new(DECLARATIONS_BUILDER_TYPE)
-            insn(Instruction.Dup)
-            invokeSpecial(MethodRef(DECLARATIONS_BUILDER_TYPE, "<init>", emptyList(), "V"))
-            store(LocalKind.Reference, 2)
-            declarationClasses.forEach { declaring ->
-                load(LocalKind.Reference, 2)
-                invokeStatic(MethodRef("L$declaring;", DECLARE, listOf(DECLARATIONS_BUILDER_TYPE), "V"))
-            }
-            load(LocalKind.Reference, 2)
-            load(LocalKind.Reference, 1)
-            invokeVirtual(DECLARATIONS_BUILD)
-            returnValue(LocalKind.Reference)
-        }
-
         // The path is written here because a shrinker may rename the classes it is derived from.
         klass.instanceMethod(MethodRef(moduleDescriptor, RESOURCE_ROOT, emptyList(), STRING_TYPE), symbols) {
             string(module.entryPath)
             returnValue(LocalKind.Reference)
         }
 
-        module.settings.constants().forEach { setting ->
+        module.settings.constants(moduleKey).forEach { setting ->
             klass.constant(moduleDescriptor, symbols, setting)
         }
 

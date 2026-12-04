@@ -24,7 +24,7 @@ class InstrumentationOutputTest {
         assertEquals(2, output.measurementCount)
         assertTrue(output.completed)
         assertEquals(emptyList(), output.failures)
-        assertEquals(mapOf("threadPriority" to "-8", "allowedCpus" to "0-9"), output.threadConditions())
+        assertEquals(mapOf("threadPriority" to "-8"), output.threadConditions())
     }
 
     @Test
@@ -91,33 +91,34 @@ class InstrumentationOutputTest {
     }
 
     @Test
+    fun `a measurement from an older test APK with a field since removed is still written`() {
+
+        val writer = RecordingMeasurementWriter()
+        val output = InstrumentationOutput(writer)
+        val encoded = Json.encodeToString(Measurement.serializer(), measurement(SQLITE))
+            .replace("\"executeNanos\":100", "\"executeNanos\":100,\"secondInstantiateNanos\":50")
+
+        listOf(
+            "INSTRUMENTATION_STATUS: corpus.measurement=$encoded",
+            "INSTRUMENTATION_STATUS_CODE: 2",
+        ).forEach { line -> output.accept(line) }
+
+        assertTrue("secondInstantiateNanos" in encoded, encoded)
+        assertEquals(listOf(measurement(SQLITE)), writer.measurements)
+    }
+
+    @Test
     fun `distinct thread conditions are all kept`() {
 
         val output = InstrumentationOutput(RecordingMeasurementWriter())
 
         listOf(
-            thread("-8", "0-9"),
-            thread("-8", "4-9"),
-            thread("-4", "0-9"),
+            thread("-8"),
+            thread("-8"),
+            thread("-4"),
         ).joinToString("\n").lines().forEach { line -> output.accept(line) }
 
-        assertEquals(mapOf("threadPriority" to "-8; -4", "allowedCpus" to "0-9; 4-9"), output.threadConditions())
-    }
-
-    @Test
-    fun `a pinned run records the pinned cpu beside the allowed cpus read back`() {
-
-        val output = InstrumentationOutput(RecordingMeasurementWriter())
-
-        listOf(
-            thread("-8", "7", pinnedCpu = "7"),
-            thread("-8", "7", pinnedCpu = "7"),
-        ).joinToString("\n").lines().forEach { line -> output.accept(line) }
-
-        assertEquals(
-            mapOf("threadPriority" to "-8", "allowedCpus" to "7", "pinnedCpu" to "7"),
-            output.threadConditions(),
-        )
+        assertEquals(mapOf("threadPriority" to "-8; -4"), output.threadConditions())
     }
 
     @Test
@@ -135,11 +136,11 @@ class InstrumentationOutputTest {
     private fun passingRun(): String {
         return listOf(
             started(ACTIVITY_SELECTION),
-            thread("-8", "0-9"),
+            thread("-8"),
             measured(ACTIVITY_SELECTION),
             finished(ACTIVITY_SELECTION),
             started(SQLITE),
-            thread("-8", "0-9"),
+            thread("-8"),
             measured(SQLITE),
             finished(SQLITE),
             completed(),
@@ -225,16 +226,9 @@ class InstrumentationOutputTest {
             """.trimMargin()
     }
 
-    private fun thread(
-        priority: String,
-        cpus: String,
-        pinnedCpu: String? = null,
-    ): String {
-
-        val pinned = pinnedCpu?.let { cpu -> " pinnedCpu=$cpu" }.orEmpty()
-
+    private fun thread(priority: String): String {
         return """
-            |INSTRUMENTATION_STATUS: corpus.thread=priority=$priority cpus=$cpus$pinned
+            |INSTRUMENTATION_STATUS: corpus.thread=priority=$priority
             |INSTRUMENTATION_STATUS_CODE: 2
             """.trimMargin()
     }

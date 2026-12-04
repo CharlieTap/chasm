@@ -1,8 +1,6 @@
 package io.github.charlietap.chasm.compiled
 
 import io.github.charlietap.chasm.InternalChasmApi
-import io.github.charlietap.chasm.declarations.DataSource
-import io.github.charlietap.chasm.declarations.ModuleDeclarations
 import io.github.charlietap.chasm.runtime.compiled.CodeInstallation
 
 interface CompiledModule {
@@ -53,10 +51,7 @@ interface CompiledModule {
     fun initializesEagerly(): Boolean
 
     @InternalChasmApi
-    fun buildDeclarations(data: DataSource): ModuleDeclarations
-
-    @InternalChasmApi
-    fun structLanes(): LongArray
+    fun moduleKey(): Long
 
     @InternalChasmApi
     fun newStruct(

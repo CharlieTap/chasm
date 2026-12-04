@@ -1,6 +1,9 @@
 package io.github.charlietap.chasm.compiled
 
+import io.github.charlietap.chasm.compiled.internal.ByteArrayDataReader
 import io.github.charlietap.chasm.compiled.internal.ClassLoaderResources
+import io.github.charlietap.chasm.compiled.internal.MappedReader
+import io.github.charlietap.chasm.compiled.internal.StoredEntryMapper
 import java.io.InputStream
 import java.net.URLClassLoader
 import java.nio.file.Files
@@ -13,11 +16,10 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
-import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
-import kotlin.test.assertTrue
 
 class ClassLoaderResourcesTest {
 
@@ -31,7 +33,8 @@ class ClassLoaderResourcesTest {
 
     @Test
     fun `a resource stored uncompressed in a jar is read in place in any order and into arrays`() {
-        ClassLoaderResources(jar(stored = true)).data(PATH).open().use { reader ->
+        assertNotNull(ClassLoaderResources(jar(stored = true), StoredEntryMapper()).data(PATH)).open().use { reader ->
+            assertIs<MappedReader>(reader)
             assertEquals(bytes.size.toLong(), reader.length)
             assertContentEquals(bytes.copyOfRange(1000, 1100), reader.read(1000, 100))
             assertContentEquals(bytes.copyOfRange(10, 20), reader.read(10, 10))
@@ -43,12 +46,12 @@ class ClassLoaderResourcesTest {
     }
 
     @Test
-    fun `a compressed resource is read as a stream in order`() {
-        ClassLoaderResources(jar(stored = false)).data(PATH).open().use { reader ->
-            assertNull(reader.length)
-            assertContentEquals(bytes.copyOfRange(10, 20), reader.read(10, 10))
+    fun `a compressed resource is loaded once and read in any order`() {
+        assertNotNull(ClassLoaderResources(jar(stored = false), StoredEntryMapper()).data(PATH)).open().use { reader ->
+            assertIs<ByteArrayDataReader>(reader)
+            assertEquals(bytes.size.toLong(), reader.length)
             assertContentEquals(bytes.copyOfRange(1000, 1100), reader.read(1000, 100))
-            assertFailsWith<IllegalArgumentException> { reader.read(0, 1) }
+            assertContentEquals(bytes.copyOfRange(10, 20), reader.read(10, 10))
         }
     }
 
@@ -60,7 +63,7 @@ class ClassLoaderResourcesTest {
 
         val loader = URLClassLoader(arrayOf(root.toUri().toURL()), ClassLoader.getPlatformClassLoader())
 
-        ClassLoaderResources(loader).data(PATH).open().use { reader ->
+        assertNotNull(ClassLoaderResources(loader, StoredEntryMapper()).data(PATH)).open().use { reader ->
             assertEquals(bytes.size.toLong(), reader.length)
             assertContentEquals(bytes.copyOfRange(100, 200), reader.read(100, 100))
         }
@@ -70,7 +73,7 @@ class ClassLoaderResourcesTest {
     fun `a jar whose comment holds an end record's signature is still read in place`() {
         val loader = jar(stored = true, comment = "PK\u0005\u0006 not an end record")
 
-        ClassLoaderResources(loader).data(PATH).open().use { reader ->
+        assertNotNull(ClassLoaderResources(loader, StoredEntryMapper()).data(PATH)).open().use { reader ->
             assertEquals(bytes.size.toLong(), reader.length)
             assertContentEquals(bytes.copyOfRange(0, 64), reader.read(0, 64))
         }
@@ -78,15 +81,15 @@ class ClassLoaderResourcesTest {
 
     @Test
     fun `an entry whose name is percent-encoded in its URL is read in place`() {
-        val path = "test/data dir/data.chasmdata"
+        val path = "test/data dir/data.chasmmodule"
 
-        ClassLoaderResources(jar(stored = true, path = path)).data(path).open().use { reader ->
+        assertNotNull(ClassLoaderResources(jar(stored = true, path = path), StoredEntryMapper()).data(path)).open().use { reader ->
             assertEquals(bytes.size.toLong(), reader.length)
         }
     }
 
     @Test
-    fun `an entry whose local header disagrees with the directory is read as a stream`() {
+    fun `an entry whose local header disagrees with the directory is loaded`() {
         val jar = jarFile(stored = true)
         val archive = Files.readAllBytes(jar)
         val header = localHeader(archive, PATH)
@@ -95,51 +98,45 @@ class ClassLoaderResourcesTest {
 
         val loader = URLClassLoader(arrayOf(jar.toUri().toURL()), ClassLoader.getPlatformClassLoader())
 
-        ClassLoaderResources(loader).data(PATH).open().use { reader ->
-            assertNull(reader.length)
+        assertNotNull(ClassLoaderResources(loader, StoredEntryMapper()).data(PATH)).open().use { reader ->
+            assertIs<ByteArrayDataReader>(reader)
+            assertEquals(bytes.size.toLong(), reader.length)
         }
     }
 
     @Test
-    fun `opening a missing resource fails`() {
-        assertFailsWith<IllegalStateException> { ClassLoaderResources(jar(stored = true)).data("missing/data.chasmdata").open() }
+    fun `a missing resource has no data`() {
+        assertNull(ClassLoaderResources(jar(stored = true), StoredEntryMapper()).data("missing/data.chasmmodule"))
     }
 
     @Test
     fun `the length of a resource is known whether it is mapped or streamed`() {
-        assertEquals(bytes.size.toLong(), ClassLoaderResources(jar(stored = true)).length(PATH))
-        assertEquals(bytes.size.toLong(), ClassLoaderResources(jar(stored = false)).length(PATH))
-        assertNull(ClassLoaderResources(jar(stored = true)).length("missing/data.chasmdata"))
+        assertEquals(bytes.size.toLong(), ClassLoaderResources(jar(stored = true), StoredEntryMapper()).length(PATH))
+        assertEquals(bytes.size.toLong(), ClassLoaderResources(jar(stored = false), StoredEntryMapper()).length(PATH))
+        assertNull(ClassLoaderResources(jar(stored = true), StoredEntryMapper()).length("missing/data.chasmmodule"))
     }
 
     @Test
-    fun `the length of a compressed resource comes from its entry without reading it`() {
+    fun `a compressed resource is read once for its length and its data`() {
 
         val loader = CountingStreams(jarFile(stored = false))
+        val resources = ClassLoaderResources(loader, StoredEntryMapper())
 
-        assertEquals(bytes.size.toLong(), ClassLoaderResources(loader).length(PATH))
-        assertEquals(0, loader.streams)
+        assertEquals(bytes.size.toLong(), resources.length(PATH))
+        assertNotNull(resources.data(PATH)).open().use { reader ->
+            assertContentEquals(bytes, reader.read(0, bytes.size))
+        }
+        assertEquals(1, loader.streams)
     }
 
     @Test
     fun `the data of a resource reuses the source its length was measured from`() {
 
-        val resources = ClassLoaderResources(jar(stored = true))
+        val resources = ClassLoaderResources(jar(stored = true), StoredEntryMapper())
 
         resources.length(PATH)
 
         assertSame(resources.data(PATH), resources.data(PATH))
-    }
-
-    @Test
-    fun `a resource is found without being read`() {
-
-        val loader = CountingStreams(jarFile(stored = false))
-        val resources = ClassLoaderResources(loader)
-
-        assertTrue(resources.contains(PATH))
-        assertEquals(0, loader.streams)
-        assertFalse(resources.contains("missing/data.chasmdata"))
     }
 
     private class CountingStreams(
@@ -202,6 +199,6 @@ class ClassLoaderResourcesTest {
     }
 
     private companion object {
-        const val PATH = "test/data/data.chasmdata"
+        const val PATH = "test/data/data.chasmmodule"
     }
 }

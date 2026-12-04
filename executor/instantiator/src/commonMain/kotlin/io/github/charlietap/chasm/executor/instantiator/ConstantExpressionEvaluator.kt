@@ -4,6 +4,7 @@ import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.getOrElse
+import io.github.charlietap.chasm.InternalChasmApi
 import io.github.charlietap.chasm.ast.module.toInt
 import io.github.charlietap.chasm.declarations.ConstantExpression
 import io.github.charlietap.chasm.declarations.ConstantInstruction
@@ -33,9 +34,11 @@ import io.github.charlietap.chasm.type.expansion.DefinedTypeExpander
 import io.github.charlietap.chasm.type.ext.asArrayType
 import io.github.charlietap.chasm.type.ext.asStructType
 
-internal typealias ConstantExpressionEvaluator = (Store, ModuleInstance, ModuleTypeResolver, ConstantExpression) -> Result<Long, InvocationError>
+@InternalChasmApi
+typealias ConstantExpressionEvaluator = (Store, ModuleInstance, ModuleTypeResolver, ConstantExpression) -> Result<Long, InvocationError>
 
-internal fun ConstantExpressionEvaluator(
+@InternalChasmApi
+fun ConstantExpressionEvaluator(
     store: Store,
     instance: ModuleInstance,
     types: ModuleTypeResolver,

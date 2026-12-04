@@ -1,0 +1,13 @@
+(module
+  (import "owner" "table" (table 4 funcref))
+  (func $f)
+  (func $probe_before (result i32)
+    (table.init $before (i32.const 2) (i32.const 0) (i32.const 1))
+    (i32.const 1))
+  (func $probe_after (result i32)
+    (table.init $after (i32.const 2) (i32.const 0) (i32.const 1))
+    (i32.const 1))
+  (elem $before declare func $f)
+  (elem (i32.const 0) func $probe_before $probe_after)
+  (elem (i32.const 3) func $f $f)
+  (elem $after declare func $f))

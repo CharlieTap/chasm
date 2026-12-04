@@ -8,8 +8,8 @@ sealed interface DexInput {
 
         /**
          * Loads one compiled module from the jar at [path]: its `classes.dex`, any `classesN.dex` and the module's
-         * resources (for a module compiled as `com.example.Guest`, `com/example/Guest.chasmdata` when it has data
-         * segments and `com/example/Guest.sites` when it was compiled with stack traces), all from the same file.
+         * resources (for a module compiled as `com.example.Guest`, `com/example/Guest.chasmmodule` and, when it was
+         * compiled with stack traces, `com/example/Guest.sites`), all from the same file.
          *
          * A jar holds exactly one module. Android 14 and later only load DEX from read-only files, so a writable jar is
          * rejected there; the jars `DexOutput.jar` writes are already read-only.
@@ -24,8 +24,8 @@ sealed interface DexInput {
         /**
          * Loads one compiled module from the directory at [path]: `classes.dex`, `classes2.dex`, `classes3.dex` and so
          * on up to the first missing number, plus the module's resources (for a module compiled as
-         * `com.example.Guest`, `com/example/Guest.chasmdata` when it has data segments and `com/example/Guest.sites`
-         * when it was compiled with stack traces).
+         * `com.example.Guest`, `com/example/Guest.chasmmodule` and, when it was compiled with stack traces,
+         * `com/example/Guest.sites`).
          *
          * DEX file names cannot carry the module's name, so a directory holds exactly one module. Only that contiguous
          * run of `classes*.dex` files is loaded; any other DEX file in the directory is ignored rather than mixed into

@@ -5,6 +5,7 @@ import io.github.charlietap.chasm.compiled.code.generate
 import io.github.charlietap.chasm.compiled.internal.CompiledInstantiator
 import io.github.charlietap.chasm.compiled.internal.CompiledModulePayload
 import io.github.charlietap.chasm.compiled.internal.StoreModuleNames
+import io.github.charlietap.chasm.compiled.internal.instantiation.compiledModuleInstantiator
 import io.github.charlietap.chasm.embedding.compiled.internal.ManagedStoreEngine
 import io.github.charlietap.chasm.embedding.instance
 import io.github.charlietap.chasm.embedding.internal.StoreRuntime
@@ -29,7 +30,7 @@ class GeneratedFaultMappingTest {
         val storeRuntime = StoreRuntime(RuntimeStore(config = payload.config))
         val managedStore = ManagedStore(storeRuntime.store)
         val store = ManagedStoreEngine(storeRuntime, managedStore) { instances ->
-            CompiledInstantiator(payload, storeRuntime, managedStore, managedStore.types.registry, instances, StoreModuleNames())
+            CompiledInstantiator(payload, storeRuntime, managedStore, managedStore.types.registry, instances, StoreModuleNames(), compiledModuleInstantiator())
         }.store
         runBlocking { instance(store, module) }.expect("$FIXTURE instantiates")
 

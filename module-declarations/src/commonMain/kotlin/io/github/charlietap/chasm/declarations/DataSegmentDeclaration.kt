@@ -5,7 +5,7 @@ import io.github.charlietap.chasm.ast.module.Index
 
 @InternalChasmApi
 data class DataSegmentDeclaration(
-    val payload: DataPayload,
+    val bytes: ByteArray,
     val mode: Mode,
 ) {
 
@@ -18,31 +18,14 @@ data class DataSegmentDeclaration(
             val offset: ConstantExpression,
         ) : Mode
     }
-}
 
-@InternalChasmApi
-sealed interface DataPayload {
-
-    val size: Int
-
-    class Inline(
-        val bytes: ByteArray,
-    ) : DataPayload {
-
-        override val size: Int
-            get() = bytes.size
-
-        override fun equals(
-            other: Any?,
-        ): Boolean = this === other || other is Inline && bytes.contentEquals(other.bytes)
-
-        override fun hashCode(): Int = bytes.contentHashCode()
+    override fun equals(other: Any?): Boolean {
+        return this === other || other is DataSegmentDeclaration && bytes.contentEquals(other.bytes) && mode == other.mode
     }
 
-    data class External(
-        val offset: Long,
-        override val size: Int,
-    ) : DataPayload
+    override fun hashCode(): Int {
+        return 31 * bytes.contentHashCode() + mode.hashCode()
+    }
 }
 
 @InternalChasmApi

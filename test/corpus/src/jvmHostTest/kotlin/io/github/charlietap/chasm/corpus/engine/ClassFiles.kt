@@ -23,19 +23,14 @@ class ClassFiles : Engine {
     override suspend fun module(
         bytes: ByteArray,
         config: RuntimeConfig,
+        stages: EngineStages,
     ): Module {
 
         val output = ClassOutput.memory()
         val compileConfig = CompileConfig("$PACKAGE_NAME.Module${moduleCount.incrementAndGet()}", compileTarget, config)
+        val compiled = stages.compile { compile(bytes, output, compileConfig) }.expect("the module compiles to class files")
 
-        return when (val result = compile(bytes, output, compileConfig)) {
-            is ChasmResult.Success -> {
-                loadClassFiles(output, result.result.config.className).expect("the compiled module loads")
-            }
-            is ChasmResult.Error -> {
-                error("Compiling the module to class files failed: ${result.error}")
-            }
-        }
+        return loadClassFiles(output, compiled.config.className, stages).expect("the compiled module loads")
     }
 
     override fun store(
@@ -56,4 +51,5 @@ internal expect val compileTarget: CompileTarget
 internal expect fun loadClassFiles(
     output: MemoryClassOutput,
     className: String,
+    stages: EngineStages,
 ): ChasmResult<Module, ModuleError>

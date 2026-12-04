@@ -19,9 +19,9 @@ interface DexOutput {
 
         /**
          * Writes one compiled module into the directory at [path]: `classes.dex`, `classes2.dex` and so on, plus the
-         * module's resources (for a module compiled as `com.example.Guest`, `com/example/Guest.chasmdata` when it has
-         * data segments and `com/example/Guest.sites` when it was compiled with stack traces). Load it on the device
-         * with `module(DexInput.directory(path), className)`.
+         * module's resources (for a module compiled as `com.example.Guest`, `com/example/Guest.chasmmodule` and, when it
+         * was compiled with stack traces, `com/example/Guest.sites`). Load it on the device with
+         * `module(DexInput.directory(path), className)`.
          *
          * The directory must be missing or empty, otherwise the compile fails at [CompileError.Stage.OUTPUT]. Android
          * only loads DEX files named `classes.dex`, `classes2.dex`, ..., so the file names cannot say which module they
@@ -57,8 +57,8 @@ interface DexOutput {
 
         /**
          * Writes one compiled module into the jar at [path]: `classes.dex`, `classes2.dex` and so on, plus the module's
-         * resources (for a module compiled as `com.example.Guest`, `com/example/Guest.chasmdata` when it has data
-         * segments and `com/example/Guest.sites` when it was compiled with stack traces). Load it on the device with
+         * resources (for a module compiled as `com.example.Guest`, `com/example/Guest.chasmmodule` and, when it was
+         * compiled with stack traces, `com/example/Guest.sites`). Load it on the device with
          * `module(DexInput.jar(path), className)`.
          *
          * The jar is written to a temporary file beside [path], made read-only before it is written (Android 14 and
@@ -69,9 +69,16 @@ interface DexOutput {
          * To replace a module, compile it to the same path, which swaps the new jar in by rename, or to a new path,
          * deleting the old jar only once no module, store or instance loaded from it is still in use. The caching
          * example on [directory] works the same way with a jar named after the Wasm module and the compile settings.
+         *
+         * With [DexCompression.NONE], the default, the DEX files are stored uncompressed so ART can map them from the jar
+         * instead of extracting them, which makes loading faster at the cost of a larger jar. [DexCompression.DEFLATE]
+         * gives a smaller jar whose DEX files ART extracts when it loads them from the jar.
          */
-        fun jar(path: Path): DexOutput {
-            return JarDexOutput(path)
+        fun jar(
+            path: Path,
+            compression: DexCompression = DexCompression.NONE,
+        ): DexOutput {
+            return JarDexOutput(path, compression)
         }
 
         fun memory(): MemoryDexOutput {

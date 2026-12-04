@@ -8,10 +8,6 @@ internal class MemoryResources(
     private val resources: Map<String, ByteArray>,
 ) : ModuleResources {
 
-    override fun contains(path: String): Boolean {
-        return path in resources
-    }
-
     override fun length(path: String): Long? {
         return resources[path]?.size?.toLong()
     }
@@ -20,10 +16,10 @@ internal class MemoryResources(
         return resources[path]?.let(::ByteArrayInputStream)
     }
 
-    override fun data(path: String): DataSource {
-        return DataSource {
-            val bytes = resources[path] ?: throw IllegalStateException("resource $path is missing")
-            ByteArrayDataReader(bytes)
-        }
+    override fun data(path: String): DataSource? {
+
+        val bytes = resources[path] ?: return null
+
+        return DataSource { ByteArrayDataReader(bytes) }
     }
 }

@@ -3,7 +3,6 @@ package io.github.charlietap.chasm.compiler.backend.jvm
 import com.github.michaelbull.result.getOrThrow
 import io.github.charlietap.chasm.ast.module.Export
 import io.github.charlietap.chasm.ast.module.Module
-import io.github.charlietap.chasm.compiled.CompiledModule
 import io.github.charlietap.chasm.compiled.format.ArtifactTarget
 import io.github.charlietap.chasm.compiler.backend.abi.ALLOCATION_REMAINING_FIELD
 import io.github.charlietap.chasm.compiler.backend.abi.ALLOCATION_REMAINING_TYPE
@@ -46,7 +45,6 @@ import io.github.charlietap.chasm.config.Limits
 import io.github.charlietap.chasm.config.MB
 import io.github.charlietap.chasm.config.MemoryLimits
 import io.github.charlietap.chasm.config.RuntimeConfig
-import io.github.charlietap.chasm.declarations.DataSource
 import io.github.charlietap.chasm.runtime.compiled.CHUNK_METHOD_SEPARATOR
 import io.github.charlietap.klaas.Klaas
 import org.objectweb.asm.ClassReader
@@ -66,7 +64,6 @@ import org.objectweb.asm.tree.analysis.BasicVerifier
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
-import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class ManagedLoweringTest {
@@ -340,21 +337,6 @@ class ManagedLoweringTest {
         whole.values.forEach { method ->
             assertTrue(method.instructions.none { instruction -> instruction.invokes(FRAME) || instruction.invokes(OPEN_FRAME) }, method.name)
         }
-    }
-
-    @Test
-    fun `buildDeclarations takes its data source`() {
-
-        val declarations = decodeModule(fixture("declarations"))
-        val code = ModuleCompiler(declarations).getOrThrow { error -> IllegalStateException(error.toString()) }
-        val lowered = lowerModule(declarations, code)
-        val compiled = GeneratedClassLoader(lowered.generated()).loadClass(lowered.moduleClass).getField("COMPILED").get(null) as CompiledModule
-        val data = DataSource { error("the data is only handed over") }
-
-        val built = compiled.buildDeclarations(data)
-
-        assertTrue(built.dataSegments.isNotEmpty())
-        assertSame(data, built.dataSource)
     }
 
     private fun function(name: String): MethodNode {

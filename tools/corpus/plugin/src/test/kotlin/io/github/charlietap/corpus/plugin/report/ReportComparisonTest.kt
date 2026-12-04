@@ -1,5 +1,7 @@
 package io.github.charlietap.corpus.plugin.report
 
+import io.github.charlietap.corpus.lib.DexInputKind
+import io.github.charlietap.corpus.lib.measurement.InstantiationPair
 import io.github.charlietap.corpus.lib.measurement.Measurement
 import io.github.charlietap.corpus.lib.measurement.Outcome
 import io.github.charlietap.corpus.lib.measurement.Timings
@@ -166,7 +168,7 @@ class ReportComparisonTest {
     }
 
     @Test
-    fun `differences in environment, model, phase, counts, pinning and revision are reported`() {
+    fun `differences in environment, model, phase, counts and revision are reported`() {
 
         val before = report(measurement("sqlite3", cold(MS, MS), null))
         val after = before.copy(
@@ -178,7 +180,6 @@ class ReportComparisonTest {
                 phase = "instantiation",
                 warmups = 1,
                 rounds = 3,
-                pin = true,
                 revision = "main",
             ),
         )
@@ -192,7 +193,6 @@ class ReportComparisonTest {
                 Difference("phase", listOf("invocation", "instantiation")),
                 Difference("warm-ups", listOf("0", "1")),
                 Difference("rounds", listOf("0", "3")),
-                Difference("pin", listOf("false", "true")),
                 Difference("corpus revision", listOf(REVISION, "main")),
             ),
             differences,
@@ -229,6 +229,153 @@ class ReportComparisonTest {
         val comparison = ReportComparison(emptySet()).compare(listOf(before), listOf(after))
 
         assertEquals(emptyList(), comparison.engines)
+    }
+
+    @Test
+    fun `reports with different DEX inputs compare with the difference named`() {
+
+        val legacy = report(measurement("sqlite3", cold(MS, MS), null))
+        val after = legacy.copy(configuration = legacy.configuration.copy(dexInput = DexInputKind.JAR))
+
+        val comparison = ReportComparison(emptySet()).compare(listOf(legacy), listOf(after))
+
+        assertEquals(listOf(Difference("DEX input", listOf("memory", "jar"))), comparison.differences)
+        assertEquals(1, comparison.engines.size)
+    }
+
+    @Test
+    fun `the ready and first call views are computed from the stage timers of the cold pass`() {
+
+        val before = report(
+            measurement(
+                "sqlite3",
+                Timings(
+                    totalNanos = 0,
+                    decodeNanos = 0,
+                    validateNanos = 0,
+                    moduleNanos = 0,
+                    instantiateNanos = 0,
+                    executeNanos = 0,
+                    compileNanos = 40 * MS,
+                    inputNanos = MS,
+                    loadNanos = 10 * MS,
+                    firstInstantiateNanos = 9 * MS,
+                    firstCallNanos = 3 * MS,
+                    firstResultNanos = 25 * MS,
+                ),
+                null,
+            ),
+        )
+        val after = report(
+            measurement(
+                "sqlite3",
+                Timings(
+                    totalNanos = 0,
+                    decodeNanos = 0,
+                    validateNanos = 0,
+                    moduleNanos = 0,
+                    instantiateNanos = 0,
+                    executeNanos = 0,
+                    compileNanos = 20 * MS,
+                    inputNanos = MS,
+                    loadNanos = 5 * MS,
+                    firstInstantiateNanos = 4 * MS,
+                    firstCallNanos = 6 * MS,
+                    firstResultNanos = 15 * MS,
+                ),
+                null,
+            ),
+        )
+
+        val metrics = ReportComparison(emptySet()).compare(listOf(before), listOf(after)).engines.single().metrics
+        val views = metrics.filter { metric -> metric.metric !in setOf(Metric.Instantiation, Metric.ColdExecute, Metric.WarmExecute) }
+
+        assertEquals(
+            listOf(
+                Metric.FileOpenToReady to FixtureChange("sqlite3", 20 * MS, 10 * MS),
+                Metric.CompileToReady to FixtureChange("sqlite3", 60 * MS, 30 * MS),
+                Metric.TimeToFirstResult to FixtureChange("sqlite3", 25 * MS, 15 * MS),
+                Metric.FirstCall to FixtureChange("sqlite3", 3 * MS, 6 * MS),
+            ),
+            views.map { view -> view.metric to view.best.single() },
+        )
+        assertEquals(listOf(SizeBand.Small), views.flatMap { view -> view.bands.map { band -> band.band } }.distinct())
+    }
+
+    @Test
+    fun `the once per module view keeps the sign of each paired instantiation difference`() {
+
+        val before = report(
+            measurement("sqlite3", cold(MS, MS), null).copy(instantiationPair = InstantiationPair(firstNanos = 9 * MS, secondNanos = MS)),
+            measurement("zlib", cold(MS, MS), null).copy(instantiationPair = InstantiationPair(firstNanos = MS, secondNanos = 2 * MS)),
+            measurement("lzma_wasm", cold(MS, MS), null).copy(instantiationPair = InstantiationPair(firstNanos = 3 * MS, secondNanos = MS)),
+        )
+        val after = report(
+            measurement("sqlite3", cold(MS, MS), null).copy(instantiationPair = InstantiationPair(firstNanos = 2 * MS, secondNanos = 4 * MS)),
+            measurement("zlib", cold(MS, MS), null).copy(instantiationPair = InstantiationPair(firstNanos = 3 * MS, secondNanos = MS)),
+            measurement("lzma_wasm", cold(MS, MS), null).copy(instantiationPair = InstantiationPair(firstNanos = MS, secondNanos = MS)),
+        )
+
+        val oncePerModule = ReportComparison(setOf("lzma_wasm")).compare(listOf(before), listOf(after)).engines.single().oncePerModule
+
+        assertEquals(
+            SignedComparison(
+                fixtureCount = 2,
+                beforeNanos = 7 * MS,
+                afterNanos = 0,
+                negativeBefore = 1,
+                negativeAfter = 1,
+                largestIncreases = listOf(SignedChange("zlib", -MS, 2 * MS)),
+                largestDecreases = listOf(SignedChange("sqlite3", 8 * MS, -2 * MS)),
+                noisy = listOf(SignedChange("lzma_wasm", 2 * MS, 0)),
+                bands = listOf(SignedBandComparison(SizeBand.Small, 2, 7 * MS, 0)),
+            ),
+            oncePerModule,
+        )
+    }
+
+    @Test
+    fun `a report without paired instantiations has no once per module view`() {
+
+        val report = report(measurement("sqlite3", cold(MS, MS), null))
+
+        val oncePerModule = ReportComparison(emptySet()).compare(listOf(report), listOf(report)).engines.single().oncePerModule
+
+        assertEquals(null, oncePerModule)
+    }
+
+    @Test
+    fun `a report without stage timers has no ready views`() {
+
+        val report = report(measurement("sqlite3", cold(MS, MS), null))
+
+        val metrics = ReportComparison(emptySet()).compare(listOf(report), listOf(report)).engines.single().metrics
+
+        assertEquals(listOf(Metric.Instantiation, Metric.ColdExecute), metrics.map { metric -> metric.metric })
+        assertEquals(emptyList(), metrics.flatMap { metric -> metric.bands })
+    }
+
+    @Test
+    fun `each view is also compared per band of wasm size`() {
+
+        val before = report(
+            measurement("small", Timings(0, 0, 0, 0, 0, 0, loadNanos = 10 * MS), null).copy(binaryBytes = 50_000),
+            measurement("medium", Timings(0, 0, 0, 0, 0, 0, loadNanos = 10 * MS), null).copy(binaryBytes = 500_000),
+            measurement("large", Timings(0, 0, 0, 0, 0, 0, loadNanos = 10 * MS), null).copy(binaryBytes = 5_000_000),
+        )
+        val after = report(
+            measurement("small", Timings(0, 0, 0, 0, 0, 0, loadNanos = 5 * MS), null).copy(binaryBytes = 50_000),
+            measurement("medium", Timings(0, 0, 0, 0, 0, 0, loadNanos = 10 * MS), null).copy(binaryBytes = 500_000),
+            measurement("large", Timings(0, 0, 0, 0, 0, 0, loadNanos = 20 * MS), null).copy(binaryBytes = 5_000_000),
+        )
+
+        val ready = ReportComparison(emptySet()).compare(listOf(before), listOf(after))
+            .engines.single().metrics.first { metric -> metric.metric == Metric.FileOpenToReady }
+
+        assertEquals(
+            listOf(SizeBand.Small to 0.5, SizeBand.Medium to 1.0, SizeBand.Large to 2.0),
+            ready.bands.map { band -> band.band to band.timeWeighted },
+        )
     }
 
     private fun coldExecute(comparison: Comparison): MetricComparison {

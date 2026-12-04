@@ -3,11 +3,11 @@ package io.github.charlietap.chasm.compiled.format
 import io.github.charlietap.chasm.InternalChasmApi
 
 @InternalChasmApi
-const val DATA_EXTENSION = "chasmdata"
+const val MODULE_EXTENSION = "chasmmodule"
 
 @InternalChasmApi
-fun dataResource(resourceRoot: String): String {
-    return "$resourceRoot.$DATA_EXTENSION"
+fun moduleResource(resourceRoot: String): String {
+    return "$resourceRoot.$MODULE_EXTENSION"
 }
 
 @InternalChasmApi
