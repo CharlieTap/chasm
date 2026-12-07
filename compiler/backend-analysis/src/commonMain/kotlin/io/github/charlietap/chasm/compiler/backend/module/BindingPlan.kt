@@ -201,35 +201,42 @@ class UsedBindings(
     count: Int,
 ) {
 
-    private val used = LongArray((count + Long.SIZE_BITS - 1) / Long.SIZE_BITS)
-    private var firstUsedWord = used.size
+    private val wordLimit = (count + Long.SIZE_BITS - 1) / Long.SIZE_BITS
+    private var words = LongArray(0)
+    private var firstUsedWord = wordLimit
     private var lastUsedWord = -1
 
     fun use(field: BoundField) {
-        used.setBit(field.ordinal)
-        firstUsedWord = minOf(firstUsedWord, field.ordinal / Long.SIZE_BITS)
-        lastUsedWord = maxOf(lastUsedWord, field.ordinal / Long.SIZE_BITS)
+
+        val word = field.ordinal / Long.SIZE_BITS
+        coverWords(word, word)
+
+        words.setBit(field.ordinal - firstUsedWord * Long.SIZE_BITS)
     }
 
     fun merge(other: UsedBindings) {
-        for (word in other.firstUsedWord..other.lastUsedWord) {
-            used[word] = used[word] or other.used[word]
+
+        if (other.lastUsedWord < 0) {
+            return
         }
-        firstUsedWord = minOf(firstUsedWord, other.firstUsedWord)
-        lastUsedWord = maxOf(lastUsedWord, other.lastUsedWord)
+        coverWords(other.firstUsedWord, other.lastUsedWord)
+
+        for (word in other.firstUsedWord..other.lastUsedWord) {
+            words[word - firstUsedWord] = words[word - firstUsedWord] or other.words[word - other.firstUsedWord]
+        }
     }
 
     fun ordinals(): IntArray {
 
         var count = 0
         for (word in firstUsedWord..lastUsedWord) {
-            count += used[word].countOneBits()
+            count += words[word - firstUsedWord].countOneBits()
         }
 
         val ordinals = IntArray(count)
         var next = 0
         for (word in firstUsedWord..lastUsedWord) {
-            var bits = used[word]
+            var bits = words[word - firstUsedWord]
             while (bits != 0L) {
                 ordinals[next++] = word * Long.SIZE_BITS + bits.countTrailingZeroBits()
                 bits = bits and (bits - 1)
@@ -237,6 +244,29 @@ class UsedBindings(
         }
 
         return ordinals
+    }
+
+    private fun coverWords(
+        firstWord: Int,
+        lastWord: Int,
+    ) {
+
+        val held = lastUsedWord >= 0
+        if (held && firstWord >= firstUsedWord && lastWord < firstUsedWord + words.size) {
+            lastUsedWord = maxOf(lastUsedWord, lastWord)
+            return
+        }
+
+        val start = minOf(firstUsedWord, firstWord)
+        val end = maxOf(lastUsedWord, lastWord)
+        val widened = LongArray(minOf(wordLimit - start, maxOf(end - start + 1, words.size * 2)))
+        if (held) {
+            words.copyInto(widened, firstUsedWord - start, 0, lastUsedWord - firstUsedWord + 1)
+        }
+
+        words = widened
+        firstUsedWord = start
+        lastUsedWord = end
     }
 }
 
