@@ -9,9 +9,34 @@ import io.github.charlietap.klaas.internal.code.SlotMaxima
 import io.github.charlietap.klaas.internal.putU16
 import io.github.charlietap.klaas.internal.putU32
 
+public enum class KlaasCapacity(
+    internal val poolBytes: Int,
+    internal val poolConstants: Int,
+    internal val poolTableSlots: Int,
+    internal val poolSymbolSlots: Int,
+    internal val codeBytes: Int,
+) {
+    Standard(
+        poolBytes = 1 shl 14,
+        poolConstants = 512,
+        poolTableSlots = 2048,
+        poolSymbolSlots = 1024,
+        codeBytes = 1 shl 16,
+    ),
+    Small(
+        poolBytes = 2048,
+        poolConstants = 96,
+        poolTableSlots = 256,
+        poolSymbolSlots = 256,
+        codeBytes = 2048,
+    ),
+}
+
 public class KlaasOptions internal constructor() {
 
     public var classFileVersion: Int = 52
+
+    public var initialCapacity: KlaasCapacity = KlaasCapacity.Standard
 }
 
 public class Klaas(
@@ -20,11 +45,12 @@ public class Klaas(
 
     public constructor() : this({ })
 
-    private val pool: ConstantPool = ConstantPool()
-    private val code: CodeEmitter = CodeEmitter(pool, FrameTable(), CodeEdits(), SlotMaxima())
+    private val options: KlaasOptions = KlaasOptions().apply(configure)
+    private val pool: ConstantPool = ConstantPool(options.initialCapacity)
+    private val code: CodeEmitter = CodeEmitter(pool, FrameTable(), CodeEdits(), SlotMaxima(), options.initialCapacity)
     private val fields: FieldSink = FieldSink()
 
-    private val version: Int
+    private val version: Int = options.classFileVersion
     private var remap = IntArray(1024)
     private val fragmentMark = IntArray(ConstantPool.MARK_SIZE)
     private val memberMark = IntArray(ConstantPool.MARK_SIZE)
@@ -32,9 +58,7 @@ public class Klaas(
     private var open = false
 
     init {
-        val options = KlaasOptions().apply(configure)
         require(options.classFileVersion in 52..70) { "classFileVersion must be 52..70: ${options.classFileVersion}" }
-        version = options.classFileVersion
     }
 
     public fun beginClass(

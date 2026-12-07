@@ -31,9 +31,10 @@ public class CodeEmitter internal constructor(
     private val frames: FrameTable,
     private val edits: CodeEdits,
     private val maxima: SlotMaxima,
+    capacity: KlaasCapacity,
 ) {
 
-    internal var arena = ByteArray(1 shl 16)
+    internal var arena = ByteArray(capacity.codeBytes)
         private set
 
     internal var end = 0

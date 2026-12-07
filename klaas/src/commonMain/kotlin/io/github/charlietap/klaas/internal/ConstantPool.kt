@@ -2,13 +2,16 @@ package io.github.charlietap.klaas.internal
 
 import io.github.charlietap.klaas.JvmField
 import io.github.charlietap.klaas.JvmMethod
+import io.github.charlietap.klaas.KlaasCapacity
 import io.github.charlietap.klaas.KlaasClassFullException
 import io.github.charlietap.klaas.MethodOwner
 import io.github.charlietap.klaas.ReferenceType
 
-internal class ConstantPool {
+internal class ConstantPool(
+    capacity: KlaasCapacity,
+) {
 
-    private var bytes = ByteArray(1 shl 14)
+    private var bytes = ByteArray(capacity.poolBytes)
 
     var byteSize = 0
         private set
@@ -16,20 +19,20 @@ internal class ConstantPool {
     var count = 1
         private set
 
-    private var offsets = IntArray(512)
-    private var hashes = IntArray(512)
-    private var slots = IntArray(512)
-    private var keys = LongArray(512)
-    private var strings = arrayOfNulls<String>(512)
+    private var offsets = IntArray(capacity.poolConstants)
+    private var hashes = IntArray(capacity.poolConstants)
+    private var slots = IntArray(capacity.poolConstants)
+    private var keys = LongArray(capacity.poolConstants)
+    private var strings = arrayOfNulls<String>(capacity.poolConstants)
 
-    private var table = IntArray(2048)
+    private var table = IntArray(capacity.poolTableSlots)
     private var mask = table.size - 1
     private var entries = 0
 
-    private var symbols = arrayOfNulls<Any>(1024)
-    private var symbolIndices = IntArray(1024)
+    private var symbols = arrayOfNulls<Any>(capacity.poolSymbolSlots)
+    private var symbolIndices = IntArray(capacity.poolSymbolSlots)
     private var symbolMask = symbols.size - 1
-    private var symbolLog = IntArray(512)
+    private var symbolLog = IntArray(capacity.poolConstants)
     private var symbolCount = 0
 
     fun clear() {

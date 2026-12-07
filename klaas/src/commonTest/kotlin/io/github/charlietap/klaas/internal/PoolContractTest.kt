@@ -1,9 +1,11 @@
 package io.github.charlietap.klaas.internal
 
+import app.cash.burst.Burst
 import io.github.charlietap.klaas.ClassType
 import io.github.charlietap.klaas.JvmField
 import io.github.charlietap.klaas.JvmMethod
 import io.github.charlietap.klaas.JvmType
+import io.github.charlietap.klaas.KlaasCapacity
 import io.github.charlietap.klaas.KlaasClassFullException
 import io.github.charlietap.klaas.MethodOwner
 import kotlin.test.Test
@@ -12,15 +14,18 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
 
+@Burst
 class PoolContractTest {
 
     private val owner = ClassType("Lexample/Owner;")
     private val other = ClassType("Lexample/Other;")
 
     @Test
-    fun `equal symbols that are distinct objects share an entry`() {
+    fun `equal symbols that are distinct objects share an entry`(
+        capacity: KlaasCapacity,
+    ) {
 
-        val pool = ConstantPool()
+        val pool = ConstantPool(capacity)
 
         val method = pool.methodRef(JvmMethod(ClassType("Lexample/Owner;"), "run", JvmType.Int, JvmType.Long))
         val field = pool.fieldRef(JvmField(ClassType("Lexample/Owner;"), "state", JvmType.Long))
@@ -39,9 +44,11 @@ class PoolContractTest {
     }
 
     @Test
-    fun `interface and class method references differ`() {
+    fun `interface and class method references differ`(
+        capacity: KlaasCapacity,
+    ) {
 
-        val pool = ConstantPool()
+        val pool = ConstantPool(capacity)
 
         val onClass = pool.methodRef(JvmMethod.of(owner, "run", "()V"))
         val onInterface = pool.methodRef(JvmMethod.of(owner, "run", "()V", MethodOwner.Interface))
@@ -54,9 +61,11 @@ class PoolContractTest {
     }
 
     @Test
-    fun `long and double take two slots`() {
+    fun `long and double take two slots`(
+        capacity: KlaasCapacity,
+    ) {
 
-        val pool = ConstantPool()
+        val pool = ConstantPool(capacity)
         assertEquals(1, pool.count)
 
         assertEquals(1, pool.long(1L shl 40))
@@ -70,9 +79,11 @@ class PoolContractTest {
     }
 
     @Test
-    fun `float and double are keyed by raw bits`() {
+    fun `float and double are keyed by raw bits`(
+        capacity: KlaasCapacity,
+    ) {
 
-        val pool = ConstantPool()
+        val pool = ConstantPool(capacity)
 
         val quiet = pool.float(0x7FC00000)
         val payload = pool.float(0x7FC00001)
@@ -97,9 +108,11 @@ class PoolContractTest {
     }
 
     @Test
-    fun `strings with nul and surrogates are modified utf8`() {
+    fun `strings with nul and surrogates are modified utf8`(
+        capacity: KlaasCapacity,
+    ) {
 
-        val pool = ConstantPool()
+        val pool = ConstantPool(capacity)
 
         val string = pool.string("a\u0000b😀\uD800c")
         val entries = entriesOf(pool)
@@ -113,13 +126,15 @@ class PoolContractTest {
     }
 
     @Test
-    fun `restore undoes entries added after save`() {
+    fun `restore undoes entries added after save`(
+        capacity: KlaasCapacity,
+    ) {
 
         val kept = JvmMethod(owner, "kept", JvmType.Void)
         val dropped = JvmMethod(other, "dropped", JvmType.Long, JvmType.Int)
         val droppedField = JvmField(other, "state", JvmType.Int)
 
-        val pool = ConstantPool()
+        val pool = ConstantPool(capacity)
         val keptIndex = pool.methodRef(kept)
         pool.string("kept")
         val mark = IntArray(ConstantPool.MARK_SIZE)
@@ -137,7 +152,7 @@ class PoolContractTest {
         assertContentEquals(saved, bytesOf(pool))
         assertEquals(keptIndex, pool.methodRef(kept))
 
-        val reference = ConstantPool()
+        val reference = ConstantPool(capacity)
         reference.methodRef(kept)
         reference.string("kept")
 
@@ -149,13 +164,15 @@ class PoolContractTest {
     }
 
     @Test
-    fun `restore after the table grew leaves earlier entries findable`() {
+    fun `restore after the table grew leaves earlier entries findable`(
+        capacity: KlaasCapacity,
+    ) {
 
         val earlier = List(300) { index -> JvmMethod(owner, "earlier$index", JvmType.Int, JvmType.Int) }
         val later = List(3000) { index -> JvmMethod(other, "later$index", JvmType.Long) }
         val added = List(10) { index -> JvmMethod(other, "added$index", JvmType.Void, other) }
 
-        val pool = ConstantPool()
+        val pool = ConstantPool(capacity)
         val earlierMethods = earlier.map { method -> pool.methodRef(method) }
         val earlierStrings = List(300) { index -> pool.string("text$index") }
         val mark = IntArray(ConstantPool.MARK_SIZE)
@@ -178,7 +195,7 @@ class PoolContractTest {
         }
         assertEquals(count, pool.count)
 
-        val reference = ConstantPool()
+        val reference = ConstantPool(capacity)
         earlier.forEach { method -> reference.methodRef(method) }
         repeat(300) { index -> reference.string("text$index") }
         for (method in added) {
@@ -189,9 +206,11 @@ class PoolContractTest {
     }
 
     @Test
-    fun `the pool refuses the 65535th slot and restore recovers`() {
+    fun `the pool refuses the 65535th slot and restore recovers`(
+        capacity: KlaasCapacity,
+    ) {
 
-        val pool = ConstantPool()
+        val pool = ConstantPool(capacity)
         pool.string("before")
         val mark = IntArray(ConstantPool.MARK_SIZE)
         pool.save(mark)
@@ -211,14 +230,16 @@ class PoolContractTest {
 
         pool.restore(mark)
 
-        val reference = ConstantPool()
+        val reference = ConstantPool(capacity)
         reference.string("before")
         assertEquals(reference.methodRef(JvmMethod(owner, "late", JvmType.Void)), pool.methodRef(JvmMethod(owner, "late", JvmType.Void)))
         assertContentEquals(bytesOf(reference), bytesOf(pool))
     }
 
     @Test
-    fun `a detached pool resolves to the indices a direct build gives`() {
+    fun `a detached pool resolves to the indices a direct build gives`(
+        capacity: KlaasCapacity,
+    ) {
 
         val run = JvmMethod(owner, "run", JvmType.Int, JvmType.Long, other)
         val call = JvmMethod.of(other, "call", "([ILexample/Owner;)V", MethodOwner.Interface)
@@ -243,14 +264,14 @@ class PoolContractTest {
         )
         val split = 5
 
-        val direct = ConstantPool()
+        val direct = ConstantPool(capacity)
         val directIndices = trace.map { intern -> intern(direct) }
 
-        val target = ConstantPool()
+        val target = ConstantPool(capacity)
         for (index in 0 until split) {
             assertEquals(directIndices[index], trace[index](target))
         }
-        val worker = ConstantPool()
+        val worker = ConstantPool(capacity)
         val workerIndices = trace.drop(split).map { intern -> intern(worker) }
         val detached = worker.detach()
         val map = target.resolve(detached, IntArray(2))
@@ -264,11 +285,13 @@ class PoolContractTest {
     }
 
     @Test
-    fun `clear leaves no entry behind`() {
+    fun `clear leaves no entry behind`(
+        capacity: KlaasCapacity,
+    ) {
 
         val method = JvmMethod(owner, "run", JvmType.Void)
         val field = JvmField(owner, "state", JvmType.Int)
-        val pool = ConstantPool()
+        val pool = ConstantPool(capacity)
 
         for (size in listOf(4, 4000)) {
 
@@ -281,7 +304,7 @@ class PoolContractTest {
             assertEquals(1, pool.count)
             assertEquals(0, pool.byteSize)
 
-            val reference = ConstantPool()
+            val reference = ConstantPool(capacity)
             assertEquals(reference.string("fresh"), pool.string("fresh"))
             assertEquals(reference.fieldRef(field), pool.fieldRef(field))
             assertEquals(reference.methodRef(method), pool.methodRef(method))

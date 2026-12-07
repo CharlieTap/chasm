@@ -165,4 +165,42 @@ class DeclarationTest {
 
         assertFalse(klass.finish().containsText("LineNumberTable"))
     }
+
+    @Test
+    fun `a small writer writes the bytes a standard writer writes`() {
+
+        val klass = Klaas { initialCapacity = KlaasCapacity.Small }.beginClass(OWNER)
+        klass.after()
+
+        assertContentEquals(CLEAN_CLASS, klass.finish())
+    }
+
+    @Test
+    fun `a small writer that outgrows its first constant and code buffers writes the bytes a standard writer writes`() {
+
+        val small = Klaas { initialCapacity = KlaasCapacity.Small }.beginClass(OWNER)
+        val standard = Klaas { initialCapacity = KlaasCapacity.Standard }.beginClass(OWNER)
+        for (index in 0 until 300) {
+            small.returning("method$index")
+            standard.returning("method$index")
+        }
+
+        assertContentEquals(standard.finish(), small.finish())
+    }
+
+    @Test
+    fun `a small writer is reused for a second class`() {
+
+        val smallWriter = Klaas { initialCapacity = KlaasCapacity.Small }
+        val first = smallWriter.beginClass(OWNER)
+        for (index in 0 until 300) {
+            first.returning("method$index")
+        }
+        first.finish()
+
+        val second = smallWriter.beginClass(OWNER)
+        second.after()
+
+        assertContentEquals(CLEAN_CLASS, second.finish())
+    }
 }

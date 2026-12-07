@@ -390,6 +390,14 @@ public final class io/github/charlietap/klaas/KlaasBranchTooFarException : io/gi
 	public final fun getSettledCodeBytes ()I
 }
 
+public final class io/github/charlietap/klaas/KlaasCapacity : java/lang/Enum {
+	public static final field Small Lio/github/charlietap/klaas/KlaasCapacity;
+	public static final field Standard Lio/github/charlietap/klaas/KlaasCapacity;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/charlietap/klaas/KlaasCapacity;
+	public static fun values ()[Lio/github/charlietap/klaas/KlaasCapacity;
+}
+
 public final class io/github/charlietap/klaas/KlaasClassFullException : io/github/charlietap/klaas/KlaasException {
 }
 
@@ -403,7 +411,9 @@ public final class io/github/charlietap/klaas/KlaasMethodTooLargeException : io/
 
 public final class io/github/charlietap/klaas/KlaasOptions {
 	public final fun getClassFileVersion ()I
+	public final fun getInitialCapacity ()Lio/github/charlietap/klaas/KlaasCapacity;
 	public final fun setClassFileVersion (I)V
+	public final fun setInitialCapacity (Lio/github/charlietap/klaas/KlaasCapacity;)V
 }
 
 public final class io/github/charlietap/klaas/Label {
