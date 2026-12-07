@@ -8,6 +8,7 @@ import io.github.charlietap.chasm.compiler.backend.analysis.BasicBlocks
 import io.github.charlietap.chasm.compiler.backend.analysis.BlockWorklist
 import io.github.charlietap.chasm.compiler.backend.analysis.FrameFacts
 import io.github.charlietap.chasm.compiler.backend.analysis.InstructionTable
+import io.github.charlietap.chasm.compiler.backend.analysis.JumpTable
 import io.github.charlietap.chasm.compiler.backend.analysis.SlotReadTable
 import io.github.charlietap.chasm.compiler.backend.analysis.SlotWriteTable
 import io.github.charlietap.chasm.compiler.backend.analysis.WriteKinds
@@ -372,6 +373,55 @@ private fun Instruction.alwaysJumps(): Boolean? {
     }
 }
 
+private class BlockExits(
+    blocks: BasicBlocks,
+    instructions: Array<Instruction>,
+    modes: ByteArray,
+    jumpTable: JumpTable,
+) {
+    private val exits = ByteArray(blocks.leaders.size)
+
+    init {
+        for (block in exits.indices) {
+
+            val last = blocks.end(block) - 1
+            val taken = instructions[last].alwaysJumps()
+            val copies = modes[last] == SlotWriteTable.CONDITIONAL
+
+            var exit = 0
+            if (taken != false) {
+                exit = exit or JUMPS
+            }
+            if (taken != true && (copies || jumpTable.fallsThrough[last])) {
+                exit = exit or FALLS_THROUGH
+            }
+            if (copies) {
+                exit = exit or COPIES_ON_JUMP
+            }
+
+            exits[block] = exit.toByte()
+        }
+    }
+
+    fun jumps(block: Int): Boolean {
+        return exits[block].toInt() and JUMPS != 0
+    }
+
+    fun fallsThrough(block: Int): Boolean {
+        return exits[block].toInt() and FALLS_THROUGH != 0
+    }
+
+    fun copiesOnJump(block: Int): Boolean {
+        return exits[block].toInt() and COPIES_ON_JUMP != 0
+    }
+
+    private companion object {
+        const val JUMPS = 1
+        const val FALLS_THROUGH = 2
+        const val COPIES_ON_JUMP = 4
+    }
+}
+
 private fun retypeRestarts(
     table: InstructionTable,
     size: Int,
@@ -614,6 +664,7 @@ private class SlotKindDataflow(
         }
 
         val state = ByteArray(count)
+        val exits = BlockExits(blocks, instructions, modes, jumps)
         if (leaders.isNotEmpty()) {
             states[0] = ByteArray(count) { index -> entry[tracked[index]] }
             worklist.add(0)
@@ -638,15 +689,13 @@ private class SlotKindDataflow(
                 }
             }
 
-            val instruction = instructions[last]
-            val taken = instruction.alwaysJumps()
-            if (modes[last] == SlotWriteTable.CONDITIONAL) {
+            if (exits.copiesOnJump(current)) {
 
                 val index = writes.start[last]
                 val slot = dense[slots[index]]
                 kinds[index] = resolve(index, state)
 
-                if (taken != false) {
+                if (exits.jumps(current)) {
                     val previous = if (slot >= 0) state[slot] else SlotKindFlow.UNDEFINED
                     assign(index, state)
                     for (edge in jumps.start[last] until jumps.end(last)) flowInto(jumps.targets[edge], state)
@@ -654,17 +703,17 @@ private class SlotKindDataflow(
                         state[slot] = previous
                     }
                 }
-                if (taken != true) {
+                if (exits.fallsThrough(current)) {
                     flowInto(last + 1, state)
                 }
             } else {
 
                 transfer(last, state)
 
-                if (taken != false) {
+                if (exits.jumps(current)) {
                     for (edge in jumps.start[last] until jumps.end(last)) flowInto(jumps.targets[edge], state)
                 }
-                if (taken != true && jumps.fallsThrough[last]) {
+                if (exits.fallsThrough(current)) {
                     flowInto(last + 1, state)
                 }
             }
