@@ -77,6 +77,12 @@ public class DexFile internal constructor(
         dexter.addFragment(generation, fragment)
     }
 
+    public fun reserve(
+        fragments: List<DexFragment>,
+    ) {
+        dexter.reserveFragments(generation, fragments)
+    }
+
     public fun finish(): ByteArray = dexter.finishFile(generation)
 
     public fun detach(): DexFragment {

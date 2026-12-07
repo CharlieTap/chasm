@@ -349,6 +349,7 @@ public final class io/github/charlietap/dexter/DexFile {
 	public static synthetic fun addInterface$default (Lio/github/charlietap/dexter/DexFile;Lio/github/charlietap/dexter/ClassType;[Lio/github/charlietap/dexter/ClassType;Ljava/lang/String;ILjava/lang/Object;)Lio/github/charlietap/dexter/InterfaceBuilder;
 	public final fun detach ()Lio/github/charlietap/dexter/DexFragment;
 	public final fun finish ()[B
+	public final fun reserve (Ljava/util/List;)V
 }
 
 public final class io/github/charlietap/dexter/DexFragment {

@@ -146,6 +146,22 @@ public class Dexter(
         classes.add(fragment.classes, symbolMaps, recordBase)
     }
 
+    internal fun reserveFragments(
+        generation: Int,
+        fragments: List<DexFragment>,
+    ) {
+
+        checkFile(generation)
+        check(!code.isOpen) { "Room cannot be reserved while a method is open" }
+
+        var codeBytes = 0L
+        for (fragment in fragments) {
+            codeBytes += fragment.code.bytes.size
+        }
+
+        code.reserveDetached(codeBytes)
+    }
+
     internal fun abortFile(
         generation: Int,
     ) {

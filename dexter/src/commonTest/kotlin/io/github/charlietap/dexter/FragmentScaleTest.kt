@@ -324,6 +324,38 @@ class FragmentScaleTest {
     }
 
     @Test
+    fun `room reserved in an empty file for a fragment larger than every buffer writes the bytes of adding it without reserving`() {
+
+        val fragment = Dexter().detach { large() }
+
+        val bytes = Dexter().assemble {
+            reserve(listOf(fragment))
+            add(fragment)
+        }
+
+        val expected = Dexter().assemble { add(fragment) }
+        assertContentEquals(expected, bytes)
+    }
+
+    @Test
+    fun `room reserved in a file that already holds code keeps that code`() {
+
+        val fragment = Dexter().detach { large() }
+
+        val bytes = Dexter().assemble {
+            small()
+            reserve(listOf(fragment))
+            add(fragment)
+        }
+
+        val expected = Dexter().assemble {
+            small()
+            large()
+        }
+        assertContentEquals(expected, bytes)
+    }
+
+    @Test
     fun `a failed add that grew the symbol tables leaves them usable`() {
         val fragment = Dexter().detach { large() }
         val methods = DexReader(Dexter().assemble { large() }).methodCount

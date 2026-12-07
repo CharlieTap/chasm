@@ -94,6 +94,20 @@ public abstract class CodeEmitter internal constructor(
         return tables.detach(arena, pos)
     }
 
+    internal fun reserveDetached(
+        bytes: Long,
+    ) {
+
+        val wanted = minOf(pos + bytes, MAX_RESERVED_ARENA.toLong()).toInt()
+        if (wanted <= arena.size) {
+            return
+        }
+
+        val reserved = ByteArray(wanted)
+        arena.copyInto(reserved, 0, 0, pos)
+        arena = reserved
+    }
+
     internal fun checkDetachedRoom(
         code: DetachedCode,
     ) {
@@ -1591,6 +1605,7 @@ public abstract class CodeEmitter internal constructor(
         const val POLYMORPHIC_VERSION = 38
         const val CONSTANT_HANDLE_VERSION = 39
         const val MAX_ARENA = 1 shl 29
+        const val MAX_RESERVED_ARENA = 32 shl 20
     }
 }
 

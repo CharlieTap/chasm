@@ -208,4 +208,71 @@ class FragmentTest {
 
         assertContentEquals(FragmentSamples.direct(), dexter.assemble { add(fragment) })
     }
+
+    @Test
+    fun `reserving room for fragments writes the bytes of adding them without it`() {
+
+        val worker = Dexter()
+        val fragments = DEFINITIONS.map { define -> worker.detach(define) }
+
+        val bytes = Dexter().assemble {
+            reserve(fragments)
+            for (fragment in fragments) {
+                add(fragment)
+            }
+        }
+
+        assertContentEquals(FragmentSamples.direct(), bytes)
+    }
+
+    @Test
+    fun `fragments that were not reserved for are still added`() {
+
+        val worker = Dexter()
+        val fragments = DEFINITIONS.map { define -> worker.detach(define) }
+
+        val bytes = Dexter().assemble {
+            reserve(fragments.take(3))
+            for (fragment in fragments) {
+                add(fragment)
+            }
+        }
+
+        assertContentEquals(FragmentSamples.direct(), bytes)
+    }
+
+    @Test
+    fun `reserving for no fragments changes nothing`() {
+        val bytes = Dexter().assemble {
+            DEFINITIONS.take(3).forEach { define -> define() }
+            reserve(emptyList())
+            DEFINITIONS.drop(3).forEach { define -> define() }
+        }
+
+        assertContentEquals(FragmentSamples.direct(), bytes)
+    }
+
+    @Test
+    fun `room cannot be reserved while a method is open`() {
+
+        val fragment = Dexter().detach(DEFINITIONS[1])
+        val file = Dexter().beginFile()
+        val code = file.addClass(T, DexType.Object).beginStaticMethod(DexMethod(T, "m", DexType.Void), 0)
+
+        assertFailsWith<IllegalStateException> { file.reserve(listOf(fragment)) }
+        code.returnVoid()
+        code.finish()
+
+        assertEquals(listOf("LT;"), DexReader(file.finish()).classes.map { dexClass -> dexClass.type })
+    }
+
+    @Test
+    fun `room cannot be reserved in a finished file`() {
+
+        val fragment = Dexter().detach(DEFINITIONS[1])
+        val file = Dexter().beginFile()
+        file.finish()
+
+        assertFailsWith<IllegalStateException> { file.reserve(listOf(fragment)) }
+    }
 }
