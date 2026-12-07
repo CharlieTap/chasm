@@ -44,16 +44,22 @@ class ContinuationIds internal constructor(
         return cuts[position]
     }
 
-    internal fun withCut(position: Int): ContinuationIds {
+    internal fun withCuts(positions: List<Int>): ContinuationIds {
 
-        if (id(position) >= 0) {
+        if (positions.all { position -> id(position) >= 0 }) {
             return this
         }
 
         val extended = cuts.copyOf()
-        extended[position] = count
+        var next = count
+        for (position in positions) {
+            if (targets[position] < 0 && extended[position] < 0) {
+                extended[position] = next
+                next++
+            }
+        }
 
-        return ContinuationIds(targets, extended, count + 1)
+        return ContinuationIds(targets, extended, next)
     }
 }
 
@@ -117,10 +123,7 @@ class ChunkPlanner(
         }
         bounds += size
 
-        var continuations = entries.targetIds()
-        for (index in 0 until bounds.size - 1) {
-            continuations = continuations.withCut(bounds[index])
-        }
+        val continuations = entries.targetIds().withCuts(bounds.subList(0, bounds.size - 1))
 
         val groups = ArrayList<ChunkGroup>()
         val chunks = ArrayList<PlannedChunk>()
@@ -160,19 +163,21 @@ class ChunkPlanner(
 
         val function = plan.function
         val ordered = requests.sortedBy { request -> request.chunk.start }
-        var continuations = previous.continuations
+        val cuts = ArrayList<Int>(ordered.size)
         var nextOrdinal = previous.chunks.size
         val replacements = HashMap<Int, List<PlannedChunk>>()
 
         for (request in ordered) {
             val chunk = request.chunk
             val cut = cutPosition(chunk, request.measured)
-            continuations = continuations.withCut(cut)
+            cuts += cut
             val first = planned(plan, previous.entries, chunk.start, cut, chunk.ordinal, chunk.method)
             val second = planned(plan, previous.entries, cut, chunk.end, nextOrdinal, names.chunk(chunk.method.owner, function, nextOrdinal))
             nextOrdinal++
             replacements[chunk.ordinal] = listOf(first, second)
         }
+
+        val continuations = previous.continuations.withCuts(cuts)
 
         val groups = ArrayList<ChunkGroup>()
         val pending = ArrayList<ChunkGroup>()

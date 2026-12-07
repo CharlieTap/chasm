@@ -114,7 +114,7 @@ internal class ChunkShape(
     val end: Int,
     val entries: IntArray,
     val exits: IntArray,
-    val continuationIds: IntArray,
+    val continuations: ContinuationIds,
 )
 
 internal sealed interface FunctionResult {
@@ -428,7 +428,7 @@ internal class FunctionEmission(
                     continue
                 }
                 val code = if (group.detached) MethodCode.Detached(lowered.fragment, group.owner) else MethodCode.Attached(lowered.fragment)
-                val shape = if (stagedPerGroup) null else ChunkShape(planned.start, planned.end, planned.entries, lowered.exits, continuationIds(chunks.continuations))
+                val shape = if (stagedPerGroup) null else ChunkShape(planned.start, planned.end, planned.entries, lowered.exits, chunks.continuations)
                 val generated = GeneratedMethod(code, shape, lowered.boundFields, lowered.longsFields)
                 if (!stagedPerGroup) {
                     chunkMethods[planned.ordinal] = generated
@@ -559,10 +559,6 @@ internal class FunctionEmission(
         } catch (unsupported: UnsupportedShape) {
             rejected(unsupported.message ?: UNSUPPORTED)
         }
-    }
-
-    private fun continuationIds(continuations: ContinuationIds): IntArray {
-        return IntArray(function.instructions.size + 1) { position -> continuations.id(position) }
     }
 
     private fun memoryMode(

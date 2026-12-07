@@ -129,9 +129,8 @@ private class ShapeCensus(
 
     private fun describe(chunk: ChunkShape): String {
 
-        val continuationIds = chunk.continuationIds
-        val entries = chunk.entries.joinToString(",") { entry -> "$entry@${continuationIds[entry]}" }
-        val exits = chunk.exits.sorted().joinToString(",") { exit -> "$exit@${continuationIds[exit]}" }
+        val entries = chunk.entries.joinToString(",") { entry -> "$entry@${chunk.continuations.id(entry)}" }
+        val exits = chunk.exits.sorted().joinToString(",") { exit -> "$exit@${chunk.continuations.id(exit)}" }
 
         return "${chunk.start}-${chunk.end} entries=$entries exits=$exits"
     }

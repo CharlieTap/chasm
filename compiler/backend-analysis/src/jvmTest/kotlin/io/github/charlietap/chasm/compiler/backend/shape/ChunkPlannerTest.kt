@@ -2,6 +2,7 @@ package io.github.charlietap.chasm.compiler.backend.shape
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class ChunkPlannerTest {
@@ -66,6 +67,46 @@ class ChunkPlannerTest {
             }
         }
         assertTrue(recut.continuations.id(second.start) >= 0)
+    }
+
+    @Test
+    fun `cuts take the next ids in the order they are given`() {
+
+        val ids = ContinuationIds(intArrayOf(0, -1, -1, 1, -1), IntArray(5) { -1 }, 2).withCuts(listOf(4, 2))
+
+        assertEquals(2, ids.id(4))
+        assertEquals(3, ids.id(2))
+        assertEquals(4, ids.count)
+        assertEquals(0, ids.id(0))
+        assertEquals(1, ids.id(3))
+    }
+
+    @Test
+    fun `a cut at a position that has an id adds none`() {
+
+        val ids = ContinuationIds(intArrayOf(0, -1, -1, 1, -1), IntArray(5) { -1 }, 2)
+
+        assertSame(ids, ids.withCuts(listOf(3)))
+    }
+
+    @Test
+    fun `a position cut twice in one round gets one id`() {
+
+        val ids = ContinuationIds(intArrayOf(0, -1, -1, 1, -1), IntArray(5) { -1 }, 2).withCuts(listOf(2, 2))
+
+        assertEquals(3, ids.count)
+    }
+
+    @Test
+    fun `the ids a round extends are left as they were`() {
+
+        val ids = ContinuationIds(intArrayOf(0, -1, -1, 1, -1), IntArray(5) { -1 }, 2)
+
+        val extended = ids.withCuts(listOf(2))
+
+        assertEquals(2, extended.id(2))
+        assertEquals(-1, ids.id(2))
+        assertEquals(2, ids.count)
     }
 
     private companion object {
