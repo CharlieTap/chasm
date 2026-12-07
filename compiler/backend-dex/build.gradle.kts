@@ -16,11 +16,11 @@ kotlin {
                 api(projects.cir)
                 api(projects.compiler.backendAnalysis)
                 api(projects.config)
+                api(projects.dexter)
                 api(projects.moduleDeclarations)
                 api(projects.libs.parallel)
 
                 implementation(projects.runtime.compiledFormat)
-                api(libs.dexter)
             }
         }
 
