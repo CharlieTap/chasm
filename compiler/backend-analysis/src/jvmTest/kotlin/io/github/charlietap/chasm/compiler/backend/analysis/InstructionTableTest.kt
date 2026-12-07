@@ -13,6 +13,7 @@ import io.github.charlietap.chasm.validator.WasmModuleValidator
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class InstructionTableTest {
 
@@ -102,6 +103,24 @@ class InstructionTableTest {
 
         assertEquals(emptyList(), function.instructions.indices.filter(table::restartsFunction))
         assertEquals(listOf(-1, 0, -1), function.instructions.indices.map(table::innermostRegion))
+    }
+
+    @Test
+    fun `blocks start at jump targets and after every jump`() {
+        assertContentEquals(intArrayOf(0, 1, 3, 6), table("jumps").blocks.leaders)
+    }
+
+    @Test
+    fun `blocks start at the bounds of a try region and at its handlers`() {
+
+        val function = function("guarded")
+        val table = instructionTable(InstructionForms(function, declarations))
+        val region = checkNotNull(function.exceptions).regions.single()
+        val leaders = table.blocks.leaders.toList()
+
+        val bounds = listOf(region.start.index, region.end.index) + region.catches.map { handler -> handler.target.index }
+
+        assertTrue(leaders.containsAll(bounds), "bounds $bounds, leaders $leaders")
     }
 
     @Test

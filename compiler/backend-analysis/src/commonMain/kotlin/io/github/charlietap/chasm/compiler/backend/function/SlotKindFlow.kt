@@ -11,7 +11,6 @@ import io.github.charlietap.chasm.compiler.backend.analysis.InstructionTable
 import io.github.charlietap.chasm.compiler.backend.analysis.SlotReadTable
 import io.github.charlietap.chasm.compiler.backend.analysis.SlotWriteTable
 import io.github.charlietap.chasm.compiler.backend.analysis.WriteKinds
-import io.github.charlietap.chasm.compiler.backend.analysis.basicBlocks
 import io.github.charlietap.chasm.type.ValueType
 
 @InternalChasmApi
@@ -278,7 +277,7 @@ class DataflowSlotKindAnalyzer : SlotKindAnalyzer {
             retypeRestarts(table, size, parameters, kinds, sources)
         }
 
-        val blocks = flowBlocks(table, function)
+        val blocks = table.blocks
         val entry = entryKinds(parameters, frameSlots, frame.initialValues, initialised, frame.localTypes)
         val hasCopies = hasCopy(sources, writes.count)
         val fixed = fixedKinds(table, parameters, frame.localTypes, entry, kinds, sources, hasCopies, edges)
@@ -392,31 +391,6 @@ private fun retypeRestarts(
             sources[index] = SlotWriteTable.NOT_A_COPY
         }
     }
-}
-
-private fun flowBlocks(
-    table: InstructionTable,
-    function: CirFunction,
-): BasicBlocks {
-
-    val instructions = function.instructions
-    val size = instructions.size
-    val jumps = table.jumps
-    val isLeader = BooleanArray(size + 1)
-    isLeader[0] = true
-    for (position in 0 until size) {
-        for (edge in jumps.start[position] until jumps.end(position)) isLeader[jumps.targets[edge]] = true
-        if (jumps.end(position) > jumps.start[position] || !jumps.fallsThrough[position]) {
-            isLeader[position + 1] = true
-        }
-    }
-    function.exceptions?.regions.orEmpty().forEach { region ->
-        isLeader[region.start.index] = true
-        isLeader[region.end.index] = true
-        region.catches.forEach { handler -> isLeader[handler.target.index] = true }
-    }
-
-    return basicBlocks(isLeader, size)
 }
 
 private fun entryKinds(

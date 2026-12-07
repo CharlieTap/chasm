@@ -21,6 +21,8 @@ class InstructionTable internal constructor(
     internal val hasSelect: Boolean,
     internal val hasReturnCall: Boolean,
 ) {
+    internal val blocks: BasicBlocks by lazy(LazyThreadSafetyMode.NONE) { controlFlowBlocks(jumps, forms.function) }
+
     val reads: SlotReadTable by lazy(LazyThreadSafetyMode.NONE) { slotReadTable(forms, storage) }
 
     fun innermostRegion(position: Int): Int {

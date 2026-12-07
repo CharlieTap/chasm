@@ -52,6 +52,7 @@ class FunctionPlan internal constructor(
 
     fun prepareForSharing() {
         table.forms.prepareForSharing()
+        table.blocks
         estimate
         accesses
         aggregates.prepareForSharing()

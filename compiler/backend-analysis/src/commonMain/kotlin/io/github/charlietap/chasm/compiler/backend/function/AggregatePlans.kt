@@ -111,7 +111,7 @@ private class AggregateProofs(
     private val words = (slots + Long.SIZE_BITS - 1) / Long.SIZE_BITS
     private val jumps = table.jumps
     private val writes = table.writes
-    private val blocks = basicBlocks(leaders(), size)
+    private val blocks = proofBlocks()
     private val entries = arrayOfNulls<LongArray>(blocks.leaders.size)
     private val nonNull = BooleanArray(size)
     private val inBounds = BooleanArray(size)
@@ -285,6 +285,15 @@ private class AggregateProofs(
             }
         }
         return changed
+    }
+
+    private fun proofBlocks(): BasicBlocks {
+
+        if (function.exceptions?.regions.isNullOrEmpty()) {
+            return table.blocks
+        }
+
+        return basicBlocks(leaders(), size)
     }
 
     private fun leaders(): BooleanArray {

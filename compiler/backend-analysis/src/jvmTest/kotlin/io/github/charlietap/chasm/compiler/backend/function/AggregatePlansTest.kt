@@ -81,6 +81,34 @@ class AggregatePlansTest {
     }
 
     @Test
+    fun `an array allocated before a try region needs no bounds test for an immediate index inside it`() {
+
+        val module = module("aggregate_try")
+        val spaces = ModuleIndexSpaces(module)
+        val code = ModuleCompiler(module).getOrThrow { error -> IllegalStateException(error.toString()) }
+        val planner = FunctionPlanner(
+            spaces = spaces,
+            usesExceptions = true,
+            memoryMode = MemoryMode.Helper,
+            slotKinds = DataflowSlotKindAnalyzer(),
+            callPlanner = untypedCallPlanner(module, code),
+            catchPlanner = CatchPlanner(spaces),
+            memoryAccessPlanner = MemoryAccessPlanner(spaces),
+            aggregatePlanner = AggregatePlanner(),
+            edgeTransfersBuilder = EdgeTransfersBuilder(spaces),
+            livenessSolver = LivenessSolver(MAX_LIVENESS_WORDS),
+            sizeEstimator = ZeroSizeEstimator(),
+            workspace = FunctionWorkspace(),
+        )
+
+        val function = code.functions.single()
+        val plans = planner.plan(function).aggregates
+        val read = function.instructions.indices.single { position -> function.instructions[position] is AggregateInstruction.ArrayGetI }
+
+        assertTrue(plans.indexProvenInBounds(read))
+    }
+
+    @Test
     fun `a second struct read of a receiver the first read cast keeps the established type`() {
         assertEquals(listOf(false, true), established(TWICE, planner))
     }

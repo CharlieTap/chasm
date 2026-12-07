@@ -7,7 +7,6 @@ import io.github.charlietap.chasm.compiler.backend.analysis.BasicBlocks
 import io.github.charlietap.chasm.compiler.backend.analysis.FrameFacts
 import io.github.charlietap.chasm.compiler.backend.analysis.InstructionTable
 import io.github.charlietap.chasm.compiler.backend.analysis.SlotWriteTable
-import io.github.charlietap.chasm.compiler.backend.analysis.basicBlocks
 import io.github.charlietap.chasm.compiler.backend.analysis.clearBit
 import io.github.charlietap.chasm.compiler.backend.analysis.hasBit
 import io.github.charlietap.chasm.compiler.backend.analysis.orInto
@@ -365,33 +364,7 @@ internal fun livenessGraph(
     val instructions = function.instructions
     val size = instructions.size
     val jumps = table.jumps
-    val isLeader = BooleanArray(size + 1)
-    isLeader[0] = true
-    for (edge in 0 until jumps.count) isLeader[jumps.targets[edge]] = true
-    function.exceptions?.regions?.forEach { region ->
-        isLeader[region.start.index] = true
-        isLeader[region.end.index] = true
-        region.catches.forEach { handler -> isLeader[handler.target.index] = true }
-    }
-    for (position in 0 until size) {
-        val jumping = jumps.end(position) > jumps.start[position]
-        if (position + 1 < size && (!jumps.fallsThrough[position] || jumping)) {
-            isLeader[position + 1] = true
-        }
-    }
-
-    var length = 0
-    for (position in 0 until size) {
-        if (length == MAX_BLOCK_INSTRUCTIONS) {
-            isLeader[position] = true
-        }
-        if (isLeader[position]) {
-            length = 0
-        }
-        length++
-    }
-
-    val blocks = basicBlocks(isLeader, size)
+    val blocks = table.blocks.splitLongerThan(MAX_BLOCK_INSTRUCTIONS)
     val leaders = blocks.leaders
     val blockAt = blocks.blockAt
     val count = leaders.size
