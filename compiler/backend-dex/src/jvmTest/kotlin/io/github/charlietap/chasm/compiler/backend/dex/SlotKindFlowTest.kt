@@ -65,6 +65,43 @@ class SlotKindFlowTest {
     }
 
     @Test
+    fun `a branch on a constant that is never taken carries no kinds to its target`() {
+
+        val base = code.functions[CONDITIONAL]
+        val instructions = base.instructions.copyOf()
+        instructions[3] = AdminInstruction.JumpIfI(operand = 0, target = InstructionIndex(5))
+        val flow = analyze(base.copy(instructions = instructions))
+
+        assertEquals(SlotKindFlow.FLOAT, flow.kindBefore(CONDITIONAL, 4, 4))
+        assertEquals(SlotKindFlow.LONG, flow.kindBefore(CONDITIONAL, 5, 4))
+    }
+
+    @Test
+    fun `a conditional copy on a constant that is always taken does not flow past the branch`() {
+
+        val base = code.functions[CONDITIONAL]
+        val instructions = base.instructions.copyOf()
+        instructions[3] = AdminInstruction.JumpIfCopyI(operand = 1, sourceSlot = 5, destinationSlot = 4, target = InstructionIndex(5))
+        val flow = analyze(base.copy(instructions = instructions))
+
+        assertFalse(flow.reached(4))
+        assertEquals(SlotKindFlow.LONG, flow.kindBefore(CONDITIONAL, 5, 4))
+    }
+
+    @Test
+    fun `a conditional copy on a constant that is never taken leaves the destination's kind alone`() {
+
+        val base = code.functions[CONDITIONAL]
+        val instructions = base.instructions.copyOf()
+        instructions[3] = AdminInstruction.JumpIfCopyI(operand = 0, sourceSlot = 5, destinationSlot = 4, target = InstructionIndex(5))
+        instructions[4] = base.instructions[1]
+        val flow = analyze(base.copy(instructions = instructions))
+
+        assertEquals(SlotKindFlow.FLOAT, flow.kindBefore(CONDITIONAL, 4, 4))
+        assertEquals(SlotKindFlow.FLOAT, flow.kindBefore(CONDITIONAL, 5, 4))
+    }
+
+    @Test
     fun `a slot holding a long on one path and a double on the other is pinned to a long home`() {
 
         val flow = flow(CONFLICT)
