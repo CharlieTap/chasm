@@ -65,6 +65,7 @@ internal class DexFileAssembly(
 
         var file = first
         var holds = 0
+        file.reserve(fragments)
         for (fragment in fragments) {
             try {
                 file.add(fragment)
