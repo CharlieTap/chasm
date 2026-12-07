@@ -49,8 +49,8 @@ internal fun longUnits(value: Long): Int {
     }
 }
 
-internal fun invokeUnits(descriptor: String): Int {
-    return if (descriptor.endsWith(")V")) 3 else 4
+internal fun invokeUnits(returns: String): Int {
+    return if (returns == "V") 3 else 4
 }
 
 internal fun tableSwitchUnits(targets: Int): Int {

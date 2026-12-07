@@ -236,30 +236,30 @@ internal class Emitter(
 
     fun invokeStatic(method: MethodRef) {
         if (method.isBitCast()) {
-            started(Producer.BitCast, invokeUnits(method.descriptor))
+            started(Producer.BitCast, invokeUnits(method.returns))
         } else {
-            startedOutsidePatterns(invokeUnits(method.descriptor))
+            startedOutsidePatterns(invokeUnits(method.returns))
         }
         code.invokeStatic(symbols.method(method))
     }
 
     fun invokeVirtual(method: MethodRef) {
-        startedOutsidePatterns(invokeUnits(method.descriptor))
+        startedOutsidePatterns(invokeUnits(method.returns))
         code.invokeVirtual(symbols.method(method))
     }
 
     fun invokeInterface(method: MethodRef) {
-        startedOutsidePatterns(invokeUnits(method.descriptor))
+        startedOutsidePatterns(invokeUnits(method.returns))
         code.invokeInterface(symbols.interfaceMethod(method))
     }
 
     fun invokeSpecial(method: MethodRef) {
-        startedOutsidePatterns(invokeUnits(method.descriptor))
+        startedOutsidePatterns(invokeUnits(method.returns))
         code.invokeSpecial(symbols.method(method))
     }
 
     fun initializeThis(constructor: MethodRef) {
-        startedOutsidePatterns(invokeUnits(constructor.descriptor))
+        startedOutsidePatterns(invokeUnits(constructor.returns))
         code.initializeThis(symbols.method(constructor))
     }
 

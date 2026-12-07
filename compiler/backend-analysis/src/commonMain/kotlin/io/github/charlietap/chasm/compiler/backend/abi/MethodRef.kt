@@ -13,13 +13,14 @@ data class MethodRef(
 
     private val hash: Int = ((owner.hashCode() * 31 + name.hashCode()) * 31 + parameters.hashCode()) * 31 + returns.hashCode()
 
+    val descriptor: String
+        get() {
+            return parameters.joinToString("", "(", ")") + returns
+        }
+
     override fun hashCode(): Int {
         return hash
     }
-
-    val descriptor: String = parameters.joinToString("", "(", ")") + returns
-
-    val ownerInternalName: String = internalName(owner)
 
     override fun toString(): String = "$owner->$name$descriptor"
 }

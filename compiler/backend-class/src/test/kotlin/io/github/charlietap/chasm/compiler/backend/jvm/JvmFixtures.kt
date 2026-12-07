@@ -70,6 +70,7 @@ import kotlinx.coroutines.runBlocking
 import org.objectweb.asm.ClassReader
 import org.objectweb.asm.ClassWriter
 import org.objectweb.asm.Opcodes
+import org.objectweb.asm.Type
 import org.objectweb.asm.tree.AbstractInsnNode
 import org.objectweb.asm.tree.ClassNode
 import org.objectweb.asm.tree.IntInsnNode
@@ -312,7 +313,7 @@ private fun dexUnitsOf(instruction: AbstractInsnNode): Int {
             is Double -> DOUBLE_UNITS
             else -> STRING_UNITS
         }
-        AbstractInsnNode.METHOD_INSN -> invokeUnits((instruction as MethodInsnNode).desc)
+        AbstractInsnNode.METHOD_INSN -> invokeUnits(Type.getReturnType((instruction as MethodInsnNode).desc).descriptor)
         AbstractInsnNode.JUMP_INSN -> if (instruction.opcode == Opcodes.GOTO) GOTO_UNITS else BRANCH_UNITS
         AbstractInsnNode.FIELD_INSN -> FIELD_UNITS
         AbstractInsnNode.TYPE_INSN -> TYPE_UNITS
