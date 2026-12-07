@@ -29,7 +29,7 @@ internal class DexWriter(
         val layout = IdLayout(pools, classes)
 
         out.reset()
-        out.ensure(layout.data)
+        out.ensure(maxOf(layout.data, estimatedSize(layout, pools, tables)))
         out.bytes.fill(0, 0, DexFormat.HEADER_SIZE)
         out.size = layout.data
         mapList.reset(layout)
@@ -49,6 +49,26 @@ internal class DexWriter(
         return bytes.copyOf(size)
     }
 
+    private fun estimatedSize(
+        layout: IdLayout,
+        pools: Pools,
+        tables: CodeTables,
+    ): Int {
+
+        var codeUnits = 0L
+        for (record in 0 until tables.recordCount) {
+            codeUnits += tables.records[record * CodeTables.RECORD_SIZE + CodeTables.R_UNITS]
+        }
+
+        val estimate = layout.data +
+            codeUnits * 2 +
+            tables.recordCount * ESTIMATED_BYTES_PER_METHOD +
+            pools.strings.size * ESTIMATED_BYTES_PER_STRING +
+            ESTIMATED_FIXED_BYTES
+
+        return minOf(estimate, MAX_ESTIMATED_BYTES).toInt()
+    }
+
     private fun version(
         tables: CodeTables,
     ): Int {
@@ -61,5 +81,9 @@ internal class DexWriter(
 
     private companion object {
         const val BASE_VERSION = 35
+        const val ESTIMATED_BYTES_PER_METHOD = 28L
+        const val ESTIMATED_BYTES_PER_STRING = 24L
+        const val ESTIMATED_FIXED_BYTES = 256L
+        const val MAX_ESTIMATED_BYTES = 64L shl 20
     }
 }
