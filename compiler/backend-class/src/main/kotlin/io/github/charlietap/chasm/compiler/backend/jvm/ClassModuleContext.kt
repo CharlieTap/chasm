@@ -46,6 +46,7 @@ internal class ClassModuleContext(
     val plan: ModulePlan,
     val options: JvmOptions,
     val profile: TargetProfile,
+    val klaases: KlaasFactory,
 ) {
     val entryPath = options.entryClass.replace('.', '/')
     val names = GeneratedClassNames(entryPath)

@@ -8,7 +8,6 @@ import io.github.charlietap.chasm.compiler.backend.abi.UNREACHABLE
 import io.github.charlietap.chasm.compiler.backend.abi.internalName
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.StructLanes
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.StructStorage
-import io.github.charlietap.chasm.compiler.backend.jvm.abi.CLASS_FILE_VERSION
 import io.github.charlietap.chasm.compiler.backend.jvm.gc.allocateStruct
 import io.github.charlietap.chasm.compiler.backend.jvm.lower.Emitter
 import io.github.charlietap.chasm.compiler.backend.jvm.lower.labelTable
@@ -66,7 +65,7 @@ internal class StructGroupClassesLowerer : StructGroupsLowerer {
     ): List<String> {
 
         val structs = context.structLanes.structs
-        val klaas = Klaas { classFileVersion = CLASS_FILE_VERSION }
+        val klaas = context.klaases.createForSupportClasses()
         val symbols = ClassSymbols()
 
         return structGroups(context.structLanes).map { (group, types) ->

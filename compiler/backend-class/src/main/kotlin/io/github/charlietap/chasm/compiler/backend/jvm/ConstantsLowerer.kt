@@ -28,7 +28,6 @@ import io.github.charlietap.chasm.compiler.backend.abi.RTT_TYPE
 import io.github.charlietap.chasm.compiler.backend.abi.Resource
 import io.github.charlietap.chasm.compiler.backend.abi.internalName
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.LaneKind
-import io.github.charlietap.chasm.compiler.backend.jvm.abi.CLASS_FILE_VERSION
 import io.github.charlietap.chasm.compiler.backend.jvm.abi.INITIALIZE_CONSTANTS
 import io.github.charlietap.chasm.compiler.backend.jvm.gc.StorageElement
 import io.github.charlietap.chasm.compiler.backend.jvm.gc.allocateStruct
@@ -43,7 +42,6 @@ import io.github.charlietap.chasm.type.NumberType
 import io.github.charlietap.chasm.type.ValueType
 import io.github.charlietap.klaas.ClassAccess
 import io.github.charlietap.klaas.Instruction
-import io.github.charlietap.klaas.Klaas
 import io.github.charlietap.klaas.LocalKind
 import io.github.charlietap.klaas.MemberAccess
 import io.github.charlietap.chasm.ast.instruction.Instruction as WasmInstruction
@@ -95,7 +93,7 @@ private class ConstantsWriter(
 ) {
 
     private val symbols = ClassSymbols()
-    private val klass = Klaas { classFileVersion = CLASS_FILE_VERSION }.beginClass(symbols.classType(owner), access = ClassAccess.PublicFinal)
+    private val klass = lowering.klaases.createForSupportClasses().beginClass(symbols.classType(owner), access = ClassAccess.PublicFinal)
     private val initializers = ArrayList<MethodRef>()
     private val initializerParameters = listOf(CODE_INSTALLATION, lowering.bindingType)
     private val chunkParameters = listOf(CODE_INSTALLATION, lowering.bindingType, OBJECT_ARRAY)

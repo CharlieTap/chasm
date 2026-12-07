@@ -1,20 +1,18 @@
 package io.github.charlietap.chasm.compiler.backend.jvm
 
-import io.github.charlietap.chasm.compiler.backend.jvm.abi.CLASS_FILE_VERSION
 import io.github.charlietap.chasm.compiler.backend.jvm.lower.StoreCandidates
 import io.github.charlietap.klaas.ClassAccess
 import io.github.charlietap.klaas.ClassBuilder
 import io.github.charlietap.klaas.ClassFragment
 import io.github.charlietap.klaas.FragmentBuilder
-import io.github.charlietap.klaas.Klaas
 
 internal class ClassWorkerState(
     val context: ClassModuleContext,
 ) {
     val symbols = ClassSymbols()
     val storeCandidates = StoreCandidates()
-    private val methods = Klaas { classFileVersion = CLASS_FILE_VERSION }
-    private val chunks = Klaas { classFileVersion = CLASS_FILE_VERSION }
+    private val methods = context.klaases.createForFunctions()
+    private val chunks by lazy(LazyThreadSafetyMode.NONE) { context.klaases.createForFunctions() }
 
     private var methodsClass: OpenClass? = null
     private var chunksClass: OpenClass? = null

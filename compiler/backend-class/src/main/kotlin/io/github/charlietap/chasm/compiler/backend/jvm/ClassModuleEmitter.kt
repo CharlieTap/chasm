@@ -11,7 +11,6 @@ import io.github.charlietap.chasm.compiled.format.writeTrapSites
 import io.github.charlietap.chasm.compiler.backend.abi.internalName
 import io.github.charlietap.chasm.compiler.backend.analysis.declarations.ModuleResourceWriter
 import io.github.charlietap.chasm.compiler.backend.function.SignatureId
-import io.github.charlietap.chasm.compiler.backend.jvm.abi.CLASS_FILE_VERSION
 import io.github.charlietap.chasm.compiler.backend.jvm.abi.entriesClassDescriptor
 import io.github.charlietap.chasm.compiler.backend.module.EntryGroup
 import io.github.charlietap.chasm.compiler.backend.module.ModulePlan
@@ -26,7 +25,6 @@ import io.github.charlietap.chasm.compiler.backend.target.SealedModule
 import io.github.charlietap.chasm.compiler.backend.target.SourceFacts
 import io.github.charlietap.chasm.parallel.ParallelTaskExecutor
 import io.github.charlietap.chasm.runtime.diagnostic.FunctionTrapSites
-import io.github.charlietap.klaas.Klaas
 import io.github.charlietap.klaas.KlaasClassFullException
 import java.io.ByteArrayOutputStream
 import java.io.OutputStream
@@ -57,7 +55,7 @@ internal class ClassModuleEmitter(
     override fun signatures(plan: ModulePlan): Result<StagedCode<Nothing>, EmissionFailure> {
         return try {
             val signatures = plan.signatures
-            val klaas = Klaas { classFileVersion = CLASS_FILE_VERSION }
+            val klaas = backend.klaases.createForSupportClasses()
             val symbols = ClassSymbols()
             val classes = List(signatures.count) { index ->
                 val id = SignatureId(index)
@@ -77,7 +75,7 @@ internal class ClassModuleEmitter(
         return try {
             val context = backend.context(plan)
             val signatures = plan.signatures
-            val klaas = Klaas { classFileVersion = CLASS_FILE_VERSION }
+            val klaas = backend.klaases.createForSupportClasses()
             val symbols = ClassSymbols()
             val classes = groups.map { group ->
                 val entry = entriesClassDescriptor(context.entryPath, group.number)

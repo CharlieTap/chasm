@@ -8,7 +8,6 @@ import io.github.charlietap.chasm.compiler.backend.abi.MethodRef
 import io.github.charlietap.chasm.compiler.backend.abi.ModuleSetting
 import io.github.charlietap.chasm.compiler.backend.abi.RuntimeField
 import io.github.charlietap.chasm.compiler.backend.abi.internalName
-import io.github.charlietap.chasm.compiler.backend.jvm.abi.CLASS_FILE_VERSION
 import io.github.charlietap.chasm.compiler.backend.jvm.abi.INITIALIZE_CONSTANTS
 import io.github.charlietap.chasm.compiler.backend.jvm.abi.INSTALLS_PER_METHOD
 import io.github.charlietap.chasm.compiler.backend.jvm.abi.MAX_FANOUT
@@ -54,7 +53,7 @@ internal class ModuleClassFileLowerer : ModuleClassLowerer {
         structsLowerer: ModuleStructsLowerer,
         output: ClassInventory,
     ) {
-        val klaas = Klaas { classFileVersion = CLASS_FILE_VERSION }
+        val klaas = module.klaases.createForSupportClasses()
         val symbols = ClassSymbols()
         val owner = internalName(moduleDescriptor)
         val binding = module.bindingType
@@ -94,7 +93,7 @@ internal class ModuleClassFileLowerer : ModuleClassLowerer {
 
         structsLowerer.lower(module, moduleDescriptor, klass, symbols, structClasses, output)
 
-        val installs = Klaas { classFileVersion = CLASS_FILE_VERSION }
+        val installs = module.klaases.createForSupportClasses()
         val chunks = entries.chunked(INSTALLS_PER_METHOD)
         val chunkClasses = chunks.indices.map { chunk -> installClassDescriptor(module.entryPath, chunk) }
         val chunkParameters = listOf(CODE_INSTALLATION, binding)

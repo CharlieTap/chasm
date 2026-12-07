@@ -12,7 +12,6 @@ import io.github.charlietap.chasm.compiler.backend.abi.UNSAFE_TYPE
 import io.github.charlietap.chasm.compiler.backend.abi.installationAccessor
 import io.github.charlietap.chasm.compiler.backend.abi.installationIndex
 import io.github.charlietap.chasm.compiler.backend.abi.internalName
-import io.github.charlietap.chasm.compiler.backend.jvm.abi.CLASS_FILE_VERSION
 import io.github.charlietap.chasm.compiler.backend.jvm.abi.bindingPartField
 import io.github.charlietap.chasm.compiler.backend.jvm.lower.Emitter
 import io.github.charlietap.chasm.compiler.backend.module.BoundField
@@ -44,7 +43,7 @@ internal class BindingClassLowerer : BindingLowerer {
         val fieldsByPart = used.ordinals().map { ordinal -> binding.field(binding.resource(ordinal)) }.groupBy(BoundField::part)
         val parts = (fieldsByPart.keys + GeneratedClassNames.ROOT_BINDING_PART).distinct().sorted()
         val heldParts = parts.filter { part -> part != GeneratedClassNames.ROOT_BINDING_PART }
-        val klaas = Klaas { classFileVersion = CLASS_FILE_VERSION }
+        val klaas = module.klaases.createForSupportClasses()
         val symbols = ClassSymbols()
 
         parts.forEach { part ->

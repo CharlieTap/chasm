@@ -12,6 +12,7 @@ import io.github.charlietap.chasm.compiler.backend.module.TypePlan
 internal class ClassTypeContext(
     types: TypePlan,
     options: JvmOptions,
+    val klaases: KlaasFactory,
 ) {
 
     val entryPath = options.entryClass.replace('.', '/')

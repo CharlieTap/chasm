@@ -29,6 +29,8 @@ class ClassBackend(
     private val options: JvmOptions,
 ) : TargetBackend<Nothing> {
 
+    internal val klaases = KlaasFactory()
+
     override val profile: TargetProfile = classProfile(options)
 
     override val parallelism: ParallelismPolicy = CLASS_PARALLELISM
@@ -83,11 +85,11 @@ class ClassBackend(
     }
 
     internal fun typeContext(types: TypePlan): ClassTypeContext {
-        return ClassTypeContext(types, options)
+        return ClassTypeContext(types, options, klaases)
     }
 
     internal fun context(plan: ModulePlan): ClassModuleContext {
-        return ClassModuleContext(plan, options, profile)
+        return ClassModuleContext(plan, options, profile, klaases)
     }
 
     private companion object {
