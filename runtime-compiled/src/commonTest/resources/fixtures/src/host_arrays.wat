@@ -6,6 +6,7 @@
   (type $strict (array (mut (ref $point))))
   (type $anys (array (mut anyref)))
   (type $strict_anys (array (mut (ref any))))
+  (type $frozen (array (ref null $point)))
 
   (func (export "point") (param i32) (result anyref)
     (struct.new $point (local.get 0)))
@@ -29,4 +30,7 @@
     (array.new $strict_anys (struct.new $point (i32.const 0)) (local.get 0)))
 
   (func (export "any_length") (param anyref) (result i32)
-    (array.len (ref.cast (ref $anys) (local.get 0)))))
+    (array.len (ref.cast (ref $anys) (local.get 0))))
+
+  (func (export "make_frozen") (param i32) (result anyref)
+    (array.new_default $frozen (local.get 0))))

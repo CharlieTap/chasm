@@ -64,7 +64,9 @@ internal class ArrayOperations(
 
         val layout = layout(array)
         val check = requireNotNull(layout.check) { "the array holds numbers" }
-        val storage = referenceStorage(array)
+
+        @Suppress("UNCHECKED_CAST")
+        val storage = (array as ManagedArray).storage() as Array<Any?>
 
         require(layout.mutable) { "the array is immutable" }
         checkIndex(index, storage.size)

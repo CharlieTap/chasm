@@ -14,6 +14,14 @@ class Rtt(
 ) {
 
     @JvmField
+    @Volatile
+    internal var structLayout: StructLayout? = null
+
+    @JvmField
+    @Volatile
+    internal var arrayLayout: ArrayLayout? = null
+
+    @JvmField
     val depth: Int = if (supertype == null) 0 else supertype.depth + 1
 
     @JvmField

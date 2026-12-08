@@ -7,6 +7,8 @@ import io.github.charlietap.chasm.embedding.exports
 import io.github.charlietap.chasm.embedding.instance
 import io.github.charlietap.chasm.embedding.invoke
 import io.github.charlietap.chasm.embedding.reference.allocateStruct
+import io.github.charlietap.chasm.embedding.reference.readStructField
+import io.github.charlietap.chasm.embedding.reference.runtimeType
 import io.github.charlietap.chasm.embedding.reference.structType
 import io.github.charlietap.chasm.embedding.shapes.Import
 import io.github.charlietap.chasm.embedding.shapes.Instance
@@ -76,6 +78,21 @@ class SharedTypeLinkingTest {
 
         assertSame(produced.reference.javaClass, allocated.javaClass)
         assertEquals(listOf(I32(9)), call(consumer, "sum", ReferenceValue.Struct(allocated)))
+    }
+
+    @Test
+    fun `a module instantiated after host allocations allocates its own types from the host`() {
+
+        val produced = struct(producer, "make_point", I32(1), I32(2))
+        allocateStruct(store, structType(produced.reference), longArrayOf(4L, 5L), arrayOfNulls(2))
+        val arraysModule = generate(fixture("host_arrays"), JvmOptions(entryClass = "chasm.aot.shared.arrays.WasmModule")).compiledModule()
+        val arrays = runBlocking { instance(store, arraysModule) }.expect("host_arrays instantiates")
+
+        val own = allocateStruct(store, runtimeType(arrays, 0), longArrayOf(7L), arrayOfNulls(1))
+        val shared = allocateStruct(store, structType(produced.reference), longArrayOf(6L, 5L), arrayOfNulls(2))
+
+        assertEquals(7L, readStructField(own, 0))
+        assertEquals(listOf(I32(11)), call(consumer, "sum", ReferenceValue.Struct(shared)))
     }
 
     private fun struct(

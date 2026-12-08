@@ -76,6 +76,18 @@ class HostArraysTest {
         }
     }
 
+    @Test
+    fun `a reference element write refuses an immutable array and an index out of bounds`() {
+
+        val point = reference("point")
+
+        val immutable = assertFailsWith<IllegalArgumentException> { writeArrayReference(array("make_frozen"), 0, point) }
+        val outOfBounds = assertFailsWith<IndexOutOfBoundsException> { writeArrayReference(array("make_points"), 2, point) }
+
+        assertEquals("the array is immutable", immutable.message)
+        assertEquals("index 2, size 2", outOfBounds.message)
+    }
+
     private fun reference(name: String): StructReference {
         return assertIs<ReferenceValue.Struct>(fixture.call(name, I32(1)).single()).reference
     }

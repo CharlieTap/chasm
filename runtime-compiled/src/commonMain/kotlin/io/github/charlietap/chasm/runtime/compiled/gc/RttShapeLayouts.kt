@@ -7,15 +7,11 @@ import io.github.charlietap.chasm.type.Mutability
 import io.github.charlietap.chasm.type.ReferenceType
 import io.github.charlietap.chasm.type.StorageType
 import io.github.charlietap.chasm.type.ValueType
-import java.util.concurrent.ConcurrentHashMap
 
 internal class RttShapeLayouts(
     private val managedStore: ManagedStore,
     private val registry: RttRegistry,
 ) : ShapeLayouts {
-
-    private val structs = ConcurrentHashMap<Rtt, StructLayout>()
-    private val arrays = ConcurrentHashMap<Rtt, ArrayLayout>()
 
     override fun struct(value: Any): StructLayout? {
 
@@ -54,7 +50,7 @@ internal class RttShapeLayouts(
 
     private fun structLayout(rtt: Rtt): StructLayout {
 
-        structs[rtt]?.let { layout -> return layout }
+        rtt.structLayout?.let { layout -> return layout }
 
         val storage = rtt.layout
         require(storage is StructStorageLayout) { "type ${rtt.id} is not a struct type" }
@@ -70,12 +66,14 @@ internal class RttShapeLayouts(
             checks = Array(fields.size) { index -> referenceCheck(fields[index].type, owner) },
         )
 
-        return structs.putIfAbsent(rtt, layout) ?: layout
+        rtt.structLayout = layout
+
+        return layout
     }
 
     private fun arrayLayout(rtt: Rtt): ArrayLayout {
 
-        arrays[rtt]?.let { layout -> return layout }
+        rtt.arrayLayout?.let { layout -> return layout }
 
         val storage = rtt.layout
         require(storage is ArrayStorageLayout) { "type ${rtt.id} is not an array type" }
@@ -89,7 +87,9 @@ internal class RttShapeLayouts(
             check = referenceCheck(storage.type, managedStore.definedType(type)),
         )
 
-        return arrays.putIfAbsent(rtt, layout) ?: layout
+        rtt.arrayLayout = layout
+
+        return layout
     }
 
     private fun referenceCheck(

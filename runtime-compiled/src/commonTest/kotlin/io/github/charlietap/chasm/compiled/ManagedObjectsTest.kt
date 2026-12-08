@@ -10,8 +10,10 @@ import io.github.charlietap.chasm.embedding.value.NumberValue.F64
 import io.github.charlietap.chasm.embedding.value.NumberValue.I32
 import io.github.charlietap.chasm.embedding.value.NumberValue.I64
 import io.github.charlietap.chasm.embedding.value.ReferenceValue
+import io.github.charlietap.chasm.host.HostGcType
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertSame
 
@@ -103,6 +105,16 @@ class ManagedObjectsTest {
         assertEquals(SPILLED_INT_LANES, spilledInts.size)
         assertEquals(1, spilledReferences.size)
         assertEquals(0L, readStructField(wide, LONG_FIELD))
+    }
+
+    @Test
+    fun `a host allocation of a type the store does not hold names the type`() {
+
+        val negative = assertFailsWith<IllegalArgumentException> { allocateStruct(fixture.store, HostGcType(-1), LongArray(2), arrayOfNulls(2)) }
+        val unknown = assertFailsWith<IllegalArgumentException> { allocateStruct(fixture.store, HostGcType(1_000_000), LongArray(2), arrayOfNulls(2)) }
+
+        assertEquals("type -1 is not a type of this store", negative.message)
+        assertEquals("type 1000000 is not a type of this store", unknown.message)
     }
 
     private fun point(

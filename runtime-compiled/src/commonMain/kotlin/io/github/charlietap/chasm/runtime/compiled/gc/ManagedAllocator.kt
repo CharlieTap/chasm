@@ -3,7 +3,6 @@ package io.github.charlietap.chasm.runtime.compiled.gc
 import io.github.charlietap.chasm.runtime.execution.arrayBytes
 import io.github.charlietap.chasm.runtime.execution.maximumArrayLength
 import io.github.charlietap.chasm.runtime.store.Store
-import java.lang.reflect.Array as ReflectArray
 
 internal class ManagedAllocator(
     private val store: Store,
@@ -30,7 +29,7 @@ internal class ManagedAllocator(
         layout: ArrayLayout,
         storage: Any,
     ) {
-        chargeStorage(layout, ReflectArray.getLength(storage))
+        chargeStorage(layout, storageLength(storage))
     }
 
     fun newArray(
@@ -38,6 +37,19 @@ internal class ManagedAllocator(
         storage: Any,
     ): ManagedArray {
         return layout.storageLayout.newArray(layout.rtt, storage)
+    }
+
+    private fun storageLength(storage: Any): Int {
+        return when (storage) {
+            is CharArray -> storage.size
+            is Array<*> -> storage.size
+            is IntArray -> storage.size
+            is LongArray -> storage.size
+            is ByteArray -> storage.size
+            is DoubleArray -> storage.size
+            is FloatArray -> storage.size
+            else -> throw IllegalArgumentException("${storage.javaClass.simpleName} cannot back an array")
+        }
     }
 
     private fun chargeStorage(

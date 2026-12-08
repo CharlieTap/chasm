@@ -20,6 +20,9 @@ internal class RttRegistry(
     private val groups = HashMap<String, MutableList<List<Rtt>>>()
     private val rtts = ConcurrentHashMap<Int, Rtt>()
 
+    @Volatile
+    private var rttsById = arrayOfNulls<Rtt>(0)
+
     @Synchronized
     fun register(
         types: List<DefinedType>,
@@ -42,11 +45,28 @@ internal class RttRegistry(
             groupStart += size
         }
 
+        index(registered)
+
         return registered
     }
 
     fun rtt(type: Int): Rtt {
-        return requireNotNull(rtts[type]) { "type $type is not a type of this store" }
+
+        val byId = rttsById
+
+        return requireNotNull(if (type >= 0 && type < byId.size) byId[type] else null) { "type $type is not a type of this store" }
+    }
+
+    private fun index(registered: List<Rtt>) {
+
+        val highest = registered.maxOfOrNull { rtt -> rtt.id } ?: return
+        val byId = rttsById.copyOf(maxOf(highest + 1, rttsById.size))
+
+        for (rtt in registered) {
+            byId[rtt.id] = rtt
+        }
+
+        rttsById = byId
     }
 
     private fun sameTypes(

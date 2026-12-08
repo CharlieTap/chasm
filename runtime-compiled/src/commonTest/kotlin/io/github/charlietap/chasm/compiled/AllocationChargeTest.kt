@@ -70,6 +70,26 @@ class AllocationChargeTest {
         assertEquals(LIMIT.value - ADOPTED_BYTES, limited.runtime.allocation.remaining)
     }
 
+    @Test
+    fun `an adopted array of every storage kind debits its own length`() {
+
+        val limited = instantiate()
+        val adoptions = listOf<Pair<Long, () -> Unit>>(
+            64L to { unsafeAllocateArray(limited.store, runtimeType(limited.instance, 1), CharArray(ADOPTED_LENGTH)) },
+            96L to { unsafeAllocateArray(limited.store, runtimeType(limited.instance, 2), IntArray(ADOPTED_LENGTH)) },
+            160L to { unsafeAllocateArray(limited.store, runtimeType(limited.instance, 3), LongArray(ADOPTED_LENGTH)) },
+            96L to { unsafeAllocateArray(limited.store, runtimeType(limited.instance, 4), FloatArray(ADOPTED_LENGTH)) },
+            160L to { unsafeAllocateArray(limited.store, runtimeType(limited.instance, 5), DoubleArray(ADOPTED_LENGTH)) },
+            96L to { unsafeAllocateArray(limited.store, runtimeType(limited.instance, 6), arrayOfNulls<Any>(ADOPTED_LENGTH)) },
+        )
+
+        adoptions.forEachIndexed { index, (bytes, adopt) ->
+            val remaining = limited.runtime.allocation.remaining
+            adopt()
+            assertEquals(remaining - bytes, limited.runtime.allocation.remaining, "adoption $index")
+        }
+    }
+
     private fun instantiate(): ChargedStore {
 
         val config = RuntimeConfig(limits = Limits(memory = MemoryLimits(gcHeap = LIMIT)))
