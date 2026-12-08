@@ -2,6 +2,7 @@ package io.github.charlietap.chasm.compiler.backend.analysis.form
 
 import io.github.charlietap.chasm.InternalChasmApi
 import io.github.charlietap.chasm.cir.AggregateInstruction
+import io.github.charlietap.chasm.cir.ArrayElement
 import io.github.charlietap.chasm.cir.ReferenceType
 import io.github.charlietap.chasm.cir.TypeIndex
 
@@ -80,7 +81,7 @@ sealed interface AggregateForm {
 
     class ArrayLen(
         val address: Int,
-        val type: TypeIndex?,
+        val element: ArrayElement?,
         val destination: Int,
     ) : AggregateForm
 
@@ -181,7 +182,7 @@ fun AggregateInstruction.aggregateForm(): AggregateForm {
         is AggregateInstruction.ArraySetIs -> AggregateForm.ArraySet(i.addressSlot, i.type, slot(i.fieldSlot), immediate(i.value))
         is AggregateInstruction.ArraySetSi -> AggregateForm.ArraySet(i.addressSlot, i.type, immediate(i.field.toLong()), slot(i.valueSlot))
         is AggregateInstruction.ArraySetSs -> AggregateForm.ArraySet(i.addressSlot, i.type, slot(i.fieldSlot), slot(i.valueSlot))
-        is AggregateInstruction.ArrayLenS -> AggregateForm.ArrayLen(i.addressSlot, i.type, i.destinationSlot)
+        is AggregateInstruction.ArrayLenS -> AggregateForm.ArrayLen(i.addressSlot, i.element, i.destinationSlot)
         is AggregateInstruction.RefI31I -> AggregateForm.RefI31(immediate(i.value.toLong()), i.destinationSlot)
         is AggregateInstruction.RefI31S -> AggregateForm.RefI31(slot(i.valueSlot), i.destinationSlot)
         is AggregateInstruction.I31GetSignedS -> AggregateForm.I31Get(i.valueSlot, i.destinationSlot, signed = true)

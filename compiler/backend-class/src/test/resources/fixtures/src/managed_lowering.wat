@@ -53,4 +53,7 @@
     (struct.new $record (i32.const 1) (ref.null any) (ref.null any) (ref.null any) (ref.null any)))
 
   (func $immediate_bytes (export "immediate_bytes") (param $bytes (ref null $bytes)) (result i32)
-    (array.len (array.new_default $bytes (i32.const 16)))))
+    (array.len (array.new_default $bytes (i32.const 16))))
+
+  (func $abstract_array_length (export "abstract_array_length") (param $array arrayref) (result i32)
+    (array.len (local.get $array))))

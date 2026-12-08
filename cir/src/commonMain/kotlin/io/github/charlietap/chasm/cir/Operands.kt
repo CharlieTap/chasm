@@ -72,3 +72,14 @@ enum class PackedType {
     I8,
     I16,
 }
+
+@InternalChasmApi
+enum class ArrayElement {
+    I8,
+    I16,
+    I32,
+    I64,
+    F32,
+    F64,
+    REFERENCE,
+}

@@ -1,6 +1,7 @@
 package io.github.charlietap.chasm.compiler.backend.analysis.gc
 
 import io.github.charlietap.chasm.InternalChasmApi
+import io.github.charlietap.chasm.cir.ArrayElement
 import io.github.charlietap.chasm.compiler.backend.abi.FILL_BYTES
 import io.github.charlietap.chasm.compiler.backend.abi.FILL_CHARS
 import io.github.charlietap.chasm.compiler.backend.abi.FILL_DOUBLES
@@ -50,5 +51,18 @@ fun arrayElementKind(type: FieldType): ArrayElementKind {
             }
             else -> ArrayElementKind.REFERENCE
         }
+    }
+}
+
+@InternalChasmApi
+fun arrayElementKind(element: ArrayElement): ArrayElementKind {
+    return when (element) {
+        ArrayElement.I8 -> ArrayElementKind.BYTE
+        ArrayElement.I16 -> ArrayElementKind.CHAR
+        ArrayElement.I32 -> ArrayElementKind.INT
+        ArrayElement.I64 -> ArrayElementKind.LONG
+        ArrayElement.F32 -> ArrayElementKind.FLOAT
+        ArrayElement.F64 -> ArrayElementKind.DOUBLE
+        ArrayElement.REFERENCE -> ArrayElementKind.REFERENCE
     }
 }

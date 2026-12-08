@@ -1,6 +1,7 @@
 package io.github.charlietap.chasm.compiler.backend.dex.lower
 
 import io.github.charlietap.chasm.cir.AggregateInstruction
+import io.github.charlietap.chasm.cir.ArrayElement
 import io.github.charlietap.chasm.cir.ReferenceType
 import io.github.charlietap.chasm.cir.TypeIndex
 import io.github.charlietap.chasm.compiler.backend.abi.ALLOCATION_FIELD
@@ -79,7 +80,7 @@ internal fun lowerManagedAggregateInstruction(
         is AggregateForm.ArrayNewFixed -> context.arrayNewFixed(form.type, form.firstElementSlot, form.size, form.destination)
         is AggregateForm.ArrayGet -> context.arrayGet(form.address, form.type, form.index, form.destination, form.signed)
         is AggregateForm.ArraySet -> context.arraySet(form.address, form.type, form.index, form.value)
-        is AggregateForm.ArrayLen -> context.arrayLen(form.address, form.type, form.destination)
+        is AggregateForm.ArrayLen -> context.arrayLen(form.address, form.element, form.destination)
         is AggregateForm.RefI31 -> context.refI31(form.value, form.destination)
         is AggregateForm.I31Get -> context.i31Get(form.value, form.destination, form.signed)
         is AggregateForm.ConvertReference -> context.copyToSlot(form.destination, slot(form.source))
@@ -526,19 +527,23 @@ private fun LowerContext.arrayInitElement(
 
 private fun LowerContext.arrayLen(
     addressSlot: Int,
-    type: TypeIndex?,
+    element: ArrayElement?,
     destination: Int,
 ) {
 
     loadReference(Registers.OBJECT, addressSlot)
-    if (type == null) {
+    if (element == null) {
         checkedReceiver(Registers.OBJECT, MANAGED_ARRAY)
         emit.invoke(ARRAY_LENGTH, Registers.OBJECT)
         emit.moveResult(Registers.I0)
         return storeInt(destination, Registers.I0)
     }
 
-    loadStorageData(type)
+    val kind = arrayElementKind(element)
+    val className = worker.storagePlans.array(kind).className
+
+    receiver(Registers.OBJECT, className)
+    emit.getField(Registers.SECOND_OBJECT, Registers.OBJECT, className, STORAGE_ARRAY_DATA_FIELD, kind.arrayDescriptor)
     emit.arrayLength(Registers.I0, Registers.SECOND_OBJECT)
     storeInt(destination, Registers.I0)
 }

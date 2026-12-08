@@ -127,6 +127,24 @@ class ManagedLoweringTest {
     }
 
     @Test
+    fun `array length of a concrete array reads the length of its storage array`() {
+
+        val method = methodIn(smali, ARRAY_LEN_TYPED)
+
+        assertTrue("array-length" in method)
+        assertTrue("ManagedArrays;->arrayLength" !in method)
+    }
+
+    @Test
+    fun `array length of an abstract array reference asks the runtime`() {
+
+        val method = methodIn(smali, ARRAY_LEN_ABSTRACT)
+
+        assertTrue("array-length" !in method)
+        assertTrue("ManagedArrays;->arrayLength" in method)
+    }
+
+    @Test
     fun `a module without a limit never touches the allocation meter`() {
         assertTrue("AllocationMeter" !in smali)
     }
@@ -185,6 +203,8 @@ class ManagedLoweringTest {
         const val ARRAY_NEW = 7
         const val TEST_TWICE = 8
         const val ARRAY_NEW_IMMEDIATE = 9
+        const val ARRAY_LEN_TYPED = 10
+        const val ARRAY_LEN_ABSTRACT = 11
         val PUT_LANE = Regex("iput(-object)? v\\d+, v12, L[^;]+;->[ir]\\d+")
         val GET_INT_LANE = Regex("iget v\\d+, v12, (L[^;]+;)->i\\d+:I")
         val CHECK_CAST = Regex("check-cast v\\d+, (L[^;]+;)")

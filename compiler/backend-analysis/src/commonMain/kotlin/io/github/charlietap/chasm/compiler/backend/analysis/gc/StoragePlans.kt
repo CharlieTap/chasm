@@ -5,7 +5,6 @@ import io.github.charlietap.chasm.type.CompositeType
 import io.github.charlietap.chasm.type.DefinedType
 import io.github.charlietap.chasm.type.FieldType
 import io.github.charlietap.chasm.type.NumberType
-import io.github.charlietap.chasm.type.PackedType
 import io.github.charlietap.chasm.type.StorageType
 import io.github.charlietap.chasm.type.ValueType
 
@@ -195,20 +194,27 @@ class StoragePlans(
         }
     }
 
-    private fun array(composite: CompositeType.Array): ArrayStorage {
-        return when (val storage = composite.arrayType.fieldType.storageType) {
-            is StorageType.Packed -> if (storage.type == PackedType.I8) I8_ARRAY else I16_ARRAY
-            is StorageType.Value -> when (val value = storage.type) {
-                is ValueType.Number -> when (value.numberType) {
-                    NumberType.I32 -> I32_ARRAY
-                    NumberType.I64 -> I64_ARRAY
-                    NumberType.F32 -> F32_ARRAY
-                    NumberType.F64 -> F64_ARRAY
-                }
-                is ValueType.Reference, is ValueType.Bottom -> REF_ARRAY
-                is ValueType.Vector -> throw UnsupportedShape("v128 elements cannot be stored in an array")
-            }
+    fun array(kind: ArrayElementKind): ArrayStorage {
+        return when (kind) {
+            ArrayElementKind.BYTE -> I8_ARRAY
+            ArrayElementKind.CHAR -> I16_ARRAY
+            ArrayElementKind.INT -> I32_ARRAY
+            ArrayElementKind.LONG -> I64_ARRAY
+            ArrayElementKind.FLOAT -> F32_ARRAY
+            ArrayElementKind.DOUBLE -> F64_ARRAY
+            ArrayElementKind.REFERENCE -> REF_ARRAY
         }
+    }
+
+    private fun array(composite: CompositeType.Array): ArrayStorage {
+
+        val fieldType = composite.arrayType.fieldType
+
+        if ((fieldType.storageType as? StorageType.Value)?.type is ValueType.Vector) {
+            throw UnsupportedShape("v128 elements cannot be stored in an array")
+        }
+
+        return array(arrayElementKind(fieldType))
     }
 
     private fun supertype(type: DefinedType): DefinedType? {

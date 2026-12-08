@@ -1,6 +1,7 @@
 package io.github.charlietap.chasm.compiler.frontend.instruction
 
 import io.github.charlietap.chasm.cir.AggregateInstruction
+import io.github.charlietap.chasm.cir.ArrayElement
 import io.github.charlietap.chasm.cir.DataIndex
 import io.github.charlietap.chasm.cir.ElementIndex
 import io.github.charlietap.chasm.cir.TypeIndex
@@ -338,9 +339,9 @@ internal fun FunctionCompilationContext.emitArraySet(
 internal fun FunctionCompilationContext.emitArrayLen(
     addressSlot: Int,
     destinationSlot: Int,
-    type: TypeIndex?,
+    element: ArrayElement?,
 ) =
-    emit(AggregateInstruction.ArrayLenS(addressSlot, destinationSlot, type))
+    emit(AggregateInstruction.ArrayLenS(addressSlot, destinationSlot, element))
 
 internal fun FunctionCompilationContext.emitArrayFill(
     elements: OperandSource,

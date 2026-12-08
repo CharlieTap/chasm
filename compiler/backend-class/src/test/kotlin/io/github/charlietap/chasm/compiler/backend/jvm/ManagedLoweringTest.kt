@@ -6,6 +6,7 @@ import io.github.charlietap.chasm.ast.module.Module
 import io.github.charlietap.chasm.compiled.format.ArtifactTarget
 import io.github.charlietap.chasm.compiler.backend.abi.ALLOCATION_REMAINING_FIELD
 import io.github.charlietap.chasm.compiler.backend.abi.ALLOCATION_REMAINING_TYPE
+import io.github.charlietap.chasm.compiler.backend.abi.ARRAY_LENGTH
 import io.github.charlietap.chasm.compiler.backend.abi.ARRAY_OUT_OF_BOUNDS
 import io.github.charlietap.chasm.compiler.backend.abi.CALL_INDIRECT_OBJECTS
 import io.github.charlietap.chasm.compiler.backend.abi.CALL_OBJECTS
@@ -157,6 +158,24 @@ class ManagedLoweringTest {
 
         assertTrue(method.instructions.any { instruction -> instruction.invokes(GUEST_HEAP_EXHAUSTED) })
         assertTrue(method.instructions.none { instruction -> instruction.debitsMeter() })
+    }
+
+    @Test
+    fun `array length of a concrete array reads the length of its storage array`() {
+
+        val method = function("immediate_bytes")
+
+        assertTrue(method.instructions.any { instruction -> instruction.opcode == Opcodes.ARRAYLENGTH })
+        assertTrue(method.instructions.none { instruction -> instruction.invokes(ARRAY_LENGTH) })
+    }
+
+    @Test
+    fun `array length of an abstract array reference asks the runtime`() {
+
+        val method = function("abstract_array_length")
+
+        assertTrue(method.instructions.none { instruction -> instruction.opcode == Opcodes.ARRAYLENGTH })
+        assertTrue(method.instructions.any { instruction -> instruction.invokes(ARRAY_LENGTH) })
     }
 
     @Test

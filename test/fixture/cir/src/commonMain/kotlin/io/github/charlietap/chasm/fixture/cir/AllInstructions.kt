@@ -3,6 +3,7 @@ package io.github.charlietap.chasm.fixture.cir
 import io.github.charlietap.chasm.cir.AbstractHeapType
 import io.github.charlietap.chasm.cir.AdminInstruction
 import io.github.charlietap.chasm.cir.AggregateInstruction
+import io.github.charlietap.chasm.cir.ArrayElement
 import io.github.charlietap.chasm.cir.ControlInstruction
 import io.github.charlietap.chasm.cir.DataIndex
 import io.github.charlietap.chasm.cir.ElementIndex
@@ -605,7 +606,7 @@ val allInstructions: List<Instruction> = listOf(
     AggregateInstruction.ArrayGetSignedS(addressSlot = 1829, fieldSlot = 1830, destinationSlot = 1831, type = TypeIndex(1832), packedType = PackedType.I16),
     AggregateInstruction.ArrayGetUnsignedI(addressSlot = 1833, field = 1834, destinationSlot = 1835, type = TypeIndex(1836), packedType = PackedType.I16),
     AggregateInstruction.ArrayGetUnsignedS(addressSlot = 1837, fieldSlot = 1838, destinationSlot = 1839, type = TypeIndex(1840), packedType = PackedType.I16),
-    AggregateInstruction.ArrayLenS(addressSlot = 1841, destinationSlot = 1842, type = TypeIndex(1842)),
+    AggregateInstruction.ArrayLenS(addressSlot = 1841, destinationSlot = 1842, element = ArrayElement.I32),
     AggregateInstruction.ArrayNewIi(size = 1843, value = 1844L, destinationSlot = 1845, type = TypeIndex(1846)),
     AggregateInstruction.ArrayNewIs(size = 1847, valueSlot = 1848, destinationSlot = 1849, type = TypeIndex(1850)),
     AggregateInstruction.ArrayNewSi(sizeSlot = 1851, value = 1852L, destinationSlot = 1853, type = TypeIndex(1854)),

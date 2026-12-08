@@ -1,6 +1,7 @@
 package io.github.charlietap.chasm.compiler.backend.jvm.lower
 
 import io.github.charlietap.chasm.cir.AggregateInstruction
+import io.github.charlietap.chasm.cir.ArrayElement
 import io.github.charlietap.chasm.cir.ReferenceType
 import io.github.charlietap.chasm.cir.TypeIndex
 import io.github.charlietap.chasm.compiler.backend.abi.ALLOCATION_REMAINING
@@ -33,6 +34,7 @@ import io.github.charlietap.chasm.compiler.backend.analysis.form.slot
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.FieldStorage
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.LaneKind
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.StructStorage
+import io.github.charlietap.chasm.compiler.backend.analysis.gc.arrayElementKind
 import io.github.charlietap.chasm.compiler.backend.function.SlotKindFlow
 import io.github.charlietap.chasm.compiler.backend.jvm.gc.BYTE_MASK
 import io.github.charlietap.chasm.compiler.backend.jvm.gc.HALF_BITS
@@ -68,7 +70,7 @@ internal fun lowerAggregateInstruction(
         is AggregateForm.ArrayNewFixed -> context.arrayNewFixed(form.type, form.firstElementSlot, form.size, form.destination)
         is AggregateForm.ArrayGet -> context.arrayGet(form.address, form.type, form.index, form.destination, extension(form.signed))
         is AggregateForm.ArraySet -> context.arraySet(form.address, form.type, form.index, form.value)
-        is AggregateForm.ArrayLen -> context.arrayLen(form.address, form.type, form.destination)
+        is AggregateForm.ArrayLen -> context.arrayLen(form.address, form.element, form.destination)
         is AggregateForm.RefI31 -> context.refI31(form.value, form.destination)
         is AggregateForm.I31Get -> context.i31Get(form.value, form.destination, form.signed)
         is AggregateForm.ConvertReference -> context.copyToSlot(form.destination, slot(form.source))
@@ -529,20 +531,21 @@ private fun LowerContext.pushIndex(index: Operand) {
 
 private fun LowerContext.arrayLen(
     addressSlot: Int,
-    type: TypeIndex?,
+    element: ArrayElement?,
     destination: Int,
 ) {
 
-    if (type == null) {
+    if (element == null) {
         pushReceiver(addressSlot, MANAGED_ARRAY, receiverProven())
         emit.invokeStatic(ARRAY_LENGTH)
         storeInt(destination)
         return
     }
 
-    val className = module.storagePlans.array(type.index).className
+    val kind = arrayElementKind(element)
+    val className = module.storagePlans.array(kind).className
     pushReceiver(addressSlot, className, receiverProven())
-    emit.getField(RuntimeField(className, STORAGE_ARRAY_DATA_FIELD, arrayElement(type).kind.arrayDescriptor))
+    emit.getField(RuntimeField(className, STORAGE_ARRAY_DATA_FIELD, kind.arrayDescriptor))
     emit.insn(Instruction.ArrayLength)
     storeInt(destination)
 }

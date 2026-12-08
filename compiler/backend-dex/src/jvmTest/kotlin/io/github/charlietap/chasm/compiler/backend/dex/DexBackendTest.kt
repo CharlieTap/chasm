@@ -163,7 +163,7 @@ class DexBackendTest {
     @Test
     fun `functions of one entry shape share entry classes`() {
 
-        val entryClassCounts = mapOf("gc" to 5, "storage" to 7)
+        val entryClassCounts = mapOf("gc" to 5, "storage" to 8)
 
         entryClassCounts.forEach { (name, entryClasses) ->
             assertEquals(entryClasses, entryGroups(fixture(name)).size, name)

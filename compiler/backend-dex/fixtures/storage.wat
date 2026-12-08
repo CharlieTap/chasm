@@ -42,4 +42,10 @@
 
   (func (export "array_new_immediate") (param i32) (result anyref)
     (array.new_default $bytes (i32.const 16)))
+
+  (func (export "array_len_typed") (param i32) (result i32)
+    (array.len (array.new_default $bytes (local.get 0))))
+
+  (func (export "array_len_abstract") (param arrayref) (result i32)
+    (array.len (local.get 0)))
 )

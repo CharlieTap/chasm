@@ -5,6 +5,7 @@ import io.github.charlietap.chasm.ast.instruction.Instruction
 import io.github.charlietap.chasm.ast.instruction.ReferenceInstruction
 import io.github.charlietap.chasm.ast.instruction.VariableInstruction
 import io.github.charlietap.chasm.ast.module.toInt
+import io.github.charlietap.chasm.cir.ArrayElement
 import io.github.charlietap.chasm.compiler.frontend.context.FunctionCompilationContext
 import io.github.charlietap.chasm.compiler.frontend.context.arrayType
 import io.github.charlietap.chasm.compiler.frontend.context.data
@@ -42,13 +43,16 @@ import io.github.charlietap.chasm.compiler.frontend.operand.OperandSourceKind
 import io.github.charlietap.chasm.compiler.frontend.operand.isImmediate
 import io.github.charlietap.chasm.compiler.frontend.operand.sourceSlot
 import io.github.charlietap.chasm.type.AbstractHeapType
+import io.github.charlietap.chasm.type.CompositeType
 import io.github.charlietap.chasm.type.ConcreteHeapType
+import io.github.charlietap.chasm.type.DefinedType
+import io.github.charlietap.chasm.type.NumberType
+import io.github.charlietap.chasm.type.PackedType
 import io.github.charlietap.chasm.type.ReferenceType
 import io.github.charlietap.chasm.type.StorageType
 import io.github.charlietap.chasm.type.ValueType
 import io.github.charlietap.chasm.type.ext.bitWidth
 import io.github.charlietap.chasm.cir.ReferenceType as CirReferenceType
-import io.github.charlietap.chasm.cir.TypeIndex as CirTypeIndex
 
 internal fun compileAggregateAccessChain(
     state: FunctionCompilationContext,
@@ -327,7 +331,7 @@ internal fun compileAggregateInstruction(
     is AggregateInstruction.ArrayLen -> {
         val address = state.pop()
         val destination = destination(state, address)
-        state.emitArrayLen(state.operandSlot(address), destination.slot, concreteArrayType(address.type))
+        state.emitArrayLen(state.operandSlot(address), destination.slot, concreteArrayElement(address.type, state.compiler.module.definedTypes))
         completeDestination(state, I32_TYPE, destination)
     }
     is AggregateInstruction.ArrayFill -> {
@@ -432,11 +436,32 @@ private fun completeReferenceDestination(
 
 private val I31_REFERENCE_TYPE = ValueType.Reference(ReferenceType.Ref(AbstractHeapType.I31))
 
-private fun concreteArrayType(
+private fun concreteArrayElement(
     type: ValueType?,
-): CirTypeIndex? {
+    definedTypes: List<DefinedType>,
+): ArrayElement? {
 
-    val heap = (type as? ValueType.Reference)?.referenceType?.heapType as? ConcreteHeapType.TypeIndex ?: return null
+    val definedType = when (val heap = (type as? ValueType.Reference)?.referenceType?.heapType) {
+        is ConcreteHeapType.TypeIndex -> definedTypes[heap.index]
+        is ConcreteHeapType.Defined -> heap.definedType
+        else -> return null
+    }
+    val array = definedType.recursiveType.subTypes[definedType.recursiveTypeIndex].compositeType as? CompositeType.Array ?: return null
 
-    return CirTypeIndex(heap.index)
+    return when (val storage = array.arrayType.fieldType.storageType) {
+        is StorageType.Packed -> when (storage.type) {
+            PackedType.I8 -> ArrayElement.I8
+            PackedType.I16 -> ArrayElement.I16
+        }
+        is StorageType.Value -> when (val value = storage.type) {
+            is ValueType.Number -> when (value.numberType) {
+                NumberType.I32 -> ArrayElement.I32
+                NumberType.I64 -> ArrayElement.I64
+                NumberType.F32 -> ArrayElement.F32
+                NumberType.F64 -> ArrayElement.F64
+            }
+            is ValueType.Reference, is ValueType.Bottom -> ArrayElement.REFERENCE
+            is ValueType.Vector -> null
+        }
+    }
 }

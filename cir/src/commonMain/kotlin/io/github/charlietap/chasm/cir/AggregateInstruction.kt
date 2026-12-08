@@ -293,7 +293,7 @@ sealed class AggregateInstruction : Instruction() {
     data class ArrayLenS(
         val addressSlot: Int,
         val destinationSlot: Int,
-        val type: TypeIndex?,
+        val element: ArrayElement?,
     ) : AggregateInstruction() {
         init {
             opcode = 574
