@@ -6,6 +6,14 @@
     (field (mut i32)) (field (mut i32)) (field (mut i32)) (field (mut i32)) (field (mut i32)) (field (mut i32))
     (field (mut i32)) (field (mut i32)) (field (mut i32)) (field (mut i32))
     (field (mut i64)) (field (mut i8)) (field (mut f64)) (field (mut anyref))))
+  (type $packed (struct (field (mut i8)) (field (mut i16)) (field (mut i64)) (field (mut f64))))
+  (type $references (struct
+    (field (mut (ref null $point))) (field (mut (ref null $point))) (field (mut (ref null $point))) (field (mut (ref null $point)))
+    (field (mut (ref null $point))) (field (mut (ref null $point))) (field (mut (ref null $point))) (field (mut (ref null $point)))
+    (field (mut (ref null $point))) (field (mut (ref null $point))) (field (mut (ref null $point))) (field (mut (ref null $point)))
+    (field (mut (ref null $point))) (field (mut (ref null $point))) (field (mut (ref null $point))) (field (mut (ref null $point)))
+    (field (mut (ref null $point))) (field (mut (ref null $point))) (field (mut (ref null $point))) (field (mut (ref null $point)))
+    (field (mut (ref null $point))) (field (mut (ref null $point))) (field (mut (ref null $point))) (field (mut (ref null $point)))))
   (global $kept (mut (ref null $point)) (ref.null $point))
 
   (func (export "make_point") (param $x i32) (param $y i32) (result (ref $point))
@@ -47,4 +55,28 @@
     (struct.get_u $wide 23 (local.get $wide)))
 
   (func (export "wide_double") (param $wide (ref $wide)) (result f64)
-    (struct.get $wide 24 (local.get $wide))))
+    (struct.get $wide 24 (local.get $wide)))
+
+  (func (export "packed_byte_signed") (param $packed (ref $packed)) (result i32)
+    (struct.get_s $packed 0 (local.get $packed)))
+
+  (func (export "packed_byte_unsigned") (param $packed (ref $packed)) (result i32)
+    (struct.get_u $packed 0 (local.get $packed)))
+
+  (func (export "packed_short_signed") (param $packed (ref $packed)) (result i32)
+    (struct.get_s $packed 1 (local.get $packed)))
+
+  (func (export "packed_short_unsigned") (param $packed (ref $packed)) (result i32)
+    (struct.get_u $packed 1 (local.get $packed)))
+
+  (func (export "packed_long") (param $packed (ref $packed)) (result i64)
+    (struct.get $packed 2 (local.get $packed)))
+
+  (func (export "packed_double") (param $packed (ref $packed)) (result f64)
+    (struct.get $packed 3 (local.get $packed)))
+
+  (func (export "first_reference") (param $references (ref $references)) (result (ref null $point))
+    (struct.get $references 0 (local.get $references)))
+
+  (func (export "last_reference") (param $references (ref $references)) (result (ref null $point))
+    (struct.get $references 23 (local.get $references))))

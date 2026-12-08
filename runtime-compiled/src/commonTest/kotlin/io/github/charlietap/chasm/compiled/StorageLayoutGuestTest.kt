@@ -2,7 +2,9 @@ package io.github.charlietap.chasm.compiled
 
 import io.github.charlietap.chasm.compiled.code.CompiledFixture
 import io.github.charlietap.chasm.compiled.code.fixture
+import io.github.charlietap.chasm.embedding.reference.allocateStruct
 import io.github.charlietap.chasm.embedding.reference.readStructField
+import io.github.charlietap.chasm.embedding.reference.runtimeType
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.chasm.embedding.value.NumberValue.F64
 import io.github.charlietap.chasm.embedding.value.NumberValue.I32
@@ -42,6 +44,49 @@ class StorageLayoutGuestTest {
 
         assertSlotsHoldTheFields(assertNotNull(layouts(guestBytes).struct(GUEST_CHILD_TYPE)), assertIs(child.reference), holdsReferences = true)
         assertSlotsHoldTheFields(assertNotNull(layouts(wideBytes).struct(MANAGED_WIDE_TYPE)), assertIs(wide.reference), holdsReferences = false)
+    }
+
+    @Test
+    fun `a host allocated struct holds the same slots as a guest allocated struct of the same values`() {
+
+        val guestBytes = fixture("storage_layout_guest")
+        val guest = CompiledFixture(guestBytes)
+        val header = assertIs<ReferenceValue.Struct>(guest.call("make_header", I32(HEADER_TAG)).single())
+        val guestChild = assertIs<ReferenceValue.Struct>(guest.call("make_child", I32(CHILD_TAG), I64(LONG_BITS), header).single())
+        val hostChild = allocateStruct(
+            guest.store,
+            runtimeType(guest.instance, GUEST_CHILD_TYPE),
+            longArrayOf(CHILD_TAG.toLong(), 0, 0, 0, LONG_BITS),
+            arrayOf(null, header.reference, null, header.reference, null),
+        )
+
+        val wideBytes = fixture("managed_objects")
+        val managed = CompiledFixture(wideBytes)
+        val guestWide = assertIs<ReferenceValue.Struct>(managed.call("make_wide", I64(LONG_BITS), I32(0x1AB), F64(1.5)).single())
+        val wideFields = LongArray(26)
+        wideFields[22] = LONG_BITS
+        wideFields[23] = 0x1AB
+        wideFields[24] = 1.5.toRawBits()
+        val hostWide = allocateStruct(managed.store, runtimeType(managed.instance, MANAGED_WIDE_TYPE), wideFields, arrayOfNulls(26))
+
+        val pairs = listOf(
+            Triple(assertNotNull(layouts(guestBytes).struct(GUEST_CHILD_TYPE)), assertIs<CompiledStruct>(guestChild.reference), assertIs<CompiledStruct>(hostChild)),
+            Triple(assertNotNull(layouts(wideBytes).struct(MANAGED_WIDE_TYPE)), assertIs<CompiledStruct>(guestWide.reference), assertIs<CompiledStruct>(hostWide)),
+        )
+
+        pairs.forEach { (layout, guestStruct, hostStruct) ->
+            assertEquals(guestStruct.javaClass, hostStruct.javaClass)
+            layout.fields.forEachIndexed { index, field ->
+                when (val slots = field.slots) {
+                    is NumberSlot -> assertEquals(slotInt(guestStruct, slots.slot), slotInt(hostStruct, slots.slot), "field $index")
+                    is WideNumberSlots -> {
+                        assertEquals(slotInt(guestStruct, slots.low), slotInt(hostStruct, slots.low), "field $index")
+                        assertEquals(slotInt(guestStruct, slots.high), slotInt(hostStruct, slots.high), "field $index")
+                    }
+                    is ReferenceSlot -> assertSame(slotReference(guestStruct, slots.slot), slotReference(hostStruct, slots.slot), "field $index")
+                }
+            }
+        }
     }
 
     @Test

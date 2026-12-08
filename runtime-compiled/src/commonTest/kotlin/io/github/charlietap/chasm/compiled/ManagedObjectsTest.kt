@@ -4,6 +4,7 @@ import io.github.charlietap.chasm.compiled.code.CompiledFixture
 import io.github.charlietap.chasm.compiled.code.fixture
 import io.github.charlietap.chasm.embedding.reference.allocateStruct
 import io.github.charlietap.chasm.embedding.reference.readStructField
+import io.github.charlietap.chasm.embedding.reference.readStructReference
 import io.github.charlietap.chasm.embedding.reference.runtimeType
 import io.github.charlietap.chasm.embedding.reference.writeStructField
 import io.github.charlietap.chasm.embedding.value.NumberValue.F64
@@ -16,6 +17,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 class ManagedObjectsTest {
 
@@ -77,6 +79,46 @@ class ManagedObjectsTest {
         assertEquals(listOf(I32(-1)), fixture.call("wide_byte_signed", wide))
         assertEquals(listOf(I32(0xFF)), fixture.call("wide_byte_unsigned", wide))
         assertEquals(listOf(F64(2.5)), fixture.call("wide_double", wide))
+    }
+
+    @Test
+    fun `a host allocated struct masks packed fields to their width`() {
+
+        val packed = allocateStruct(fixture.store, runtimeType(fixture.instance, 2), longArrayOf(0x1FF, 0x1FFFF, 0, 0), arrayOfNulls(4))
+        val value = ReferenceValue.Struct(packed)
+
+        assertEquals(0xFFL, readStructField(packed, 0))
+        assertEquals(0xFFFFL, readStructField(packed, 1))
+        assertEquals(listOf(I32(-1)), fixture.call("packed_byte_signed", value))
+        assertEquals(listOf(I32(0xFF)), fixture.call("packed_byte_unsigned", value))
+        assertEquals(listOf(I32(-1)), fixture.call("packed_short_signed", value))
+        assertEquals(listOf(I32(0xFFFF)), fixture.call("packed_short_unsigned", value))
+    }
+
+    @Test
+    fun `a host allocated struct keeps every bit of its 64 bit fields`() {
+
+        val fields = longArrayOf(0, 0, OTHER_LONG_BITS, (-2.75).toRawBits())
+        val packed = ReferenceValue.Struct(allocateStruct(fixture.store, runtimeType(fixture.instance, 2), fields, arrayOfNulls(4)))
+
+        assertEquals(listOf(I64(OTHER_LONG_BITS)), fixture.call("packed_long", packed))
+        assertEquals(listOf(F64(-2.75)), fixture.call("packed_double", packed))
+    }
+
+    @Test
+    fun `a host allocated struct with spilled references is read the same by the guest and the host`() {
+
+        val points = List(24) { index -> point(index, index).reference }
+        val references = allocateStruct(fixture.store, runtimeType(fixture.instance, 3), LongArray(24), points.toTypedArray())
+        val value = ReferenceValue.Struct(references)
+        val spilled = references.javaClass.getField(SPILLED_REFERENCES).get(references) as Array<*>
+
+        assertTrue(spilled.isNotEmpty())
+        assertSame(points.first(), assertIs<ReferenceValue.Struct>(fixture.call("first_reference", value).single()).reference)
+        assertSame(points.last(), assertIs<ReferenceValue.Struct>(fixture.call("last_reference", value).single()).reference)
+        points.forEachIndexed { index, point ->
+            assertSame(point, readStructReference(references, index), "field $index")
+        }
     }
 
     @Test

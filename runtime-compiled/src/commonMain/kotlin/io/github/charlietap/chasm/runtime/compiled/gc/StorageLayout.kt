@@ -41,6 +41,8 @@ internal class StructStorageLayout(
 
     private val isReferenceField = BooleanArray(fields.size) { index -> holdsReference(fields[index].type) }
 
+    private val packedMasks = IntArray(fields.size) { index -> packedMask(fields[index].type) }
+
     val referenceFields: IntArray = fields.indices.filter { index -> isReferenceField[index] }.toIntArray()
 
     private val isInlineNumberField = BooleanArray(fields.size) { index ->
@@ -137,6 +139,32 @@ internal class StructStorageLayout(
             struct.writeSpilledReference(lane.index, value)
         } else {
             struct.writeReference(lane.index, value)
+        }
+    }
+
+    fun fill(
+        struct: CompiledStruct,
+        fields: LongArray,
+        references: Array<Any?>,
+    ) {
+        for (index in fieldLanes.indices) {
+
+            val lanes = fieldLanes[index]
+            val first = lanes[0]
+
+            if (isReferenceField[index]) {
+                if (first.spilled) {
+                    struct.writeSpilledReference(first.index, references[index])
+                } else {
+                    struct.writeReference(first.index, references[index])
+                }
+            } else if (lanes.size == 1) {
+                writeInt(struct, first, fields[index].toInt() and packedMasks[index])
+            } else {
+                val bits = fields[index]
+                writeInt(struct, first, bits.toInt())
+                writeInt(struct, lanes[1], (bits ushr Int.SIZE_BITS).toInt())
+            }
         }
     }
 

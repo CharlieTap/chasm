@@ -88,13 +88,7 @@ internal class StructOperations(
 
         val struct = allocator.newStruct(layout)
 
-        layout.checks.forEachIndexed { index, check ->
-            if (check == null) {
-                layout.storageLayout.writeBits(struct, index, fields[index])
-            } else {
-                layout.storageLayout.writeReference(struct, index, references[index])
-            }
-        }
+        layout.storageLayout.fill(struct, fields, references)
 
         return struct
     }
