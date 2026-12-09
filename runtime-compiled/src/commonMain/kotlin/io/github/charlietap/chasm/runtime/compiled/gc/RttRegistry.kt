@@ -60,7 +60,8 @@ internal class RttRegistry(
     private fun index(registered: List<Rtt>) {
 
         val highest = registered.maxOfOrNull { rtt -> rtt.id } ?: return
-        val byId = rttsById.copyOf(maxOf(highest + 1, rttsById.size))
+        val current = rttsById
+        val byId = if (highest < current.size) current else current.copyOf(maxOf(highest + 1, current.size * 2))
 
         for (rtt in registered) {
             byId[rtt.id] = rtt
