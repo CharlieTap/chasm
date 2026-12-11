@@ -44,22 +44,6 @@ final enum class io.github.charlietap.chasm.config/Profile : kotlin/Enum<io.gith
     final fun values(): kotlin/Array<io.github.charlietap.chasm.config/Profile> // io.github.charlietap.chasm.config/Profile.values|values#static(){}[0]
 }
 
-final enum class io.github.charlietap.chasm.config/Proposal : kotlin/Enum<io.github.charlietap.chasm.config/Proposal> { // io.github.charlietap.chasm.config/Proposal|null[0]
-    enum entry ExceptionHandling // io.github.charlietap.chasm.config/Proposal.ExceptionHandling|null[0]
-    enum entry ExtendedConstExpression // io.github.charlietap.chasm.config/Proposal.ExtendedConstExpression|null[0]
-    enum entry MultipleMemories // io.github.charlietap.chasm.config/Proposal.MultipleMemories|null[0]
-    enum entry TailCall // io.github.charlietap.chasm.config/Proposal.TailCall|null[0]
-    enum entry Threads // io.github.charlietap.chasm.config/Proposal.Threads|null[0]
-    enum entry TypedFunctionReferences // io.github.charlietap.chasm.config/Proposal.TypedFunctionReferences|null[0]
-    enum entry WasmGC // io.github.charlietap.chasm.config/Proposal.WasmGC|null[0]
-
-    final val entries // io.github.charlietap.chasm.config/Proposal.entries|#static{}entries[0]
-        final fun <get-entries>(): kotlin.enums/EnumEntries<io.github.charlietap.chasm.config/Proposal> // io.github.charlietap.chasm.config/Proposal.entries.<get-entries>|<get-entries>#static(){}[0]
-
-    final fun valueOf(kotlin/String): io.github.charlietap.chasm.config/Proposal // io.github.charlietap.chasm.config/Proposal.valueOf|valueOf#static(kotlin.String){}[0]
-    final fun values(): kotlin/Array<io.github.charlietap.chasm.config/Proposal> // io.github.charlietap.chasm.config/Proposal.values|values#static(){}[0]
-}
-
 sealed interface io.github.charlietap.chasm.config/CpuLimits { // io.github.charlietap.chasm.config/CpuLimits|null[0]
     final class Metered : io.github.charlietap.chasm.config/CpuLimits { // io.github.charlietap.chasm.config/CpuLimits.Metered|null[0]
         constructor <init>(io.github.charlietap.chasm.config/Fuel) // io.github.charlietap.chasm.config/CpuLimits.Metered.<init>|<init>(io.github.charlietap.chasm.config.Fuel){}[0]
@@ -142,19 +126,16 @@ final class io.github.charlietap.chasm.config/MemoryLimits { // io.github.charli
 }
 
 final class io.github.charlietap.chasm.config/ModuleConfig { // io.github.charlietap.chasm.config/ModuleConfig|null[0]
-    constructor <init>(io.github.charlietap.chasm.config/Profile = ..., kotlin.collections/Set<io.github.charlietap.chasm.config/Proposal> = ..., kotlin/Boolean = ...) // io.github.charlietap.chasm.config/ModuleConfig.<init>|<init>(io.github.charlietap.chasm.config.Profile;kotlin.collections.Set<io.github.charlietap.chasm.config.Proposal>;kotlin.Boolean){}[0]
+    constructor <init>(io.github.charlietap.chasm.config/Profile = ..., kotlin/Boolean = ...) // io.github.charlietap.chasm.config/ModuleConfig.<init>|<init>(io.github.charlietap.chasm.config.Profile;kotlin.Boolean){}[0]
 
     final val decodeNameSection // io.github.charlietap.chasm.config/ModuleConfig.decodeNameSection|{}decodeNameSection[0]
         final fun <get-decodeNameSection>(): kotlin/Boolean // io.github.charlietap.chasm.config/ModuleConfig.decodeNameSection.<get-decodeNameSection>|<get-decodeNameSection>(){}[0]
     final val profile // io.github.charlietap.chasm.config/ModuleConfig.profile|{}profile[0]
         final fun <get-profile>(): io.github.charlietap.chasm.config/Profile // io.github.charlietap.chasm.config/ModuleConfig.profile.<get-profile>|<get-profile>(){}[0]
-    final val proposals // io.github.charlietap.chasm.config/ModuleConfig.proposals|{}proposals[0]
-        final fun <get-proposals>(): kotlin.collections/Set<io.github.charlietap.chasm.config/Proposal> // io.github.charlietap.chasm.config/ModuleConfig.proposals.<get-proposals>|<get-proposals>(){}[0]
 
     final fun component1(): io.github.charlietap.chasm.config/Profile // io.github.charlietap.chasm.config/ModuleConfig.component1|component1(){}[0]
-    final fun component2(): kotlin.collections/Set<io.github.charlietap.chasm.config/Proposal> // io.github.charlietap.chasm.config/ModuleConfig.component2|component2(){}[0]
-    final fun component3(): kotlin/Boolean // io.github.charlietap.chasm.config/ModuleConfig.component3|component3(){}[0]
-    final fun copy(io.github.charlietap.chasm.config/Profile = ..., kotlin.collections/Set<io.github.charlietap.chasm.config/Proposal> = ..., kotlin/Boolean = ...): io.github.charlietap.chasm.config/ModuleConfig // io.github.charlietap.chasm.config/ModuleConfig.copy|copy(io.github.charlietap.chasm.config.Profile;kotlin.collections.Set<io.github.charlietap.chasm.config.Proposal>;kotlin.Boolean){}[0]
+    final fun component2(): kotlin/Boolean // io.github.charlietap.chasm.config/ModuleConfig.component2|component2(){}[0]
+    final fun copy(io.github.charlietap.chasm.config/Profile = ..., kotlin/Boolean = ...): io.github.charlietap.chasm.config/ModuleConfig // io.github.charlietap.chasm.config/ModuleConfig.copy|copy(io.github.charlietap.chasm.config.Profile;kotlin.Boolean){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // io.github.charlietap.chasm.config/ModuleConfig.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // io.github.charlietap.chasm.config/ModuleConfig.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // io.github.charlietap.chasm.config/ModuleConfig.toString|toString(){}[0]
