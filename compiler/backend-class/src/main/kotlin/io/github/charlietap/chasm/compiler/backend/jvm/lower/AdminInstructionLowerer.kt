@@ -12,7 +12,6 @@ import io.github.charlietap.chasm.compiler.backend.analysis.form.operands
 import io.github.charlietap.chasm.compiler.backend.analysis.form.slot
 import io.github.charlietap.klaas.Condition
 import io.github.charlietap.klaas.Instruction
-import io.github.charlietap.klaas.Label
 import io.github.charlietap.klaas.LocalKind
 
 internal fun lowerAdminInstruction(
@@ -173,7 +172,3 @@ private fun LowerContext.castBranch(
     emit.goto(label(target))
     emit.place(matched)
 }
-
-internal fun LowerContext.branchTo(
-    label: Label,
-) = emit.goto(label)

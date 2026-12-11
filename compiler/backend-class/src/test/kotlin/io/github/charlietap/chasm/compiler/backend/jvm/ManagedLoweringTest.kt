@@ -439,7 +439,6 @@ class ManagedLoweringTest {
 
     private companion object {
         const val LONG_AND_INT_WORDS = 3
-        const val SHAPE = 1
         const val CIRCLE = 2
         const val BINDING = "Lcom/example/Mod\$Binding;"
         const val FRAME_PROBE = "Lcom/example/FrameProbe;"
