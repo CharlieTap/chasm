@@ -15,7 +15,6 @@ import io.github.charlietap.klaas.Instruction
 import io.github.charlietap.klaas.LocalKind
 import org.objectweb.asm.Opcodes
 import org.objectweb.asm.tree.FrameNode
-import org.objectweb.asm.tree.LineNumberNode
 import org.objectweb.asm.tree.MethodNode
 import org.objectweb.asm.tree.VarInsnNode
 import kotlin.test.Test
@@ -186,24 +185,6 @@ class DeadStoresTest {
     }
 
     @Test
-    fun `a store that a pending line separates from its value is kept`() {
-
-        val lowered = lowered(emptyList(), "I", 0, listOf(FrameLocal.Int32)) {
-            int(1)
-            line(LINE)
-            store(LocalKind.Int, 0)
-            place(label())
-            int(3)
-            returnValue(LocalKind.Int)
-        }
-
-        assertEquals(listOf(0), stores(lowered.method))
-        assertEquals(0, lowered.removed)
-        assertEquals(LINE, lowered.method.instructions.filterIsInstance<LineNumberNode>().single().line)
-        assertEquals(3, lowered.run())
-    }
-
-    @Test
     fun `a store that a mark separates from its value is kept`() {
 
         val lowered = lowered(emptyList(), "I", 0, listOf(FrameLocal.Int32)) {
@@ -353,7 +334,6 @@ class DeadStoresTest {
         const val INDEXED_STORE_BYTES = 2
         const val INVOKE_BYTES = 3
         const val DEAD_LONG = 40_000L
-        const val LINE = 12
         const val OBJECT = "java/lang/Object"
         const val LONG_ARRAY = "[J"
         val NANO_TIME = MethodRef("Ljava/lang/System;", "nanoTime", emptyList(), "J")

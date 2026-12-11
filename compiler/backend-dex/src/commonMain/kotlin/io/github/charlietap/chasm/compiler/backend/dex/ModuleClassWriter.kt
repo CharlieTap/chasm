@@ -27,6 +27,7 @@ import io.github.charlietap.dexter.Reg
 internal class ModuleClassWriter(
     private val context: DexModuleContext,
     private val byteArrayBaseOffset: Long,
+    private val trapSitesStamp: Long,
 ) {
 
     private val owner = ClassType(context.names.module())
@@ -89,7 +90,7 @@ internal class ModuleClassWriter(
         moduleKey: Long,
     ) {
 
-        val settings = ModuleSettings(context.options.runtime, ArtifactTarget.ART, byteArrayBaseOffset, mapsFaults = true)
+        val settings = ModuleSettings(context.options.runtime, ArtifactTarget.ART, byteArrayBaseOffset, mapsFaults = true, trapSitesStamp)
 
         settings.constants(moduleKey).forEach { setting ->
             when (setting) {

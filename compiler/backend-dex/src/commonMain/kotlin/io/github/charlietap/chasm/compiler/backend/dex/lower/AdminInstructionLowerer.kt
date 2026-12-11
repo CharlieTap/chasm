@@ -101,9 +101,10 @@ private fun LowerContext.jumpTable(
         emit.gotoLabel(label(targets.last()))
     }
     val origin = position
+    val originFusedPart = fusedPart
     outOfLine += {
         emit.place(elsewhere)
-        at(origin) { spillMixed(chunk) }
+        at(origin, originFusedPart) { spillMixed(chunk) }
         loadLongs(Registers.OBJECT, LongArray(cases.size) { index -> chunk.continuation(cases[index]).toLong() })
         emit.arrayGet(ArrayKind.Wide, Registers.W0, Registers.OBJECT, Registers.I0)
         emit.convert(Conversion.LongToInt, Registers.I0, Registers.W0)

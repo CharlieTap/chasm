@@ -9,25 +9,39 @@ import io.github.charlietap.chasm.ast.instruction.NumericInstruction
 import io.github.charlietap.chasm.ast.instruction.ReferenceInstruction
 import io.github.charlietap.chasm.ast.instruction.TableInstruction
 
-/**
- * The index in [body] a trap is reported at when it happens in a compiled
- * instruction covering source instructions [start] until [end], or
- * [NO_SOURCE_INDEX] when the instruction has no source. A fused instruction
- * reports its first source instruction that can trap.
- */
 @InternalChasmApi
-fun trapSourceIndex(
-    body: List<Instruction>,
-    start: Int,
-    end: Int,
-): Int {
-    if (start < 0 || start >= body.size || end <= start) return NO_SOURCE_INDEX
-    val limit = minOf(end, body.size)
-    if (limit - start == 1) return start
-    for (index in start until limit) {
-        if (body[index].canTrap()) return index
+class TrapSourceLocator {
+
+    fun sourceIndex(
+        body: List<Instruction>,
+        start: Int,
+        end: Int,
+        fusedPart: Int = 0,
+    ): Int {
+
+        if (start < 0 || start >= body.size || end <= start) {
+            return NO_SOURCE_INDEX
+        }
+
+        val limit = minOf(end, body.size)
+        if (limit - start == 1) {
+            return start
+        }
+
+        var lastTrapping = NO_SOURCE_INDEX
+        var trappingBefore = 0
+        for (index in start until limit) {
+            if (body[index].canTrap()) {
+                if (trappingBefore == fusedPart) {
+                    return index
+                }
+                lastTrapping = index
+                trappingBefore++
+            }
+        }
+
+        return if (lastTrapping == NO_SOURCE_INDEX) start else lastTrapping
     }
-    return start
 }
 
 /**
@@ -35,7 +49,8 @@ fun trapSourceIndex(
  * as `(first + 1) or ((second + 1) shl 16)`, where first is the memory, or a
  * copy's source, and second is a copy's destination; zero otherwise.
  */
-internal fun trapSiteMemories(
+@InternalChasmApi
+fun trapSiteMemories(
     instruction: Instruction?,
 ): Int = when (instruction) {
     is MemoryInstruction.Load -> packMemories(instruction.memoryIndex.idx.toInt())

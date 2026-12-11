@@ -1,5 +1,6 @@
 package io.github.charlietap.chasm.embedding
 
+import io.github.charlietap.chasm.compiler.frontend.diagnostic.TrapSourceLocator
 import io.github.charlietap.chasm.config.RuntimeConfig
 import io.github.charlietap.chasm.embedding.internal.InterpreterTrapSources
 import io.github.charlietap.chasm.embedding.internal.StoreRuntime
@@ -12,6 +13,6 @@ fun store(config: RuntimeConfig = RuntimeConfig()): Store {
     return interpreterEngine(
         storeRuntime = StoreRuntime(RuntimeStore(config = config)),
         taskExecutor = DefaultCoroutineParallelTaskExecutor,
-        trapSources = InterpreterTrapSources(),
+        trapSources = InterpreterTrapSources(TrapSourceLocator()),
     ).store
 }

@@ -129,12 +129,11 @@ private fun LowerContext.outOfLineTrap(method: MethodRef): Label {
 
     val label = emit.freshLabel()
     val origin = position
+    val originFusedPart = fusedPart
 
     outOfLine += {
         emit.place(label)
-        if (worker.options.stacktraces) {
-            emit.line(line(origin))
-        }
+        emit.enterSiteScope(origin, originFusedPart)
         trap(method)
     }
 

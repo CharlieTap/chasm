@@ -5,6 +5,7 @@ import io.github.charlietap.chasm.ast.module.typeResolver
 import io.github.charlietap.chasm.compiler.backend.dex.DexOptions
 import io.github.charlietap.chasm.compiler.backend.dex.abi.ART_BYTE_ARRAY_BASE_OFFSET
 import io.github.charlietap.chasm.compiler.backend.module.BindingLimits
+import io.github.charlietap.chasm.compiler.driver.SourceLocations
 import io.github.charlietap.chasm.compiler.frontend.ModuleCompiler
 import io.github.charlietap.chasm.config.ModuleConfig
 import io.github.charlietap.chasm.config.RuntimeConfig
@@ -61,7 +62,7 @@ class DexInstallationTest {
             .getOrElse { failure -> error("$failure") }
         val executor = CallerParticipatingParallelTaskExecutor(Dispatchers.Default, LOWERING_WORKERS)
 
-        return lowerDex(module, code, options.copy(entryClass = className, runtime = RuntimeConfig()), emptyMap(), executor)
+        return lowerDex(module, code, options.copy(entryClass = className, runtime = RuntimeConfig()), SourceLocations.Unrecorded, executor)
     }
 
     private fun twoShapeModule(

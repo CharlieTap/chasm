@@ -24,10 +24,9 @@ import io.github.charlietap.chasm.compiler.driver.ModulePreparation
 import io.github.charlietap.chasm.compiler.driver.ModuleSources
 import io.github.charlietap.chasm.compiler.driver.StagedArtifact
 import io.github.charlietap.chasm.compiler.driver.StagedFile
-import io.github.charlietap.chasm.compiler.driver.TrapSiteSource
 import io.github.charlietap.chasm.compiler.driver.compileDecodePolicy
 import io.github.charlietap.chasm.compiler.driver.compileExecutor
-import io.github.charlietap.chasm.compiler.frontend.diagnostic.FunctionTrapSiteTable
+import io.github.charlietap.chasm.compiler.frontend.diagnostic.TrapSourceLocator
 import io.github.charlietap.chasm.declarations.moduleInfo
 import io.github.charlietap.chasm.decoder.ParallelWasmModuleDecoder
 import io.github.charlietap.chasm.dex.CompileError.Stage
@@ -70,16 +69,14 @@ internal fun <F> moduleCompilation(
     typePlanner: TypePlanner,
     linkPlanner: LinkPlanner,
 ): ModuleCompilation<F> {
-
-    val trapSites = TrapSiteSource(::FunctionTrapSiteTable)
-
     return ModuleCompilation(
         sources = ModuleSources(::ParallelWasmModuleDecoder, compileExecutor, compileDecodePolicy),
-        preparation = ModulePreparation(compileExecutor, typePlanner, backend.moduleEmitter, trapSites),
+        preparation = ModulePreparation(compileExecutor, typePlanner, backend.moduleEmitter),
         linkPlanner = linkPlanner,
         schedule = CompileSchedule(compileExecutor, SilentShapeLedger(), backend),
         emitter = backend.moduleEmitter,
         executor = compileExecutor,
+        trapSourceLocator = TrapSourceLocator(),
     )
 }
 

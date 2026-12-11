@@ -201,6 +201,10 @@ class InstanceTest {
             return setting { false }
         }
 
+        override fun trapSitesStamp(): Long {
+            return setting { UNSET_LONG }
+        }
+
         override fun fuel(): Long {
             return setting { fuel }
         }

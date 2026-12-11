@@ -6,6 +6,7 @@ import io.github.charlietap.chasm.compiler.backend.abi.FRAME
 import io.github.charlietap.chasm.compiler.backend.abi.INT_BITS_TO_FLOAT
 import io.github.charlietap.chasm.compiler.backend.abi.LONG_BITS_TO_DOUBLE
 import io.github.charlietap.chasm.compiler.backend.abi.UNREACHABLE
+import io.github.charlietap.chasm.compiler.backend.function.SiteRecorder
 import io.github.charlietap.chasm.compiler.backend.function.SlotKindFlow
 import io.github.charlietap.klaas.CodeMark
 import io.github.charlietap.klaas.Instruction
@@ -52,6 +53,7 @@ internal fun LowerContext.lowerChunkBody(): CodeMark {
     trap(UNREACHABLE)
 
     lowerPositions(chunk.start until chunk.end)
+    emit.enterSiteScope(SiteRecorder.NO_POSITION)
     emit.place(chunk.endMarker)
     if (chunk.end < function.instructions.size) {
         emit.goto(label(chunk.end))
@@ -59,8 +61,10 @@ internal fun LowerContext.lowerChunkBody(): CodeMark {
         emit.place(bodyEnd)
         trap(UNREACHABLE)
     }
+    emit.enterSiteScope(SiteRecorder.NO_POSITION)
     lowerExceptionHandling()
     lowerOutOfLine()
+    emit.enterSiteScope(SiteRecorder.NO_POSITION)
     lowerExits()
 
     return scratchMark

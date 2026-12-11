@@ -106,12 +106,11 @@
 
     move/from16 v18, v15
 
-    .line 2
     move/from16 v18, v17
 
-    .line 3
     const/4 v8, 0x1
 
+    .line 1
     new-array v10, v8, [J
 
     const/4 v11, 0x0
@@ -137,6 +136,7 @@
     :goto_23
     const/4 v8, 0x1
 
+    .line 2
     iput-boolean v8, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->compiledUnwinding:Z
 
     return-void
@@ -159,15 +159,13 @@
 
     move/from16 v18, v15
 
-    .line 2
     if-eqz v17, :cond_24
 
-    .line 3
     const/16 v18, 0x7
 
-    .line 4
     const/4 v8, 0x1
 
+    .line 1
     new-array v10, v8, [J
 
     const/4 v11, 0x0
@@ -188,20 +186,18 @@
 
     goto/16 :goto_2d
 
-    .line 5
     :cond_24
     const/4 v8, 0x1
 
     return v8
 
-    .line 6
+    .line 2
     invoke-static {}, Lio/github/charlietap/chasm/runtime/compiled/CompiledRuntime;->unreachable()Ljava/lang/Void;
 
     const/4 v8, 0x0
 
     return v8
 
-    .line 7
     const/4 v8, 0x0
 
     return v8
@@ -209,6 +205,7 @@
     :goto_2d
     const/4 v8, 0x1
 
+    .line 3
     iput-boolean v8, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->compiledUnwinding:Z
 
     const/4 v8, 0x0
@@ -227,6 +224,7 @@
 
     add-int/lit16 v8, v13, 0xf
 
+    .line 1
     iget v9, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->compiledStackLimit:I
 
     if-le v8, v9, :cond_11
@@ -248,16 +246,15 @@
 
     move/from16 v17, p3
 
-    .line 2
     move/from16 v21, v17
 
+    .line 2
     invoke-static/range {v18 .. v21}, Lchasm/dex/WasmModule$Code0;->f0(Lchasm/dex/WasmModule$Binding;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;II)V
 
     iget-boolean v8, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->compiledUnwinding:Z
 
     if-nez v8, :cond_27
 
-    .line 3
     const/4 v8, 0x0
 
     return v8
@@ -269,6 +266,7 @@
     :cond_27
     const/4 v8, 0x1
 
+    .line 3
     iput-boolean v8, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->compiledUnwinding:Z
 
     const/4 v8, 0x0
@@ -293,19 +291,17 @@
 
     move/from16 v18, v15
 
-    .line 2
     move/from16 v8, v17
 
     const/4 v9, 0x1
 
     if-ne v8, v9, :cond_32
 
-    .line 3
     const/16 v18, 0x29
 
-    .line 4
     const/4 v8, 0x1
 
+    .line 1
     new-array v10, v8, [J
 
     const/4 v11, 0x0
@@ -340,7 +336,6 @@
 
     goto/16 :goto_3d
 
-    .line 5
     :cond_32
     move/from16 v8, v17
 
@@ -348,20 +343,16 @@
 
     if-ne v8, v9, :cond_3b
 
-    .line 6
     const/16 v18, 0x7
 
     goto/16 :goto_3d
 
-    .line 7
     :cond_3b
     const/16 v18, 0x64
 
-    .line 8
     :goto_3d
     add-int/lit8 v17, v18, 0x1
 
-    .line 9
     move/from16 v8, v17
 
     return v8
@@ -388,19 +379,17 @@
 
     move/from16 v19, v15
 
-    .line 2
     move/from16 v8, v17
 
     const/4 v9, 0x1
 
     if-ne v8, v9, :cond_32
 
-    .line 3
     const/high16 v19, 0x3fc00000    # 1.5f
 
-    .line 4
     const/4 v8, 0x1
 
+    .line 1
     new-array v10, v8, [J
 
     const/4 v11, 0x0
@@ -435,7 +424,6 @@
 
     goto/16 :goto_3d
 
-    .line 5
     :cond_32
     move/from16 v8, v17
 
@@ -443,20 +431,17 @@
 
     if-ne v8, v9, :cond_3b
 
-    .line 6
     const/high16 v19, 0x40200000    # 2.5f
 
-    .line 7
     goto/16 :goto_3d
 
-    .line 8
     :cond_3b
     const/high16 v19, 0x40600000    # 3.5f
 
-    .line 9
     :goto_3d
     move/from16 v8, v19
 
+    .line 2
     invoke-static {v8}, Ljava/lang/Float;->intBitsToFloat(I)F
 
     move-result v8
@@ -465,7 +450,6 @@
 
     add-float v18, v8, v9
 
-    .line 10
     move/from16 v8, v18
 
     return v8
@@ -492,19 +476,17 @@
 
     move/from16 v18, v15
 
-    .line 2
     move/from16 v8, v17
 
     const/4 v9, 0x5
 
     if-le v8, v9, :cond_32
 
-    .line 3
     move/from16 v18, v17
 
-    .line 4
     const/4 v8, 0x1
 
+    .line 1
     new-array v10, v8, [J
 
     const/4 v11, 0x0
@@ -539,22 +521,18 @@
 
     goto/16 :goto_37
 
-    .line 5
     :cond_32
     move/from16 v18, v17
 
-    .line 6
     move/from16 v8, v18
 
     return v8
 
-    .line 7
     :goto_37
     const/16 v9, 0x3e8
 
     add-int v17, v18, v9
 
-    .line 8
     move/from16 v8, v17
 
     return v8
@@ -575,6 +553,7 @@
 
     add-int/lit16 v8, v13, 0x11
 
+    .line 1
     iget v9, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->compiledStackLimit:I
 
     if-le v8, v9, :cond_12
@@ -610,19 +589,17 @@
 
     move-wide/from16 v24, v0
 
-    .line 2
     move/from16 v8, v19
 
     const/4 v9, 0x1
 
     if-ne v8, v9, :cond_4d
 
-    .line 3
     const/16 v23, 0xb
 
-    .line 4
     const/4 v8, 0x1
 
+    .line 2
     new-array v10, v8, [J
 
     const/4 v11, 0x0
@@ -657,7 +634,6 @@
 
     goto/16 :goto_a2
 
-    .line 5
     :cond_4d
     move/from16 v8, v19
 
@@ -665,15 +641,13 @@
 
     if-ne v8, v9, :cond_7e
 
-    .line 6
     const-wide/16 v21, 0x16
 
-    .line 7
     const/16 v26, 0x3
 
-    .line 8
     const/4 v8, 0x2
 
+    .line 3
     new-array v10, v8, [J
 
     const/4 v11, 0x0
@@ -720,7 +694,6 @@
 
     goto/16 :goto_ac
 
-    .line 9
     :cond_7e
     move/from16 v8, v19
 
@@ -728,19 +701,17 @@
 
     if-ne v8, v9, :cond_8e
 
-    .line 10
     const/16 v30, 0x21
 
+    .line 4
     invoke-static/range {v27 .. v30}, Lchasm/dex/WasmModule$Code0;->f0(Lchasm/dex/WasmModule$Binding;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;II)V
 
     iget-boolean v8, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->compiledUnwinding:Z
 
     if-nez v8, :cond_bb
 
-    .line 11
     goto/16 :goto_8e
 
-    .line 12
     :cond_8e
     :goto_8e
     move/from16 v8, v19
@@ -749,7 +720,6 @@
 
     if-ne v8, v9, :cond_9f
 
-    .line 13
     const/4 v8, 0x0
 
     const/4 v10, 0x0
@@ -758,49 +728,42 @@
 
     move-object/from16 v8, v16
 
+    .line 5
     iget v8, v8, Lchasm/dex/WasmModule$Binding;->tag2:I
 
     invoke-static {v14, v8, v10, v11}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->throwException(Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;I[J[Ljava/lang/Object;)V
 
     goto/16 :goto_bb
 
-    .line 14
     :cond_9f
     const-wide/16 v0, -0x1
 
     return-wide v0
 
-    .line 15
     :goto_a2
     move/from16 v20, v23
 
-    .line 16
     move/from16 v0, v20
 
     int-to-long v0, v0
 
     move-wide/from16 v21, v0
 
-    .line 17
     move-wide/from16 v0, v21
 
     return-wide v0
 
-    .line 18
     :goto_ac
     move/from16 v20, v26
 
-    .line 19
     move/from16 v0, v20
 
     int-to-long v0, v0
 
     move-wide/from16 v24, v0
 
-    .line 20
     add-long v17, v21, v24
 
-    .line 21
     move-wide/from16 v0, v17
 
     return-wide v0
@@ -809,6 +772,7 @@
 
     return-wide v0
 
+    .line 6
     :cond_bb
     :goto_bb
     invoke-static {v14}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->pendingExceptionTag(Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;)I
@@ -901,13 +865,10 @@
 
     move/from16 v17, p3
 
-    .line 2
     if-eqz v17, :cond_c
 
-    .line 3
     goto/16 :goto_18
 
-    .line 4
     :cond_c
     move/from16 v8, v17
 
@@ -915,20 +876,18 @@
 
     if-ne v8, v9, :cond_16
 
-    .line 5
+    .line 1
     invoke-static {}, Lio/github/charlietap/chasm/runtime/compiled/CompiledRuntime;->unreachable()Ljava/lang/Void;
 
     const/4 v8, 0x0
 
     return v8
 
-    .line 6
     :cond_16
     const/4 v8, 0x0
 
     return v8
 
-    .line 7
     :goto_18
     const/4 v8, 0x1
 
@@ -950,6 +909,7 @@
 
     move-object/from16 v12, v16
 
+    .line 1
     iget-object v12, v12, Lchasm/dex/WasmModule$Binding;->memory0:Lio/github/charlietap/chasm/runtime/instance/MemoryInstance;
 
     iget-object v8, v12, Lio/github/charlietap/chasm/runtime/instance/MemoryInstance;->byteArray:[B
@@ -968,7 +928,6 @@
 
     move/from16 v19, v15
 
-    .line 2
     move-object/from16 v22, v14
 
     move-object/from16 v2, v20
@@ -977,6 +936,7 @@
 
     const/16 v24, 0x1
 
+    .line 2
     invoke-static/range {v22 .. v24}, Lio/github/charlietap/chasm/runtime/compiled/CompiledOps;->memoryGrow(Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;Lio/github/charlietap/chasm/runtime/instance/MemoryInstance;I)J
 
     move-result-wide v0
@@ -995,7 +955,6 @@
 
     move/from16 v17, v8
 
-    .line 3
     const v8, 0x10004
 
     add-int/lit8 v11, v17, -0x4
@@ -1004,6 +963,7 @@
 
     const/16 v9, 0x4d
 
+    .line 3
     aput-byte v9, v18, v8
 
     ushr-int/lit8 v10, v9, 0x8
@@ -1024,7 +984,6 @@
 
     aput-byte v10, v18, v11
 
-    .line 4
     const/4 v8, 0x0
 
     const/4 v10, 0x0
@@ -1033,6 +992,7 @@
 
     move-object/from16 v8, v16
 
+    .line 4
     iget v8, v8, Lchasm/dex/WasmModule$Binding;->tag2:I
 
     invoke-static {v14, v8, v10, v11}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->throwException(Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;I[J[Ljava/lang/Object;)V
@@ -1044,11 +1004,11 @@
     :goto_5c
     const/4 v8, 0x1
 
+    .line 5
     iput-boolean v8, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->compiledUnwinding:Z
 
     return-void
 
-    .line 3
     :cond_60
     move-object/from16 v12, v20
 
@@ -1068,6 +1028,7 @@
 
     const/4 v11, 0x4
 
+    .line 6
     invoke-static {v12, v10, v2, v3, v11}, Lio/github/charlietap/chasm/runtime/compiled/CompiledMemory;->memoryAccessOutOfBounds(Lio/github/charlietap/chasm/runtime/instance/MemoryInstance;IJI)Ljava/lang/Void;
 
     return-void
@@ -1084,6 +1045,7 @@
 
     move-object/from16 v12, v16
 
+    .line 1
     iget-object v12, v12, Lchasm/dex/WasmModule$Binding;->memory0:Lio/github/charlietap/chasm/runtime/instance/MemoryInstance;
 
     iget-object v8, v12, Lio/github/charlietap/chasm/runtime/instance/MemoryInstance;->byteArray:[B
@@ -1144,17 +1106,16 @@
 
     move/from16 v17, v8
 
-    .line 3
     const/4 v8, -0x1
 
     return v8
 
-    .line 4
     :goto_42
     move-object/from16 v2, v22
 
     move-object/from16 v24, v2
 
+    .line 3
     invoke-static/range {v24 .. v24}, Lio/github/charlietap/chasm/runtime/compiled/CompiledOps;->memorySize(Lio/github/charlietap/chasm/runtime/instance/MemoryInstance;)J
 
     move-result-wide v0
@@ -1167,13 +1128,13 @@
 
     move/from16 v20, v15
 
-    .line 5
     const v8, 0x10004
 
     add-int/lit8 v11, v17, -0x4
 
     if-gt v8, v11, :cond_9e
 
+    .line 4
     aget-byte v9, v18, v8
 
     and-int/lit16 v9, v9, 0xff
@@ -1208,10 +1169,8 @@
 
     move/from16 v21, v9
 
-    .line 6
     add-int v19, v20, v21
 
-    .line 7
     move/from16 v8, v19
 
     return v8
@@ -1223,6 +1182,7 @@
     :cond_7e
     move-object/from16 v12, v22
 
+    .line 5
     iget-object v8, v12, Lio/github/charlietap/chasm/runtime/instance/MemoryInstance;->byteArray:[B
 
     move-object/from16 v18, v8
@@ -1259,7 +1219,6 @@
 
     return v8
 
-    .line 5
     :cond_9e
     move-object/from16 v12, v22
 
@@ -1279,6 +1238,7 @@
 
     const/4 v11, 0x4
 
+    .line 6
     invoke-static {v12, v10, v2, v3, v11}, Lio/github/charlietap/chasm/runtime/compiled/CompiledMemory;->memoryAccessOutOfBounds(Lio/github/charlietap/chasm/runtime/instance/MemoryInstance;IJI)Ljava/lang/Void;
 
     const/4 v8, 0x0
@@ -1311,12 +1271,11 @@
 
     move-object/from16 v22, v15
 
-    .line 2
     move/from16 v20, v17
 
-    .line 3
     const/4 v8, 0x1
 
+    .line 1
     new-array v10, v8, [J
 
     const/4 v11, 0x0
@@ -1353,11 +1312,9 @@
 
     goto/16 :goto_37
 
-    .line 4
     :goto_37
     move-object/from16 v19, v22
 
-    .line 6
     :goto_39
     const/high16 v10, -0x80000000
 
@@ -1367,12 +1324,11 @@
 
     if-ge v8, v9, :cond_56
 
-    .line 7
     move/from16 v20, v18
 
-    .line 8
     move-object/from16 v10, v16
 
+    .line 2
     iget-object v10, v10, Lchasm/dex/WasmModule$Binding;->rtt0:Lio/github/charlietap/chasm/runtime/compiled/gc/Rtt;
 
     new-instance v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I1_R0__I;
@@ -1385,19 +1341,16 @@
 
     move-object/from16 v21, v12
 
-    .line 9
     add-int/lit8 v18, v18, 0x1
 
-    .line 10
     goto :goto_39
 
-    .line 11
     :cond_56
     move-object/from16 v21, v19
 
-    .line 12
     move-object/from16 v12, v21
 
+    .line 3
     invoke-static {v14, v12}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->rethrowException(Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;Ljava/lang/Object;)V
 
     goto/16 :goto_61
@@ -1409,6 +1362,7 @@
     :goto_61
     const/4 v8, 0x1
 
+    .line 4
     iput-boolean v8, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->compiledUnwinding:Z
 
     const/4 v8, 0x0
@@ -1427,6 +1381,7 @@
 
     add-int/lit16 v8, v13, 0xf
 
+    .line 1
     iget v9, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->compiledStackLimit:I
 
     if-le v8, v9, :cond_11
@@ -1454,9 +1409,9 @@
 
     move/from16 v18, v15
 
-    .line 2
     move/from16 v22, v17
 
+    .line 2
     invoke-static/range {v19 .. v22}, Lchasm/dex/WasmModule$Code0;->f7(Lchasm/dex/WasmModule$Binding;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;II)I
 
     move-result v9
@@ -1467,16 +1422,13 @@
 
     move/from16 v18, v9
 
-    .line 3
     move/from16 v8, v18
 
     return v8
 
-    .line 4
     :goto_2e
     add-int/lit8 v17, v18, 0x5
 
-    .line 5
     move/from16 v8, v17
 
     return v8
@@ -1485,6 +1437,7 @@
 
     return v8
 
+    .line 3
     :cond_35
     invoke-static {v14}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->pendingExceptionTag(Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;)I
 
@@ -1542,14 +1495,13 @@
 
     move-object/from16 v17, v15
 
-    .line 2
     const/4 v12, 0x0
 
     move-object/from16 v17, v12
 
-    .line 3
     move-object/from16 v12, v17
 
+    .line 1
     invoke-static {v14, v12}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->rethrowException(Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;Ljava/lang/Object;)V
 
     goto/16 :goto_16
@@ -1559,6 +1511,7 @@
     :goto_16
     const/4 v8, 0x1
 
+    .line 2
     iput-boolean v8, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->compiledUnwinding:Z
 
     return-void
@@ -2467,7 +2420,7 @@
 .method public runtimeAbi()I
     .registers 3
 
-    const/16 v0, 0x8
+    const/16 v0, 0xb
 
     return v0
 .end method
@@ -2510,4 +2463,12 @@
     const/4 v0, 0x0
 
     return v0
+.end method
+
+.method public trapSitesStamp()J
+    .registers 3
+
+    const-wide v0, 0x4467366fa4L
+
+    return-wide v0
 .end method

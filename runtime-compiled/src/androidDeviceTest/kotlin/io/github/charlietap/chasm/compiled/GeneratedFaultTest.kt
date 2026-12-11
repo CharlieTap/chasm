@@ -4,6 +4,7 @@ import com.github.michaelbull.result.getOrElse
 import io.github.charlietap.chasm.ast.module.typeResolver
 import io.github.charlietap.chasm.compiler.backend.dex.DexOptions
 import io.github.charlietap.chasm.compiler.backend.dex.abi.ART_BYTE_ARRAY_BASE_OFFSET
+import io.github.charlietap.chasm.compiler.driver.SourceLocations
 import io.github.charlietap.chasm.compiler.frontend.ModuleCompiler
 import io.github.charlietap.chasm.config.ModuleConfig
 import io.github.charlietap.chasm.config.RuntimeConfig
@@ -231,7 +232,7 @@ class GeneratedFaultTest {
             splitInstructions = split,
         )
 
-        return lowerDex(module, code, options, emptyMap(), executor)
+        return lowerDex(module, code, options, SourceLocations.Unrecorded, executor)
     }
 
     private companion object {

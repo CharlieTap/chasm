@@ -65,7 +65,7 @@ class DexBackendTest {
             backend = DexBackend(options),
             lowerer = FunctionLowerer { _, function, _, _ ->
                 attempted += function.index.index
-                if (function.index.index % 2 == 0) FunctionOutcome.Rejected("unsupported") else FunctionOutcome.Emitted(emptyList(), IntArray(0), emptyList(), emptyList())
+                if (function.index.index % 2 == 0) FunctionOutcome.Rejected("unsupported") else FunctionOutcome.Emitted(emptyList(), emptyList(), emptyList(), emptyList())
             },
             entries = entries,
         )

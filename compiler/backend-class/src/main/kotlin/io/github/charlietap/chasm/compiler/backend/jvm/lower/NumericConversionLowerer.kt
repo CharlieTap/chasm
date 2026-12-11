@@ -95,9 +95,10 @@ private fun LowerContext.trunc(
     val result = if (helper.returns == "J") FrameType.Long else FrameType.Int
     emit.place(done, result)
     val origin = position
+    val originFusedPart = fusedPart
     outOfLine += {
         emit.place(trap, if (double) FrameType.Double else FrameType.Float)
-        markSite(origin)
+        emit.enterSiteScope(origin, originFusedPart)
         emit.invokeStatic(helper)
         emit.goto(done)
     }

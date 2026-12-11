@@ -8,9 +8,10 @@ import io.github.charlietap.chasm.compiled.format.COMPILED_RUNTIME_ABI
 import io.github.charlietap.chasm.compiled.format.TARGET_ART
 import io.github.charlietap.chasm.compiled.format.TARGET_HOTSPOT
 import io.github.charlietap.chasm.compiled.format.TRAP_SITES_EXTENSION
+import io.github.charlietap.chasm.compiled.format.TrapSitesOpener
+import io.github.charlietap.chasm.compiled.format.TrapSitesStamper
 import io.github.charlietap.chasm.compiled.format.UNPINNED_OFFSET
 import io.github.charlietap.chasm.compiled.format.UNSET_LONG
-import io.github.charlietap.chasm.compiled.format.readTrapSites
 import io.github.charlietap.chasm.compiled.format.trapSitesResource
 import io.github.charlietap.chasm.compiler.backend.jvm.ClassBackend
 import io.github.charlietap.chasm.compiler.backend.jvm.size.DexUnitSizeCounter
@@ -292,6 +293,7 @@ class CompileTest {
             val unset = load(defaults)
             assertFalse(unset.interrupts())
             assertFalse(unset.stacktraces())
+            assertEquals(UNSET_LONG, unset.trapSitesStamp())
             assertEquals(UNSET_LONG, unset.fuel())
             assertEquals(UNSET_LONG, unset.linearMemoryBytes())
             assertEquals(UNSET_LONG, unset.gcHeapBytes())
@@ -559,7 +561,7 @@ class CompileTest {
     }
 
     @Test
-    fun `a jar stores the module resource uncompressed and compresses everything else`() = runTest {
+    fun `a jar stores the module and sites resources uncompressed and compresses everything else`() = runTest {
 
         val jar = Files.createTempDirectory("compile").resolve("module.jar")
 
@@ -569,10 +571,13 @@ class CompileTest {
         JarFile(jar.toFile()).use { file ->
 
             val resource = file.getJarEntry("test/stored/Module.chasmmodule")
-            val others = file.entries().toList().filter { entry -> entry.name != resource.name }
+            val sites = file.getJarEntry(trapSitesResource("test/stored/Module"))
+            val others = file.entries().toList().filter { entry -> entry.name != resource.name && entry.name != sites.name }
 
             assertEquals(ZipEntry.STORED, resource.method)
             assertEquals(resource.size, resource.compressedSize)
+            assertEquals(ZipEntry.STORED, sites.method)
+            assertEquals(sites.size, sites.compressedSize)
             assertTrue(others.isNotEmpty())
             assertTrue(others.all { entry -> entry.method == ZipEntry.DEFLATED }, others.map { entry -> entry.name to entry.method }.toString())
         }
@@ -687,12 +692,24 @@ class CompileTest {
     }
 
     @Test
+    fun `the module stamps the length and checksum of its sites resource`() = runTest {
+
+        val output = ClassOutput.memory()
+
+        val info = compile(module("trap_diagnostics"), output, CompileConfig("test.stamp.Module", runtime = TRACED)).expect("compiles")
+
+        val module = MemoryLoader(output).loadClass(info.config.className).getField("COMPILED").get(null) as CompiledModule
+        val sites = output.resources.getValue(trapSitesResource("test/stamp/Module"))
+        assertEquals(TrapSitesStamper().stamp(sites), module.trapSitesStamp())
+    }
+
+    @Test
     fun `stacktraces record the offset of every trap and call site`() = runTest {
         val output = ClassOutput.memory()
 
         compile(module("trap_diagnostics"), output, CompileConfig("test.sites.Module", runtime = TRACED)).expect("compiles")
 
-        val sites = checkNotNull(readTrapSites(output.resources.getValue(trapSitesResource("test/sites/Module")).inputStream()))
+        val sites = checkNotNull(TrapSitesOpener().open(output.resources.getValue(trapSitesResource("test/sites/Module"))))
         val expected = mapOf(
             1 to listOf(0x14f),
             2 to listOf(0x153),

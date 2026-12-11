@@ -4,13 +4,19 @@ import io.github.charlietap.chasm.compiled.CompiledModule
 import io.github.charlietap.chasm.compiled.code.GeneratedClassLoader
 import io.github.charlietap.chasm.compiled.code.fixture
 import io.github.charlietap.chasm.compiled.code.generate
+import io.github.charlietap.chasm.compiled.code.generateWithTrapSites
 import io.github.charlietap.chasm.compiled.format.ArtifactTarget
 import io.github.charlietap.chasm.compiled.format.COMPILED_RUNTIME_ABI
 import io.github.charlietap.chasm.compiled.format.HeapTypeDecoder
 import io.github.charlietap.chasm.compiled.format.ModuleTableReader
 import io.github.charlietap.chasm.compiled.format.TARGET_ART
 import io.github.charlietap.chasm.compiled.format.TARGET_HOTSPOT
+import io.github.charlietap.chasm.compiled.format.TrapSitesOpener
+import io.github.charlietap.chasm.compiled.format.TrapSitesStamper
 import io.github.charlietap.chasm.compiled.format.UNPINNED_OFFSET
+import io.github.charlietap.chasm.compiled.format.trapSitesResource
+import io.github.charlietap.chasm.compiler.backend.jvm.JvmOptions
+import io.github.charlietap.chasm.config.RuntimeConfig
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.klaas.ClassAccess
 import io.github.charlietap.klaas.ClassType
@@ -28,7 +34,7 @@ class CompiledModuleReaderTest {
         byteArrayLayout = FixedByteArrayLayout(BYTE_ARRAY_BASE),
         ownership = ClassOwnership(),
         settings = RuntimeSettings(),
-        trapSites = TrapSitesReader(),
+        trapSites = TrapSitesReader(TrapSitesStamper(), TrapSitesOpener()),
         initializer = RefusingInitializer(),
         ownedClasses = OwnedClassResolver(),
         loaderClasses = LoaderClassResolver(),
@@ -87,7 +93,7 @@ class CompiledModuleReaderTest {
             byteArrayLayout = FixedByteArrayLayout(BYTE_ARRAY_BASE),
             ownership = ClassOwnership(),
             settings = RuntimeSettings(),
-            trapSites = TrapSitesReader(),
+            trapSites = TrapSitesReader(TrapSitesStamper(), TrapSitesOpener()),
             initializer = RefusingInitializer(),
             ownedClasses = OwnedClassResolver(),
             loaderClasses = LoaderClassResolver(),
@@ -112,7 +118,7 @@ class CompiledModuleReaderTest {
             byteArrayLayout = FixedByteArrayLayout(BYTE_ARRAY_BASE),
             ownership = ClassOwnership(),
             settings = RuntimeSettings(),
-            trapSites = TrapSitesReader(),
+            trapSites = TrapSitesReader(TrapSitesStamper(), TrapSitesOpener()),
             initializer = RefusingInitializer(),
             ownedClasses = OwnedClassResolver(),
             loaderClasses = LoaderClassResolver(),
@@ -200,7 +206,7 @@ class CompiledModuleReaderTest {
             byteArrayLayout = RefusingByteArrayLayout(),
             ownership = ClassOwnership(),
             settings = RuntimeSettings(),
-            trapSites = TrapSitesReader(),
+            trapSites = TrapSitesReader(TrapSitesStamper(), TrapSitesOpener()),
             initializer = RefusingInitializer(),
             ownedClasses = OwnedClassResolver(),
             loaderClasses = LoaderClassResolver(),
@@ -237,6 +243,56 @@ class CompiledModuleReaderTest {
         val result = reader.read(compiled, resources, artifact = null)
 
         assertEquals(malformed("resource chasm/compiled/FakeModule.chasmmodule belongs to another build of the module"), result)
+    }
+
+    @Test
+    fun `a module compiled with stack traces loads with its sites resource`() {
+
+        val generated = generateWithTrapSites(fixture("boom"), JvmOptions(runtime = RuntimeConfig(stacktraces = true)))
+        val compiled = GeneratedClassLoader(generated).loadClass(generated.moduleClass).getField(COMPILED_FIELD).get(null) as CompiledModule
+
+        val result = compiledModuleReader().read(compiled, MemoryResources(generated.resources), artifact = null)
+
+        assertIs<ChasmResult.Success<*>>(result)
+    }
+
+    @Test
+    fun `a sites resource with one byte flipped is malformed`() {
+
+        val generated = generateWithTrapSites(fixture("boom"), JvmOptions(runtime = RuntimeConfig(stacktraces = true)))
+        val compiled = GeneratedClassLoader(generated).loadClass(generated.moduleClass).getField(COMPILED_FIELD).get(null) as CompiledModule
+        val path = trapSitesResource(compiled.resourceRoot())
+        val flipped = checkNotNull(generated.resources[path]).copyOf().also { bytes -> bytes[bytes.lastIndex] = (bytes[bytes.lastIndex].toInt() xor 1).toByte() }
+
+        val result = compiledModuleReader().read(compiled, MemoryResources(generated.resources + (path to flipped)), artifact = null)
+
+        assertEquals(malformed("resource $path is not this module's trap site table"), result)
+    }
+
+    @Test
+    fun `a truncated sites resource is malformed`() {
+
+        val generated = generateWithTrapSites(fixture("boom"), JvmOptions(runtime = RuntimeConfig(stacktraces = true)))
+        val compiled = GeneratedClassLoader(generated).loadClass(generated.moduleClass).getField(COMPILED_FIELD).get(null) as CompiledModule
+        val path = trapSitesResource(compiled.resourceRoot())
+        val sites = checkNotNull(generated.resources[path])
+
+        val result = compiledModuleReader().read(compiled, MemoryResources(generated.resources + (path to sites.copyOf(sites.size - 1))), artifact = null)
+
+        assertEquals(malformed("resource $path is not this module's trap site table"), result)
+    }
+
+    @Test
+    fun `the sites resource of another module is malformed`() {
+
+        val generated = generateWithTrapSites(fixture("boom"), JvmOptions(runtime = RuntimeConfig(stacktraces = true)))
+        val other = generateWithTrapSites(fixture(ADD), JvmOptions(runtime = RuntimeConfig(stacktraces = true)))
+        val compiled = GeneratedClassLoader(generated).loadClass(generated.moduleClass).getField(COMPILED_FIELD).get(null) as CompiledModule
+        val path = trapSitesResource(compiled.resourceRoot())
+
+        val result = compiledModuleReader().read(compiled, MemoryResources(generated.resources + (path to checkNotNull(other.resources[path]))), artifact = null)
+
+        assertEquals(malformed("resource $path is not this module's trap site table"), result)
     }
 
     private class FixedByteArrayLayout(

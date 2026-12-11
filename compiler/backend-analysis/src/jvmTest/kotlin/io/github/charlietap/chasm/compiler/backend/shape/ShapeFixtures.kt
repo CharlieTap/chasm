@@ -21,6 +21,7 @@ import io.github.charlietap.chasm.compiler.backend.function.LivenessSolver
 import io.github.charlietap.chasm.compiler.backend.function.MAX_LIVENESS_WORDS
 import io.github.charlietap.chasm.compiler.backend.function.MemoryAccessPlanner
 import io.github.charlietap.chasm.compiler.backend.function.MemoryMode
+import io.github.charlietap.chasm.compiler.backend.function.MethodSites
 import io.github.charlietap.chasm.compiler.backend.function.MethodSizes
 import io.github.charlietap.chasm.compiler.backend.function.SignatureId
 import io.github.charlietap.chasm.compiler.backend.function.SignatureIds
@@ -125,6 +126,7 @@ internal class TestChunkNames : ChunkNames {
 internal class TestMethod(
     override val sizes: MethodSizes,
     private val name: String,
+    override val sites: MethodSites = MethodSites.EMPTY,
 ) : EmittedMethod {
 
     var kept = 0
@@ -176,7 +178,7 @@ internal class TestEmitter(
             if (overflows(chunks.round, chunk)) {
                 cuts += CutRequest(chunk, measured = 0)
             } else {
-                completed += CompletedChunk(chunk.ordinal, chunk.method, frameCosts(chunk))
+                completed += CompletedChunk(chunk.ordinal, chunk.method, frameCosts(chunk), MethodSites.EMPTY)
             }
         }
 

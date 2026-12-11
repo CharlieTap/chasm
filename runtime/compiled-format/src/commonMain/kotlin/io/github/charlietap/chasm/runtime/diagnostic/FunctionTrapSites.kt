@@ -3,9 +3,9 @@ package io.github.charlietap.chasm.runtime.diagnostic
 import io.github.charlietap.chasm.InternalChasmApi
 
 /**
- * Where each compiled instruction of a function came from in the Wasm
- * binary. [chunkStarts] holds the first compiled instruction of each chunk
- * method when the function was split, and is empty otherwise.
+ * Where each site of a function came from in the Wasm binary. [chunkStarts]
+ * holds the first site of each chunk method when the function was split, and
+ * is empty otherwise.
  */
 @InternalChasmApi
 class FunctionTrapSites(
@@ -15,7 +15,7 @@ class FunctionTrapSites(
 ) {
     val size: Int get() = offsets.size
 
-    /** The Wasm offset of the compiled instruction at [position], or -1. */
+    /** The Wasm offset of the site at [position], or -1. */
     fun offset(
         position: Int,
     ): Int = if (position in offsets.indices) offsets[position] else -1
@@ -35,11 +35,11 @@ class FunctionTrapSites(
         return if (second >= 0 && !source) second else first
     }
 
-    fun withChunkStarts(
-        chunkStarts: IntArray,
-    ): FunctionTrapSites = FunctionTrapSites(chunkStarts, offsets, memories)
-
     fun packedMemories(
         position: Int,
     ): Int = if (position in memories.indices) memories[position] else 0
+
+    companion object {
+        val EMPTY = FunctionTrapSites(IntArray(0), IntArray(0))
+    }
 }

@@ -151,6 +151,7 @@ private fun LowerContext.refCastStructGet(
     trap(CAST_FAILED)
     emit.place(matches)
 
+    enterFusedPart(1)
     val storage = worker.storagePlans.struct(type.index)
     receiver(Registers.OBJECT, storage.className)
     getFieldValue(Registers.OBJECT, storage, storage.fields[fieldIndex], destination, signed = null)
@@ -166,6 +167,7 @@ private fun LowerContext.structGetStructGet(
     loadStructReceiver(instruction.addressSlot, first.className)
     getLane(Registers.OBJECT, Registers.OBJECT, first, first.fields[instruction.firstFieldIndex].lanes.single())
 
+    enterFusedPart(1)
     receiver(Registers.OBJECT, second.className)
     getFieldValue(Registers.OBJECT, second, second.fields[instruction.secondFieldIndex], instruction.destinationSlot, signed = null)
 }

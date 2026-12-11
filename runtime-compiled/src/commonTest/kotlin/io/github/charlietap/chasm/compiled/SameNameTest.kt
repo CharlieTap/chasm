@@ -6,6 +6,8 @@ import io.github.charlietap.chasm.compiled.code.generate
 import io.github.charlietap.chasm.compiled.format.COMPILED_RUNTIME_ABI
 import io.github.charlietap.chasm.compiled.format.HeapTypeDecoder
 import io.github.charlietap.chasm.compiled.format.ModuleTableReader
+import io.github.charlietap.chasm.compiled.format.TrapSitesOpener
+import io.github.charlietap.chasm.compiled.format.TrapSitesStamper
 import io.github.charlietap.chasm.compiled.internal.ClassOwnership
 import io.github.charlietap.chasm.compiled.internal.ClassResolver
 import io.github.charlietap.chasm.compiled.internal.CodeClassInitializer
@@ -197,7 +199,7 @@ class SameNameTest {
             byteArrayLayout = VmByteArrayLayout(),
             ownership = ClassOwnership(),
             settings = RuntimeSettings(),
-            trapSites = TrapSitesReader(),
+            trapSites = TrapSitesReader(TrapSitesStamper(), TrapSitesOpener()),
             initializer = initializer,
             ownedClasses = OwnedClassResolver(),
             loaderClasses = LoaderClassResolver(),

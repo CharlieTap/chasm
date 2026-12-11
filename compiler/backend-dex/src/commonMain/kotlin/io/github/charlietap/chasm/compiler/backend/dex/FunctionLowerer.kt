@@ -67,6 +67,7 @@ private class WorkerShaping(
         emitter = DexFunctionEmitter(worker, limits, output, RegisterHomesAssigner(), DexChunkEmitters(worker, limits)),
         completion = OwnerChunkCompletion(chunkPlanner, helpers, ledger),
         ledger = ledger,
+        recordsSites = worker.options.stacktraces,
     )
 }
 

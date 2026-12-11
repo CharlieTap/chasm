@@ -13,6 +13,7 @@ import io.github.charlietap.chasm.compiled.internal.JarInputOpener
 import io.github.charlietap.chasm.compiled.internal.StoredEntryMapper
 import io.github.charlietap.chasm.compiler.backend.dex.DexOptions
 import io.github.charlietap.chasm.compiler.backend.dex.abi.ART_BYTE_ARRAY_BASE_OFFSET
+import io.github.charlietap.chasm.compiler.driver.SourceLocations
 import io.github.charlietap.chasm.compiler.driver.compileExecutor
 import io.github.charlietap.chasm.compiler.frontend.ModuleCompiler
 import io.github.charlietap.chasm.config.ModuleConfig
@@ -122,7 +123,7 @@ class DexInputTest {
         val className = dexClassName()
         val wasm = decode(resourceBytes(SPLIT_METADATA))
         val options = DexOptions(entryClass = className, runtime = RuntimeConfig(), byteArrayBaseOffset = ART_BYTE_ARRAY_BASE_OFFSET, dexterLimits = TINY_POOLS)
-        val dex = lowerDex(wasm, frontend(wasm), options, emptyMap(), compileExecutor)
+        val dex = lowerDex(wasm, frontend(wasm), options, SourceLocations.Unrecorded, compileExecutor)
         assertTrue(dex.dex.size > MIN_SPLIT_FILES, "${dex.dex.size} DEX files")
         val loaded = dex.dex.indices.reversed().firstNotNullOf { dropped ->
             val files = dex.dex.filterIndexed { index, _ -> index != dropped }
@@ -334,7 +335,7 @@ class DexInputTest {
         val bytes = resourceBytes(SPLIT_METADATA)
         val wasm = decode(bytes)
         val options = DexOptions(entryClass = className, runtime = RuntimeConfig(), byteArrayBaseOffset = ART_BYTE_ARRAY_BASE_OFFSET, dexterLimits = TINY_POOLS)
-        val dex = lowerDex(wasm, frontend(wasm), options, emptyMap(), compileExecutor)
+        val dex = lowerDex(wasm, frontend(wasm), options, SourceLocations.Unrecorded, compileExecutor)
 
         val loaded = module(DexInput.memory(dex.dex, dex.resources), className).expect("loads")
         val instance = runBlocking { instance(store(loaded), loaded) }.expect("instantiates")
@@ -420,7 +421,7 @@ class DexInputTest {
         val executor = CallerParticipatingParallelTaskExecutor(Dispatchers.Default, LOWERING_WORKERS)
         val options = DexOptions(entryClass = className, runtime = RuntimeConfig(), byteArrayBaseOffset = offset)
 
-        return lowerDex(module, code, options, emptyMap(), executor)
+        return lowerDex(module, code, options, SourceLocations.Unrecorded, executor)
     }
 
     private fun decode(bytes: ByteArray): WasmModule {

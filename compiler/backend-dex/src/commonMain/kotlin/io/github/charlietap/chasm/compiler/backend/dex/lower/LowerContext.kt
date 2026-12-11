@@ -10,6 +10,7 @@ import io.github.charlietap.chasm.compiler.backend.dex.DexWorkerState
 import io.github.charlietap.chasm.compiler.backend.dex.analysis.FunctionAnalysis
 import io.github.charlietap.chasm.compiler.backend.dex.analysis.FunctionFacts
 import io.github.charlietap.chasm.compiler.backend.dex.binding.BatchConstants
+import io.github.charlietap.chasm.compiler.backend.function.SiteRecorder
 import io.github.charlietap.chasm.type.FunctionType
 import io.github.charlietap.dexter.Label
 import io.github.charlietap.dexter.Labels
@@ -53,19 +54,32 @@ internal class LowerContext(
 
     val position: Int get() = kinds.position
 
+    var fusedPart = 0
+        private set
+
     fun enterPrologue() {
         kinds.moveTo(SlotKindCursor.PROLOGUE)
+        fusedPart = 0
+        emit.enterSiteScope(SiteRecorder.NO_POSITION)
     }
 
     fun enterInstruction(position: Int): Boolean {
+        fusedPart = 0
         return kinds.moveTo(position)
+    }
+
+    fun enterFusedPart(fusedPart: Int) {
+        this.fusedPart = fusedPart
+        emit.enterSiteScope(position, fusedPart)
     }
 
     inline fun at(
         origin: Int,
+        originFusedPart: Int,
         block: () -> Unit,
     ) {
         kinds.moveTo(origin)
+        emit.enterSiteScope(origin, originFusedPart)
         block()
     }
 
@@ -117,10 +131,6 @@ internal class LowerContext(
 
         return labels[position - firstPosition]
     }
-
-    fun line(
-        position: Int,
-    ): Int = position + 1 - (chunk?.start ?: 0)
 
     fun exitLabel(position: Int): Label {
         return exitLabels.getOrPut(position) { emit.freshLabel() }

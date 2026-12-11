@@ -2,6 +2,8 @@ package io.github.charlietap.chasm.compiler.backend.jvm
 
 import io.github.charlietap.chasm.InternalChasmApi
 import io.github.charlietap.chasm.compiled.format.ModuleTableWriter
+import io.github.charlietap.chasm.compiled.format.TrapSitesEncoder
+import io.github.charlietap.chasm.compiled.format.TrapSitesStamper
 import io.github.charlietap.chasm.compiler.backend.abi.GeneratedClassNames
 import io.github.charlietap.chasm.compiler.backend.analysis.declarations.ModuleResourceWriter
 import io.github.charlietap.chasm.compiler.backend.jvm.abi.bindingClassDescriptor
@@ -45,6 +47,8 @@ class ClassBackend(
         structsLowerer = ModuleStructMethodsLowerer(),
         structGroupsLowerer = StructGroupClassesLowerer(),
         moduleResources = ModuleResourceWriter(ModuleTableWriter()),
+        trapSitesStamper = TrapSitesStamper(),
+        trapSitesEncoder = TrapSitesEncoder(),
     )
 
     fun typePlanner(): TypePlanner {

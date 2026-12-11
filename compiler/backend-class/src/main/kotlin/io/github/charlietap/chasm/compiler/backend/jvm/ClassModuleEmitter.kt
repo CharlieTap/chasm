@@ -5,9 +5,11 @@ import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.Result
 import io.github.charlietap.chasm.ast.module.Module
 import io.github.charlietap.chasm.cir.FunctionIndex
+import io.github.charlietap.chasm.compiled.format.TrapSitesEncoder
+import io.github.charlietap.chasm.compiled.format.TrapSitesStamper
+import io.github.charlietap.chasm.compiled.format.UNSET_LONG
 import io.github.charlietap.chasm.compiled.format.moduleResource
 import io.github.charlietap.chasm.compiled.format.trapSitesResource
-import io.github.charlietap.chasm.compiled.format.writeTrapSites
 import io.github.charlietap.chasm.compiler.backend.abi.internalName
 import io.github.charlietap.chasm.compiler.backend.analysis.declarations.ModuleResourceWriter
 import io.github.charlietap.chasm.compiler.backend.function.SignatureId
@@ -24,7 +26,6 @@ import io.github.charlietap.chasm.compiler.backend.target.ModuleEmitter
 import io.github.charlietap.chasm.compiler.backend.target.SealedModule
 import io.github.charlietap.chasm.compiler.backend.target.SourceFacts
 import io.github.charlietap.chasm.parallel.ParallelTaskExecutor
-import io.github.charlietap.chasm.runtime.diagnostic.FunctionTrapSites
 import io.github.charlietap.klaas.KlaasClassFullException
 import java.io.ByteArrayOutputStream
 import java.io.OutputStream
@@ -39,6 +40,8 @@ internal class ClassModuleEmitter(
     private val structsLowerer: ModuleStructsLowerer,
     private val structGroupsLowerer: StructGroupsLowerer,
     private val moduleResources: ModuleResourceWriter,
+    private val trapSitesStamper: TrapSitesStamper,
+    private val trapSitesEncoder: TrapSitesEncoder,
 ) : ModuleEmitter<Nothing> {
 
     override fun typeClasses(
@@ -97,7 +100,7 @@ internal class ClassModuleEmitter(
         executor: ParallelTaskExecutor,
     ): Result<SealedModule, EmissionFailure> {
         return try {
-            Ok(sealModule(backend.context(plan), typeClasses, outcomes, source))
+            Ok(sealModule(backend.context(plan), typeClasses, outcomes))
         } catch (full: KlaasClassFullException) {
             Err(EmissionFailure.TooLarge(supportClassFullMessage(full)))
         }
@@ -120,7 +123,6 @@ internal class ClassModuleEmitter(
         context: ClassModuleContext,
         typeClasses: StagedCode<Nothing>,
         outcomes: FunctionOutcomes<Nothing>,
-        source: SourceFacts,
     ): SealedModule {
 
         val structCount = structGroups(context.structLanes).size
@@ -148,16 +150,13 @@ internal class ClassModuleEmitter(
         bindingLowerer.lower(context, outcomes.facts.used, inventory)
         val resource = moduleResources.write(context.plan.types, context.plan.binding, outcomes.facts.used)
         inventory.resource(moduleResource(context.entryPath)) { stream -> stream.write(resource.bytes) }
-        if (context.options.stacktraces) {
-            val sites = context.batches.flatten().associate { function ->
-                val index = function.index.index
-                val functionSites = source.trapSites[index] ?: FunctionTrapSites(IntArray(0), IntArray(0))
-                index to functionSites.withChunkStarts(outcomes.chunkStarts(index))
-            }
-            inventory.resource(trapSitesResource(context.entryPath)) { stream -> writeTrapSites(stream, sites) }
+        val trapSitesBytes = trapSitesBytes(context, outcomes)
+        val trapSitesStamp = trapSitesBytes?.let(trapSitesStamper::stamp) ?: UNSET_LONG
+        if (trapSitesBytes != null) {
+            inventory.resource(trapSitesResource(context.entryPath)) { stream -> stream.write(trapSitesBytes) }
         }
         val moduleDescriptor = context.names.module()
-        moduleClassLowerer.lower(context, moduleDescriptor, resource.key, entries, structClasses, structsLowerer, inventory)
+        moduleClassLowerer.lower(context, moduleDescriptor, resource.key, trapSitesStamp, entries, structClasses, structsLowerer, inventory)
 
         return SealedModule(
             moduleClass = internalName(moduleDescriptor).replace('/', '.'),
@@ -166,6 +165,20 @@ internal class ClassModuleEmitter(
             dexFiles = emptyList(),
             resources = staged.resources,
         )
+    }
+
+    private fun trapSitesBytes(
+        context: ClassModuleContext,
+        outcomes: FunctionOutcomes<Nothing>,
+    ): ByteArray? {
+
+        if (!context.options.stacktraces) {
+            return null
+        }
+
+        val sites = context.batches.flatten().map { function -> outcomes.trapSites(function.index.index) }
+
+        return trapSitesEncoder.encode(context.declarations.importedFunctionCount, sites)
     }
 }
 

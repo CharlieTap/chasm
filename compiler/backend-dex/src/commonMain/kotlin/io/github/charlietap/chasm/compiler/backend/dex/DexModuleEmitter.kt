@@ -5,10 +5,12 @@ import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.Result
 import io.github.charlietap.chasm.ast.module.Module
 import io.github.charlietap.chasm.cir.FunctionIndex
+import io.github.charlietap.chasm.compiled.format.TrapSitesEncoder
+import io.github.charlietap.chasm.compiled.format.TrapSitesStamper
 import io.github.charlietap.chasm.compiled.format.UNPINNED_OFFSET
+import io.github.charlietap.chasm.compiled.format.UNSET_LONG
 import io.github.charlietap.chasm.compiled.format.moduleResource
 import io.github.charlietap.chasm.compiled.format.trapSitesResource
-import io.github.charlietap.chasm.compiled.format.writeTrapSites
 import io.github.charlietap.chasm.compiler.backend.abi.GeneratedClassNames
 import io.github.charlietap.chasm.compiler.backend.abi.binaryName
 import io.github.charlietap.chasm.compiler.backend.analysis.declarations.ModuleResourceWriter
@@ -30,10 +32,8 @@ import io.github.charlietap.chasm.compiler.backend.target.SealedModule
 import io.github.charlietap.chasm.compiler.backend.target.SourceFacts
 import io.github.charlietap.chasm.parallel.ParallelTaskExecutor
 import io.github.charlietap.chasm.parallel.ParallelTaskScope
-import io.github.charlietap.chasm.runtime.diagnostic.FunctionTrapSites
 import io.github.charlietap.dexter.DexFragment
 import io.github.charlietap.dexter.DexterException
-import java.io.ByteArrayOutputStream
 
 internal class DexModuleEmitter(
     private val contexts: DexModuleContexts,
@@ -43,6 +43,8 @@ internal class DexModuleEmitter(
     private val entryLowerer: EntryLowerer,
     private val installLowerer: InstallLowerer,
     private val moduleResources: ModuleResourceWriter,
+    private val trapSitesStamper: TrapSitesStamper,
+    private val trapSitesEncoder: TrapSitesEncoder,
 ) : ModuleEmitter<DexFragment> {
 
     override fun typeClasses(
@@ -103,10 +105,12 @@ internal class DexModuleEmitter(
 
         val types = TypeClassesWriter(source.module, context.plan.types, context.names, context.gcHeapLimit)
         val resource = moduleResources.write(context.plan.types, context.plan.binding, outcomes.facts.used)
+        val trapSitesBytes = trapSitesBytes(context, outcomes)
+        val trapSitesStamp = trapSitesBytes?.let(trapSitesStamper::stamp) ?: UNSET_LONG
         val written = if (context.plan.classes.files.size == 1) {
-            singleFile(context, types, outcomes, resource.key)
+            singleFile(context, types, outcomes, resource.key, trapSitesStamp)
         } else {
-            plannedFiles(context, types, outcomes, executor, resource.key)
+            plannedFiles(context, types, outcomes, executor, resource.key, trapSitesStamp)
         }
 
         return SealedModule(
@@ -114,7 +118,7 @@ internal class DexModuleEmitter(
             classes = (written.value + context.names.module()).map(::binaryName),
             classFiles = emptyList(),
             dexFiles = written.files,
-            resources = listOf(StagedResource(moduleResource(context.entryPath), resource.bytes)) + resources(context, outcomes, source),
+            resources = listOf(StagedResource(moduleResource(context.entryPath), resource.bytes)) + resources(context, trapSitesBytes),
         )
     }
 
@@ -123,12 +127,13 @@ internal class DexModuleEmitter(
         types: TypeClassesWriter,
         outcomes: FunctionOutcomes<DexFragment>,
         moduleKey: Long,
+        trapSitesStamp: Long,
     ): WrittenFiles<List<String>> {
 
         val assembly = DexFileAssembly(context.dexters)
         val code = codeFragments(outcomes, file = 0)
         val direct = assembly.writeAfter(code) { destination ->
-            writeMetadata(context, destination, types, outcomes, writeEntries(context, destination, outcomes), moduleKey)
+            writeMetadata(context, destination, types, outcomes, writeEntries(context, destination, outcomes), moduleKey, trapSitesStamp)
         }
         if (direct != null) {
             return direct
@@ -137,7 +142,7 @@ internal class DexModuleEmitter(
         val entryFragments = FragmentMetadataClasses(context.dexters)
         val entries = writeEntries(context, entryFragments, outcomes)
         val metadata = FragmentMetadataClasses(context.dexters)
-        val generated = writeMetadata(context, metadata, types, outcomes, entries, moduleKey)
+        val generated = writeMetadata(context, metadata, types, outcomes, entries, moduleKey, trapSitesStamp)
 
         return WrittenFiles(assembly.assemble(code + entryFragments.fragments + metadata.fragments), generated)
     }
@@ -148,6 +153,7 @@ internal class DexModuleEmitter(
         outcomes: FunctionOutcomes<DexFragment>,
         executor: ParallelTaskExecutor,
         moduleKey: Long,
+        trapSitesStamp: Long,
     ): WrittenFiles<List<String>> {
 
         val files = context.plan.classes.files
@@ -174,7 +180,7 @@ internal class DexModuleEmitter(
             }
         }
         val metadataTask = tasks.size
-        tasks += { ownFile(context) { destination -> writeMetadata(context, destination, types, outcomes, collectedEntries, moduleKey) } }
+        tasks += { ownFile(context) { destination -> writeMetadata(context, destination, types, outcomes, collectedEntries, moduleKey, trapSitesStamp) } }
 
         val results = executor.execute(tasks)
         assembled.forEachIndexed { index, file -> finished[file] += results[index].files }
@@ -258,6 +264,7 @@ internal class DexModuleEmitter(
         outcomes: FunctionOutcomes<DexFragment>,
         entries: WrittenEntries,
         moduleKey: Long,
+        trapSitesStamp: Long,
     ): List<String> {
 
         val structClasses = types.writeStructs(destination)
@@ -278,27 +285,34 @@ internal class DexModuleEmitter(
         } else {
             UNPINNED_OFFSET
         }
-        ModuleClassWriter(context, offset)
+        ModuleClassWriter(context, offset, trapSitesStamp)
             .write(destination, moduleKey, structClasses, generated.map(::binaryName), installEntries, constants)
 
         return generated
     }
 
-    private fun resources(
+    private fun trapSitesBytes(
         context: DexModuleContext,
         outcomes: FunctionOutcomes<DexFragment>,
-        source: SourceFacts,
+    ): ByteArray? {
+
+        if (!context.options.stacktraces) {
+            return null
+        }
+
+        val sites = context.functions.map { function -> outcomes.trapSites(function.index.index) }
+
+        return trapSitesEncoder.encode(context.spaces.importedFunctionCount, sites)
+    }
+
+    private fun resources(
+        context: DexModuleContext,
+        trapSitesBytes: ByteArray?,
     ): List<StagedResource> {
 
         val resources = ArrayList<StagedResource>()
-        if (context.options.stacktraces) {
-            val sites = context.functions.associate { function ->
-                val index = function.index.index
-                val functionSites = source.trapSites[index] ?: FunctionTrapSites(IntArray(0), IntArray(0))
-                index to functionSites.withChunkStarts(outcomes.chunkStarts(index))
-            }
-            val bytes = ByteArrayOutputStream().also { stream -> writeTrapSites(stream, sites) }.toByteArray()
-            resources += StagedResource(trapSitesResource(context.entryPath), bytes)
+        if (trapSitesBytes != null) {
+            resources += StagedResource(trapSitesResource(context.entryPath), trapSitesBytes)
         }
 
         return resources

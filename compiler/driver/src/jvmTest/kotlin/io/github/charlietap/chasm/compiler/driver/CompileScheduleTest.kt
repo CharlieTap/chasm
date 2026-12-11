@@ -15,6 +15,7 @@ import io.github.charlietap.chasm.compiler.backend.analysis.ModuleIndexSpaces
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.ReferenceTests
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.STORAGE_FAMILY
 import io.github.charlietap.chasm.compiler.backend.function.MemoryMode
+import io.github.charlietap.chasm.compiler.backend.function.MethodSites
 import io.github.charlietap.chasm.compiler.backend.module.BindingLimits
 import io.github.charlietap.chasm.compiler.backend.module.ClassPlanner
 import io.github.charlietap.chasm.compiler.backend.module.CodeUnit
@@ -45,6 +46,7 @@ import io.github.charlietap.chasm.compiler.backend.target.ModuleEmitter
 import io.github.charlietap.chasm.compiler.backend.target.SealedModule
 import io.github.charlietap.chasm.compiler.backend.target.SourceFacts
 import io.github.charlietap.chasm.compiler.backend.target.TargetBackend
+import io.github.charlietap.chasm.compiler.backend.target.TrapSiteResolver
 import io.github.charlietap.chasm.compiler.backend.target.UnitOutcomes
 import io.github.charlietap.chasm.compiler.backend.target.UnitResult
 import io.github.charlietap.chasm.compiler.backend.target.UnitWriter
@@ -58,6 +60,7 @@ import io.github.charlietap.chasm.parallel.ParallelTaskExecutor
 import io.github.charlietap.chasm.parallel.ParallelTaskScope
 import io.github.charlietap.chasm.parallel.ParallelismPolicy
 import io.github.charlietap.chasm.parallel.availableParallelProcessors
+import io.github.charlietap.chasm.runtime.diagnostic.FunctionTrapSites
 import io.github.charlietap.chasm.validator.WasmModuleValidator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -105,8 +108,8 @@ class CompileScheduleTest {
         val serial = FakeBackend()
         val parallel = FakeBackend()
 
-        val first = runBlocking { CompileSchedule(SerialTaskExecutor(), SilentShapeLedger(), serial).emit(plan) }.getOrThrow { failure -> IllegalStateException(failure.toString()) }
-        val second = runBlocking { CompileSchedule(ThreadTaskExecutor(), SilentShapeLedger(), parallel).emit(plan) }.getOrThrow { failure -> IllegalStateException(failure.toString()) }
+        val first = runBlocking { CompileSchedule(SerialTaskExecutor(), SilentShapeLedger(), serial).emit(plan, FakeTrapSiteResolver()) }.getOrThrow { failure -> IllegalStateException(failure.toString()) }
+        val second = runBlocking { CompileSchedule(ThreadTaskExecutor(), SilentShapeLedger(), parallel).emit(plan, FakeTrapSiteResolver()) }.getOrThrow { failure -> IllegalStateException(failure.toString()) }
 
         assertEquals(plan.classes.units.map { unit -> unit.batches.first }, parallel.written.sorted())
         assertEquals(plan.classes.units.map { unit -> unit.batches.first }, serial.written.sorted())
@@ -121,7 +124,7 @@ class CompileScheduleTest {
         val failing = plan.classes.units.drop(1).map { unit -> unit.batches.first }.toSet()
 
         val failure = runCatching {
-            runBlocking { CompileSchedule(ThreadTaskExecutor(), SilentShapeLedger(), FakeBackend(failing = failing)).emit(plan) }
+            runBlocking { CompileSchedule(ThreadTaskExecutor(), SilentShapeLedger(), FakeBackend(failing = failing)).emit(plan, FakeTrapSiteResolver()) }
         }.exceptionOrNull()
 
         assertEquals("unit ${failing.min()}", failure?.message)
@@ -133,7 +136,7 @@ class CompileScheduleTest {
         val plan = plan()
         val rejecting = plan.classes.units.map { unit -> unit.batches.first }.filter { batch -> batch % 2 == 0 }.toSet()
 
-        val outcomes = runBlocking { CompileSchedule(ThreadTaskExecutor(), SilentShapeLedger(), FakeBackend(rejecting = rejecting)).emit(plan) }
+        val outcomes = runBlocking { CompileSchedule(ThreadTaskExecutor(), SilentShapeLedger(), FakeBackend(rejecting = rejecting)).emit(plan, FakeTrapSiteResolver()) }
             .getOrThrow { failure -> IllegalStateException(failure.toString()) }
 
         val expected = rejecting.flatMap { batch -> plan.classes.batches[batch].map { function -> function.index.index } }.sorted()
@@ -146,7 +149,7 @@ class CompileScheduleTest {
         val plan = plan()
         val large = plan.classes.units.drop(1).map { unit -> unit.batches.first }.toSet()
 
-        val failure = runBlocking { CompileSchedule(ThreadTaskExecutor(), SilentShapeLedger(), FakeBackend(large = large)).emit(plan) }.getError()
+        val failure = runBlocking { CompileSchedule(ThreadTaskExecutor(), SilentShapeLedger(), FakeBackend(large = large)).emit(plan, FakeTrapSiteResolver()) }.getError()
 
         assertEquals("too large ${large.min()}", assertIs<CompileFailure.OutputTooLarge>(failure).message)
     }
@@ -157,7 +160,7 @@ class CompileScheduleTest {
         val plan = plan()
         val backend = FakeBackend()
 
-        val outcomes = runBlocking { CompileSchedule(ThreadTaskExecutor(), SilentShapeLedger(), backend).emit(plan) }
+        val outcomes = runBlocking { CompileSchedule(ThreadTaskExecutor(), SilentShapeLedger(), backend).emit(plan, FakeTrapSiteResolver()) }
             .getOrThrow { failure -> IllegalStateException(failure.toString()) }
 
         val numbers = plan.entries.groups.map { group -> group.number }
@@ -172,7 +175,7 @@ class CompileScheduleTest {
 
         val backend = FakeBackend(largeSignatures = true)
 
-        val failure = runBlocking { CompileSchedule(ThreadTaskExecutor(), SilentShapeLedger(), backend).emit(plan()) }.getError()
+        val failure = runBlocking { CompileSchedule(ThreadTaskExecutor(), SilentShapeLedger(), backend).emit(plan(), FakeTrapSiteResolver()) }.getError()
 
         assertEquals("signatures", assertIs<CompileFailure.OutputTooLarge>(failure).message)
         assertTrue(backend.written.isEmpty())
@@ -184,7 +187,7 @@ class CompileScheduleTest {
         val plan = plan()
         val large = plan.entries.groups.first().number
 
-        val failure = runBlocking { CompileSchedule(ThreadTaskExecutor(), SilentShapeLedger(), FakeBackend(largeEntry = large)).emit(plan) }.getError()
+        val failure = runBlocking { CompileSchedule(ThreadTaskExecutor(), SilentShapeLedger(), FakeBackend(largeEntry = large)).emit(plan, FakeTrapSiteResolver()) }.getError()
 
         assertEquals("entry $large", assertIs<CompileFailure.OutputTooLarge>(failure).message)
     }
@@ -199,7 +202,7 @@ class CompileScheduleTest {
 
         runBlocking {
             val emission = launch(Dispatchers.Default) {
-                CompileSchedule(SerialTaskExecutor(), SilentShapeLedger(), backend).emit(plan)
+                CompileSchedule(SerialTaskExecutor(), SilentShapeLedger(), backend).emit(plan, FakeTrapSiteResolver())
             }
             runInterruptible(Dispatchers.IO) { started.await() }
             emission.cancel()
@@ -219,8 +222,8 @@ class CompileScheduleTest {
         val firstPlan = plan()
         val secondPlan = plan(other)
         val (first, second) = runBlocking(Dispatchers.Default) {
-            val first = async { CompileSchedule(compileExecutor, SilentShapeLedger(), FakeBackend()).emit(firstPlan) }
-            val second = async { CompileSchedule(compileExecutor, SilentShapeLedger(), FakeBackend()).emit(secondPlan) }
+            val first = async { CompileSchedule(compileExecutor, SilentShapeLedger(), FakeBackend()).emit(firstPlan, FakeTrapSiteResolver()) }
+            val second = async { CompileSchedule(compileExecutor, SilentShapeLedger(), FakeBackend()).emit(secondPlan, FakeTrapSiteResolver()) }
             first.await().getOrThrow { failure -> IllegalStateException(failure.toString()) } to
                 second.await().getOrThrow { failure -> IllegalStateException(failure.toString()) }
         }
@@ -286,7 +289,7 @@ class CompileScheduleTest {
         emitter: ModuleEmitter<Nothing>,
     ): Result<PreparedModule<Nothing>, CompileFailure> {
         return runBlocking {
-            ModulePreparation(ThreadTaskExecutor(), TypePlanner(STORAGE_FAMILY, ArtifactTarget.HOTSPOT), emitter, NO_TRAP_SITES).prepare(
+            ModulePreparation(ThreadTaskExecutor(), TypePlanner(STORAGE_FAMILY, ArtifactTarget.HOTSPOT), emitter).prepare(
                 source = SourceModule(prepared, SourceLocations.Unrecorded) { "" },
                 spaces = ModuleIndexSpaces(prepared),
                 referenceTests = ReferenceTests(prepared.definedTypes),
@@ -363,6 +366,17 @@ class CompileScheduleTest {
         ).link(types, code, summaries)
     }
 
+    private class FakeTrapSiteResolver : TrapSiteResolver {
+
+        override fun resolve(
+            definedFunction: Int,
+            isSplit: Boolean,
+            methods: List<MethodSites>,
+        ): FunctionTrapSites {
+            return FunctionTrapSites.EMPTY
+        }
+    }
+
     private class FakeBackend(
         private val failing: Set<Int> = emptySet(),
         private val rejecting: Set<Int> = emptySet(),
@@ -411,7 +425,7 @@ class CompileScheduleTest {
                 return UnitResult.TooLarge(unit, "too large $batch")
             }
             val functions = unit.batches.flatMap { index -> plan.classes.batches[index] }.map { function ->
-                if (batch in rejecting) FunctionOutcome.Rejected("rejected") else FunctionOutcome.Emitted(emptyList(), IntArray(0), emptyList(), emptyList())
+                if (batch in rejecting) FunctionOutcome.Rejected("rejected") else FunctionOutcome.Emitted(emptyList(), emptyList(), emptyList(), emptyList())
             }
 
             return UnitResult.Written(UnitOutcomes(unit, functions, EmissionFacts(plan.binding.fieldCount), StagedCode(emptyList(), emptyList(), emptyList(), emptyList(), emptyList())))
@@ -591,7 +605,6 @@ class CompileScheduleTest {
     }
 
     private companion object {
-        val NO_TRAP_SITES = TrapSiteSource { _, _, _ -> null }
         const val FUNCTIONS = 12
         const val OTHER_FUNCTIONS = 7
         const val SIMD_FUNCTIONS = 6

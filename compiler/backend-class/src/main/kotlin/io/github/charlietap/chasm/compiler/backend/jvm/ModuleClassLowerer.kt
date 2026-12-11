@@ -35,6 +35,7 @@ internal interface ModuleClassLowerer {
         module: ClassModuleContext,
         moduleDescriptor: String,
         moduleKey: Long,
+        trapSitesStamp: Long,
         entries: List<InstalledEntry>,
         structClasses: List<StagedClass>,
         structsLowerer: ModuleStructsLowerer,
@@ -48,6 +49,7 @@ internal class ModuleClassFileLowerer : ModuleClassLowerer {
         module: ClassModuleContext,
         moduleDescriptor: String,
         moduleKey: Long,
+        trapSitesStamp: Long,
         entries: List<InstalledEntry>,
         structClasses: List<StagedClass>,
         structsLowerer: ModuleStructsLowerer,
@@ -87,7 +89,7 @@ internal class ModuleClassFileLowerer : ModuleClassLowerer {
             returnValue(LocalKind.Reference)
         }
 
-        module.settings.constants(moduleKey).forEach { setting ->
+        module.settings(trapSitesStamp).constants(moduleKey).forEach { setting ->
             klass.constant(moduleDescriptor, symbols, setting)
         }
 

@@ -156,6 +156,7 @@ private fun LowerContext.refCastStructGet(
     trap(CAST_FAILED)
     emit.place(matches)
 
+    enterFusedPart(1)
     structGet(referenceSlot, type, fieldIndex, destination, Extension.None)
 }
 
@@ -167,6 +168,7 @@ private fun LowerContext.structGetStructGet(instruction: AggregateInstruction.St
     emit.getLane(module.storagePlans, first, lane)
     emit.store(LocalKind.Reference, locals.scratchObject)
 
+    enterFusedPart(1)
     val second = module.storagePlans.struct(instruction.secondType.index)
     readField(locals.scratchObject, second, second.fields[instruction.secondFieldIndex], instruction.destinationSlot, Extension.None)
 }

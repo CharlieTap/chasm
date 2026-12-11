@@ -2,6 +2,7 @@ package io.github.charlietap.chasm.compiler.backend.jvm.lower
 
 import io.github.charlietap.chasm.compiler.backend.abi.MethodRef
 import io.github.charlietap.chasm.compiler.backend.abi.OBJECT_TYPE
+import io.github.charlietap.chasm.compiler.backend.function.SiteRecorder
 import io.github.charlietap.chasm.compiler.backend.jvm.ScratchProbe
 import io.github.charlietap.klaas.Instruction
 import io.github.charlietap.klaas.LocalKind
@@ -75,25 +76,33 @@ class ScratchInitialiserTest {
     @Test
     fun `lines and frames keep their places in a method with no scratch initialiser`() {
 
-        val scratch = ScratchProbe("I")
+        val siteRecorder = SiteRecorder()
+        val scratch = ScratchProbe("I", siteRecorder)
         val emit = scratch.emit
         val scratchMark = scratch.context.initializeScratch()
-        emit.line(FIRST_LINE)
+        emit.enterSiteScope(FIRST_POSITION)
+        emit.int(CAUGHT)
+        emit.int(1)
+        emit.insn(Instruction.DivInt)
+        emit.insn(Instruction.Pop)
         scratch.holdFrameLocals()
         emit.place(emit.label())
-        emit.line(LAST_LINE)
+        emit.enterSiteScope(LAST_POSITION)
         scratch.readFrameLocals()
         emit.int(CAUGHT)
+        emit.int(1)
+        emit.insn(Instruction.DivInt)
         emit.returnValue(LocalKind.Int)
         scratch.context.finishLocals(scratchMark)
 
         val method = scratch.probe.method()
         val lines = method.instructions.filterIsInstance<LineNumberNode>().associate { node -> node.line to firstInstruction(node.start) }
 
-        assertEquals(setOf(FIRST_LINE, LAST_LINE), lines.keys)
-        assertEquals(Opcodes.ACONST_NULL, lines.getValue(FIRST_LINE).opcode)
-        assertEquals(Opcodes.ALOAD, lines.getValue(LAST_LINE).opcode)
-        assertEquals(lines.getValue(LAST_LINE), firstInstruction(method.instructions.filterIsInstance<FrameNode>().single()))
+        assertEquals(setOf(1, 2), lines.keys)
+        assertEquals(Opcodes.IDIV, lines.getValue(1).opcode)
+        assertEquals(Opcodes.IDIV, lines.getValue(2).opcode)
+        assertEquals(Opcodes.ALOAD, firstInstruction(method.instructions.filterIsInstance<FrameNode>().single()).opcode)
+        assertEquals(listOf(FIRST_POSITION, LAST_POSITION), siteRecorder.sites().positions.toList())
         assertEquals(CAUGHT, scratch.run())
     }
 
@@ -109,8 +118,8 @@ class ScratchInitialiserTest {
         const val THROWABLE = "Ljava/lang/Throwable;"
         const val NOT_A_NUMBER = "not a number"
         const val CAUGHT = 7
-        const val FIRST_LINE = 3
-        const val LAST_LINE = 9
+        const val FIRST_POSITION = 3
+        const val LAST_POSITION = 9
         val PARSE_INT = MethodRef("Ljava/lang/Integer;", "parseInt", listOf("Ljava/lang/String;"), "I")
     }
 }

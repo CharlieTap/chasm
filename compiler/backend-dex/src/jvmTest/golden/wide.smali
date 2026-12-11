@@ -30,7 +30,6 @@
 
     move-wide/from16 v19, p5
 
-    .line 2
     move-wide/from16 v0, v17
 
     move-wide/from16 v2, v19
@@ -61,9 +60,9 @@
 
     move-wide/from16 v23, v0
 
-    .line 3
     const/4 v8, 0x2
 
+    .line 1
     new-array v12, v8, [J
 
     move-wide/from16 v0, v21
@@ -98,7 +97,6 @@
 
     move-wide/from16 v19, p5
 
-    .line 2
     move-wide/from16 v0, v17
 
     move-wide/from16 v2, v19
@@ -135,9 +133,9 @@
 
     move-wide/from16 v23, v0
 
-    .line 3
     const/4 v8, 0x2
 
+    .line 1
     new-array v12, v8, [J
 
     move-wide/from16 v0, v21
@@ -172,13 +170,13 @@
 
     move-wide/from16 v19, p5
 
-    .line 2
     move-wide/from16 v0, v17
 
     move-wide/from16 v2, v19
 
     mul-long v4, v0, v2
 
+    .line 1
     invoke-static {v0, v1, v2, v3}, Lio/github/charlietap/chasm/runtime/compiled/CompiledNumerics;->i64MulWideHighS(JJ)J
 
     move-result-wide v0
@@ -187,9 +185,9 @@
 
     move-wide/from16 v23, v0
 
-    .line 3
     const/4 v8, 0x2
 
+    .line 2
     new-array v12, v8, [J
 
     move-wide/from16 v0, v21
@@ -224,13 +222,13 @@
 
     move-wide/from16 v19, p5
 
-    .line 2
     move-wide/from16 v0, v17
 
     move-wide/from16 v2, v19
 
     mul-long v4, v0, v2
 
+    .line 1
     invoke-static {v0, v1, v2, v3}, Lio/github/charlietap/chasm/runtime/compiled/CompiledNumerics;->i64MulWideHighU(JJ)J
 
     move-result-wide v0
@@ -239,9 +237,9 @@
 
     move-wide/from16 v23, v0
 
-    .line 3
     const/4 v8, 0x2
 
+    .line 2
     new-array v12, v8, [J
 
     move-wide/from16 v0, v21
@@ -284,13 +282,13 @@
 
     move-wide/from16 v23, v0
 
-    .line 2
     move-wide/from16 v0, v17
 
     move-wide/from16 v2, v19
 
     mul-long v4, v0, v2
 
+    .line 1
     invoke-static {v0, v1, v2, v3}, Lio/github/charlietap/chasm/runtime/compiled/CompiledNumerics;->i64MulWideHighU(JJ)J
 
     move-result-wide v0
@@ -299,12 +297,10 @@
 
     move-wide/from16 v27, v0
 
-    .line 3
     move-wide/from16 v19, v27
 
     move-wide/from16 v17, v25
 
-    .line 4
     move-wide/from16 v0, v17
 
     const-wide/16 v2, 0x5
@@ -335,10 +331,8 @@
 
     move-wide/from16 v27, v0
 
-    .line 5
     xor-long v17, v25, v27
 
-    .line 6
     move-wide/from16 v0, v17
 
     return-wide v0
@@ -789,7 +783,7 @@
 .method public runtimeAbi()I
     .registers 3
 
-    const/16 v0, 0x8
+    const/16 v0, 0xb
 
     return v0
 .end method
@@ -832,4 +826,12 @@
     const/4 v0, 0x0
 
     return v0
+.end method
+
+.method public trapSitesStamp()J
+    .registers 3
+
+    const-wide v0, 0x24425e39acL
+
+    return-wide v0
 .end method

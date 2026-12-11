@@ -444,7 +444,7 @@
 .method public runtimeAbi()I
     .registers 3
 
-    const/16 v0, 0x8
+    const/16 v0, 0xb
 
     return v0
 .end method
@@ -487,4 +487,12 @@
     const/4 v0, 0x0
 
     return v0
+.end method
+
+.method public trapSitesStamp()J
+    .registers 3
+
+    const-wide v0, 0x10d3a73e2eL
+
+    return-wide v0
 .end method

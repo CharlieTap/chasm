@@ -90,9 +90,9 @@
 
     move-object/from16 v17, v15
 
-    .line 2
     move-object/from16 v10, v16
 
+    .line 1
     iget-object v10, v10, Lchasm/dex/WasmModule$Binding;->rtt0:Lio/github/charlietap/chasm/runtime/compiled/gc/Rtt;
 
     new-instance v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I9_R4__I_II_II_IRx4;
@@ -101,7 +101,6 @@
 
     move-object/from16 v17, v12
 
-    .line 3
     move-object/from16 v12, v17
 
     return-object v12
@@ -126,9 +125,9 @@
 
     move-object/from16 v17, v15
 
-    .line 2
     move-object/from16 v10, v16
 
+    .line 1
     iget-object v10, v10, Lchasm/dex/WasmModule$Binding;->rtt2:Lio/github/charlietap/chasm/runtime/compiled/gc/Rtt;
 
     new-instance v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I2_R1__I_IR;
@@ -137,7 +136,6 @@
 
     move-object/from16 v17, v12
 
-    .line 3
     move-object/from16 v12, v17
 
     return-object v12
@@ -162,9 +160,9 @@
 
     move-object/from16 v17, v15
 
-    .line 2
     move-object/from16 v10, v16
 
+    .line 1
     iget-object v10, v10, Lchasm/dex/WasmModule$Binding;->rtt3:Lio/github/charlietap/chasm/runtime/compiled/gc/Rtt;
 
     new-instance v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I1_R0__I;
@@ -173,7 +171,6 @@
 
     move-object/from16 v17, v12
 
-    .line 3
     move-object/from16 v12, v17
 
     return-object v12
@@ -198,7 +195,6 @@
 
     move-object/from16 v17, v15
 
-    .line 2
     const/4 v9, 0x1
 
     if-ltz v9, :cond_25
@@ -207,6 +203,7 @@
 
     if-gt v9, v1, :cond_25
 
+    .line 1
     new-array v10, v9, [Ljava/lang/Object;
 
     move-object/from16 v11, v16
@@ -219,7 +216,6 @@
 
     move-object/from16 v17, v12
 
-    .line 3
     move-object/from16 v12, v17
 
     return-object v12
@@ -248,7 +244,7 @@
 
     move-object/from16 v18, p3
 
-    .line 2
+    .line 1
     check-cast v18, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I9_R4__I_II_II_IRx4;
 
     move-object/from16 v12, v18
@@ -259,7 +255,6 @@
 
     move-result v17
 
-    .line 3
     move/from16 v8, v17
 
     return v8
@@ -280,7 +275,7 @@
 
     move-object/from16 v18, p3
 
-    .line 2
+    .line 1
     check-cast v18, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I9_R4__I_II_II_IRx4;
 
     move-object/from16 v12, v18
@@ -291,7 +286,6 @@
 
     move/from16 v17, v8
 
-    .line 3
     move/from16 v8, v17
 
     return v8
@@ -312,7 +306,7 @@
 
     move-object/from16 v18, p3
 
-    .line 2
+    .line 1
     check-cast v18, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I9_R4__I_II_II_IRx4;
 
     move-object/from16 v12, v18
@@ -321,7 +315,6 @@
 
     move/from16 v17, v8
 
-    .line 3
     move/from16 v8, v17
 
     return v8
@@ -342,7 +335,7 @@
 
     move-object/from16 v18, p3
 
-    .line 2
+    .line 1
     check-cast v18, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I2_R1__I_IR;
 
     move-object/from16 v12, v18
@@ -351,7 +344,6 @@
 
     move/from16 v17, v8
 
-    .line 3
     move/from16 v8, v17
 
     return v8
@@ -1003,7 +995,7 @@
 .method public runtimeAbi()I
     .registers 3
 
-    const/16 v0, 0x8
+    const/16 v0, 0xb
 
     return v0
 .end method
@@ -1046,4 +1038,12 @@
     const/4 v0, 0x0
 
     return v0
+.end method
+
+.method public trapSitesStamp()J
+    .registers 3
+
+    const-wide v0, 0x3030b23bcbL
+
+    return-wide v0
 .end method

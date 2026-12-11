@@ -147,9 +147,10 @@ internal fun LowerContext.trapLabel(method: MethodRef): Label {
     }
 
     val origin = position
+    val originFusedPart = fusedPart
     outOfLine += {
         emit.place(label)
-        markSite(origin)
+        emit.enterSiteScope(origin, originFusedPart)
         trap(method)
     }
 

@@ -5,6 +5,7 @@ import io.github.charlietap.chasm.cir.CirFunction
 import io.github.charlietap.chasm.compiler.backend.function.FunctionPlan
 import io.github.charlietap.chasm.compiler.backend.function.FunctionPlanner
 import io.github.charlietap.chasm.compiler.backend.function.MemoryMode
+import io.github.charlietap.chasm.compiler.backend.function.MethodSites
 import io.github.charlietap.chasm.compiler.backend.function.MethodSizes
 
 @InternalChasmApi
@@ -17,6 +18,7 @@ class FunctionShaper<F>(
     private val emitter: FunctionEmitter<F>,
     private val completion: ChunkCompletion<F>,
     private val ledger: ShapeLedger,
+    private val recordsSites: Boolean,
 ) {
 
     fun shape(function: CirFunction): FunctionOutcome {
@@ -47,7 +49,7 @@ class FunctionShaper<F>(
         return when (policy.shape(plan, sizes)) {
             Shape.Whole -> {
                 ledger.record(plan.function.index, ShapeEvent.KeptWhole, sizes.total)
-                FunctionOutcome.Emitted(methods = listOf(method.keep()), chunkStarts = NO_CHUNKS, classes = emptyList(), groupFacts = emptyList())
+                FunctionOutcome.Emitted(methods = listOf(method.keep()), sites = wholeSites(method), classes = emptyList(), groupFacts = emptyList())
             }
             Shape.WholeWithHelperMemory -> {
                 method.discard()
@@ -82,7 +84,7 @@ class FunctionShaper<F>(
                 val total = helper.method.sizes.total
                 if (total <= limits.method) {
                     ledger.record(plan.function.index, ShapeEvent.KeptWithHelperMemory, total)
-                    FunctionOutcome.Emitted(methods = listOf(helper.method.keep()), chunkStarts = NO_CHUNKS, classes = emptyList(), groupFacts = emptyList())
+                    FunctionOutcome.Emitted(methods = listOf(helper.method.keep()), sites = wholeSites(helper.method), classes = emptyList(), groupFacts = emptyList())
                 } else {
                     helper.method.discard()
                     ledger.record(plan.function.index, ShapeEvent.HelperOverLimit, total)
@@ -100,6 +102,14 @@ class FunctionShaper<F>(
         ledger.record(plan.function.index, ShapeEvent.Split, sizes.total)
 
         return completion.complete(plan, chunkPlanner.plan(plan, sizes), emitter)
+    }
+
+    private fun wholeSites(method: EmittedMethod): List<MethodSites> {
+        return if (recordsSites) {
+            listOf(method.sites)
+        } else {
+            emptyList()
+        }
     }
 
     private fun record(
@@ -122,10 +132,6 @@ class FunctionShaper<F>(
             }
             is WholeAttempt.Rejected -> Unit
         }
-    }
-
-    private companion object {
-        val NO_CHUNKS = IntArray(0)
     }
 }
 

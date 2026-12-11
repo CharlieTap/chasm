@@ -2,6 +2,8 @@ package io.github.charlietap.chasm.compiler.backend.dex
 
 import io.github.charlietap.chasm.InternalChasmApi
 import io.github.charlietap.chasm.compiled.format.ModuleTableWriter
+import io.github.charlietap.chasm.compiled.format.TrapSitesEncoder
+import io.github.charlietap.chasm.compiled.format.TrapSitesStamper
 import io.github.charlietap.chasm.compiler.backend.abi.GeneratedClassNames
 import io.github.charlietap.chasm.compiler.backend.analysis.declarations.ModuleResourceWriter
 import io.github.charlietap.chasm.compiler.backend.dex.abi.functionMethod
@@ -57,6 +59,8 @@ class DexBackend(
             entryLowerer = entryLowerer,
             installLowerer = installLowerer,
             moduleResources = ModuleResourceWriter(ModuleTableWriter()),
+            trapSitesStamper = TrapSitesStamper(),
+            trapSitesEncoder = TrapSitesEncoder(),
         )
     }
 

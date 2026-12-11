@@ -4,6 +4,7 @@ import io.github.charlietap.chasm.InternalChasmApi
 import io.github.charlietap.chasm.compiler.backend.abi.MethodRef
 import io.github.charlietap.chasm.compiler.backend.function.FunctionPlan
 import io.github.charlietap.chasm.compiler.backend.function.MemoryMode
+import io.github.charlietap.chasm.compiler.backend.function.MethodSites
 import io.github.charlietap.chasm.compiler.backend.function.MethodSizes
 import io.github.charlietap.chasm.compiler.backend.module.EmissionFacts
 
@@ -11,6 +12,8 @@ import io.github.charlietap.chasm.compiler.backend.module.EmissionFacts
 interface EmittedMethod {
 
     val sizes: MethodSizes
+
+    val sites: MethodSites
 
     fun keep(): MethodRef
 
@@ -56,7 +59,7 @@ sealed interface FunctionOutcome {
 
     class Emitted(
         val methods: List<MethodRef>,
-        val chunkStarts: IntArray,
+        val sites: List<MethodSites>,
         val classes: List<String>,
         val groupFacts: List<EmissionFacts>,
     ) : FunctionOutcome
@@ -92,6 +95,7 @@ class CompletedChunk(
     val ordinal: Int,
     val method: MethodRef,
     val frameCost: Int,
+    val sites: MethodSites,
     val dynamicExits: IntArray = NO_DYNAMIC_EXITS,
 ) {
     private companion object {

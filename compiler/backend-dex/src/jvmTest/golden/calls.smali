@@ -70,10 +70,8 @@
 
     move/from16 v18, p4
 
-    .line 2
     add-int v17, v17, v18
 
-    .line 3
     move/from16 v8, v17
 
     return v8
@@ -96,10 +94,8 @@
 
     move/from16 v18, p4
 
-    .line 2
     sub-int v17, v17, v18
 
-    .line 3
     move/from16 v8, v17
 
     return v8
@@ -120,6 +116,7 @@
 
     add-int/lit16 v8, v13, 0x10
 
+    .line 1
     iget v9, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->compiledStackLimit:I
 
     if-le v8, v9, :cond_11
@@ -143,16 +140,15 @@
 
     move/from16 v18, p4
 
-    .line 2
     move/from16 v23, v18
 
     move/from16 v24, v17
 
+    .line 2
     invoke-static/range {v20 .. v24}, Lchasm/dex/WasmModule$Code0;->f1(Lchasm/dex/WasmModule$Binding;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;III)I
 
     move-result v19
 
-    .line 3
     move/from16 v8, v19
 
     return v8
@@ -173,6 +169,7 @@
 
     add-int/lit16 v8, v13, 0x11
 
+    .line 1
     iget v9, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->compiledStackLimit:I
 
     if-le v8, v9, :cond_11
@@ -198,9 +195,9 @@
 
     move-object/from16 v22, v8
 
-    .line 2
     move-object/from16 v12, v16
 
+    .line 2
     iget-object v12, v12, Lchasm/dex/WasmModule$Binding;->referenceTable0:Lio/github/charlietap/chasm/runtime/compiled/gc/ReferenceTable;
 
     move/from16 v8, v17
@@ -211,9 +208,9 @@
 
     move-object/from16 v21, v10
 
-    .line 3
     move-object/from16 v12, v16
 
+    .line 3
     iget-object v12, v12, Lchasm/dex/WasmModule$Binding;->referenceTable0:Lio/github/charlietap/chasm/runtime/compiled/gc/ReferenceTable;
 
     const/4 v8, 0x3
@@ -222,14 +219,13 @@
 
     invoke-static {v12, v8, v10}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedTables;->tableSet(Lio/github/charlietap/chasm/runtime/compiled/gc/ReferenceTable;ILjava/lang/Object;)V
 
-    .line 4
     const/4 v12, 0x0
 
     move-object/from16 v19, v12
 
-    .line 5
     move-object/from16 v12, v16
 
+    .line 4
     iget-object v12, v12, Lchasm/dex/WasmModule$Binding;->referenceTable0:Lio/github/charlietap/chasm/runtime/compiled/gc/ReferenceTable;
 
     const/4 v8, 0x2
@@ -242,9 +238,9 @@
 
     move/from16 v18, v8
 
-    .line 6
     move-object/from16 v12, v16
 
+    .line 5
     iget-object v12, v12, Lchasm/dex/WasmModule$Binding;->referenceTable0:Lio/github/charlietap/chasm/runtime/compiled/gc/ReferenceTable;
 
     invoke-static {v12}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedTables;->tableSize(Lio/github/charlietap/chasm/runtime/compiled/gc/ReferenceTable;)I
@@ -253,9 +249,9 @@
 
     move/from16 v18, v8
 
-    .line 7
     move-object/from16 v10, v16
 
+    .line 6
     iget v10, v10, Lchasm/dex/WasmModule$Binding;->type0:I
 
     move-object/from16 v2, v16
@@ -363,11 +359,9 @@
 
     move/from16 v20, v15
 
-    .line 8
     :goto_b1
     add-int v17, v18, v20
 
-    .line 9
     move/from16 v8, v17
 
     return v8
@@ -390,10 +384,8 @@
 
     move/from16 v18, p4
 
-    .line 2
     mul-int v17, v17, v18
 
-    .line 3
     move/from16 v8, v17
 
     return v8
@@ -414,6 +406,7 @@
 
     add-int/lit16 v8, v13, 0x10
 
+    .line 1
     iget v9, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->compiledStackLimit:I
 
     if-le v8, v9, :cond_12
@@ -435,48 +428,41 @@
 
     move/from16 v17, p3
 
-    .line 2
     move/from16 v8, v17
 
     const/4 v9, 0x2
 
     if-ge v8, v9, :cond_27
 
-    .line 3
     move/from16 v0, v17
 
     int-to-long v0, v0
 
     move-wide/from16 v18, v0
 
-    .line 4
     goto/16 :goto_39
 
-    .line 5
     :cond_27
     add-int/lit8 v20, v17, -0x1
 
-    .line 6
     move/from16 v27, v20
 
+    .line 2
     invoke-static/range {v24 .. v27}, Lchasm/dex/WasmModule$Code0;->f3(Lchasm/dex/WasmModule$Binding;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;II)J
 
     move-result-wide v18
 
-    .line 7
     add-int/lit8 v23, v17, -0x2
 
-    .line 8
     move/from16 v27, v23
 
+    .line 3
     invoke-static/range {v24 .. v27}, Lchasm/dex/WasmModule$Code0;->f3(Lchasm/dex/WasmModule$Binding;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;II)J
 
     move-result-wide v21
 
-    .line 9
     add-long v18, v18, v21
 
-    .line 10
     :goto_39
     move-wide/from16 v0, v18
 
@@ -498,6 +484,7 @@
 
     add-int/lit16 v8, v13, 0xf
 
+    .line 1
     iget v9, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->compiledStackLimit:I
 
     if-le v8, v9, :cond_11
@@ -519,27 +506,22 @@
 
     move/from16 v17, p3
 
-    .line 2
     if-nez v17, :cond_20
 
-    .line 3
     const/16 v18, 0x1
 
-    .line 4
     goto/16 :goto_28
 
-    .line 5
     :cond_20
     add-int/lit8 v18, v17, -0x1
 
-    .line 6
     move/from16 v22, v18
 
+    .line 2
     invoke-static/range {v19 .. v22}, Lchasm/dex/WasmModule$Code0;->f5(Lchasm/dex/WasmModule$Binding;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;II)I
 
     move-result v18
 
-    .line 7
     :goto_28
     move/from16 v8, v18
 
@@ -561,6 +543,7 @@
 
     add-int/lit16 v8, v13, 0xf
 
+    .line 1
     iget v9, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->compiledStackLimit:I
 
     if-le v8, v9, :cond_11
@@ -582,27 +565,22 @@
 
     move/from16 v17, p3
 
-    .line 2
     if-nez v17, :cond_20
 
-    .line 3
     const/16 v18, 0x0
 
-    .line 4
     goto/16 :goto_28
 
-    .line 5
     :cond_20
     add-int/lit8 v18, v17, -0x1
 
-    .line 6
     move/from16 v22, v18
 
+    .line 2
     invoke-static/range {v19 .. v22}, Lchasm/dex/WasmModule$Code0;->f4(Lchasm/dex/WasmModule$Binding;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;II)I
 
     move-result v18
 
-    .line 7
     :goto_28
     move/from16 v8, v18
 
@@ -624,6 +602,7 @@
 
     add-int/lit16 v8, v13, 0x12
 
+    .line 1
     iget v9, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->compiledStackLimit:I
 
     if-le v8, v9, :cond_11
@@ -653,9 +632,9 @@
 
     move-object/from16 v21, v8
 
-    .line 2
     move-object/from16 v10, v16
 
+    .line 2
     iget v10, v10, Lchasm/dex/WasmModule$Binding;->type0:I
 
     move-object/from16 v2, v16
@@ -767,7 +746,6 @@
 
     move/from16 v20, v15
 
-    .line 3
     :goto_88
     move/from16 v8, v20
 
@@ -795,12 +773,11 @@
 
     move/from16 v18, v15
 
-    .line 2
     mul-int/lit8 v18, v17, 0x2
 
-    .line 3
     const/4 v8, 0x2
 
+    .line 1
     new-array v12, v8, [J
 
     move/from16 v0, v17
@@ -837,6 +814,7 @@
 
     add-int/lit16 v8, v13, 0xf
 
+    .line 1
     iget v9, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->compiledStackLimit:I
 
     if-le v8, v9, :cond_11
@@ -858,9 +836,9 @@
 
     move/from16 v17, p3
 
-    .line 2
     move/from16 v23, v17
 
+    .line 2
     invoke-static/range {v20 .. v23}, Lchasm/dex/WasmModule$Code0;->f7(Lchasm/dex/WasmModule$Binding;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;II)[J
 
     move-result-object v12
@@ -881,10 +859,8 @@
 
     move/from16 v19, v15
 
-    .line 3
     add-int v17, v18, v19
 
-    .line 4
     move/from16 v8, v17
 
     return v8
@@ -905,6 +881,7 @@
 
     add-int/lit16 v8, v13, 0xe
 
+    .line 1
     iget v9, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->compiledStackLimit:I
 
     if-le v8, v9, :cond_10
@@ -925,7 +902,6 @@
     .line 2
     invoke-static/range {v17 .. v19}, Lchasm/dex/WasmModule$Code0;->f9(Lchasm/dex/WasmModule$Binding;Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;I)V
 
-    .line 3
     return-void
 
     return-void
@@ -1872,7 +1848,7 @@
 .method public runtimeAbi()I
     .registers 3
 
-    const/16 v0, 0x8
+    const/16 v0, 0xb
 
     return v0
 .end method
@@ -1915,4 +1891,12 @@
     const/4 v0, 0x0
 
     return v0
+.end method
+
+.method public trapSitesStamp()J
+    .registers 3
+
+    const-wide v0, 0x4038113958L
+
+    return-wide v0
 .end method

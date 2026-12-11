@@ -10,9 +10,11 @@ import io.github.charlietap.chasm.compiler.backend.dex.DexOptions
 import io.github.charlietap.chasm.compiler.backend.shape.SilentShapeLedger
 import io.github.charlietap.chasm.compiler.backend.target.SourceFacts
 import io.github.charlietap.chasm.compiler.driver.CompileSchedule
+import io.github.charlietap.chasm.compiler.driver.SourceLocations
+import io.github.charlietap.chasm.compiler.driver.TrapSiteSource
+import io.github.charlietap.chasm.compiler.frontend.diagnostic.TrapSourceLocator
 import io.github.charlietap.chasm.module.ModuleDeclarationsFactory
 import io.github.charlietap.chasm.parallel.ParallelTaskExecutor
-import io.github.charlietap.chasm.runtime.diagnostic.FunctionTrapSites
 import kotlinx.coroutines.runBlocking
 import io.github.charlietap.chasm.ast.module.Module as WasmModule
 
@@ -25,7 +27,7 @@ internal fun lowerDex(
     module: WasmModule,
     code: CirModule,
     options: DexOptions,
-    trapSites: Map<Int, FunctionTrapSites>,
+    locations: SourceLocations,
     executor: ParallelTaskExecutor,
 ): LoweredDex = runBlocking {
 
@@ -36,10 +38,11 @@ internal fun lowerDex(
     val types = backend.typePlanner().plan(module, ModuleDeclarationsFactory(module), spaces, referenceTests)
     val plan = backend.linkPlanner().link(types, code, summaries)
     val typeClasses = backend.moduleEmitter.typeClasses(module, types).getOrElse { failure -> error("$failure") }
-    val outcomes = CompileSchedule(executor, SilentShapeLedger(), backend).emit(plan).getOrElse { failure -> error("$failure") }
+    val trapSites = if (options.stacktraces) TrapSiteSource(module, code, locations, TrapSourceLocator()) else null
+    val outcomes = CompileSchedule(executor, SilentShapeLedger(), backend).emit(plan, trapSites).getOrElse { failure -> error("$failure") }
     val rejected = outcomes.rejected()
     check(rejected.isEmpty()) { "cannot generate functions: $rejected" }
-    val sealed = backend.moduleEmitter.seal(plan, typeClasses, outcomes, SourceFacts(module, trapSites), executor).getOrElse { failure -> error("$failure") }
+    val sealed = backend.moduleEmitter.seal(plan, typeClasses, outcomes, SourceFacts(module), executor).getOrElse { failure -> error("$failure") }
 
     LoweredDex(sealed.dexFiles, sealed.resources.associate { resource -> resource.path to resource.bytes })
 }

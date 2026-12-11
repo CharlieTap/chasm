@@ -23,6 +23,7 @@ internal class FakeCompiledModule(
     private val fuel: Long = UNSET_LONG,
     private val stacktraces: Boolean = false,
     private val moduleKey: Long = EMPTY_MODULE.key,
+    private val trapSitesStamp: Long = UNSET_LONG,
 ) : CompiledModule {
 
     override fun runtimeAbi(): Int {
@@ -43,6 +44,10 @@ internal class FakeCompiledModule(
 
     override fun stacktraces(): Boolean {
         return stacktraces
+    }
+
+    override fun trapSitesStamp(): Long {
+        return trapSitesStamp
     }
 
     override fun fuel(): Long {

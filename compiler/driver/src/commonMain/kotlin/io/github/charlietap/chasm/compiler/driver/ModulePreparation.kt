@@ -29,7 +29,6 @@ import io.github.charlietap.chasm.parallel.ParallelTaskExecutor
 import io.github.charlietap.chasm.parallel.WorkCursor
 import io.github.charlietap.chasm.parallel.claimEach
 import io.github.charlietap.chasm.parallel.executeWorkers
-import io.github.charlietap.chasm.runtime.diagnostic.FunctionTrapSites
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
@@ -39,7 +38,6 @@ class PreparedModule<out F>(
     val typeClasses: StagedCode<F>,
     val code: CirModule,
     val summaries: List<FunctionSummary>,
-    val trapSites: Map<Int, FunctionTrapSites>,
 )
 
 @InternalChasmApi
@@ -47,7 +45,6 @@ class ModulePreparation<F>(
     private val executor: ParallelTaskExecutor,
     private val typePlanner: TypePlanner,
     private val emitter: ModuleEmitter<F>,
-    private val trapSites: TrapSiteSource,
 ) {
 
     suspend fun prepare(
@@ -61,7 +58,7 @@ class ModulePreparation<F>(
         val module = source.module
         val batches = frontendBatches(module, executor.parallelism)
         val frontend = functionFrontend(module, module.typeResolver(), executor, batches, policy.devirtualiseIndirectCalls, policy.recordProvenance)
-        val preparation = Preparation(module, source.locations, trapSites)
+        val preparation = Preparation(module)
         val moduleTasks = ModuleTasks(source, spaces, referenceTests, declarations, typePlanner, emitter)
 
         val parallel = batches.batches
@@ -113,7 +110,6 @@ class ModulePreparation<F>(
                 typeClasses = typeClasses,
                 code = CirModule(functions = preparation.compiled.map { function -> checkNotNull(function) }),
                 summaries = preparation.summaries.map { summary -> checkNotNull(summary) },
-                trapSites = preparation.trapSites(),
             ),
         )
     }
@@ -160,9 +156,7 @@ private class ModuleTasks<F>(
 }
 
 private class Preparation(
-    private val module: Module,
-    private val locations: SourceLocations,
-    private val trapSites: TrapSiteSource,
+    module: Module,
 ) {
 
     val compiled = arrayOfNulls<CirFunction>(module.functions.size)
@@ -170,8 +164,6 @@ private class Preparation(
     val summaries = arrayOfNulls<FunctionSummary>(module.functions.size)
 
     val failures = arrayOfNulls<CompilationError>(module.functions.size)
-
-    private val sites = arrayOfNulls<FunctionTrapSites>(if (locations is SourceLocations.Recorded) module.functions.size else 0)
 
     fun prepare(
         function: Int,
@@ -183,23 +175,8 @@ private class Preparation(
             success = { compiledFunction ->
                 compiled[function] = compiledFunction
                 summaries[function] = summarizer.summarize(compiledFunction)
-                if (locations is SourceLocations.Recorded) {
-                    sites[function] = trapSites.sites(module.functions[function], compiledFunction, locations.instructionOffsets[function])
-                }
             },
             failure = { failure -> failures[function] = failure },
         )
-    }
-
-    fun trapSites(): Map<Int, FunctionTrapSites> {
-
-        val byFunction = HashMap<Int, FunctionTrapSites>()
-        sites.forEachIndexed { function, functionSites ->
-            if (functionSites != null) {
-                byFunction[checkNotNull(compiled[function]).index.index] = functionSites
-            }
-        }
-
-        return byFunction
     }
 }

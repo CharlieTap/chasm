@@ -14,16 +14,18 @@ import io.github.charlietap.chasm.compiler.backend.target.SealedModule
 import io.github.charlietap.chasm.compiler.backend.target.SourceFacts
 import io.github.charlietap.chasm.compiler.driver.CompileFailure
 import io.github.charlietap.chasm.compiler.driver.CompileSchedule
+import io.github.charlietap.chasm.compiler.driver.SourceLocations
+import io.github.charlietap.chasm.compiler.driver.TrapSiteSource
 import io.github.charlietap.chasm.compiler.driver.compileExecutor
+import io.github.charlietap.chasm.compiler.frontend.diagnostic.TrapSourceLocator
 import io.github.charlietap.chasm.module.ModuleDeclarationsFactory
-import io.github.charlietap.chasm.runtime.diagnostic.FunctionTrapSites
 import kotlinx.coroutines.runBlocking
 
 internal fun lowerClasses(
     module: Module,
     code: CirModule,
     options: JvmOptions,
-    trapSites: Map<Int, FunctionTrapSites> = emptyMap(),
+    locations: SourceLocations = SourceLocations.Unrecorded,
 ): SealedModule = runBlocking {
 
     val backend = ClassBackend(options)
@@ -33,7 +35,8 @@ internal fun lowerClasses(
     val types = backend.typePlanner().plan(module, ModuleDeclarationsFactory(module), spaces, referenceTests)
     val plan = backend.linkPlanner(compileExecutor.parallelism).link(types, code, summaries)
     val typeClasses = backend.moduleEmitter.typeClasses(module, types).getOrElse { failure -> throw GenerationFailed(emissionFailure(failure)) }
-    val outcomes = CompileSchedule(compileExecutor, SilentShapeLedger(), backend).emit(plan).getOrElse { failure ->
+    val trapSites = if (options.stacktraces) TrapSiteSource(module, code, locations, TrapSourceLocator()) else null
+    val outcomes = CompileSchedule(compileExecutor, SilentShapeLedger(), backend).emit(plan, trapSites).getOrElse { failure ->
         throw GenerationFailed(failure)
     }
     val rejected = outcomes.rejected()
@@ -41,7 +44,7 @@ internal fun lowerClasses(
         throw GenerationFailed(CompileFailure.Functions(rejected))
     }
 
-    backend.moduleEmitter.seal(plan, typeClasses, outcomes, SourceFacts(module, trapSites), compileExecutor).getOrElse { failure ->
+    backend.moduleEmitter.seal(plan, typeClasses, outcomes, SourceFacts(module), compileExecutor).getOrElse { failure ->
         throw GenerationFailed(emissionFailure(failure))
     }
 }

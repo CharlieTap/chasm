@@ -21,6 +21,9 @@ interface CompiledModule {
     fun stacktraces(): Boolean
 
     @InternalChasmApi
+    fun trapSitesStamp(): Long
+
+    @InternalChasmApi
     fun fuel(): Long
 
     @InternalChasmApi

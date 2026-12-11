@@ -6,6 +6,7 @@ import io.github.charlietap.chasm.compiler.backend.abi.RuntimeField
 import io.github.charlietap.chasm.compiler.backend.dex.abi.DexReferences
 import io.github.charlietap.chasm.compiler.backend.dex.abi.Invocation
 import io.github.charlietap.chasm.compiler.backend.dex.abi.valueType
+import io.github.charlietap.chasm.compiler.backend.function.SiteRecorder
 import io.github.charlietap.dexter.ArrayKind
 import io.github.charlietap.dexter.ArrayType
 import io.github.charlietap.dexter.BinaryOp
@@ -26,11 +27,19 @@ import io.github.charlietap.dexter.UnaryOp
 internal class Emitter(
     private val code: CodeEmitter,
     private val references: DexReferences,
+    private val siteRecorder: SiteRecorder? = null,
 ) {
 
     private val argumentWords = IntArray(MAX_INVOKE_WORDS)
 
     val codeUnits: Int get() = code.codeUnits
+
+    fun enterSiteScope(
+        position: Int,
+        fusedPart: Int = 0,
+    ) {
+        siteRecorder?.enterScope(position, fusedPart)
+    }
 
     fun place(label: Label) {
         code.bind(label)
@@ -76,6 +85,7 @@ internal class Emitter(
         name: String,
         type: String,
     ) {
+        markSite()
         code.getField(Reg(destination), Reg(instance), references.field(owner, name, type))
     }
 
@@ -84,6 +94,7 @@ internal class Emitter(
         instance: Int,
         field: RuntimeField,
     ) {
+        markSite()
         getField(destination, instance, field.owner, field.name, field.descriptor)
     }
 
@@ -92,6 +103,7 @@ internal class Emitter(
         instance: Int,
         field: RuntimeField,
     ) {
+        markSite()
         putField(source, instance, field.owner, field.name, field.descriptor)
     }
 
@@ -100,6 +112,7 @@ internal class Emitter(
         instance: Int,
         field: DexField,
     ) {
+        markSite()
         code.getField(Reg(destination), Reg(instance), field)
     }
 
@@ -110,6 +123,7 @@ internal class Emitter(
         name: String,
         type: String,
     ) {
+        markSite()
         code.putField(Reg(source), Reg(instance), references.field(owner, name, type))
     }
 
@@ -117,6 +131,7 @@ internal class Emitter(
         destination: Int,
         field: DexField,
     ) {
+        markSite()
         code.getStatic(Reg(destination), field)
     }
 
@@ -125,6 +140,7 @@ internal class Emitter(
         type: String,
     ) {
         if (type == OBJECT_TYPE) return
+        markSite()
         code.checkCast(Reg(register), references.reference(type))
     }
 
@@ -133,6 +149,7 @@ internal class Emitter(
         size: Int,
         type: String,
     ) {
+        markSite()
         code.newArray(Reg(destination), Reg(size), references.reference(type) as ArrayType)
     }
 
@@ -140,6 +157,7 @@ internal class Emitter(
         destination: Int,
         type: String,
     ) {
+        markSite()
         code.newInstance(Reg(destination), references.reference(type) as ClassType)
     }
 
@@ -147,6 +165,7 @@ internal class Emitter(
         owner: String,
         receiver: Int,
     ) {
+        markSite()
         code.invokeConstructor(DexConstructor(references.reference(owner) as ClassType), Reg(receiver))
     }
 
@@ -156,6 +175,7 @@ internal class Emitter(
         receiver: Int,
         argument: Int,
     ) {
+        markSite()
         code.invokeConstructor(DexConstructor(references.reference(owner) as ClassType, valueType(parameter)), Reg(receiver), Reg(argument))
     }
 
@@ -167,6 +187,7 @@ internal class Emitter(
         firstArgument: Int,
         secondArgument: Int,
     ) {
+        markSite()
         code.invokeConstructor(
             DexConstructor(references.reference(owner) as ClassType, valueType(firstParameter), valueType(secondParameter)),
             Reg(receiver),
@@ -211,6 +232,12 @@ internal class Emitter(
         left: Int,
         right: Int,
     ) {
+
+        when (op) {
+            BinaryOp.DivInt, BinaryOp.RemInt, BinaryOp.DivLong, BinaryOp.RemLong -> markSite()
+            else -> Unit
+        }
+
         code.binary(op, Reg(destination), Reg(left), Reg(right))
     }
 
@@ -220,6 +247,12 @@ internal class Emitter(
         source: Int,
         literal: Int,
     ) {
+
+        when (op) {
+            LiteralOp.DivInt, LiteralOp.RemInt -> markSite()
+            else -> Unit
+        }
+
         code.binary(op, Reg(destination), Reg(source), literal)
     }
 
@@ -236,6 +269,7 @@ internal class Emitter(
         destination: Int,
         array: Int,
     ) {
+        markSite()
         code.arrayLength(Reg(destination), Reg(array))
     }
 
@@ -245,6 +279,7 @@ internal class Emitter(
         array: Int,
         index: Int,
     ) {
+        markSite()
         code.arrayGet(kind, Reg(destination), Reg(array), Reg(index))
     }
 
@@ -254,6 +289,7 @@ internal class Emitter(
         array: Int,
         index: Int,
     ) {
+        markSite()
         code.arrayPut(kind, Reg(source), Reg(array), Reg(index))
     }
 
@@ -399,6 +435,7 @@ internal class Emitter(
         register: Int,
         type: String,
     ) {
+        markSite()
         code.instanceOf(Reg(destination), Reg(register), references.reference(type))
     }
 
@@ -406,6 +443,7 @@ internal class Emitter(
         method: MethodRef,
         rangeStart: Int,
     ) {
+        markSite()
         code.invokeInterfaceRange(references.of(method), Reg(rangeStart))
     }
 
@@ -413,6 +451,7 @@ internal class Emitter(
         method: MethodRef,
         rangeStart: Int,
     ) {
+        markSite()
         code.invokeVirtualRange(references.of(method), Reg(rangeStart))
     }
 
@@ -422,6 +461,7 @@ internal class Emitter(
         words: Int,
     ) {
         check(words == method.words) { "${references.of(method)} takes ${method.words} words, not $words" }
+        markSite()
         code.invokeStaticRange(references.of(method), Reg(rangeStart))
     }
 
@@ -431,6 +471,7 @@ internal class Emitter(
         words: Int,
     ) {
         check(words == invocation.words) { "${invocation.method} takes ${invocation.words} words, not $words" }
+        markSite()
         code.invokeStaticRange(invocation.method, Reg(rangeStart))
     }
 
@@ -446,8 +487,11 @@ internal class Emitter(
         code.moveResult(Reg(register))
     }
 
-    fun line(line: Int) {
-        code.line(line)
+    private fun markSite() {
+        val line = siteRecorder?.recordSite() ?: SiteRecorder.NO_LINE
+        if (line != SiteRecorder.NO_LINE) {
+            code.line(line)
+        }
     }
 
     private fun invokeStatic(
@@ -458,6 +502,7 @@ internal class Emitter(
         val invocation = references.invocation(method)
         check(count == invocation.words) { "argument words do not match ${method.parameters}" }
 
+        markSite()
         val target = invocation.method
         val offsets = invocation.offsets
         when (offsets.size) {
@@ -480,6 +525,7 @@ internal class Emitter(
         val invocation = references.invocation(method)
         check(count == invocation.words) { "argument words do not match ${method.parameters}" }
 
+        markSite()
         val target = invocation.method
         val offsets = invocation.offsets
         when (offsets.size) {

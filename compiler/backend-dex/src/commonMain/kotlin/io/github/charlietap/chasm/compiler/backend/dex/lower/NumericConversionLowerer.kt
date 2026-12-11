@@ -130,9 +130,10 @@ private fun LowerContext.truncate(
     }
     emit.place(done)
     val origin = position
+    val originFusedPart = fusedPart
     outOfLine += {
         emit.place(trap)
-        if (worker.options.stacktraces) emit.line(line(origin))
+        emit.enterSiteScope(origin, originFusedPart)
         if (narrowOperand) {
             emit.invoke(helper, source)
         } else {

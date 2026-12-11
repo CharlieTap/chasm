@@ -25,8 +25,20 @@ class FunctionShaperTest {
 
         assertEquals(1, method.kept)
         assertEquals(0, method.discarded)
-        assertEquals(0, outcome.chunkStarts.size)
+        assertEquals(1, outcome.sites.size)
         assertTrue(emitter.chunkCalls.isEmpty())
+    }
+
+    @Test
+    fun `a whole method outcome holds no sites when sites are not recorded`() {
+
+        val method = TestMethod(sizes(METHOD_LIMIT, instructions), "whole")
+        val emitter = TestEmitter(ArrayDeque(listOf(WholeAttempt.Emitted(method))))
+
+        val outcome = assertIs<FunctionOutcome.Emitted>(shaper(emitter, TestPolicy(attempts = true, Shape.Whole), recordsSites = false).shape(fixture.function))
+
+        assertEquals(1, method.kept)
+        assertTrue(outcome.sites.isEmpty())
     }
 
     @Test
@@ -37,7 +49,7 @@ class FunctionShaperTest {
         val outcome = assertIs<FunctionOutcome.Emitted>(shaper(emitter, TestPolicy(attempts = false, Shape.Whole)).shape(fixture.function))
 
         assertTrue(emitter.wholeCalls.isEmpty())
-        assertTrue(outcome.chunkStarts.size > 1)
+        assertTrue(outcome.sites.size > 1)
     }
 
     @Test
@@ -49,7 +61,7 @@ class FunctionShaperTest {
             val outcome = assertIs<FunctionOutcome.Emitted>(shaper(emitter, TestPolicy(attempts = true, Shape.Whole)).shape(fixture.function))
 
             assertEquals(1, emitter.wholeCalls.size)
-            assertTrue(outcome.chunkStarts.size > 1)
+            assertTrue(outcome.sites.size > 1)
         }
     }
 
@@ -74,7 +86,7 @@ class FunctionShaperTest {
 
         assertEquals(0, method.kept)
         assertEquals(1, method.discarded)
-        assertTrue(outcome.chunkStarts.size > 1)
+        assertTrue(outcome.sites.size > 1)
     }
 
     @Test
@@ -89,7 +101,7 @@ class FunctionShaperTest {
         assertEquals(1, inline.discarded)
         assertEquals(1, helper.kept)
         assertEquals(listOf(fixture.plan().memory, MemoryMode.Helper), emitter.wholeCalls)
-        assertEquals(0, outcome.chunkStarts.size)
+        assertEquals(1, outcome.sites.size)
     }
 
     @Test
@@ -139,7 +151,9 @@ class FunctionShaperTest {
         val dispatched = checkNotNull(emitter.dispatched)
         assertEquals((0..chunkCount).toList(), dispatched.map { chunk -> chunk.ordinal })
         assertEquals(EXPENSIVE_COST, dispatched.maxOf { chunk -> chunk.frameCost })
-        assertTrue(outcome.chunkStarts[chunkCount] < outcome.chunkStarts[1])
+        val plan = checkNotNull(emitter.finalPlan)
+        assertTrue(plan.chunks[chunkCount].start < plan.chunks[1].start)
+        assertEquals(chunkCount + 1, outcome.sites.size)
         assertEquals(chunkCount + 2, outcome.methods.size)
     }
 
@@ -192,6 +206,7 @@ class FunctionShaperTest {
         limits: MethodLimits = methodLimits(),
         cutSizes: CutSizes = MeasuredCutSizes(),
         helpers: ChunkHelpers<Nothing> = NoChunkHelpers(),
+        recordsSites: Boolean = true,
     ): FunctionShaper<Nothing> {
 
         val chunkPlanner = ChunkPlanner(limits, TestChunkNames(), fixture.frames(limits), FORCED_INSTRUCTIONS)
@@ -206,6 +221,7 @@ class FunctionShaperTest {
             emitter = emitter,
             completion = OwnerChunkCompletion(chunkPlanner, helpers, ledger),
             ledger = ledger,
+            recordsSites = recordsSites,
         )
     }
 

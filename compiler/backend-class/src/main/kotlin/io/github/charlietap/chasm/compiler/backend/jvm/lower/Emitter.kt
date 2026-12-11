@@ -9,6 +9,7 @@ import io.github.charlietap.chasm.compiler.backend.abi.OBJECT_TYPE
 import io.github.charlietap.chasm.compiler.backend.abi.RuntimeField
 import io.github.charlietap.chasm.compiler.backend.analysis.hasBit
 import io.github.charlietap.chasm.compiler.backend.analysis.setBit
+import io.github.charlietap.chasm.compiler.backend.function.SiteRecorder
 import io.github.charlietap.chasm.compiler.backend.jvm.ClassSymbols
 import io.github.charlietap.chasm.compiler.backend.jvm.size.BRANCH_UNITS
 import io.github.charlietap.chasm.compiler.backend.jvm.size.DOUBLE_UNITS
@@ -46,6 +47,7 @@ internal class Emitter(
     private val symbols: ClassSymbols,
     private val layout: LocalLayout,
     private val candidates: StoreCandidates = StoreCandidates(),
+    private val siteRecorder: SiteRecorder? = null,
 ) {
 
     var dexUnits = 0
@@ -65,8 +67,6 @@ internal class Emitter(
     private var recentNewest = 0
     private var recentCount = 0
     private var terminated = false
-    private var linePending = false
-    private var pendingLine = 0
 
     init {
         candidates.clear()
@@ -122,7 +122,19 @@ internal class Emitter(
         return !terminated
     }
 
+    fun enterSiteScope(
+        position: Int,
+        fusedPart: Int = 0,
+    ) {
+        siteRecorder?.enterScope(position, fusedPart)
+    }
+
     fun insn(instruction: Instruction) {
+
+        if (siteRecorder != null && siteRecorder.scopeAwaitingSite && canThrow(instruction)) {
+            markSite()
+        }
+
         val producer = producer(instruction)
         if (producer == Producer.Other) {
             startedOutsidePatterns(operandlessUnits(instruction.opcode))
@@ -146,7 +158,7 @@ internal class Emitter(
         local: Int,
     ) {
 
-        if (!linePending && recentCount > 0 && recentProducers[recentNewest].storedDirectly) {
+        if (recentCount > 0 && recentProducers[recentNewest].storedDirectly) {
             val valueSlot = recentNewest
             val valueStart = recentStarts[valueSlot]
             val firstNested = candidates.count
@@ -238,80 +250,96 @@ internal class Emitter(
         if (method.isBitCast()) {
             started(Producer.BitCast, invokeUnits(method.returns))
         } else {
+            markSite()
             startedOutsidePatterns(invokeUnits(method.returns))
         }
         code.invokeStatic(symbols.method(method))
     }
 
     fun invokeVirtual(method: MethodRef) {
+        markSite()
         startedOutsidePatterns(invokeUnits(method.returns))
         code.invokeVirtual(symbols.method(method))
     }
 
     fun invokeInterface(method: MethodRef) {
+        markSite()
         startedOutsidePatterns(invokeUnits(method.returns))
         code.invokeInterface(symbols.interfaceMethod(method))
     }
 
     fun invokeSpecial(method: MethodRef) {
+        markSite()
         startedOutsidePatterns(invokeUnits(method.returns))
         code.invokeSpecial(symbols.method(method))
     }
 
     fun initializeThis(constructor: MethodRef) {
+        markSite()
         startedOutsidePatterns(invokeUnits(constructor.returns))
         code.initializeThis(symbols.method(constructor))
     }
 
     fun getField(field: RuntimeField) {
+        markSite()
         startedOutsidePatterns(FIELD_UNITS)
         code.getField(symbols.field(field))
     }
 
     fun putField(field: RuntimeField) {
+        markSite()
         startedOutsidePatterns(FIELD_UNITS)
         code.putField(symbols.field(field))
     }
 
     fun getStatic(field: RuntimeField) {
+        markSite()
         startedOutsidePatterns(FIELD_UNITS)
         code.getStatic(symbols.field(field))
     }
 
     fun putStatic(field: RuntimeField) {
+        markSite()
         startedOutsidePatterns(FIELD_UNITS)
         code.putStatic(symbols.field(field))
     }
 
     fun new(type: String) {
+        markSite()
         startedOutsidePatterns(TYPE_UNITS)
         code.new(symbols.classType(type))
     }
 
     fun checkCast(type: String) {
+        markSite()
         startedOutsidePatterns(TYPE_UNITS)
         code.checkCast(symbols.type(type))
     }
 
     fun instanceOf(type: String) {
+        markSite()
         startedOutsidePatterns(TYPE_UNITS)
         code.instanceOf(symbols.type(type))
     }
 
     fun newLongArray() {
+        markSite()
         newArray(JvmType.Long)
     }
 
     fun newArray(element: PrimitiveType) {
+        markSite()
         startedOutsidePatterns(NEW_ARRAY_UNITS)
         code.newArray(element)
     }
 
     fun newObjectArray() {
+        markSite()
         newArray(OBJECT_TYPE)
     }
 
     fun newArray(element: String) {
+        markSite()
         startedOutsidePatterns(TYPE_UNITS)
         code.newArray(symbols.type(element))
     }
@@ -363,6 +391,7 @@ internal class Emitter(
     }
 
     fun throwValue() {
+        markSite()
         startedOutsidePatterns(TERMINATOR_UNITS)
         code.throwValue()
         terminated = true
@@ -375,20 +404,6 @@ internal class Emitter(
         type: String?,
     ) {
         code.tryCatch(start, end, handler, if (type == null) null else symbols.classType(type))
-    }
-
-    /**
-     * Marks the code that follows with [line]. A later mark before any
-     * code replaces it, so code is never marked twice at one offset, where the
-     * JVM would report the first mark.
-     */
-    fun line(line: Int) {
-        pendingLine = line
-        linePending = true
-    }
-
-    fun dropPendingLine() {
-        linePending = false
     }
 
     fun patchableInt(provisional: Int): IntPatch {
@@ -489,22 +504,20 @@ internal class Emitter(
         recentCount = 0
     }
 
-    private fun instructionStarted(units: Int) {
-        if (linePending) {
-            code.line(pendingLine)
-            linePending = false
+    private fun markSite() {
+        val line = siteRecorder?.recordSite() ?: SiteRecorder.NO_LINE
+        if (line != SiteRecorder.NO_LINE) {
+            code.line(line)
             recentCount = 0
         }
+    }
+
+    private fun instructionStarted(units: Int) {
         dexUnits += units
         terminated = false
     }
 
     private fun removableValueAge(): Int? {
-
-        if (linePending) {
-            return null
-        }
-
         val produced = producerAge(0) ?: return null
         return when (recentProducers[recent(produced)]) {
             Producer.Constant, Producer.NumericLoad, Producer.ReferenceLoad, Producer.Duplicate -> produced
@@ -546,6 +559,36 @@ internal class Emitter(
             Instruction.Dup, Instruction.Dup2 -> Producer.Duplicate
             Instruction.LongToInt, Instruction.IntToLong -> Producer.Narrowing
             else -> Producer.Other
+        }
+    }
+
+    private fun canThrow(instruction: Instruction): Boolean {
+        return when (instruction) {
+            Instruction.ArrayLoadInt,
+            Instruction.ArrayLoadLong,
+            Instruction.ArrayLoadFloat,
+            Instruction.ArrayLoadDouble,
+            Instruction.ArrayLoadReference,
+            Instruction.ArrayLoadByte,
+            Instruction.ArrayLoadChar,
+            Instruction.ArrayLoadShort,
+            Instruction.ArrayStoreInt,
+            Instruction.ArrayStoreLong,
+            Instruction.ArrayStoreFloat,
+            Instruction.ArrayStoreDouble,
+            Instruction.ArrayStoreReference,
+            Instruction.ArrayStoreByte,
+            Instruction.ArrayStoreChar,
+            Instruction.ArrayStoreShort,
+            Instruction.ArrayLength,
+            Instruction.DivInt,
+            Instruction.RemInt,
+            Instruction.DivLong,
+            Instruction.RemLong,
+            Instruction.MonitorEnter,
+            Instruction.MonitorExit,
+            -> true
+            else -> false
         }
     }
 

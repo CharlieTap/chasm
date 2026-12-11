@@ -30,10 +30,8 @@
 
     move/from16 v18, p4
 
-    .line 2
     add-int v17, v17, v18
 
-    .line 3
     move/from16 v8, v17
 
     return v8
@@ -56,26 +54,23 @@
 
     move-wide/from16 v21, p5
 
-    .line 2
     move-wide/from16 v0, v17
 
     long-to-double v4, v0
 
     move-wide/from16 v23, v4
 
-    .line 3
     mul-double v23, v23, v21
 
-    .line 4
     move-wide/from16 v0, v23
 
+    .line 1
     invoke-static {v0, v1}, Ljava/lang/Math;->sqrt(D)D
 
     move-result-wide v0
 
     move-wide/from16 v19, v0
 
-    .line 5
     move-wide/from16 v0, v19
 
     return-wide v0
@@ -98,20 +93,19 @@
 
     move/from16 v18, p4
 
-    .line 2
     move/from16 v9, v18
 
     if-eqz v9, :cond_1b
 
     move/from16 v8, v17
 
+    .line 1
     invoke-static {v8, v9}, Ljava/lang/Integer;->divideUnsigned(II)I
 
     move-result v8
 
     move/from16 v17, v8
 
-    .line 3
     move/from16 v8, v17
 
     return v8
@@ -142,7 +136,6 @@
 
     move-wide/from16 v20, p5
 
-    .line 2
     move-wide/from16 v0, v17
 
     move-wide/from16 v2, v20
@@ -167,7 +160,6 @@
     :goto_1a
     move/from16 v19, v11
 
-    .line 3
     move/from16 v8, v19
 
     return v8
@@ -192,7 +184,6 @@
 
     move/from16 v20, p5
 
-    .line 2
     if-eqz v17, :cond_12
 
     move/from16 v18, v19
@@ -202,7 +193,6 @@
     :cond_12
     move/from16 v18, v20
 
-    .line 3
     :goto_14
     move/from16 v8, v18
 
@@ -224,7 +214,6 @@
 
     move/from16 v18, p3
 
-    .line 2
     move/from16 v8, v18
 
     const/high16 v9, -0x31000000
@@ -244,7 +233,6 @@
     :goto_17
     move/from16 v17, v10
 
-    .line 3
     move/from16 v8, v17
 
     return v8
@@ -253,7 +241,7 @@
 
     return v8
 
-    .line 2
+    .line 1
     :cond_1e
     invoke-static {v8}, Lio/github/charlietap/chasm/runtime/compiled/CompiledNumerics;->i32TruncF32S(F)I
 
@@ -271,7 +259,7 @@
 
     move-object/from16 v16, p0
 
-    .line 2
+    .line 1
     invoke-static {}, Lio/github/charlietap/chasm/runtime/compiled/CompiledRuntime;->unreachable()Ljava/lang/Void;
 
     return-void
@@ -1055,7 +1043,7 @@
 .method public runtimeAbi()I
     .registers 3
 
-    const/16 v0, 0x8
+    const/16 v0, 0xb
 
     return v0
 .end method
@@ -1098,4 +1086,12 @@
     const/4 v0, 0x0
 
     return v0
+.end method
+
+.method public trapSitesStamp()J
+    .registers 3
+
+    const-wide v0, 0x2cdc698e63L
+
+    return-wide v0
 .end method

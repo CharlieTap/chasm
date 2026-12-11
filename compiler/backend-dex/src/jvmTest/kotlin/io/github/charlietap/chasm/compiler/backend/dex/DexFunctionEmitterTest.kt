@@ -67,7 +67,7 @@ class DexFunctionEmitterTest {
 
         val (generated, outcome) = shape(code.functions[HELPER]) { lowering, builder -> shaper(lowering, builder, ledger = ledger) }
 
-        assertEquals(0, outcome.chunkStarts.size)
+        assertEquals(1, outcome.methods.size)
         assertTrue(INLINE_LOAD in methodSmali(generated, HELPER))
         assertEquals(listOf(ShapeEvent.KeptWhole), ledger.events)
     }
@@ -77,7 +77,7 @@ class DexFunctionEmitterTest {
 
         val (_, outcome) = shape(code.functions[STRUCT_READS]) { lowering, builder -> shaper(lowering, builder) }
 
-        assertEquals(0, outcome.chunkStarts.size)
+        assertEquals(1, outcome.methods.size)
     }
 
     @Test
@@ -91,7 +91,7 @@ class DexFunctionEmitterTest {
         }
 
         assertEquals(1, flows.size)
-        assertEquals(0, outcome.chunkStarts.size)
+        assertEquals(1, outcome.methods.size)
         assertFalse(INLINE_LOAD in methodSmali(generated, PINNED_HELPER))
         assertEquals(listOf(ShapeEvent.CompletedOverLimit, ShapeEvent.KeptWithHelperMemory), ledger.events)
     }
@@ -108,10 +108,10 @@ class DexFunctionEmitterTest {
         }
 
         assertEquals(1, flows.size)
-        val starts = outcome.chunkStarts
-        assertTrue(starts.size > 1)
+        val chunkSites = outcome.sites
+        assertTrue(chunkSites.size > 1)
         val names = methodNames(generated)
-        starts.indices.forEach { chunk -> assertTrue("f$PINNED_SPLIT\$c$chunk" in names) }
+        chunkSites.indices.forEach { chunk -> assertTrue("f$PINNED_SPLIT\$c$chunk" in names) }
     }
 
     @Test
@@ -176,7 +176,7 @@ class DexFunctionEmitterTest {
         val (_, outcome) = shape(code.functions[STRUCT_READS]) { lowering, builder -> shaper(lowering, builder, limits = limits(homes = 1), ledger = ledger) }
 
         assertEquals(listOf(ShapeEvent.Refused, ShapeEvent.Split), ledger.events)
-        assertTrue(outcome.chunkStarts.size > 1)
+        assertTrue(outcome.sites.size > 1)
     }
 
     @Test
@@ -187,7 +187,7 @@ class DexFunctionEmitterTest {
         val (_, outcome) = shape(code.functions[FRAME]) { lowering, builder -> shaper(lowering, builder, limits = limits(guard = PROLOGUE_GUARD), ledger = ledger) }
 
         assertEquals(listOf(ShapeEvent.AbortedAtGuard, ShapeEvent.Split), ledger.events.take(2))
-        assertTrue(outcome.chunkStarts.isNotEmpty())
+        assertTrue(outcome.methods.size > 1)
     }
 
     @Test
@@ -201,8 +201,8 @@ class DexFunctionEmitterTest {
         val (_, limited) = shape(code.functions[OVER_LIMIT], module, code) { lowering, builder -> shaper(lowering, builder, ledger = overLimit) }
         val (_, guarded) = shape(code.functions[OVER_GUARD], module, code) { lowering, builder -> shaper(lowering, builder, ledger = overGuard) }
 
-        assertTrue(limited.chunkStarts.size > 1)
-        assertTrue(guarded.chunkStarts.size > 1)
+        assertTrue(limited.sites.size > 1)
+        assertTrue(guarded.sites.size > 1)
         assertEquals(listOf(ShapeEvent.CompletedOverLimit, ShapeEvent.Split), overLimit.events.take(2))
         assertEquals(listOf(ShapeEvent.Skipped, ShapeEvent.Split), overGuard.events.take(2))
         assertFalse(ShapeEvent.KeptWhole in overLimit.events + overGuard.events)
@@ -220,10 +220,10 @@ class DexFunctionEmitterTest {
         var outcome: FunctionOutcome? = null
         val generated = lower(lowering, function) { builder -> outcome = ShapingFunctionLowerer(NoChunkHelpers(), ledger).lower(lowering, function, file, builder) }
 
-        assertEquals(LATE_STARTS, assertIs<FunctionOutcome.Emitted>(outcome).chunkStarts.toList())
+        assertEquals(5, assertIs<FunctionOutcome.Emitted>(outcome).sites.size)
         assertEquals(1, ledger.events.count { event -> event == ShapeEvent.ChunkCutAgain })
         val names = methodNames(generated)
-        LATE_STARTS.indices.forEach { ordinal -> assertTrue("f0\$c$ordinal" in names, "f0\$c$ordinal") }
+        (0 until 5).forEach { ordinal -> assertTrue("f0\$c$ordinal" in names, "f0\$c$ordinal") }
     }
 
     @Test
@@ -333,6 +333,7 @@ class DexFunctionEmitterTest {
             emitter = DexFunctionEmitter(lowering, limits, BatchOutput(file, builder), RegisterHomesAssigner(), chunkEmitters(lowering, limits, chunkEmitter)),
             completion = OwnerChunkCompletion(chunkPlanner, NoChunkHelpers(), ledger),
             ledger = ledger,
+            recordsSites = lowering.options.stacktraces,
         )
     }
 
@@ -456,7 +457,6 @@ class DexFunctionEmitterTest {
         const val OVER_GUARD = 1
         const val LATE_SPLIT = 8
         const val LATE_OVERFLOW = 2
-        val LATE_STARTS = listOf(0, 8, 16, 24, 20)
         const val METHOD_LIMIT = 10_000
         const val GUARD = 20_000
         const val TINY_DISPATCHER = 20

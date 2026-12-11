@@ -6,6 +6,7 @@ import io.github.charlietap.chasm.ast.instruction.ControlInstruction
 import io.github.charlietap.chasm.ast.instruction.Expression
 import io.github.charlietap.chasm.ast.instruction.VectorInstruction
 import io.github.charlietap.chasm.ast.module.Index
+import io.github.charlietap.chasm.compiler.frontend.diagnostic.TrapSourceLocator
 import io.github.charlietap.chasm.config.ModuleConfig
 import io.github.charlietap.chasm.embedding.error.ExecutionError
 import io.github.charlietap.chasm.embedding.fixture.publicModule
@@ -199,7 +200,7 @@ class ParallelInstantiationTest {
     ) {
 
         val runtime = RuntimeStore()
-        val store: Store = interpreterEngine(StoreRuntime(runtime), taskExecutor, InterpreterTrapSources()).store
+        val store: Store = interpreterEngine(StoreRuntime(runtime), taskExecutor, InterpreterTrapSources(TrapSourceLocator())).store
 
         fun compiledFunctions(): List<CompiledFunction> = runtime.functions
             .filterIsInstance<FunctionInstance.WasmFunction>()

@@ -11,7 +11,9 @@ import io.github.charlietap.chasm.compiler.backend.function.FrameEntry
 import io.github.charlietap.chasm.compiler.backend.function.FunctionPlan
 import io.github.charlietap.chasm.compiler.backend.function.FunctionPlanner
 import io.github.charlietap.chasm.compiler.backend.function.MemoryMode
+import io.github.charlietap.chasm.compiler.backend.function.MethodSites
 import io.github.charlietap.chasm.compiler.backend.function.MethodSizes
+import io.github.charlietap.chasm.compiler.backend.function.SiteRecorder
 import io.github.charlietap.chasm.compiler.backend.jvm.abi.MAX_SHORT_BRANCH_METHOD_BYTES
 import io.github.charlietap.chasm.compiler.backend.jvm.abi.chunkClassDescriptor
 import io.github.charlietap.chasm.compiler.backend.jvm.abi.functionName
@@ -159,6 +161,7 @@ internal class ShapingFunctionLowerer(
             emitter = emitter,
             completion = OwnerChunkCompletion(chunkPlanner, helpers, ledger),
             ledger = ledger,
+            recordsSites = module.options.stacktraces,
         )
 
         return when (val outcome = shaper.shape(function)) {
@@ -364,7 +367,8 @@ internal class FunctionEmission(
         } catch (full: KlaasClassFullException) {
             return poolFull(measuredUntil(LowerContext.PROLOGUE, positionSizes))
         }
-        val emit = Emitter(code, symbols, code.locals(), worker.storeCandidates)
+        val siteRecorder = if (module.options.stacktraces) SiteRecorder() else null
+        val emit = Emitter(code, symbols, code.locals(), worker.storeCandidates, siteRecorder)
         val context = LowerContext(facts, slotKinds, locals, emit, method.owner, facts.constants, positionSizes = positionSizes)
         val assembly = try {
             val scratchMark = context.lowerFunctionBody(frameCost(locals.upperBound))
@@ -386,7 +390,8 @@ internal class FunctionEmission(
             is Assembly.Assembled -> {
                 val sizes = MethodSizes(sizeCounter.total(assembly.bytes, emit.dexUnits), positionSizes, inlineAccess = 0)
                 val generated = GeneratedMethod(MethodCode.InBatchClass(), null, context.boundFields.values, context.longsFields.values)
-                WholeAttempt.Emitted(ClassEmittedMethod(generated, sink, code, sizes))
+                val sites = siteRecorder?.sites() ?: MethodSites.EMPTY
+                WholeAttempt.Emitted(ClassEmittedMethod(generated, sink, code, sizes, sites))
             }
             is Assembly.Refused -> {
                 sink.abandon(code)
@@ -434,7 +439,7 @@ internal class FunctionEmission(
                     chunkMethods[planned.ordinal] = generated
                 }
                 groupMethods += generated
-                completed += CompletedChunk(planned.ordinal, planned.method, lowered.frameCost, lowered.dynamicExits)
+                completed += CompletedChunk(planned.ordinal, planned.method, lowered.frameCost, lowered.sites, lowered.dynamicExits)
             }
             if (stagedPerGroup && cuts.isEmpty()) {
                 stagedGroup(group, completed, groupMethods)
@@ -583,7 +588,8 @@ internal class FunctionEmission(
         val members = worker.beginChunksFragment()
         try {
             val code = members.beginStaticMethod(symbols.method(planned.method), maxCodeBytes = UNLIMITED_CODE_BYTES)
-            val emit = Emitter(code, symbols, code.locals(), worker.storeCandidates)
+            val siteRecorder = if (module.options.stacktraces) SiteRecorder() else null
+            val emit = Emitter(code, symbols, code.locals(), worker.storeCandidates, siteRecorder)
             val chunk = Chunk(planned.start, planned.end, planned.entries, continuations, resetsSlots, emit, chunkFrame.reloads, chunkFrame.spills, chunkFrame.protects)
             val context = LowerContext(facts, slotKinds, locals, emit, planned.method.owner, constants, chunk)
             val scratchMark = context.lowerChunkBody()
@@ -606,6 +612,7 @@ internal class FunctionEmission(
                 exits = (chunk.exits.keys + chunk.dynamicExits).toIntArray(),
                 dynamicExits = chunk.dynamicExits.toIntArray(),
                 frameCost = frameCost(locals.size),
+                sites = siteRecorder?.sites() ?: MethodSites.EMPTY,
                 boundFields = context.boundFields.values,
                 longsFields = context.longsFields.values,
             )
@@ -636,6 +643,7 @@ internal class FunctionEmission(
         private val sink: MemberSink,
         private val code: CodeEmitter,
         override val sizes: MethodSizes,
+        override val sites: MethodSites,
     ) : EmittedMethod {
 
         override fun keep(): MethodRef {
@@ -735,6 +743,7 @@ private class LoweredChunk(
     val exits: IntArray,
     val dynamicExits: IntArray,
     val frameCost: Int,
+    val sites: MethodSites,
     val boundFields: Collection<BoundField>,
     val longsFields: Collection<LongsField>,
 )

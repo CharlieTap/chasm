@@ -24,7 +24,9 @@ import io.github.charlietap.chasm.compiler.backend.dex.lower.lowerFunctionBody
 import io.github.charlietap.chasm.compiler.backend.function.FrameEntry
 import io.github.charlietap.chasm.compiler.backend.function.FunctionPlan
 import io.github.charlietap.chasm.compiler.backend.function.MemoryMode
+import io.github.charlietap.chasm.compiler.backend.function.MethodSites
 import io.github.charlietap.chasm.compiler.backend.function.MethodSizes
+import io.github.charlietap.chasm.compiler.backend.function.SiteRecorder
 import io.github.charlietap.chasm.compiler.backend.module.EmissionFacts
 import io.github.charlietap.chasm.compiler.backend.shape.ChunkGroup
 import io.github.charlietap.chasm.compiler.backend.shape.ChunkNames
@@ -81,13 +83,15 @@ internal class DexFunctionEmitter(
         worker.constants.beginMethod()
         val body = output.code.beginStaticMethod(worker.references.of(method), registers.count, MemberAccess.Public, limits.guard)
         val facts = worker.newEmissionFacts()
+        val siteRecorder = if (worker.options.stacktraces) SiteRecorder() else null
 
         return try {
             worker.recordingFacts(facts) {
-                LowerContext(worker, function, analysis, registers, assigned, Emitter(body, worker.references), counter = counter).lowerFunctionBody()
+                LowerContext(worker, function, analysis, registers, assigned, Emitter(body, worker.references, siteRecorder), counter = counter).lowerFunctionBody()
             }
             body.assemble()
-            WholeAttempt.Emitted(DexEmittedMethod(body, worker, facts, method, counter.sizes(body.codeUnits)))
+            val sites = siteRecorder?.sites() ?: MethodSites.EMPTY
+            WholeAttempt.Emitted(DexEmittedMethod(body, worker, facts, method, counter.sizes(body.codeUnits), sites))
         } catch (_: DexterMethodTooLargeException) {
             WholeAttempt.Aborted(counter.sizes(), counter.measuredPositions)
         } catch (rejection: LoweringRejection) {
@@ -243,7 +247,7 @@ internal class DexGroupEmitter(
             if (chunk == null) {
                 cuts += CutRequest(planned, UNMEASURED)
             } else {
-                completed += CompletedChunk(planned.ordinal, chunk.method, chunk.cost)
+                completed += CompletedChunk(planned.ordinal, chunk.method, chunk.cost, chunk.sites)
                 groupFacts.merge(chunkFacts)
             }
         }
@@ -276,6 +280,7 @@ internal class DexEmittedMethod(
     private val facts: EmissionFacts,
     private val method: MethodRef,
     override val sizes: MethodSizes,
+    override val sites: MethodSites,
 ) : EmittedMethod {
 
     override fun keep(): MethodRef {

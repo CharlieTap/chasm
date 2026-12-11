@@ -76,6 +76,7 @@
 
     add-int/lit16 v8, v13, 0x11
 
+    .line 1
     iget v9, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->compiledStackLimit:I
 
     if-le v8, v9, :cond_11
@@ -97,13 +98,13 @@
 
     move-object/from16 v20, v8
 
-    .line 2
     move-object/from16 v12, v20
 
     if-nez v12, :cond_22
 
     const/4 v8, 0x2
 
+    .line 2
     new-array v12, v8, [J
 
     move-object/from16 v20, v12
@@ -166,7 +167,6 @@
 
     move/from16 v19, v15
 
-    .line 3
     move/from16 v8, v19
 
     return v8
@@ -187,6 +187,7 @@
 
     add-int/lit16 v8, v13, 0x11
 
+    .line 1
     iget v9, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->compiledStackLimit:I
 
     if-le v8, v9, :cond_11
@@ -206,13 +207,13 @@
 
     move-object/from16 v20, v8
 
-    .line 2
     move-object/from16 v12, v20
 
     if-nez v12, :cond_20
 
     const/4 v8, 0x2
 
+    .line 2
     new-array v12, v8, [J
 
     move-object/from16 v20, v12
@@ -273,13 +274,13 @@
 
     move/from16 v18, v15
 
-    .line 3
     move-object/from16 v12, v20
 
     if-nez v12, :cond_5a
 
     const/4 v8, 0x2
 
+    .line 3
     new-array v12, v8, [J
 
     move-object/from16 v20, v12
@@ -334,13 +335,13 @@
 
     move/from16 v19, v15
 
-    .line 4
     move-object/from16 v12, v20
 
     if-nez v12, :cond_8f
 
     const/4 v8, 0x2
 
+    .line 4
     new-array v12, v8, [J
 
     move-object/from16 v20, v12
@@ -403,7 +404,6 @@
 
     move/from16 v18, v15
 
-    .line 5
     move/from16 v8, v18
 
     return v8
@@ -424,6 +424,7 @@
 
     add-int/lit16 v8, v13, 0x10
 
+    .line 1
     iget v9, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->compiledStackLimit:I
 
     if-le v8, v9, :cond_11
@@ -441,9 +442,9 @@
 
     move/from16 v18, p4
 
-    .line 2
     const/4 v8, 0x2
 
+    .line 2
     new-array v10, v8, [J
 
     const/4 v11, 0x0
@@ -494,6 +495,7 @@
 
     add-int/lit16 v8, v13, 0xf
 
+    .line 1
     iget v9, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->compiledStackLimit:I
 
     if-le v8, v9, :cond_11
@@ -509,9 +511,9 @@
 
     move/from16 v17, p3
 
-    .line 2
     const/4 v8, 0x1
 
+    .line 2
     new-array v10, v8, [J
 
     const/4 v11, 0x0
@@ -554,6 +556,7 @@
 
     add-int/lit16 v8, v13, 0x11
 
+    .line 1
     iget v9, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->compiledStackLimit:I
 
     if-le v8, v9, :cond_11
@@ -575,13 +578,13 @@
 
     move-object/from16 v20, v8
 
-    .line 2
     move-object/from16 v12, v20
 
     if-nez v12, :cond_22
 
     const/4 v8, 0x2
 
+    .line 2
     new-array v12, v8, [J
 
     move-object/from16 v20, v12
@@ -644,7 +647,6 @@
 
     move/from16 v19, v15
 
-    .line 3
     move/from16 v8, v19
 
     return v8
@@ -665,6 +667,7 @@
 
     add-int/lit16 v8, v13, 0x11
 
+    .line 1
     iget v9, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->compiledStackLimit:I
 
     if-le v8, v9, :cond_11
@@ -684,26 +687,22 @@
 
     move-object/from16 v19, v8
 
-    .line 2
     if-nez v17, :cond_1d
 
-    .line 3
     const/16 v18, 0x0
 
-    .line 4
     goto/16 :goto_56
 
-    .line 5
     :cond_1d
     add-int/lit8 v18, v17, -0x1
 
-    .line 6
     move-object/from16 v12, v19
 
     if-nez v12, :cond_28
 
     const/4 v8, 0x1
 
+    .line 2
     new-array v12, v8, [J
 
     move-object/from16 v19, v12
@@ -758,10 +757,8 @@
 
     move/from16 v18, v15
 
-    .line 7
     add-int v18, v18, v17
 
-    .line 8
     :goto_56
     move/from16 v8, v18
 
@@ -1250,7 +1247,7 @@
 .method public runtimeAbi()I
     .registers 3
 
-    const/16 v0, 0x8
+    const/16 v0, 0xb
 
     return v0
 .end method
@@ -1293,4 +1290,12 @@
     const/4 v0, 0x0
 
     return v0
+.end method
+
+.method public trapSitesStamp()J
+    .registers 3
+
+    const-wide v0, 0x284fb62da1L
+
+    return-wide v0
 .end method

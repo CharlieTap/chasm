@@ -11,7 +11,7 @@ import io.github.charlietap.chasm.compiler.backend.chasm.diagnostic.FunctionProv
 import io.github.charlietap.chasm.compiler.backend.chasm.diagnostic.FunctionProvenanceLinker
 import io.github.charlietap.chasm.compiler.frontend.DefinedFunctionCompiler
 import io.github.charlietap.chasm.compiler.frontend.diagnostic.NO_SOURCE_INDEX
-import io.github.charlietap.chasm.compiler.frontend.diagnostic.trapSourceIndex
+import io.github.charlietap.chasm.compiler.frontend.diagnostic.TrapSourceLocator
 import io.github.charlietap.chasm.config.ModuleConfig
 import io.github.charlietap.chasm.decoder.WasmFunctionBodyOffsets
 import io.github.charlietap.chasm.decoder.WasmModuleDecoder
@@ -28,6 +28,7 @@ internal class InterpreterTrapSource private constructor(
     override val instance: ModuleInstance,
     private val binary: ByteArray,
     private val config: ModuleConfig,
+    private val sourceLocator: TrapSourceLocator,
 ) : TrapSource {
 
     override fun frames(
@@ -35,16 +36,17 @@ internal class InterpreterTrapSource private constructor(
         snapshot: TrapSnapshot,
     ): ModuleFrames? {
         val module = WasmModuleDecoder(config.copy(decodeNameSection = true), binary).get() ?: return null
-        return InterpreterFrames(instance, binary, config, module, runtime, snapshot)
+        return InterpreterFrames(instance, binary, config, module, runtime, snapshot, sourceLocator)
     }
 
     companion object {
         operator fun invoke(
             instance: ModuleInstance,
             module: DecodedModule,
+            sourceLocator: TrapSourceLocator,
         ): TrapSource? {
             val binary = module.binary ?: return null
-            return InterpreterTrapSource(instance, binary, module.config)
+            return InterpreterTrapSource(instance, binary, module.config, sourceLocator)
         }
     }
 }
@@ -56,6 +58,7 @@ private class InterpreterFrames(
     private val module: AstModule,
     private val runtime: RuntimeStore,
     private val snapshot: TrapSnapshot,
+    private val sourceLocator: TrapSourceLocator,
 ) : ModuleFrames {
 
     private val names = module.customs.filterIsInstance<NameData>().flatMap { data -> data.subsections }
@@ -98,7 +101,7 @@ private class InterpreterFrames(
         val body = module.functions[definedIndex].body.instructions
         val offsets = WasmFunctionBodyOffsets(config, binary, definedIndex)
             ?.takeIf { offsets -> offsets.size == body.size } ?: return null
-        return FunctionResolution(provenance, body, offsets)
+        return FunctionResolution(provenance, body, offsets, sourceLocator)
     }
 
     /** Null unless the reconstructed range is actually out of bounds. */
@@ -188,6 +191,7 @@ private class FunctionResolution(
     private val provenance: FunctionProvenance,
     private val body: List<Instruction>,
     private val offsets: IntArray,
+    private val sourceLocator: TrapSourceLocator,
 ) {
 
     fun site(
@@ -195,7 +199,7 @@ private class FunctionResolution(
         frames: InterpreterFrames,
     ): SourceSite? {
         if (compiledOffset !in 0 until provenance.size) return null
-        val chosen = trapSourceIndex(body, provenance.sourceStart(compiledOffset), provenance.sourceEnd(compiledOffset))
+        val chosen = sourceLocator.sourceIndex(body, provenance.sourceStart(compiledOffset), provenance.sourceEnd(compiledOffset))
         if (chosen == NO_SOURCE_INDEX) return null
         return SourceSite(
             offset = offsets[chosen],

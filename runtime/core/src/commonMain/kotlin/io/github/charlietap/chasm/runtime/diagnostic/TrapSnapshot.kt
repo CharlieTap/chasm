@@ -5,8 +5,8 @@ import io.github.charlietap.chasm.InternalChasmApi
 /**
  * Per-frame arrays are aligned and innermost first: the first IP is the
  * faulting instruction, later IPs are call sites. A frame of compiled code
- * has [COMPILED_FRAME] as its entry and end IP, and the compiled instruction
- * position, or -1, as its IP. Nothing here retains the store, stack or heap.
+ * has [COMPILED_FRAME] as its entry and end IP, and the index of its trap
+ * site, or -1, as its IP. Nothing here retains the store, stack or heap.
  */
 @InternalChasmApi
 class TrapSnapshot(

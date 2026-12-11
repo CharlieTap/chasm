@@ -36,7 +36,6 @@
 
     move-wide/from16 v19, v0
 
-    .line 3
     :goto_f
     move/from16 v8, v18
 
@@ -44,23 +43,18 @@
 
     if-ge v8, v9, :cond_1f
 
-    .line 4
     move/from16 v0, v18
 
     int-to-long v0, v0
 
     move-wide/from16 v21, v0
 
-    .line 5
     add-long v19, v19, v21
 
-    .line 6
     add-int/lit8 v18, v18, 0x1
 
-    .line 7
     goto :goto_f
 
-    .line 8
     :cond_1f
     move-wide/from16 v0, v19
 
@@ -82,26 +76,22 @@
 
     move/from16 v17, p3
 
-    .line 2
     move/from16 v8, v17
 
     packed-switch v8, :pswitch_data_1a
 
     goto/16 :goto_15
 
-    .line 3
     :pswitch_f
     const/16 v8, 0xa
 
     return v8
 
-    .line 4
     :pswitch_12
     const/16 v8, 0x14
 
     return v8
 
-    .line 5
     :goto_15
     const/16 v8, 0x1e
 
@@ -131,24 +121,19 @@
 
     move/from16 v18, p4
 
-    .line 2
     move/from16 v8, v17
 
     move/from16 v9, v18
 
     if-le v8, v9, :cond_14
 
-    .line 3
     move/from16 v19, v17
 
-    .line 4
     goto/16 :goto_16
 
-    .line 5
     :cond_14
     move/from16 v19, v18
 
-    .line 6
     :goto_16
     move/from16 v8, v19
 
@@ -180,28 +165,22 @@
 
     move/from16 v20, v15
 
-    .line 3
     :goto_11
     if-eqz v19, :cond_1c
 
-    .line 4
     move/from16 v20, v17
 
     move/from16 v17, v18
 
     move/from16 v18, v20
 
-    .line 5
     add-int/lit8 v19, v19, -0x1
 
-    .line 6
     goto :goto_11
 
-    .line 7
     :cond_1c
     sub-int v17, v17, v18
 
-    .line 8
     move/from16 v8, v17
 
     return v8
@@ -220,7 +199,6 @@
 
     move-object/from16 v16, p0
 
-    .line 3
     :goto_6
     goto/32 :goto_6
 
@@ -854,7 +832,7 @@
 .method public runtimeAbi()I
     .registers 3
 
-    const/16 v0, 0x8
+    const/16 v0, 0xb
 
     return v0
 .end method
@@ -897,4 +875,12 @@
     const/4 v0, 0x0
 
     return v0
+.end method
+
+.method public trapSitesStamp()J
+    .registers 3
+
+    const-wide v0, 0x24425e39acL
+
+    return-wide v0
 .end method

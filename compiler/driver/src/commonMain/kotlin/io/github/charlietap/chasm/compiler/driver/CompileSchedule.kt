@@ -13,6 +13,7 @@ import io.github.charlietap.chasm.compiler.backend.shape.StagedCode
 import io.github.charlietap.chasm.compiler.backend.target.EmissionFailure
 import io.github.charlietap.chasm.compiler.backend.target.FunctionOutcomes
 import io.github.charlietap.chasm.compiler.backend.target.TargetBackend
+import io.github.charlietap.chasm.compiler.backend.target.TrapSiteResolver
 import io.github.charlietap.chasm.compiler.backend.target.UnitOutcomes
 import io.github.charlietap.chasm.compiler.backend.target.UnitResult
 import io.github.charlietap.chasm.parallel.EarliestFailure
@@ -20,6 +21,7 @@ import io.github.charlietap.chasm.parallel.ParallelTaskExecutor
 import io.github.charlietap.chasm.parallel.WorkCursor
 import io.github.charlietap.chasm.parallel.claimEach
 import io.github.charlietap.chasm.parallel.executeWorkers
+import io.github.charlietap.chasm.runtime.diagnostic.FunctionTrapSites
 import kotlin.coroutines.cancellation.CancellationException
 
 @InternalChasmApi
@@ -29,7 +31,10 @@ class CompileSchedule<F>(
     private val backend: TargetBackend<F>,
 ) {
 
-    suspend fun emit(plan: ModulePlan): Result<FunctionOutcomes<F>, CompileFailure> {
+    suspend fun emit(
+        plan: ModulePlan,
+        trapSiteResolver: TrapSiteResolver?,
+    ): Result<FunctionOutcomes<F>, CompileFailure> {
 
         val emitter = backend.moduleEmitter
         val signatures = emitter.signatures(plan).getOrElse { failure ->
@@ -40,6 +45,7 @@ class CompileSchedule<F>(
         val entryTasks = plan.entries.tasks
         val order = classes.unitsLargestFirst()
         val results = arrayOfNulls<UnitResult<F>>(classes.units.size)
+        val trapSites = arrayOfNulls<FunctionTrapSites>(if (trapSiteResolver == null) 0 else plan.types.spaces.functionCount)
         val entries = arrayOfNulls<Result<StagedCode<F>, EmissionFailure>>(entryTasks.size)
         val failures = EarliestFailure<Throwable>()
         val chunks = ChunkWork<F>(order.size)
@@ -57,7 +63,11 @@ class CompileSchedule<F>(
                 val unit = classes.units[index]
                 try {
                     if (!failures.isBeyond(unit.batches.first)) {
-                        results[index] = writer.write(unit)
+                        val result = writer.write(unit)
+                        results[index] = result
+                        if (result is UnitResult.Written && trapSiteResolver != null) {
+                            resolveTrapSites(plan, result.outcomes, trapSiteResolver, trapSites)
+                        }
                     }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
@@ -90,12 +100,32 @@ class CompileSchedule<F>(
 
         failures.error?.let { failure -> throw failure }
 
-        return merged(plan, results, signatures, entries)
+        return merged(plan, results, trapSites, signatures, entries)
+    }
+
+    private fun resolveTrapSites(
+        plan: ModulePlan,
+        written: UnitOutcomes<F>,
+        trapSiteResolver: TrapSiteResolver,
+        trapSites: Array<FunctionTrapSites?>,
+    ) {
+
+        val importedFunctionCount = plan.types.spaces.importedFunctionCount
+        val functions = written.unit.batches.flatMap { batch -> plan.classes.batches[batch] }
+        functions.forEachIndexed { functionInUnit, function ->
+            val functionIndex = function.index.index
+            val definedFunction = functionIndex - importedFunctionCount
+            trapSites[functionIndex] = when (val outcome = written.functions[functionInUnit]) {
+                is FunctionOutcome.Emitted -> trapSiteResolver.resolve(definedFunction, outcome.methods.size > 1, outcome.sites)
+                is FunctionOutcome.Rejected -> FunctionTrapSites.EMPTY
+            }
+        }
     }
 
     private fun merged(
         plan: ModulePlan,
         results: Array<UnitResult<F>?>,
+        trapSites: Array<FunctionTrapSites?>,
         signatures: StagedCode<F>,
         entries: Array<Result<StagedCode<F>, EmissionFailure>?>,
     ): Result<FunctionOutcomes<F>, CompileFailure> {
@@ -126,6 +156,6 @@ class CompileSchedule<F>(
             }
         }
 
-        return Ok(FunctionOutcomes(outcomes, facts, units, signatures, entryClasses))
+        return Ok(FunctionOutcomes(outcomes, trapSites, facts, units, signatures, entryClasses))
     }
 }

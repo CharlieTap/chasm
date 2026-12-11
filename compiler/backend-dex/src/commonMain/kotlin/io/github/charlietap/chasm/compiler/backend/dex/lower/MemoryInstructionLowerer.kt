@@ -210,14 +210,15 @@ private fun LowerContext.outOfBounds(access: MemoryAccess): Label {
 
     val label = emit.freshLabel()
     val origin = position
+    val originFusedPart = fusedPart
     outOfLine += {
 
         emit.place(label)
-        emit.line(line(origin))
+        emit.enterSiteScope(origin, originFusedPart)
 
         loadMemory(Registers.OBJECT, access.memory)
         emit.const(Registers.I2, if (access.value == null) ACCESS_READ else ACCESS_WRITE)
-        at(origin) { loadInt(Registers.I1, Registers.W0, access.address) }
+        at(origin, originFusedPart) { loadInt(Registers.I1, Registers.W0, access.address) }
         emit.convert(Conversion.IntToLong, Registers.W1, Registers.I1)
         emit.constWide(Registers.W2, UNSIGNED_MASK)
         emit.binary(BinaryOp.AndLong, Registers.W1, Registers.W1, Registers.W2)

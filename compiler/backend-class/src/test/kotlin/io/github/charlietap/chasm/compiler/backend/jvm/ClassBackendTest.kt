@@ -3,6 +3,8 @@ package io.github.charlietap.chasm.compiler.backend.jvm
 import com.github.michaelbull.result.getError
 import com.github.michaelbull.result.getOrThrow
 import io.github.charlietap.chasm.compiled.format.ModuleTableWriter
+import io.github.charlietap.chasm.compiled.format.TrapSitesEncoder
+import io.github.charlietap.chasm.compiled.format.TrapSitesStamper
 import io.github.charlietap.chasm.compiler.backend.abi.EntryShape
 import io.github.charlietap.chasm.compiler.backend.abi.MethodRef
 import io.github.charlietap.chasm.compiler.backend.analysis.declarations.ModuleResourceWriter
@@ -376,6 +378,8 @@ class ClassBackendTest {
                 structsLowerer = ModuleStructMethodsLowerer(),
                 structGroupsLowerer = StructGroupClassesLowerer(),
                 moduleResources = ModuleResourceWriter(ModuleTableWriter()),
+                trapSitesStamper = TrapSitesStamper(),
+                trapSitesEncoder = TrapSitesEncoder(),
             ),
         )
         lowerModule(module, code, options, backend = backend)

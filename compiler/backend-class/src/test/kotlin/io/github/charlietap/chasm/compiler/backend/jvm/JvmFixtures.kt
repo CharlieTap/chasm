@@ -17,6 +17,7 @@ import io.github.charlietap.chasm.compiler.backend.analysis.gc.ReferenceTests
 import io.github.charlietap.chasm.compiler.backend.function.FrameEntry
 import io.github.charlietap.chasm.compiler.backend.function.FunctionWorkspace
 import io.github.charlietap.chasm.compiler.backend.function.MemoryMode
+import io.github.charlietap.chasm.compiler.backend.function.SiteRecorder
 import io.github.charlietap.chasm.compiler.backend.jvm.abi.CLASS_FILE_VERSION
 import io.github.charlietap.chasm.compiler.backend.jvm.lower.Emitter
 import io.github.charlietap.chasm.compiler.backend.jvm.lower.FlowLocalAssigner
@@ -54,14 +55,16 @@ import io.github.charlietap.chasm.compiler.backend.target.UnitWriter
 import io.github.charlietap.chasm.compiler.backend.target.UnitWriters
 import io.github.charlietap.chasm.compiler.driver.CompileFailure
 import io.github.charlietap.chasm.compiler.driver.CompileSchedule
+import io.github.charlietap.chasm.compiler.driver.SourceLocations
+import io.github.charlietap.chasm.compiler.driver.TrapSiteSource
 import io.github.charlietap.chasm.compiler.frontend.ModuleCompiler
+import io.github.charlietap.chasm.compiler.frontend.diagnostic.TrapSourceLocator
 import io.github.charlietap.chasm.config.ModuleConfig
 import io.github.charlietap.chasm.decoder.WasmModuleDecoder
 import io.github.charlietap.chasm.module.ModuleDeclarationsFactory
 import io.github.charlietap.chasm.parallel.ParallelTaskExecutor
 import io.github.charlietap.chasm.parallel.ParallelTaskScope
 import io.github.charlietap.chasm.parallel.availableParallelProcessors
-import io.github.charlietap.chasm.runtime.diagnostic.FunctionTrapSites
 import io.github.charlietap.chasm.validator.WasmModuleValidator
 import io.github.charlietap.klaas.Instruction
 import io.github.charlietap.klaas.Klaas
@@ -104,9 +107,9 @@ internal fun lowerModule(
     options: JvmOptions = JvmOptions(),
     executor: ParallelTaskExecutor = SerialTaskExecutor(),
     backend: TargetBackend<Nothing> = ClassBackend(options),
-    trapSites: Map<Int, FunctionTrapSites> = emptyMap(),
+    locations: SourceLocations = SourceLocations.Unrecorded,
 ): SealedModule {
-    return lowerResult(module, code, options, executor, backend, trapSites).getOrElse { failure -> throw LoweringFailed(failure) }
+    return lowerResult(module, code, options, executor, backend, locations).getOrElse { failure -> throw LoweringFailed(failure) }
 }
 
 internal fun lowerResult(
@@ -115,7 +118,7 @@ internal fun lowerResult(
     options: JvmOptions = JvmOptions(),
     executor: ParallelTaskExecutor = SerialTaskExecutor(),
     backend: TargetBackend<Nothing> = ClassBackend(options),
-    trapSites: Map<Int, FunctionTrapSites> = emptyMap(),
+    locations: SourceLocations = SourceLocations.Unrecorded,
 ): Result<SealedModule, CompileFailure> = runBlocking {
     val planning = ClassBackend(options)
     val spaces = ModuleIndexSpaces(module)
@@ -126,14 +129,15 @@ internal fun lowerResult(
     val typeClasses = backend.moduleEmitter.typeClasses(module, types).getOrElse { failure ->
         return@runBlocking Err(emissionFailure(failure))
     }
-    val outcomes = CompileSchedule(executor, SilentShapeLedger(), backend).emit(plan).getOrElse { failure ->
+    val trapSites = if (options.stacktraces) TrapSiteSource(module, code, locations, TrapSourceLocator()) else null
+    val outcomes = CompileSchedule(executor, SilentShapeLedger(), backend).emit(plan, trapSites).getOrElse { failure ->
         return@runBlocking Err(failure)
     }
     val rejected = outcomes.rejected()
     if (rejected.isNotEmpty()) {
         return@runBlocking Err(CompileFailure.Functions(rejected))
     }
-    backend.moduleEmitter.seal(plan, typeClasses, outcomes, SourceFacts(module, trapSites), executor).mapError(::emissionFailure)
+    backend.moduleEmitter.seal(plan, typeClasses, outcomes, SourceFacts(module), executor).mapError(::emissionFailure)
 }
 
 private fun emissionFailure(failure: EmissionFailure): CompileFailure {
@@ -327,6 +331,7 @@ private fun dexUnitsOf(instruction: AbstractInsnNode): Int {
 internal class ProbeMethod(
     parameters: List<String> = emptyList(),
     result: String = "I",
+    siteRecorder: SiteRecorder? = null,
 ) {
 
     private val symbols = ClassSymbols()
@@ -335,7 +340,7 @@ internal class ProbeMethod(
 
     val code = klass.beginStaticMethod(symbols.method(MethodRef(PROBE_CLASS, PROBE_METHOD, parameters, result)), maxCodeBytes = Int.MAX_VALUE)
 
-    val emit = Emitter(code, symbols, code.locals())
+    val emit = Emitter(code, symbols, code.locals(), siteRecorder = siteRecorder)
 
     private var finished: ByteArray? = null
 
@@ -373,9 +378,10 @@ internal class ProbeMethod(
 
 internal class ScratchProbe(
     result: String,
+    siteRecorder: SiteRecorder? = null,
 ) {
 
-    val probe = ProbeMethod(listOf(OBJECT_TYPE, CONTEXT_TYPE, "I"), result)
+    val probe = ProbeMethod(listOf(OBJECT_TYPE, CONTEXT_TYPE, "I"), result, siteRecorder)
 
     val emit = probe.emit
 

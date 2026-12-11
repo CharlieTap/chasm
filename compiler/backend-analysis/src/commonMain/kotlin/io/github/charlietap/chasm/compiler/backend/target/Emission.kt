@@ -2,6 +2,7 @@ package io.github.charlietap.chasm.compiler.backend.target
 
 import io.github.charlietap.chasm.InternalChasmApi
 import io.github.charlietap.chasm.ast.module.Module
+import io.github.charlietap.chasm.compiler.backend.function.MethodSites
 import io.github.charlietap.chasm.compiler.backend.module.CodeUnit
 import io.github.charlietap.chasm.compiler.backend.module.EmissionFacts
 import io.github.charlietap.chasm.compiler.backend.shape.FunctionOutcome
@@ -51,6 +52,7 @@ sealed interface EmissionFailure {
 @InternalChasmApi
 class FunctionOutcomes<out F>(
     private val outcomes: Array<FunctionOutcome?>,
+    private val trapSites: Array<FunctionTrapSites?>,
     val facts: EmissionFacts,
     val units: List<UnitOutcomes<F>>,
     val signatures: StagedCode<F>,
@@ -61,11 +63,8 @@ class FunctionOutcomes<out F>(
         return checkNotNull(outcomes[function]) { "function $function has no outcome" }
     }
 
-    fun chunkStarts(function: Int): IntArray {
-        return when (val outcome = outcomes[function]) {
-            is FunctionOutcome.Emitted -> outcome.chunkStarts
-            else -> IntArray(0)
-        }
+    fun trapSites(function: Int): FunctionTrapSites {
+        return checkNotNull(trapSites[function]) { "function $function has no trap sites" }
     }
 
     fun rejected(): Map<Int, String> {
@@ -82,9 +81,18 @@ class FunctionOutcomes<out F>(
 }
 
 @InternalChasmApi
+interface TrapSiteResolver {
+
+    fun resolve(
+        definedFunction: Int,
+        isSplit: Boolean,
+        methods: List<MethodSites>,
+    ): FunctionTrapSites
+}
+
+@InternalChasmApi
 class SourceFacts(
     val module: Module,
-    val trapSites: Map<Int, FunctionTrapSites>,
 )
 
 @InternalChasmApi

@@ -344,10 +344,11 @@ private fun LowerContext.outOfBounds(
     }
 
     val origin = position
+    val originFusedPart = fusedPart
     return emit.label().also { label ->
         outOfLine += {
             emit.place(label)
-            markSite(origin)
+            emit.enterSiteScope(origin, originFusedPart)
             trapAccess(access, pushAddress)
         }
     }

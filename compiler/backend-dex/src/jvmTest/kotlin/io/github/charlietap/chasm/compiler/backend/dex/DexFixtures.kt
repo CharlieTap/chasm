@@ -33,7 +33,10 @@ import io.github.charlietap.chasm.compiler.backend.target.UnitWriter
 import io.github.charlietap.chasm.compiler.backend.target.UnitWriters
 import io.github.charlietap.chasm.compiler.driver.CompileFailure
 import io.github.charlietap.chasm.compiler.driver.CompileSchedule
+import io.github.charlietap.chasm.compiler.driver.SourceLocations
+import io.github.charlietap.chasm.compiler.driver.TrapSiteSource
 import io.github.charlietap.chasm.compiler.frontend.ModuleCompiler
+import io.github.charlietap.chasm.compiler.frontend.diagnostic.TrapSourceLocator
 import io.github.charlietap.chasm.config.Limits
 import io.github.charlietap.chasm.config.MB
 import io.github.charlietap.chasm.config.MemoryLimits
@@ -45,7 +48,6 @@ import io.github.charlietap.chasm.module.ModuleDeclarationsFactory
 import io.github.charlietap.chasm.parallel.ParallelTaskExecutor
 import io.github.charlietap.chasm.parallel.ParallelTaskScope
 import io.github.charlietap.chasm.parallel.availableParallelProcessors
-import io.github.charlietap.chasm.runtime.diagnostic.FunctionTrapSites
 import io.github.charlietap.chasm.validator.WasmModuleValidator
 import io.github.charlietap.dexter.DexFragment
 import kotlinx.coroutines.runBlocking
@@ -85,7 +87,7 @@ internal fun lowerResult(
     options: DexOptions,
     executor: ParallelTaskExecutor = SerialTaskExecutor(),
     backend: TargetBackend<DexFragment> = DexBackend(options),
-    trapSites: Map<Int, FunctionTrapSites> = emptyMap(),
+    locations: SourceLocations = SourceLocations.Unrecorded,
     processors: Int = availableParallelProcessors(),
 ): Result<SealedModule, CompileFailure> = runBlocking {
     val planning = DexBackend(options)
@@ -97,14 +99,15 @@ internal fun lowerResult(
     val typeClasses = backend.moduleEmitter.typeClasses(module, types).getOrElse { failure ->
         return@runBlocking Err(emissionFailure(failure))
     }
-    val outcomes = CompileSchedule(executor, SilentShapeLedger(), backend).emit(plan).getOrElse { failure ->
+    val trapSites = if (options.stacktraces) TrapSiteSource(module, code, locations, TrapSourceLocator()) else null
+    val outcomes = CompileSchedule(executor, SilentShapeLedger(), backend).emit(plan, trapSites).getOrElse { failure ->
         return@runBlocking Err(failure)
     }
     val rejected = outcomes.rejected()
     if (rejected.isNotEmpty()) {
         return@runBlocking Err(CompileFailure.Functions(rejected))
     }
-    backend.moduleEmitter.seal(plan, typeClasses, outcomes, SourceFacts(module, trapSites), executor).mapError(::emissionFailure)
+    backend.moduleEmitter.seal(plan, typeClasses, outcomes, SourceFacts(module), executor).mapError(::emissionFailure)
 }
 
 private fun emissionFailure(failure: EmissionFailure): CompileFailure {

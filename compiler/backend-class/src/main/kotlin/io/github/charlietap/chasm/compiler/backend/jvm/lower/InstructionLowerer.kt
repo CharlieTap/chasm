@@ -11,6 +11,7 @@ import io.github.charlietap.chasm.cir.ReferenceInstruction
 import io.github.charlietap.chasm.cir.TableInstruction
 import io.github.charlietap.chasm.cir.VariableInstruction
 import io.github.charlietap.chasm.compiler.backend.abi.UNREACHABLE
+import io.github.charlietap.chasm.compiler.backend.function.SiteRecorder
 import io.github.charlietap.klaas.CodeMark
 
 internal fun lowerInstruction(
@@ -38,6 +39,7 @@ internal fun LowerContext.lowerFunctionBody(
     lowerPositions(function.instructions.indices)
     positionSizes?.set(function.instructions.size, emittedSize)
 
+    emit.enterSiteScope(SiteRecorder.NO_POSITION)
     val needsEndTrap = emit.fallsThrough() || function.exceptions != null || hasLabel(function.instructions.size)
     if (needsEndTrap) {
         emit.place(bodyEnd)
@@ -46,6 +48,7 @@ internal fun LowerContext.lowerFunctionBody(
         emit.placeWithoutFrame(bodyEnd)
     }
 
+    emit.enterSiteScope(SiteRecorder.NO_POSITION)
     lowerExceptionHandling()
     lowerOutOfLine()
 
@@ -61,14 +64,8 @@ internal fun LowerContext.lowerPositions(positions: IntRange) {
         val leader = slotKindFlow.leader(position)
         val labelled = hasLabel(position)
         val needsFrame = position == positions.first || leader || labelled || !emit.fallsThrough()
-        if (needsFrame || module.options.stacktraces) {
-            val label = placement(position, labelled)
-            if (needsFrame) {
-                emit.place(label)
-            } else {
-                emit.placeWithoutFrame(label)
-            }
-            markSite(position)
+        if (needsFrame) {
+            emit.place(placement(position, labelled))
         }
 
         if (slotKindFlow.reached(position)) {

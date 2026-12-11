@@ -10,8 +10,8 @@ import io.github.charlietap.chasm.compiled.store
 import io.github.charlietap.chasm.compiler.backend.jvm.JvmOptions
 import io.github.charlietap.chasm.compiler.backend.jvm.JvmOutput
 import io.github.charlietap.chasm.compiler.backend.target.SealedModule
+import io.github.charlietap.chasm.compiler.driver.SourceLocations
 import io.github.charlietap.chasm.compiler.frontend.ModuleCompiler
-import io.github.charlietap.chasm.compiler.frontend.diagnostic.TrapSiteTables
 import io.github.charlietap.chasm.config.ModuleConfig
 import io.github.charlietap.chasm.decoder.WasmFunctionBodyOffsets
 import io.github.charlietap.chasm.decoder.WasmModuleDecoder
@@ -23,7 +23,6 @@ import io.github.charlietap.chasm.embedding.shapes.Instance
 import io.github.charlietap.chasm.embedding.shapes.Store
 import io.github.charlietap.chasm.embedding.shapes.expect
 import io.github.charlietap.chasm.embedding.value.ExecutionValue
-import io.github.charlietap.chasm.runtime.diagnostic.FunctionTrapSites
 import io.github.charlietap.chasm.validator.WasmModuleValidator
 import kotlinx.coroutines.runBlocking
 import org.objectweb.asm.ClassReader
@@ -161,9 +160,9 @@ internal fun generateWithTrapSites(
         recordProvenance = true,
         devirtualiseIndirectCalls = false,
     ).getOrThrow { IllegalStateException(it.toString()) }
-    val sites = TrapSiteTables(module, code, WasmFunctionBodyOffsets(ModuleConfig(), bytes))
-        .mapValues { (_, table) -> FunctionTrapSites(chunkStarts = IntArray(0), offsets = table.offsets, memories = table.memories) }
-    return lowerClasses(module, code, options.copy(target = platformTarget()), sites).generated()
+    val offsets = WasmFunctionBodyOffsets(ModuleConfig(), bytes).map { functionOffsets -> checkNotNull(functionOffsets) }
+    val locations = SourceLocations.Recorded(offsets.toTypedArray())
+    return lowerClasses(module, code, options.copy(target = platformTarget()), locations).generated()
 }
 
 internal fun SealedModule.generated(): Generated {

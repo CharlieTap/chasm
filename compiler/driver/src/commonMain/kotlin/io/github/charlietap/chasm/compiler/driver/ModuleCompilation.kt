@@ -11,6 +11,7 @@ import io.github.charlietap.chasm.compiler.backend.module.LinkPlanner
 import io.github.charlietap.chasm.compiler.backend.target.ModuleEmitter
 import io.github.charlietap.chasm.compiler.backend.target.SealedModule
 import io.github.charlietap.chasm.compiler.backend.target.SourceFacts
+import io.github.charlietap.chasm.compiler.frontend.diagnostic.TrapSourceLocator
 import io.github.charlietap.chasm.config.RuntimeConfig
 import io.github.charlietap.chasm.declarations.ModuleDeclarations
 import io.github.charlietap.chasm.module.ModuleDeclarationsFactory
@@ -46,6 +47,7 @@ class ModuleCompilation<F>(
     private val schedule: CompileSchedule<F>,
     private val emitter: ModuleEmitter<F>,
     private val executor: ParallelTaskExecutor,
+    private val trapSourceLocator: TrapSourceLocator,
 ) {
 
     suspend fun compile(
@@ -74,8 +76,9 @@ class ModuleCompilation<F>(
         }
         currentCoroutineContext().ensureActive()
 
+        val trapSiteSource = if (runtime.stacktraces) TrapSiteSource(module, prepared.code, source.locations, trapSourceLocator) else null
         val plan = linkPlanner.link(prepared.types, prepared.code, prepared.summaries)
-        val outcomes = schedule.emit(plan).getOrElse { failure ->
+        val outcomes = schedule.emit(plan, trapSiteSource).getOrElse { failure ->
             return Err(failure)
         }
         currentCoroutineContext().ensureActive()
@@ -85,7 +88,7 @@ class ModuleCompilation<F>(
             return Err(CompileFailure.Functions(rejected))
         }
 
-        val sealed = emitter.seal(plan, prepared.typeClasses, outcomes, SourceFacts(module, prepared.trapSites), executor).getOrElse { failure ->
+        val sealed = emitter.seal(plan, prepared.typeClasses, outcomes, SourceFacts(module), executor).getOrElse { failure ->
             return Err(CompileFailure.of(failure))
         }
         currentCoroutineContext().ensureActive()

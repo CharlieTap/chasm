@@ -60,11 +60,14 @@ internal class ClassModuleContext(
     val structSizes: StructSizes = plan.types.sizes
     val gcHeapLimit: Long? = options.runtime.limits.memory.gcHeap?.value
     val structLanes: StructLanes = plan.types.lanes
-    val settings = ModuleSettings(options.runtime, options.target, UNPINNED_OFFSET, mapsFaults = false)
     val constants: ConstantExpressions = plan.types.constants
     val rttTests: RttTests = plan.types.rttTests
     val bindingClasses: List<String> = List(plan.binding.partCount) { part -> names.binding(part) }
     val bindingParts: List<RuntimeField> = List(plan.binding.partCount) { part -> RuntimeField(bindingType, bindingPartField(part), bindingClasses[part]) }
+
+    fun settings(trapSitesStamp: Long): ModuleSettings {
+        return ModuleSettings(options.runtime, options.target, UNPINNED_OFFSET, mapsFaults = false, trapSitesStamp)
+    }
 
     fun functionPlanner(workspace: FunctionWorkspace): FunctionPlanner {
         return FunctionPlanner(

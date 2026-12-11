@@ -9,7 +9,6 @@
 
     move/from16 v17, p3
 
-    .line 2
     move/from16 v9, v17
 
     if-ltz v9, :cond_2d
@@ -22,6 +21,7 @@
 
     int-to-long v2, v2
 
+    .line 1
     iget-object v10, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->allocation:Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;
 
     iget-wide v0, v10, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:J
@@ -42,7 +42,6 @@
 
     move-object/from16 v18, v12
 
-    .line 3
     move-object/from16 v12, v18
 
     return-object v12

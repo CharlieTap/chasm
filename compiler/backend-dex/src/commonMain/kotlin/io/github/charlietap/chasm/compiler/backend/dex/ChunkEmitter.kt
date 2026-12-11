@@ -13,6 +13,8 @@ import io.github.charlietap.chasm.compiler.backend.dex.lower.Registers
 import io.github.charlietap.chasm.compiler.backend.dex.lower.frameCost
 import io.github.charlietap.chasm.compiler.backend.dex.lower.lowerChunkBody
 import io.github.charlietap.chasm.compiler.backend.dex.lower.mixedSlots
+import io.github.charlietap.chasm.compiler.backend.function.MethodSites
+import io.github.charlietap.chasm.compiler.backend.function.SiteRecorder
 import io.github.charlietap.chasm.compiler.backend.shape.ChunkFrame
 import io.github.charlietap.chasm.compiler.backend.shape.ContinuationIds
 import io.github.charlietap.chasm.compiler.backend.shape.MethodLimits
@@ -56,6 +58,7 @@ internal class SplitChunk(
     val method: MethodRef,
     val cost: Int,
     val chunk: Chunk,
+    val sites: MethodSites,
 )
 
 internal class DexChunkEmitter(
@@ -84,12 +87,14 @@ internal class DexChunkEmitter(
 
         constants.beginMethod()
         val body = code.beginStaticMethod(worker.references.of(planned.method), registers.count, MemberAccess.Public, limits.method)
+        val siteRecorder = if (worker.options.stacktraces) SiteRecorder() else null
         try {
-            LowerContext(worker, function, analysis, registers, homes, Emitter(body, worker.references), chunk, owner = owner, constants = constants).lowerChunkBody()
+            LowerContext(worker, function, analysis, registers, homes, Emitter(body, worker.references, siteRecorder), chunk, owner = owner, constants = constants).lowerChunkBody()
             body.finish()
             constants.finishMethod()
 
-            return SplitChunk(planned.method, frameCost(registers), chunk)
+            val sites = siteRecorder?.sites() ?: MethodSites.EMPTY
+            return SplitChunk(planned.method, frameCost(registers), chunk, sites)
         } catch (_: DexterMethodTooLargeException) {
             return null
         } catch (failure: Throwable) {

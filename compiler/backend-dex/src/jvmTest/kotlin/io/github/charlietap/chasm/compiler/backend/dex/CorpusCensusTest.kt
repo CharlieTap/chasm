@@ -208,17 +208,18 @@ private class ShapeCensus(
             emitter = emitter,
             completion = OwnerChunkCompletion(chunkPlanner, NoChunkHelpers(), ledger),
             ledger = ledger,
+            recordsSites = lowering.options.stacktraces,
         )
 
         chunks.recorded.clear()
         val outcome = shaper.shape(function)
         val reason = (outcome as? FunctionOutcome.Rejected)?.reason
-        val starts = (outcome as? FunctionOutcome.Emitted)?.chunkStarts?.takeIf { starts -> starts.isNotEmpty() }
+        val chunkSites = (outcome as? FunctionOutcome.Emitted)?.takeIf { emitted -> emitted.methods.size > 1 }?.sites
         val recorded = chunks.recorded.values.sortedBy { chunk -> chunk.start }
         functionShapes[function.index.index] = when {
             reason != null -> "rejected\t0\t${oneLine(reason)}"
-            starts == null -> "whole\t0\t"
-            else -> "split\t${starts.size - recorded.size}\t${recorded.joinToString("; ") { chunk -> chunk.text }}"
+            chunkSites == null -> "whole\t0\t"
+            else -> "split\t${chunkSites.size - recorded.size}\t${recorded.joinToString("; ") { chunk -> chunk.text }}"
         }
 
         return outcome

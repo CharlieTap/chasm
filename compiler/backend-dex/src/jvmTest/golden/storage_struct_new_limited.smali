@@ -13,16 +13,15 @@
 
     move-object/from16 v21, p6
 
-    .line 2
     move/from16 v22, v17
 
     move-wide/from16 v23, v19
 
     move-object/from16 v25, v21
 
-    .line 3
     const-wide/16 v2, 0x20
 
+    .line 1
     iget-object v10, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->allocation:Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;
 
     iget-wide v0, v10, Lio/github/charlietap/chasm/runtime/execution/AllocationMeter;->remaining:J
@@ -63,7 +62,6 @@
 
     move-object/from16 v18, v12
 
-    .line 4
     move-object/from16 v12, v18
 
     return-object v12

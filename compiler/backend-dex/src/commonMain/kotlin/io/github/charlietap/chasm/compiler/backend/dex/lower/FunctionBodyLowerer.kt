@@ -1,6 +1,7 @@
 package io.github.charlietap.chasm.compiler.backend.dex.lower
 
 import io.github.charlietap.chasm.compiler.backend.abi.UNREACHABLE
+import io.github.charlietap.chasm.compiler.backend.function.SiteRecorder
 
 internal fun LowerContext.lowerUnreached() {
     if (kinds.atLeader()) {
@@ -15,6 +16,7 @@ internal fun LowerContext.lowerFunctionBody() {
 
     lowerPositions(0, function.instructions.size)
     emit.place(bodyEnd)
+    emit.enterSiteScope(SiteRecorder.NO_POSITION)
     returnUnreachable()
 
     lowerOutOfLine()
@@ -30,7 +32,7 @@ internal fun LowerContext.lowerPositions(
         counter?.enter(position, emit.codeUnits)
         emit.place(label(position))
         val reached = enterInstruction(position)
-        if (worker.options.stacktraces) emit.line(line(position))
+        emit.enterSiteScope(position)
 
         if (reached) {
             lowerInstruction(function.instructions[position], this)

@@ -35,6 +35,7 @@ class ModuleSettings(
     private val target: ArtifactTarget,
     private val byteArrayBaseOffset: Long,
     private val mapsFaults: Boolean,
+    private val trapSitesStamp: Long,
 ) {
 
     fun constants(moduleKey: Long): List<ModuleSetting> {
@@ -48,6 +49,7 @@ class ModuleSettings(
             ModuleSetting.LongSetting("byteArrayBaseOffset", byteArrayBaseOffset),
             ModuleSetting.BooleanSetting("interrupts", runtime.interrupts),
             ModuleSetting.BooleanSetting("stacktraces", runtime.stacktraces),
+            ModuleSetting.LongSetting("trapSitesStamp", trapSitesStamp),
             ModuleSetting.LongSetting("fuel", (runtime.limits.cpu as? CpuLimits.Metered)?.fuel?.units ?: UNSET_LONG),
             ModuleSetting.LongSetting("linearMemoryBytes", memory.linearMemory?.value ?: UNSET_LONG),
             ModuleSetting.LongSetting("gcHeapBytes", memory.gcHeap?.value ?: UNSET_LONG),

@@ -16,6 +16,7 @@ import io.github.charlietap.chasm.compiler.backend.function.FrameEntry
 import io.github.charlietap.chasm.compiler.backend.function.FunctionPlan
 import io.github.charlietap.chasm.compiler.backend.function.LanePlan
 import io.github.charlietap.chasm.compiler.backend.function.LanePlanner
+import io.github.charlietap.chasm.compiler.backend.function.SiteRecorder
 import io.github.charlietap.chasm.compiler.backend.function.SlotKindFlow
 import io.github.charlietap.chasm.compiler.backend.jvm.ClassModuleContext
 import io.github.charlietap.chasm.compiler.backend.jvm.abi.functionName
@@ -98,6 +99,9 @@ internal class LowerContext(
     var position = PROLOGUE
         private set
 
+    var fusedPart = 0
+        private set
+
     var stackChargeCount = 0
         private set
 
@@ -122,10 +126,19 @@ internal class LowerContext(
 
     fun enterPrologue() {
         position = PROLOGUE
+        fusedPart = 0
+        emit.enterSiteScope(SiteRecorder.NO_POSITION)
     }
 
     fun enterInstruction(position: Int) {
         this.position = position
+        fusedPart = 0
+        emit.enterSiteScope(position)
+    }
+
+    fun enterFusedPart(fusedPart: Int) {
+        this.fusedPart = fusedPart
+        emit.enterSiteScope(position, fusedPart)
     }
 
     private val firstPosition = chunk?.start ?: 0
@@ -180,18 +193,8 @@ internal class LowerContext(
         return position - firstPosition in labels
     }
 
-    fun markSite(
-        position: Int,
-    ) {
-        if (!module.options.stacktraces || position < 0) return
-        val line = position - firstPosition + 1
-        emit.line(if (line <= MAX_LINE) line else UNKNOWN_LINE)
-    }
-
     companion object {
         const val PROLOGUE = -1
-        private const val MAX_LINE = 0xFFFF
-        private const val UNKNOWN_LINE = 0
         private const val STACK_CHARGES = 4
     }
 }

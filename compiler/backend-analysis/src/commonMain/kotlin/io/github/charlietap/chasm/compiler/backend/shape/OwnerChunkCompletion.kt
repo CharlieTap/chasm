@@ -72,7 +72,7 @@ class OwnerChunkCompletion<F>(
                 ordered.forEach { chunk -> methods += chunk.method }
                 FunctionOutcome.Emitted(
                     methods = methods,
-                    chunkStarts = IntArray(chunks.chunks.size) { ordinal -> chunks.chunks[ordinal].start },
+                    sites = ordered.map { chunk -> chunk.sites },
                     classes = code.flatMap { stagedCode -> stagedCode.generated },
                     groupFacts = kept.facts,
                 )

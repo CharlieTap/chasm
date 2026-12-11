@@ -1,6 +1,7 @@
 package io.github.charlietap.chasm.dex
 
 import io.github.charlietap.chasm.compiled.format.MODULE_EXTENSION
+import io.github.charlietap.chasm.compiled.format.TRAP_SITES_EXTENSION
 import java.io.FilterOutputStream
 import java.io.IOException
 import java.io.OutputStream
@@ -43,7 +44,7 @@ internal class JarDexOutput(
         bytes: ByteArray,
     ) {
 
-        val layout = if (path.endsWith(".$MODULE_EXTENSION")) {
+        val layout = if (path.endsWith(".$MODULE_EXTENSION") || path.endsWith(".$TRAP_SITES_EXTENSION")) {
             EntryLayout.STORED
         } else {
             EntryLayout.DEFLATED

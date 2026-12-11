@@ -4,14 +4,15 @@ import com.github.michaelbull.result.getOrElse
 import io.github.charlietap.chasm.ast.module.typeResolver
 import io.github.charlietap.chasm.compiler.backend.dex.DexOptions
 import io.github.charlietap.chasm.compiler.backend.dex.abi.ART_BYTE_ARRAY_BASE_OFFSET
+import io.github.charlietap.chasm.compiler.driver.SourceLocations
 import io.github.charlietap.chasm.compiler.frontend.ModuleCompiler
-import io.github.charlietap.chasm.compiler.frontend.diagnostic.TrapSiteTables
 import io.github.charlietap.chasm.config.ModuleConfig
 import io.github.charlietap.chasm.config.RuntimeConfig
 import io.github.charlietap.chasm.decoder.WasmFunctionBodyOffsets
 import io.github.charlietap.chasm.decoder.WasmModuleDecoder
 import io.github.charlietap.chasm.embedding.error.ExecutionError
 import io.github.charlietap.chasm.embedding.error.Trap
+import io.github.charlietap.chasm.embedding.error.TrapReason
 import io.github.charlietap.chasm.embedding.instance
 import io.github.charlietap.chasm.embedding.invoke
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
@@ -21,7 +22,6 @@ import io.github.charlietap.chasm.embedding.value.NumberValue.F32
 import io.github.charlietap.chasm.embedding.value.NumberValue.F64
 import io.github.charlietap.chasm.embedding.value.NumberValue.I32
 import io.github.charlietap.chasm.parallel.coroutines.CallerParticipatingParallelTaskExecutor
-import io.github.charlietap.chasm.runtime.diagnostic.FunctionTrapSites
 import io.github.charlietap.chasm.validator.WasmModuleValidator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -85,6 +85,51 @@ class ForcedSplitDexTest {
         }
     }
 
+    @Test
+    fun a_trap_reached_through_a_chunk_exit_reports_the_offset_of_the_trapping_instruction() {
+
+        val className = dexClassName()
+        val lowered = lower(resourceBytes("modules/split_sites.wasm"), className, 3, DIAGNOSTICS)
+        val loaded = module(DexInput.memory(lowered.dex, lowered.resources), className).expect("loads")
+        val compiled = runBlocking { instance(store(loaded), loaded) }.expect("instantiates")
+
+        val trap = trap(invoke(compiled, "exit_trap", listOf(I32(1))))
+
+        assertTrue(lowered.dex.any { dex -> CHUNK_MARKER in String(dex, Charsets.ISO_8859_1) })
+        assertEquals(TrapReason.INTEGER_DIVIDE_BY_ZERO, trap.reason)
+        assertEquals(listOf(0 to 0x5c), checkNotNull(trap.stackTrace).frames.map { frame -> frame.functionIndex to frame.wasmOffset })
+    }
+
+    @Test
+    fun a_function_forced_into_one_chunk_reports_the_offset_of_the_trapping_instruction() {
+
+        val className = dexClassName()
+        val lowered = lower(resourceBytes("modules/split_sites.wasm"), className, 1_000, DIAGNOSTICS)
+        val loaded = module(DexInput.memory(lowered.dex, lowered.resources), className).expect("loads")
+        val compiled = runBlocking { instance(store(loaded), loaded) }.expect("instantiates")
+
+        val trap = trap(invoke(compiled, "exit_trap", listOf(I32(1))))
+
+        assertTrue(lowered.dex.any { dex -> "f0\$c0" in String(dex, Charsets.ISO_8859_1) })
+        assertTrue(lowered.dex.none { dex -> CHUNK_MARKER in String(dex, Charsets.ISO_8859_1) })
+        assertEquals(listOf(0 to 0x5c), checkNotNull(trap.stackTrace).frames.map { frame -> frame.functionIndex to frame.wasmOffset })
+    }
+
+    @Test
+    fun a_split_function_failing_the_stack_check_in_its_dispatcher_reports_an_unknown_source_for_that_frame() {
+
+        val className = dexClassName()
+        val lowered = lower(resourceBytes("modules/split_sites.wasm"), className, 3, DIAGNOSTICS)
+        val loaded = module(DexInput.memory(lowered.dex, lowered.resources), className).expect("loads")
+        val compiled = runBlocking { instance(store(loaded), loaded) }.expect("instantiates")
+
+        val trap = trap(invoke(compiled, "recurse", listOf(I32(0))))
+
+        val frames = checkNotNull(trap.stackTrace).frames
+        assertEquals(TrapReason.CALL_STACK_EXHAUSTED, trap.reason)
+        assertEquals(1 to null, frames[0].functionIndex to frames[0].wasmOffset)
+    }
+
     private fun trap(result: ChasmResult<*, *>): Trap {
         val error = assertIs<ChasmResult.Error<*>>(result).error
         return assertIs<ExecutionError.Trapped>(error).trap
@@ -133,14 +178,14 @@ class ForcedSplitDexTest {
             splitInstructions = split,
             overflowingChunks = overflowingChunks,
         )
-        val sites = if (runtime.stacktraces) {
-            TrapSiteTables(module, code, WasmFunctionBodyOffsets(config, bytes))
-                .mapValues { (_, table) -> FunctionTrapSites(chunkStarts = IntArray(0), offsets = table.offsets, memories = table.memories) }
+        val locations = if (runtime.stacktraces) {
+            val offsets = WasmFunctionBodyOffsets(config, bytes).map { functionOffsets -> checkNotNull(functionOffsets) }
+            SourceLocations.Recorded(offsets.toTypedArray())
         } else {
-            emptyMap()
+            SourceLocations.Unrecorded
         }
 
-        return lowerDex(module, code, options, sites, executor)
+        return lowerDex(module, code, options, locations, executor)
     }
 
     private companion object {
@@ -158,6 +203,7 @@ class ForcedSplitDexTest {
         val LATE_TRAPS = listOf(100, 101, 102, 103, 104)
         const val LOWERING_WORKERS = 2
         val SPLITS = listOf(1, 3)
+        val DIAGNOSTICS = RuntimeConfig(stacktraces = true)
 
         val EXCEPTION_LIVENESS_CALLS = listOf(
             "handler_reads_local" to listOf(I32(1)),

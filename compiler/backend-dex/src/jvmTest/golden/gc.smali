@@ -120,10 +120,8 @@
 
     move/from16 v18, p4
 
-    .line 2
     add-int v17, v17, v18
 
-    .line 3
     move/from16 v8, v17
 
     return v8
@@ -146,10 +144,8 @@
 
     move/from16 v18, p4
 
-    .line 2
     mul-int v17, v17, v18
 
-    .line 3
     move/from16 v8, v17
 
     return v8
@@ -170,6 +166,7 @@
 
     add-int/lit16 v8, v13, 0x12
 
+    .line 1
     iget v9, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->compiledStackLimit:I
 
     if-le v8, v9, :cond_11
@@ -199,36 +196,33 @@
 
     move-object/from16 v23, v8
 
-    .line 2
     move/from16 v20, v18
 
     move/from16 v21, v19
 
-    .line 3
     if-eqz v17, :cond_2f
 
-    .line 4
     move-object/from16 v12, v16
 
+    .line 2
     iget-object v12, v12, Lchasm/dex/WasmModule$Binding;->functionObject0:Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedFunction;
 
     move-object/from16 v22, v12
 
-    .line 5
     goto/16 :goto_35
 
-    .line 6
     :cond_2f
     move-object/from16 v12, v16
 
+    .line 3
     iget-object v12, v12, Lchasm/dex/WasmModule$Binding;->functionObject1:Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedFunction;
 
     move-object/from16 v22, v12
 
-    .line 7
     :goto_35
     move-object/from16 v12, v22
 
+    .line 4
     invoke-static {v12}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->referenceTarget(Ljava/lang/Object;)Ljava/lang/Object;
 
     move-result-object v12
@@ -328,7 +322,6 @@
 
     move/from16 v20, v15
 
-    .line 8
     :goto_90
     move/from16 v8, v20
 
@@ -350,6 +343,7 @@
 
     add-int/lit16 v8, v13, 0x10
 
+    .line 1
     iget v9, v14, Lio/github/charlietap/chasm/runtime/execution/ExecutionContext;->compiledStackLimit:I
 
     if-le v8, v9, :cond_11
@@ -373,14 +367,13 @@
 
     move-object/from16 v19, v8
 
-    .line 2
     const/4 v12, 0x0
 
     move-object/from16 v18, v12
 
-    .line 3
     move-object/from16 v12, v18
 
+    .line 2
     invoke-static {v12}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->referenceTarget(Ljava/lang/Object;)Ljava/lang/Object;
 
     move-result-object v12
@@ -476,7 +469,6 @@
 
     move/from16 v17, v15
 
-    .line 4
     :goto_77
     move/from16 v8, v17
 
@@ -498,20 +490,20 @@
 
     move/from16 v17, p3
 
-    .line 2
     move/from16 v8, v17
 
+    .line 1
     invoke-static {v8}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->i31(I)Lio/github/charlietap/chasm/reference/I31Reference;
 
     move-result-object v12
 
     move-object/from16 v18, v12
 
-    .line 5
     move-object/from16 v12, v18
 
     if-eqz v12, :cond_18
 
+    .line 2
     instance-of v8, v12, Lio/github/charlietap/chasm/reference/I31Reference;
 
     if-nez v8, :cond_1d
@@ -523,10 +515,10 @@
 
     return v8
 
-    .line 6
     :cond_1d
     move-object/from16 v12, v18
 
+    .line 3
     check-cast v12, Lio/github/charlietap/chasm/reference/I31Reference;
 
     iget v8, v12, Lio/github/charlietap/chasm/reference/I31Reference;->value:I
@@ -537,7 +529,6 @@
 
     move/from16 v17, v8
 
-    .line 7
     move/from16 v8, v17
 
     return v8
@@ -556,20 +547,20 @@
 
     move-object/from16 v16, p0
 
-    .line 2
     const/4 v8, 0x1
 
+    .line 1
     invoke-static {v8}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->i31(I)Lio/github/charlietap/chasm/reference/I31Reference;
 
     move-result-object v12
 
     move-object/from16 v17, v12
 
-    .line 3
     move-object/from16 v12, v17
 
     if-eqz v12, :cond_20
 
+    .line 2
     instance-of v8, v12, Lio/github/charlietap/chasm/runtime/compiled/gc/CompiledStruct;
 
     if-eqz v8, :cond_20
@@ -593,7 +584,6 @@
 
     return v8
 
-    .line 4
     :cond_25
     const/4 v8, 0x0
 
@@ -623,14 +613,13 @@
 
     move-object/from16 v22, v15
 
-    .line 2
     move/from16 v25, v19
 
     move-wide/from16 v26, v20
 
-    .line 3
     move-object/from16 v10, v16
 
+    .line 1
     iget-object v10, v10, Lchasm/dex/WasmModule$Binding;->rtt0:Lio/github/charlietap/chasm/runtime/compiled/gc/Rtt;
 
     new-instance v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I3_R0__I_II;
@@ -657,7 +646,7 @@
 
     move-object/from16 v22, v12
 
-    .line 4
+    .line 2
     check-cast v22, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I3_R0__I_II;
 
     move-object/from16 v12, v22
@@ -666,33 +655,31 @@
 
     move/from16 v28, v8
 
-    .line 5
     add-int/lit8 v28, v28, 0x1
 
-    .line 6
     move-object/from16 v12, v22
 
     move/from16 v8, v28
 
+    .line 3
     iput v8, v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I1_R0__I;->i0:I
 
-    .line 7
     move-object/from16 v12, v22
 
+    .line 4
     iget v8, v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I1_R0__I;->i0:I
 
     move/from16 v25, v8
 
-    .line 8
     move/from16 v0, v25
 
     int-to-long v0, v0
 
     move-wide/from16 v23, v0
 
-    .line 9
     move-object/from16 v12, v22
 
+    .line 5
     iget v8, v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I3_R0__I_II;->i1:I
 
     iget v9, v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I3_R0__I_II;->i2:I
@@ -713,10 +700,8 @@
 
     move-wide/from16 v26, v0
 
-    .line 10
     add-long v17, v23, v26
 
-    .line 11
     move-wide/from16 v0, v17
 
     return-wide v0
@@ -743,9 +728,9 @@
 
     move-object/from16 v18, v15
 
-    .line 2
     move-object/from16 v10, v16
 
+    .line 1
     iget-object v10, v10, Lchasm/dex/WasmModule$Binding;->rtt1:Lio/github/charlietap/chasm/runtime/compiled/gc/Rtt;
 
     new-instance v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I2_R1__I_IR;
@@ -754,7 +739,7 @@
 
     move-object/from16 v18, v12
 
-    .line 3
+    .line 2
     check-cast v18, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I2_R1__I_IR;
 
     move-object/from16 v12, v18
@@ -765,57 +750,53 @@
 
     iput v8, v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I1_R0__I;->i0:I
 
-    .line 4
     move-object/from16 v12, v18
 
     move/from16 v8, v17
 
     int-to-char v8, v8
 
+    .line 3
     iput v8, v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I2_R1__I_IR;->i1:I
 
-    .line 5
     move-object/from16 v12, v18
 
+    .line 4
     iget v8, v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I1_R0__I;->i0:I
 
     int-to-byte v8, v8
 
     move/from16 v19, v8
 
-    .line 6
     move-object/from16 v12, v18
 
+    .line 5
     iget v8, v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I1_R0__I;->i0:I
 
     move/from16 v20, v8
 
-    .line 7
     add-int v19, v19, v20
 
-    .line 8
     move-object/from16 v12, v18
 
+    .line 6
     iget v8, v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I2_R1__I_IR;->i1:I
 
     int-to-short v8, v8
 
     move/from16 v20, v8
 
-    .line 9
     move-object/from16 v12, v18
 
+    .line 7
     iget v8, v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I2_R1__I_IR;->i1:I
 
     move/from16 v21, v8
 
-    .line 10
     add-int v20, v20, v21
 
-    .line 11
     add-int v17, v19, v20
 
-    .line 12
     move/from16 v8, v17
 
     return v8
@@ -846,7 +827,6 @@
 
     move-object/from16 v20, v15
 
-    .line 2
     move/from16 v9, v17
 
     if-ltz v9, :cond_6f
@@ -855,6 +835,7 @@
 
     if-gt v9, v1, :cond_6f
 
+    .line 1
     new-array v10, v9, [I
 
     const/4 v8, 0x3
@@ -871,18 +852,17 @@
 
     move-object/from16 v20, v12
 
-    .line 3
     const/4 v9, 0x2
 
     move/from16 v8, v17
 
+    .line 2
     invoke-static {v8, v9}, Ljava/lang/Integer;->divideUnsigned(II)I
 
     move-result v8
 
     move/from16 v22, v8
 
-    .line 4
     move-object/from16 v12, v20
 
     const/4 v8, 0x0
@@ -891,11 +871,12 @@
 
     move/from16 v11, v22
 
+    .line 3
     invoke-static {v12, v8, v9, v11}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedArrays;->fillInts(Ljava/lang/Object;III)V
 
-    .line 5
     move-object/from16 v12, v20
 
+    .line 4
     check-cast v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/I32Array;
 
     iget-object v10, v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/I32Array;->data:[I
@@ -906,10 +887,10 @@
 
     aput v8, v10, v9
 
-    .line 7
     :goto_48
     move-object/from16 v12, v20
 
+    .line 5
     check-cast v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/I32Array;
 
     iget-object v10, v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/I32Array;->data:[I
@@ -918,7 +899,6 @@
 
     move/from16 v21, v8
 
-    .line 8
     const/high16 v10, -0x80000000
 
     add-int v8, v18, v10
@@ -927,9 +907,9 @@
 
     if-ge v8, v9, :cond_6a
 
-    .line 9
     move-object/from16 v12, v20
 
+    .line 6
     check-cast v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/I32Array;
 
     iget-object v10, v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/I32Array;->data:[I
@@ -940,16 +920,12 @@
 
     move/from16 v21, v8
 
-    .line 10
     add-int v19, v19, v21
 
-    .line 11
     add-int/lit8 v18, v18, 0x1
 
-    .line 12
     goto :goto_48
 
-    .line 13
     :cond_6a
     move/from16 v8, v19
 
@@ -959,7 +935,7 @@
 
     return v8
 
-    .line 2
+    .line 7
     :cond_6f
     invoke-static {}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->guestHeapExhausted()Ljava/lang/Void;
 
@@ -979,6 +955,7 @@
 
     move-object/from16 v12, v16
 
+    .line 1
     iget-object v12, v12, Lchasm/dex/WasmModule$Binding;->rtt2:Lio/github/charlietap/chasm/runtime/compiled/gc/Rtt;
 
     move-object/from16 v24, v12
@@ -993,21 +970,17 @@
 
     move-object/from16 v19, v15
 
-    .line 2
     move/from16 v20, v17
 
-    .line 3
     const/16 v21, 0x2
 
-    .line 4
     const/16 v22, 0x3
 
-    .line 5
     const/16 v23, 0x4
 
-    .line 6
     const/4 v9, 0x4
 
+    .line 2
     new-array v10, v9, [I
 
     const/4 v11, 0x0
@@ -1042,7 +1015,6 @@
 
     move-object/from16 v18, v12
 
-    .line 7
     const/4 v9, 0x4
 
     if-ltz v9, :cond_77
@@ -1051,6 +1023,7 @@
 
     if-gt v9, v1, :cond_77
 
+    .line 3
     new-array v10, v9, [I
 
     move-object/from16 v11, v24
@@ -1061,7 +1034,6 @@
 
     move-object/from16 v19, v12
 
-    .line 8
     move-object/from16 v12, v19
 
     const/4 v8, 0x1
@@ -1072,11 +1044,12 @@
 
     const/4 v11, 0x3
 
+    .line 4
     invoke-static {v12, v8, v10, v9, v11}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedArrays;->copyArray(Ljava/lang/Object;ILjava/lang/Object;II)V
 
-    .line 9
     move-object/from16 v12, v19
 
+    .line 5
     check-cast v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/I32Array;
 
     iget-object v10, v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/I32Array;->data:[I
@@ -1087,9 +1060,9 @@
 
     move/from16 v20, v8
 
-    .line 10
     move-object/from16 v12, v19
 
+    .line 6
     check-cast v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/I32Array;
 
     iget-object v10, v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/I32Array;->data:[I
@@ -1100,10 +1073,8 @@
 
     move/from16 v21, v8
 
-    .line 11
     add-int v17, v20, v21
 
-    .line 12
     move/from16 v8, v17
 
     return v8
@@ -1132,18 +1103,18 @@
 
     move/from16 v17, p3
 
-    .line 2
     move/from16 v8, v17
 
+    .line 1
     invoke-static {v8}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->i31(I)Lio/github/charlietap/chasm/reference/I31Reference;
 
     move-result-object v12
 
     move-object/from16 v19, v12
 
-    .line 3
     move-object/from16 v12, v19
 
+    .line 2
     check-cast v12, Lio/github/charlietap/chasm/reference/I31Reference;
 
     iget v8, v12, Lio/github/charlietap/chasm/reference/I31Reference;->value:I
@@ -1154,28 +1125,26 @@
 
     move/from16 v18, v8
 
-    .line 4
     move/from16 v8, v17
 
+    .line 3
     invoke-static {v8}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->i31(I)Lio/github/charlietap/chasm/reference/I31Reference;
 
     move-result-object v12
 
     move-object/from16 v21, v12
 
-    .line 5
     move-object/from16 v12, v21
 
+    .line 4
     check-cast v12, Lio/github/charlietap/chasm/reference/I31Reference;
 
     iget v8, v12, Lio/github/charlietap/chasm/reference/I31Reference;->value:I
 
     move/from16 v20, v8
 
-    .line 6
     add-int v17, v18, v20
 
-    .line 7
     move/from16 v8, v17
 
     return v8
@@ -1206,7 +1175,6 @@
 
     move/from16 v20, v15
 
-    .line 3
     :goto_11
     const/high16 v10, -0x80000000
 
@@ -1216,14 +1184,13 @@
 
     if-ge v8, v9, :cond_49
 
-    .line 4
     move/from16 v21, v19
 
     move-object/from16 v23, v18
 
-    .line 5
     move-object/from16 v10, v16
 
+    .line 1
     iget-object v10, v10, Lchasm/dex/WasmModule$Binding;->rtt3:Lio/github/charlietap/chasm/runtime/compiled/gc/Rtt;
 
     new-instance v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I1_R2__I_RR;
@@ -1240,7 +1207,6 @@
 
     move-object/from16 v18, v12
 
-    .line 6
     const/16 v9, 0x40
 
     if-ltz v9, :cond_63
@@ -1249,6 +1215,7 @@
 
     if-gt v9, v1, :cond_63
 
+    .line 2
     new-array v10, v9, [I
 
     move-object/from16 v11, v16
@@ -1261,28 +1228,23 @@
 
     move-object/from16 v22, v12
 
-    .line 7
     add-int/lit8 v19, v19, 0x1
 
-    .line 8
     goto :goto_11
 
-    .line 10
     :cond_49
     :goto_49
     move-object/from16 v12, v18
 
     if-eqz v12, :cond_5c
 
-    .line 11
     move-object/from16 v22, v18
 
-    .line 12
     move-object/from16 v12, v22
 
     if-eqz v12, :cond_68
 
-    .line 13
+    .line 3
     check-cast v22, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I1_R2__I_RR;
 
     move-object/from16 v12, v22
@@ -1291,14 +1253,11 @@
 
     move-object/from16 v18, v10
 
-    .line 14
     goto :goto_49
 
-    .line 15
     :cond_5c
     const/16 v19, 0x0
 
-    .line 16
     move/from16 v8, v17
 
     return v8
@@ -1307,7 +1266,7 @@
 
     return v8
 
-    .line 6
+    .line 4
     :cond_63
     invoke-static {}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->guestHeapExhausted()Ljava/lang/Void;
 
@@ -1315,7 +1274,7 @@
 
     return v8
 
-    .line 12
+    .line 5
     :cond_68
     invoke-static {}, Lio/github/charlietap/chasm/runtime/compiled/CompiledRuntime;->nullReference()Ljava/lang/Void;
 
@@ -1335,6 +1294,7 @@
 
     move-object/from16 v12, v16
 
+    .line 1
     iget-object v12, v12, Lchasm/dex/WasmModule$Binding;->rtt0:Lio/github/charlietap/chasm/runtime/compiled/gc/Rtt;
 
     move-object/from16 v27, v12
@@ -1347,18 +1307,15 @@
 
     move-object/from16 v18, v15
 
-    .line 2
     if-eqz v17, :cond_33
 
-    .line 3
     const/16 v19, 0x5
 
-    .line 4
     const-wide/16 v21, 0x6
 
-    .line 5
     move-object/from16 v10, v27
 
+    .line 2
     new-instance v12, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I3_R0__I_II;
 
     invoke-direct {v12, v10}, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I3_R0__I_II;-><init>(Lio/github/charlietap/chasm/runtime/compiled/gc/Rtt;)V
@@ -1383,28 +1340,26 @@
 
     move-object/from16 v20, v12
 
-    .line 6
     goto/16 :goto_3b
 
-    .line 7
     :cond_33
     const/16 v8, 0x9
 
+    .line 3
     invoke-static {v8}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->i31(I)Lio/github/charlietap/chasm/reference/I31Reference;
 
     move-result-object v12
 
     move-object/from16 v20, v12
 
-    .line 8
     :goto_3b
     move-object/from16 v18, v20
 
-    .line 9
     move-object/from16 v12, v18
 
     if-eqz v12, :cond_4e
 
+    .line 4
     instance-of v8, v12, Lio/github/charlietap/chasm/runtime/compiled/gc/CompiledStruct;
 
     if-eqz v8, :cond_4e
@@ -1419,15 +1374,14 @@
 
     if-eq v11, v10, :cond_73
 
-    .line 10
     :cond_4e
     move-object/from16 v24, v18
 
-    .line 11
     move-object/from16 v12, v24
 
     if-eqz v12, :cond_58
 
+    .line 5
     instance-of v8, v12, Lio/github/charlietap/chasm/reference/I31Reference;
 
     if-nez v8, :cond_5d
@@ -1439,22 +1393,21 @@
 
     return v8
 
-    .line 12
     :cond_5d
     move-object/from16 v12, v24
 
+    .line 6
     check-cast v12, Lio/github/charlietap/chasm/reference/I31Reference;
 
     iget v8, v12, Lio/github/charlietap/chasm/reference/I31Reference;->value:I
 
     move/from16 v23, v8
 
-    .line 13
     move/from16 v8, v23
 
     return v8
 
-    .line 14
+    .line 7
     :goto_68
     check-cast v20, Lio/github/charlietap/chasm/runtime/compiled/gc/storage/Struct_I3_R0__I_II;
 
@@ -1464,12 +1417,10 @@
 
     move/from16 v17, v8
 
-    .line 15
     move/from16 v8, v17
 
     return v8
 
-    .line 16
     :cond_73
     move-object/from16 v20, v18
 
@@ -1491,33 +1442,30 @@
 
     move/from16 v17, p3
 
-    .line 2
     if-eqz v17, :cond_13
 
-    .line 3
     const/4 v8, 0x3
 
+    .line 1
     invoke-static {v8}, Lio/github/charlietap/chasm/runtime/compiled/gc/ManagedOps;->i31(I)Lio/github/charlietap/chasm/reference/I31Reference;
 
     move-result-object v12
 
     move-object/from16 v19, v12
 
-    .line 4
     goto/16 :goto_16
 
-    .line 5
     :cond_13
     const/4 v12, 0x0
 
     move-object/from16 v19, v12
 
-    .line 6
     :goto_16
     move-object/from16 v12, v19
 
     if-eqz v12, :cond_1e
 
+    .line 2
     instance-of v8, v12, Lio/github/charlietap/chasm/reference/I31Reference;
 
     if-nez v8, :cond_20
@@ -1525,10 +1473,10 @@
     :cond_1e
     goto/16 :goto_2f
 
-    .line 7
     :cond_20
     move-object/from16 v12, v19
 
+    .line 3
     check-cast v12, Lio/github/charlietap/chasm/reference/I31Reference;
 
     iget v8, v12, Lio/github/charlietap/chasm/reference/I31Reference;->value:I
@@ -1539,12 +1487,10 @@
 
     move/from16 v18, v8
 
-    .line 8
     move/from16 v8, v18
 
     return v8
 
-    .line 9
     :goto_2f
     const/4 v8, -0x1
 
@@ -2541,7 +2487,7 @@
 .method public runtimeAbi()I
     .registers 3
 
-    const/16 v0, 0x8
+    const/16 v0, 0xb
 
     return v0
 .end method
@@ -2584,4 +2530,12 @@
     const/4 v0, 0x0
 
     return v0
+.end method
+
+.method public trapSitesStamp()J
+    .registers 3
+
+    const-wide v0, 0x487c5b6f9cL
+
+    return-wide v0
 .end method

@@ -4,6 +4,7 @@ import io.github.charlietap.chasm.compiler.backend.jvm.JvmOptions
 import io.github.charlietap.chasm.config.RuntimeConfig
 import io.github.charlietap.chasm.embedding.error.ExecutionError
 import io.github.charlietap.chasm.embedding.error.Trap
+import io.github.charlietap.chasm.embedding.error.TrapReason
 import io.github.charlietap.chasm.embedding.instance
 import io.github.charlietap.chasm.embedding.invoke
 import io.github.charlietap.chasm.embedding.module
@@ -69,6 +70,43 @@ class ForcedSplitExecutionTest {
     }
 
     @Test
+    fun `a trap reached through a chunk exit reports the offset of the trapping instruction`() {
+
+        val compiled = CompiledFixture(generateWithTrapSites(fixture("split_sites"), JvmOptions(runtime = DIAGNOSTICS, splitInstructions = 3)))
+
+        val trap = trap(compiled.invoke("exit_trap", I32(1)))
+
+        assertTrue(compiled.generated.classes.values.any { generated -> CHUNK_MARKER in String(generated, Charsets.ISO_8859_1) })
+        assertEquals(TrapReason.INTEGER_DIVIDE_BY_ZERO, trap.reason)
+        assertEquals(listOf(0 to 0x5c), checkNotNull(trap.stackTrace).frames.map { frame -> frame.functionIndex to frame.wasmOffset })
+    }
+
+    @Test
+    fun `a function forced into one chunk reports the offset of the trapping instruction`() {
+
+        val compiled = CompiledFixture(generateWithTrapSites(fixture("split_sites"), JvmOptions(runtime = DIAGNOSTICS, splitInstructions = 1_000)))
+
+        val trap = trap(compiled.invoke("exit_trap", I32(1)))
+
+        assertTrue(compiled.generated.classes.values.any { generated -> "f0\$c0" in String(generated, Charsets.ISO_8859_1) })
+        assertTrue(compiled.generated.classes.values.none { generated -> CHUNK_MARKER in String(generated, Charsets.ISO_8859_1) })
+        assertEquals(listOf(0 to 0x5c), checkNotNull(trap.stackTrace).frames.map { frame -> frame.functionIndex to frame.wasmOffset })
+    }
+
+    @Test
+    fun `a split function failing the stack check in its dispatcher reports an unknown source for that frame`() {
+
+        val compiled = CompiledFixture(generateWithTrapSites(fixture("split_sites"), JvmOptions(runtime = DIAGNOSTICS, splitInstructions = 3)))
+
+        val trap = trap(compiled.invoke("recurse", I32(0)))
+
+        val frames = checkNotNull(trap.stackTrace).frames
+        assertEquals(TrapReason.CALL_STACK_EXHAUSTED, trap.reason)
+        assertEquals(1 to null, frames[0].functionIndex to frames[0].wasmOffset)
+        assertEquals(1 to 0x79, frames[1].functionIndex to frames[1].wasmOffset)
+    }
+
+    @Test
     fun `a dispatcher over 512 entries and a jump table leaving its chunk return what the interpreter returns`() {
 
         val bytes = fixture(LARGE_TABLES)
@@ -121,6 +159,7 @@ class ForcedSplitExecutionTest {
         val LATE_ARGUMENTS = listOf(0, 1, 2, 5, 6, 7, 8, 15)
         val LATE_TRAPS = listOf(100, 101, 102, 103, 104)
         val SPLITS = listOf(1, 3)
+        val DIAGNOSTICS = RuntimeConfig(stacktraces = true)
         const val LARGE_TABLES = "large_tables"
         const val LARGE_TABLES_SPLIT = 3
         const val LARGE_DISPATCHER_MARKER = "f0\$c513"

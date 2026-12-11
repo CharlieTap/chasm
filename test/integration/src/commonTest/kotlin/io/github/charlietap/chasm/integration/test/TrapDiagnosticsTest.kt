@@ -268,10 +268,99 @@ class TrapDiagnosticsTest {
     }
 
     @Test
-    fun `a fused instruction with several trap sites reports its first site`() = integrationTest(FIXTURE) {
-        val trap = tracedTrap(fixture(DIAGNOSTICS), "chained_struct_get")
+    fun `a fused instruction with several trap sites reports the part that trapped`() = integrationTest(FIXTURE) {
 
-        assertEquals(listOf(WasmFrame("trap_fixture", 19, "chained_struct_get", 0x1e8)), trap.frames(), engine.name())
+        val trap = tracedTrap(fixture(DIAGNOSTICS), "chained_struct_get")
+        val offset = if (engine.name() == INTERPRETER) 0x1e8 else 0x1ec
+
+        assertEquals(listOf(WasmFrame("trap_fixture", 19, "chained_struct_get", offset)), trap.frames(), engine.name())
+    }
+
+    @Test
+    fun `a trap after more than 65535 compiled instructions in one function reports its offset`() = integrationTest("trap_diagnostics_long_method") {
+
+        val trap = tracedTrap(fixture(DIAGNOSTICS, imports = false), "long_method", i32(0))
+
+        assertEquals(TrapReason.INTEGER_DIVIDE_BY_ZERO, trap.reason, engine.name())
+        assertEquals(listOf(WasmFrame("long_method_fixture", 0, "long_method", 0x305a2)), trap.frames(), engine.name())
+    }
+
+    @Test
+    fun `a caller whose only trap site is a call is reported at that call`() = integrationTest("trap_diagnostics_sites") {
+
+        val trap = tracedTrap(fixture(DIAGNOSTICS, imports = false), "call_only")
+
+        assertEquals(
+            listOf(
+                WasmFrame("sites_fixture", 0, "callee", 0x5d),
+                WasmFrame("sites_fixture", 1, "call_only", 0x61),
+            ),
+            trap.frames(),
+            engine.name(),
+        )
+    }
+
+    @Test
+    fun `a fault reached through a branch table is reported at the faulting instruction`() = integrationTest("trap_diagnostics_sites") {
+
+        val trap = tracedTrap(fixture(DIAGNOSTICS, imports = false), "branch_table", i32(1))
+
+        assertEquals(TrapReason.INTEGER_DIVIDE_BY_ZERO, trap.reason, engine.name())
+        assertEquals(listOf(WasmFrame("sites_fixture", 2, "branch_table", 0x7c)), trap.frames(), engine.name())
+    }
+
+    @Test
+    fun `a trap after catching a guest exception that passed through another handler is reported at the trap`() = integrationTest("trap_diagnostics_sites") {
+
+        val trap = tracedTrap(fixture(DIAGNOSTICS, imports = false), "catch_then_trap", i32(0))
+
+        assertEquals(TrapReason.UNREACHABLE, trap.reason, engine.name())
+        assertEquals(listOf(WasmFrame("sites_fixture", 5, "catch_then_trap", 0xae)), trap.frames(), engine.name())
+    }
+
+    @Test
+    fun `a chained struct get with a null outer reference is reported at the first get`() = integrationTest(
+        "trap_diagnostics_fused",
+        EXCLUSIONS + mapOf(INTERPRETER to setOf("trap_diagnostics_fused")),
+    ) {
+
+        val trap = tracedTrap(fixture(DIAGNOSTICS, imports = false), "outer_null")
+
+        assertEquals(TrapReason.NULL_REFERENCE, trap.reason, engine.name())
+        assertEquals(listOf(WasmFrame("fused_fixture", 0, "outer_null", 0x5f)), trap.frames(), engine.name())
+    }
+
+    @Test
+    fun `a chained struct get with a null inner reference is reported at the second get`() = integrationTest(
+        "trap_diagnostics_fused",
+        EXCLUSIONS + mapOf(INTERPRETER to setOf("trap_diagnostics_fused")),
+    ) {
+
+        val trap = tracedTrap(fixture(DIAGNOSTICS, imports = false), "inner_null")
+
+        assertEquals(TrapReason.NULL_REFERENCE, trap.reason, engine.name())
+        assertEquals(listOf(WasmFrame("fused_fixture", 1, "inner_null", 0x7a)), trap.frames(), engine.name())
+    }
+
+    @Test
+    fun `a cast and struct get whose cast fails is reported at the cast`() = integrationTest("trap_diagnostics_fused") {
+
+        val trap = tracedTrap(fixture(DIAGNOSTICS, imports = false), "cast_fails")
+
+        assertEquals(TrapReason.CAST_FAILURE, trap.reason, engine.name())
+        assertEquals(listOf(WasmFrame("fused_fixture", 2, "cast_fails", 0x8b)), trap.frames(), engine.name())
+    }
+
+    @Test
+    fun `a cast and struct get of a null reference is reported at the struct get`() = integrationTest(
+        "trap_diagnostics_fused",
+        EXCLUSIONS + mapOf(INTERPRETER to setOf("trap_diagnostics_fused")),
+    ) {
+
+        val trap = tracedTrap(fixture(DIAGNOSTICS, imports = false), "cast_null")
+
+        assertEquals(TrapReason.NULL_REFERENCE, trap.reason, engine.name())
+        assertEquals(listOf(WasmFrame("fused_fixture", 3, "cast_null", 0x9c)), trap.frames(), engine.name())
     }
 
     @Test

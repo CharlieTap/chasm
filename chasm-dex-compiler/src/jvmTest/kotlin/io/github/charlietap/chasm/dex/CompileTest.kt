@@ -254,6 +254,21 @@ class CompileTest {
     }
 
     @Test
+    fun `a jar stores the sites resource uncompressed`() = runTest {
+
+        val jar = directory.resolve("sites.jar")
+
+        compile(module("trap_diagnostics"), DexOutput.jar(jar, DexCompression.DEFLATE), CompileConfig("test.sites.Module", RuntimeConfig(stacktraces = true)))
+            .expect("compiles")
+
+        JarFile(jar.toFile()).use { file ->
+            val sites = file.getJarEntry("test/sites/Module.sites")
+            assertEquals(ZipEntry.STORED, sites.method)
+            assertEquals(sites.size, sites.compressedSize)
+        }
+    }
+
+    @Test
     fun `every uncompressed DEX file starts on a four byte boundary`() {
 
         val dexFirst: (JarDexOutput) -> Unit = { output ->
@@ -329,7 +344,7 @@ class CompileTest {
             JarFile(jar.toFile()).use { file ->
                 assertContentEquals(ByteArray(5) { index -> index.toByte() }, file.getInputStream(file.getJarEntry("é/Ünïcode.sites")).readBytes())
                 assertContentEquals(ByteArray(7) { index -> index.toByte() }, file.getInputStream(file.getJarEntry("classes2.dex")).readBytes())
-                assertEquals(ZipEntry.DEFLATED, file.getJarEntry("a/Module.sites").method)
+                assertEquals(ZipEntry.STORED, file.getJarEntry("a/Module.sites").method)
             }
         }
     }

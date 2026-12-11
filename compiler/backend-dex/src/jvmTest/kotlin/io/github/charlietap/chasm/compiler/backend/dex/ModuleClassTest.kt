@@ -13,8 +13,11 @@ import io.github.charlietap.chasm.compiled.format.ArtifactTarget
 import io.github.charlietap.chasm.compiled.format.HeapTypeDecoder
 import io.github.charlietap.chasm.compiled.format.MODULE_TABLE_HEADER_BYTES
 import io.github.charlietap.chasm.compiled.format.ModuleTableReader
+import io.github.charlietap.chasm.compiled.format.TrapSitesStamper
 import io.github.charlietap.chasm.compiled.format.UNPINNED_OFFSET
+import io.github.charlietap.chasm.compiled.format.UNSET_LONG
 import io.github.charlietap.chasm.compiled.format.moduleResource
+import io.github.charlietap.chasm.compiled.format.trapSitesResource
 import io.github.charlietap.chasm.compiler.backend.abi.COMPILED_MODULE
 import io.github.charlietap.chasm.compiler.backend.abi.ModuleSetting
 import io.github.charlietap.chasm.compiler.backend.abi.ModuleSettings
@@ -101,7 +104,9 @@ class ModuleClassTest {
         val entry = classes(generated.dex).getValue(ENTRY)
         val resource = checkNotNull(generated.resource(moduleResource("chasm/dex/WasmModule")))
         val moduleKey = ModuleTableReader(HeapTypeDecoder()).header(resource.copyOf(MODULE_TABLE_HEADER_BYTES)).key
-        val expected = ModuleSettings(OPTIONS.runtime, ArtifactTarget.ART, BYTE_ARRAY_BASE, mapsFaults = true).constants(moduleKey)
+        val sites = checkNotNull(generated.resource(trapSitesResource("chasm/dex/WasmModule")))
+        val expected = ModuleSettings(OPTIONS.runtime, ArtifactTarget.ART, BYTE_ARRAY_BASE, mapsFaults = true, TrapSitesStamper().stamp(sites))
+            .constants(moduleKey)
 
         expected.forEach { setting ->
             val literal = literal(entry.method(setting.name))
@@ -114,6 +119,14 @@ class ModuleClassTest {
         }
         assertEquals(1L, literal(entry.method("initializesEagerly")))
         assertEquals(listOf("chasm/dex/WasmModule"), strings(entry.method("resourceRoot")))
+    }
+
+    @Test
+    fun `a module compiled without stack traces leaves the trap sites stamp unset`() {
+
+        val entry = classes(generate(decodeModule(fixture("memory")), DexOptions()).dex).getValue(ENTRY)
+
+        assertEquals(UNSET_LONG, literal(entry.method("trapSitesStamp")))
     }
 
     @Test

@@ -3,6 +3,7 @@ package io.github.charlietap.chasm.compiler.backend.dex.lower
 import io.github.charlietap.chasm.compiler.backend.abi.FRAME
 import io.github.charlietap.chasm.compiler.backend.abi.Resource
 import io.github.charlietap.chasm.compiler.backend.abi.UNREACHABLE
+import io.github.charlietap.chasm.compiler.backend.function.SiteRecorder
 import io.github.charlietap.chasm.compiler.backend.function.SlotKindFlow
 import io.github.charlietap.dexter.ArrayKind
 
@@ -198,6 +199,7 @@ private fun LowerContext.lowerExits(
 
     if (chunk.exits.isEmpty() && !chunk.leavesAnywhere) return
 
+    emit.enterSiteScope(SiteRecorder.NO_POSITION)
     for (target in chunk.exits.toList()) {
         emit.place(exitLabel(target))
         kinds.moveTo(target)

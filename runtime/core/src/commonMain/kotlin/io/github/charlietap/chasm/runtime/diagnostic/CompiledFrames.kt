@@ -19,7 +19,7 @@ interface CompiledFrames {
         methodName: String,
     ): Boolean
 
-    /** The compiled instruction [line] of [methodName] in [className] marks, or -1 when it is not known. */
+    /** The trap site [line] of [methodName] in [className] marks, or -1 when it is not known. */
     fun position(
         function: Int,
         className: String,

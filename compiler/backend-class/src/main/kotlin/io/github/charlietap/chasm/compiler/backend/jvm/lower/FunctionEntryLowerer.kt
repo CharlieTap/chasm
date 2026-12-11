@@ -6,6 +6,7 @@ import io.github.charlietap.chasm.compiler.backend.abi.MAX_UNCHARGED_LEAF_FRAME_
 import io.github.charlietap.chasm.compiler.backend.abi.OBJECT_TYPE
 import io.github.charlietap.chasm.compiler.backend.abi.SAVE_STACK
 import io.github.charlietap.chasm.compiler.backend.analysis.form.Operand
+import io.github.charlietap.chasm.compiler.backend.function.SiteRecorder
 import io.github.charlietap.chasm.compiler.backend.function.SlotKindFlow
 import io.github.charlietap.klaas.CodeMark
 import io.github.charlietap.klaas.Condition
@@ -114,7 +115,7 @@ internal fun LowerContext.initializeScratch(): CodeMark {
 
 internal fun LowerContext.finishLocals(scratchMark: CodeMark) {
 
-    emit.dropPendingLine()
+    emit.enterSiteScope(SiteRecorder.NO_POSITION)
     val initialisers = emit.mark()
     var initialised = false
     for (index in 0 until locals.scratchCount) {

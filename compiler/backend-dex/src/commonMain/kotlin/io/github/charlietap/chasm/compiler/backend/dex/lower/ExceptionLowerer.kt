@@ -15,6 +15,7 @@ import io.github.charlietap.chasm.compiler.backend.abi.WASM_EXCEPTION_TYPE
 import io.github.charlietap.chasm.compiler.backend.abi.WASM_EXCEPTION_WORDS
 import io.github.charlietap.chasm.compiler.backend.function.CatchPlans
 import io.github.charlietap.chasm.compiler.backend.function.HandlerEdge
+import io.github.charlietap.chasm.compiler.backend.function.SiteRecorder
 import io.github.charlietap.chasm.compiler.backend.function.SlotKindFlow
 import io.github.charlietap.chasm.type.ValueType
 import io.github.charlietap.dexter.ArrayKind
@@ -106,6 +107,7 @@ private fun LowerContext.propagation(): Label {
 }
 
 internal fun LowerContext.lowerExceptionHandling() {
+    emit.enterSiteScope(SiteRecorder.NO_POSITION)
     var emitted = 0
     while (emitted < matcherOrder.size) {
         lowerMatcher(matcherOrder[emitted])

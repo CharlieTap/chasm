@@ -6,6 +6,8 @@ import io.github.charlietap.chasm.compiled.format.ArtifactTarget
 import io.github.charlietap.chasm.compiled.format.COMPILED_RUNTIME_ABI
 import io.github.charlietap.chasm.compiled.format.HeapTypeDecoder
 import io.github.charlietap.chasm.compiled.format.ModuleTableReader
+import io.github.charlietap.chasm.compiled.format.TrapSitesOpener
+import io.github.charlietap.chasm.compiled.format.TrapSitesStamper
 import io.github.charlietap.chasm.compiled.format.UNPINNED_OFFSET
 import io.github.charlietap.chasm.embedding.error.ModuleError
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
@@ -19,7 +21,7 @@ internal fun compiledModuleReader(): CompiledModuleReader {
         byteArrayLayout = VmByteArrayLayout(),
         ownership = ClassOwnership(),
         settings = RuntimeSettings(),
-        trapSites = TrapSitesReader(),
+        trapSites = TrapSitesReader(TrapSitesStamper(), TrapSitesOpener()),
         initializer = SharedCodeClassInitializer(),
         ownedClasses = OwnedClassResolver(),
         loaderClasses = LoaderClassResolver(),
@@ -93,7 +95,7 @@ internal class CompiledModuleReader(
             is TableOpening.Opened -> opening
         }
 
-        val sites = trapSites.read(resources, root, config.stacktraces).getOrElse { reason -> return malformed(reason) }
+        val sites = trapSites.read(resources, root, compiled, config.stacktraces).getOrElse { reason -> return malformed(reason) }
 
         val declared = opened.declared
         val resolver = if (artifact != null) ownedClasses else loaderClasses
