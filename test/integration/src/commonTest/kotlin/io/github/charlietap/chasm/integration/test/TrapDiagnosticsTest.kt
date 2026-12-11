@@ -525,7 +525,7 @@ class TrapDiagnosticsTest {
     @Test
     fun `a chained struct get with a null outer reference is reported at the first get`() = integrationTest(
         "trap_diagnostics_fused",
-        EXCLUSIONS + mapOf(INTERPRETER to setOf("trap_diagnostics_fused")),
+        EXCLUSIONS,
     ) {
 
         val trap = tracedTrap(fixture(DIAGNOSTICS, imports = false), "outer_null")

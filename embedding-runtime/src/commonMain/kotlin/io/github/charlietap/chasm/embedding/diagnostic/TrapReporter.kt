@@ -179,6 +179,10 @@ private fun reasonOf(error: InvocationError): TrapReason {
         InvocationError.IndirectCallHasIncorrectFunctionType -> TrapReason.INDIRECT_CALL_TYPE_MISMATCH
         InvocationError.NullReferenceExpected,
         InvocationError.NonNullReferenceExpected,
+        InvocationError.StructReferenceExpected,
+        InvocationError.ArrayReferenceExpected,
+        InvocationError.I31ReferenceExpected,
+        InvocationError.ExceptionReferenceExpected,
         InvocationError.UnexpectedReferenceValue,
         InvocationError.IndirectCallOnANonFunctionReference,
         -> TrapReason.NULL_REFERENCE
