@@ -30,7 +30,7 @@ internal inline fun TagTypeDecoder(
     val attribute = attributeDecoder(context).bind()
     val index = typeIndexDecoder(context).bind()
 
-    val type = context.definedTypes[index.idx.toInt()]
+    val type = context.definedTypes.getOrNull(index.idx.toInt()) ?: Err(TypeDecodeError.InvalidTagType).bind()
     val functionType = type.functionType() ?: Err(TypeDecodeError.InvalidTagType).bind()
 
     TagType(attribute, index.idx.toInt(), functionType)

@@ -1,8 +1,10 @@
 package io.github.charlietap.chasm.decoder.decoder.type.tag
 
+import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Ok
 import io.github.charlietap.chasm.ast.module.Index
 import io.github.charlietap.chasm.decoder.decoder.Decoder
+import io.github.charlietap.chasm.decoder.error.TypeDecodeError
 import io.github.charlietap.chasm.decoder.fixture.decoderContext
 import io.github.charlietap.chasm.fixture.ast.module.type
 import io.github.charlietap.chasm.fixture.ast.module.typeIndex
@@ -45,6 +47,33 @@ class TagTypeDecoderTest {
         }
 
         val expected = Ok(TagType(attribute, index.idx.toInt(), functionType))
+
+        val actual = TagTypeDecoder(
+            context,
+            attributeDecoder,
+            typeIndexDecoder,
+        )
+
+        assertEquals(expected, actual)
+    }
+
+    @Test
+    fun `rejects a tag whose type index is not defined`() {
+
+        val context = decoderContext(
+            types = mutableListOf(),
+            definedTypes = mutableListOf(),
+        )
+
+        val attributeDecoder: Decoder<TagType.Attribute> = {
+            Ok(attribute())
+        }
+
+        val typeIndexDecoder: Decoder<Index.TypeIndex> = {
+            Ok(typeIndex(1u))
+        }
+
+        val expected = Err(TypeDecodeError.InvalidTagType)
 
         val actual = TagTypeDecoder(
             context,
