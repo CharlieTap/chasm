@@ -4,6 +4,7 @@ import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Ok
 import io.github.charlietap.chasm.ast.module.NameData
 import io.github.charlietap.chasm.ast.value.NameValue
+import io.github.charlietap.chasm.config.CustomSection
 import io.github.charlietap.chasm.decoder.context.scope.NameScope
 import io.github.charlietap.chasm.decoder.context.scope.ScopedDecoder
 import io.github.charlietap.chasm.decoder.decoder.Decoder
@@ -62,7 +63,7 @@ class CustomSectionDecoderTest {
     }
 
     @Test
-    fun `can decode a namedata section when config decodeNameSection is true`() {
+    fun `can decode a namedata section when config decodes the name section`() {
 
         val sectionSize = sectionSize(3u)
         val nameValue = nameValue("name")
@@ -77,7 +78,7 @@ class CustomSectionDecoderTest {
             },
             fakePositionReader = sequenceOf(0u, 3u).iterator()::next,
         )
-        val config = moduleConfig(decodeNameSection = true)
+        val config = moduleConfig(decodedCustomSections = setOf(CustomSection.Name))
         val context = decoderContext(
             reader = reader,
             config = config,
@@ -108,7 +109,7 @@ class CustomSectionDecoderTest {
                 fakeUBytesReader = { Ok(sectionBytes) },
                 fakePositionReader = sequenceOf(0u, 3u).iterator()::next,
             ),
-            config = moduleConfig(decodeNameSection = true),
+            config = moduleConfig(decodedCustomSections = setOf(CustomSection.Name)),
             sectionSize = sectionSize(7u),
         )
 
@@ -132,7 +133,7 @@ class CustomSectionDecoderTest {
                 fakeUBytesReader = { Ok(sectionBytes) },
                 fakePositionReader = sequenceOf(0u, 3u).iterator()::next,
             ),
-            config = moduleConfig(decodeNameSection = true),
+            config = moduleConfig(decodedCustomSections = setOf(CustomSection.Name)),
             sectionSize = sectionSize(7u),
         )
 
@@ -159,7 +160,7 @@ class CustomSectionDecoderTest {
                 fakeUBytesReader = { Ok(sectionBytes) },
                 fakePositionReader = sequenceOf(0u, 3u).iterator()::next,
             ),
-            config = moduleConfig(decodeNameSection = true),
+            config = moduleConfig(decodedCustomSections = setOf(CustomSection.Name)),
             sectionSize = sectionSize(7u),
         )
 
@@ -177,7 +178,7 @@ class CustomSectionDecoderTest {
     }
 
     @Test
-    fun `returns uninterpreted when config decodeNameSection is false`() {
+    fun `returns uninterpreted when config does not decode the name section`() {
 
         val sectionSize = sectionSize(7u)
         val nameValue = nameValue("name")
@@ -192,7 +193,7 @@ class CustomSectionDecoderTest {
             },
             fakePositionReader = sequenceOf(0u, 3u).iterator()::next,
         )
-        val config = moduleConfig(decodeNameSection = false)
+        val config = moduleConfig(decodedCustomSections = emptySet())
         val context = decoderContext(
             reader = reader,
             config = config,
@@ -200,10 +201,10 @@ class CustomSectionDecoderTest {
         )
 
         val nameDataDecoder: Decoder<NameData> = {
-            fail("NameData decoder should not be called when decodeNameSection is false")
+            fail("NameData decoder should not be called when the name section is not decoded")
         }
         val nameScope: ScopedDecoder<UInt, NameData> = { _, _, _ ->
-            fail("NameScope should not be called when decodeNameSection is false")
+            fail("NameScope should not be called when the name section is not decoded")
         }
         val nameValueDecoder: ReaderDecoder<NameValue> = {
             Ok(nameValue)

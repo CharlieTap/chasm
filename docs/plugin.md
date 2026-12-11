@@ -278,7 +278,7 @@ that drive it themselves. It takes the module's exports as Chasm describes them,
 the binary, and the same options the plugin's DSL sets, and returns the generated files:
 
 ```kotlin
-val info = moduleInfo(binary, ModuleConfig(decodeNameSection = true)).expect("Failed to decode")
+val info = moduleInfo(binary, ModuleConfig(decodedCustomSections = setOf(CustomSection.Name))).expect("Failed to decode")
 val files = BindingGenerator().generate(
     info,
     BindingOptions(interfaceName = "ExampleService", packageName = "com.example"),

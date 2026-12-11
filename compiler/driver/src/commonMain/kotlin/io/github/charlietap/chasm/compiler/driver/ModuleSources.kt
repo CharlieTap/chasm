@@ -9,6 +9,7 @@ import io.github.charlietap.chasm.ast.module.DataSegment
 import io.github.charlietap.chasm.ast.module.Import
 import io.github.charlietap.chasm.ast.module.Module
 import io.github.charlietap.chasm.config.Bytes
+import io.github.charlietap.chasm.config.CustomSection
 import io.github.charlietap.chasm.config.MemoryLimits
 import io.github.charlietap.chasm.config.ModuleConfig
 import io.github.charlietap.chasm.decoder.FunctionBodyObserver
@@ -47,7 +48,7 @@ class ModuleSources(
                 return Err(SourceFailure.Unreadable("cannot read ${input.path}: ${failure.message}"))
             }
         }
-        val read = read(ModuleConfig(decodeNameSection = true), binary, locations).getOrElse { failure -> return Err(failure) }
+        val read = read(ModuleConfig(decodedCustomSections = setOf(CustomSection.Name)), binary, locations).getOrElse { failure -> return Err(failure) }
         val module = read.module
         exceededLimit(module, limits)?.let { reason -> return Err(SourceFailure.OverLimit(reason)) }
 

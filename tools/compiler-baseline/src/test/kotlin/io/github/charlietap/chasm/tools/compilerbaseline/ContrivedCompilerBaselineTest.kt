@@ -2,6 +2,7 @@ package io.github.charlietap.chasm.tools.compilerbaseline
 
 import com.github.michaelbull.result.unwrap
 import io.github.charlietap.chasm.compiler.frontend.ModuleCompiler
+import io.github.charlietap.chasm.config.CustomSection
 import io.github.charlietap.chasm.config.ModuleConfig
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.int
@@ -126,7 +127,7 @@ class ContrivedCompilerBaselineTest {
     }
 
     private fun cirFunctions(): Map<String, JsonObject> {
-        val module = ChasmModuleDecoder().decode(ModuleConfig(decodeNameSection = true), bytes).unwrap()
+        val module = ChasmModuleDecoder().decode(ModuleConfig(decodedCustomSections = setOf(CustomSection.Name)), bytes).unwrap()
         val names = functionNames(module)
         val cir = CirRenderer().module(ModuleCompiler(module).unwrap())
         return cir.getValue("functions").jsonArray.associate { element ->

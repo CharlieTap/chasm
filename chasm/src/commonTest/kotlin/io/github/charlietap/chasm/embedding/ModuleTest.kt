@@ -1,6 +1,7 @@
 package io.github.charlietap.chasm.embedding
 
 import com.goncalossilva.resources.Resource
+import io.github.charlietap.chasm.config.CustomSection
 import io.github.charlietap.chasm.embedding.error.ModuleError
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.chasm.embedding.shapes.DecodedModule
@@ -43,7 +44,7 @@ class ModuleTest {
     @Test
     fun `a module decoded from bytes keeps its config`() = runTest {
         val bytes = Resource(FILE_DIR + "empty.wasm").readBytes()
-        val config = moduleConfig(decodeNameSection = true)
+        val config = moduleConfig(decodedCustomSections = setOf(CustomSection.Name))
 
         val actual = assertIs<ChasmResult.Success<Module>>(
             module(bytes, config),
@@ -55,7 +56,7 @@ class ModuleTest {
     @Test
     fun `a module decoded from a source reader keeps its config`() = runTest {
         val bytes = Resource(FILE_DIR + "empty.wasm").readBytes()
-        val config = moduleConfig(decodeNameSection = true)
+        val config = moduleConfig(decodedCustomSections = setOf(CustomSection.Name))
 
         val actual = assertIs<ChasmResult.Success<Module>>(
             module(FakeSourceReader(bytes), config),

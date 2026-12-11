@@ -4,6 +4,7 @@ import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.getError
 import com.github.michaelbull.result.getOrThrow
 import io.github.charlietap.chasm.ast.module.Uninterpreted
+import io.github.charlietap.chasm.config.CustomSection
 import io.github.charlietap.chasm.config.MemoryLimits
 import io.github.charlietap.chasm.config.ModuleConfig
 import io.github.charlietap.chasm.config.pages
@@ -102,7 +103,7 @@ class ModuleSourcesTest {
         val names = ArrayList<Boolean>()
         val recording = ModuleSources(
             decoder = { config, bytes, executor, observer, policy ->
-                names += config.decodeNameSection
+                names += CustomSection.Name in config.decodedCustomSections
                 ParallelWasmModuleDecoder(config, bytes, executor, observer, policy)
             },
             executor = compileExecutor,

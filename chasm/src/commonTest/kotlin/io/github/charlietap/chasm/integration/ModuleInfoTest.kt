@@ -2,6 +2,7 @@ package io.github.charlietap.chasm.integration
 
 import com.goncalossilva.resources.Resource
 import io.github.charlietap.chasm.ast.value.NameValue
+import io.github.charlietap.chasm.config.CustomSection
 import io.github.charlietap.chasm.embedding.fixture.publicModule
 import io.github.charlietap.chasm.embedding.module
 import io.github.charlietap.chasm.embedding.moduleInfo
@@ -234,8 +235,8 @@ class ModuleInfoTest {
     @Test
     fun `changing returned module info does not change the module`() = runTest {
         val byteStream = Resource(FILE_DIR + "module_info.wasm").readBytes()
-        val module = module(FakeSourceReader(byteStream), moduleConfig(decodeNameSection = true)).getOrNull()!!
-        val unchanged = module(FakeSourceReader(byteStream), moduleConfig(decodeNameSection = true)).getOrNull()!!
+        val module = module(FakeSourceReader(byteStream), moduleConfig(decodedCustomSections = setOf(CustomSection.Name))).getOrNull()!!
+        val unchanged = module(FakeSourceReader(byteStream), moduleConfig(decodedCustomSections = setOf(CustomSection.Name))).getOrNull()!!
 
         val before = moduleInfo(unchanged)
         val changed = moduleInfo(module)
@@ -292,7 +293,7 @@ class ModuleInfoTest {
 
         val byteStream = Resource(FILE_DIR + "module_info.wasm").readBytes()
         val reader = FakeSourceReader(byteStream)
-        val config = moduleConfig(decodeNameSection = true)
+        val config = moduleConfig(decodedCustomSections = setOf(CustomSection.Name))
 
         val actual = module(reader, config)
             .map { module ->

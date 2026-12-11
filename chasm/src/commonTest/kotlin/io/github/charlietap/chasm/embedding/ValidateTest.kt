@@ -3,6 +3,7 @@ package io.github.charlietap.chasm.embedding
 import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Ok
 import com.goncalossilva.resources.Resource
+import io.github.charlietap.chasm.config.CustomSection
 import io.github.charlietap.chasm.embedding.error.ModuleError
 import io.github.charlietap.chasm.embedding.fixture.componentTypes
 import io.github.charlietap.chasm.embedding.fixture.publicComponent
@@ -79,7 +80,7 @@ class ValidateTest {
     @Test
     fun `calling validate on an unvalidated module validates it with its config`() = runTest {
 
-        val config = moduleConfig(decodeNameSection = true)
+        val config = moduleConfig(decodedCustomSections = setOf(CustomSection.Name))
         val module = module(Resource(FILE_DIR + "empty.wasm").readBytes(), config, validate = false)
             .expect("the module decodes")
         val decoded = assertIs<DecodedModule>(module._payload())

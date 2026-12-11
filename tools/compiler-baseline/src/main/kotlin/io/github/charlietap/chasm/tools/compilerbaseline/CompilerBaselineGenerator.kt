@@ -11,6 +11,7 @@ import io.github.charlietap.chasm.cir.CirModule
 import io.github.charlietap.chasm.compiler.backend.chasm.FunctionLayout
 import io.github.charlietap.chasm.compiler.backend.chasm.ModuleLinker
 import io.github.charlietap.chasm.compiler.frontend.ModuleCompiler
+import io.github.charlietap.chasm.config.CustomSection
 import io.github.charlietap.chasm.config.ModuleConfig
 import io.github.charlietap.chasm.config.RuntimeConfig
 import io.github.charlietap.chasm.decoder.WasmModuleDecoder
@@ -73,7 +74,7 @@ class ModuleCompilerBaselineGenerator(
 ) : CompilerBaselineGenerator {
 
     override fun generate(fixture: CompilerBaselineFixture): CompilerBaseline {
-        val module = moduleDecoder.decode(ModuleConfig(decodeNameSection = true), fixture.bytes).unwrap()
+        val module = moduleDecoder.decode(ModuleConfig(decodedCustomSections = setOf(CustomSection.Name)), fixture.bytes).unwrap()
         val cir = ModuleCompiler(module).unwrap()
         return CompilerBaseline(
             schemaVersion = SCHEMA_VERSION,

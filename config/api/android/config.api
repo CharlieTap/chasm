@@ -27,15 +27,15 @@ public final class io/github/charlietap/chasm/config/BytesKt {
 
 public final class io/github/charlietap/chasm/config/ComponentConfig {
 	public fun <init> ()V
-	public fun <init> (Lio/github/charlietap/chasm/config/ModuleConfig;Ljava/util/Set;Z)V
-	public synthetic fun <init> (Lio/github/charlietap/chasm/config/ModuleConfig;Ljava/util/Set;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lio/github/charlietap/chasm/config/ModuleConfig;Ljava/util/Set;Ljava/util/Set;)V
+	public synthetic fun <init> (Lio/github/charlietap/chasm/config/ModuleConfig;Ljava/util/Set;Ljava/util/Set;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Lio/github/charlietap/chasm/config/ModuleConfig;
 	public final fun component2 ()Ljava/util/Set;
-	public final fun component3 ()Z
-	public final fun copy (Lio/github/charlietap/chasm/config/ModuleConfig;Ljava/util/Set;Z)Lio/github/charlietap/chasm/config/ComponentConfig;
-	public static synthetic fun copy$default (Lio/github/charlietap/chasm/config/ComponentConfig;Lio/github/charlietap/chasm/config/ModuleConfig;Ljava/util/Set;ZILjava/lang/Object;)Lio/github/charlietap/chasm/config/ComponentConfig;
+	public final fun component3 ()Ljava/util/Set;
+	public final fun copy (Lio/github/charlietap/chasm/config/ModuleConfig;Ljava/util/Set;Ljava/util/Set;)Lio/github/charlietap/chasm/config/ComponentConfig;
+	public static synthetic fun copy$default (Lio/github/charlietap/chasm/config/ComponentConfig;Lio/github/charlietap/chasm/config/ModuleConfig;Ljava/util/Set;Ljava/util/Set;ILjava/lang/Object;)Lio/github/charlietap/chasm/config/ComponentConfig;
 	public fun equals (Ljava/lang/Object;)Z
-	public final fun getDecodeNameSection ()Z
+	public final fun getDecodedCustomSections ()Ljava/util/Set;
 	public final fun getFeatures ()Ljava/util/Set;
 	public final fun getModuleConfig ()Lio/github/charlietap/chasm/config/ModuleConfig;
 	public fun hashCode ()I
@@ -75,6 +75,18 @@ public final class io/github/charlietap/chasm/config/CpuLimits$Unmetered : io/gi
 	public fun equals (Ljava/lang/Object;)Z
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/charlietap/chasm/config/CustomSection {
+	public static final field Companion Lio/github/charlietap/chasm/config/CustomSection$Companion;
+	public static final field Name Lio/github/charlietap/chasm/config/CustomSection;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getName ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/charlietap/chasm/config/CustomSection$Companion {
 }
 
 public final class io/github/charlietap/chasm/config/Fuel {
@@ -142,13 +154,13 @@ public final class io/github/charlietap/chasm/config/MemoryLimits {
 
 public final class io/github/charlietap/chasm/config/ModuleConfig {
 	public fun <init> ()V
-	public fun <init> (Z)V
-	public synthetic fun <init> (ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun component1 ()Z
-	public final fun copy (Z)Lio/github/charlietap/chasm/config/ModuleConfig;
-	public static synthetic fun copy$default (Lio/github/charlietap/chasm/config/ModuleConfig;ZILjava/lang/Object;)Lio/github/charlietap/chasm/config/ModuleConfig;
+	public fun <init> (Ljava/util/Set;)V
+	public synthetic fun <init> (Ljava/util/Set;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/util/Set;
+	public final fun copy (Ljava/util/Set;)Lio/github/charlietap/chasm/config/ModuleConfig;
+	public static synthetic fun copy$default (Lio/github/charlietap/chasm/config/ModuleConfig;Ljava/util/Set;ILjava/lang/Object;)Lio/github/charlietap/chasm/config/ModuleConfig;
 	public fun equals (Ljava/lang/Object;)Z
-	public final fun getDecodeNameSection ()Z
+	public final fun getDecodedCustomSections ()Ljava/util/Set;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }

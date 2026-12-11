@@ -3,6 +3,7 @@ package io.github.charlietap.chasm.gradle
 import io.github.charlietap.chasm.bindgen.BindingGenerator
 import io.github.charlietap.chasm.bindgen.BindingOptions
 import io.github.charlietap.chasm.bindgen.moduleInfo
+import io.github.charlietap.chasm.config.CustomSection
 import io.github.charlietap.chasm.config.ModuleConfig
 import io.github.charlietap.chasm.embedding.shapes.expect
 import org.gradle.api.file.DirectoryProperty
@@ -52,7 +53,7 @@ internal abstract class CodegenWorkAction : WorkAction<CodegenWorkParameters> {
         val binaryFile = params.binary.get().asFile
         val info = moduleInfo(
             binaryFile.readBytes(),
-            ModuleConfig(decodeNameSection = true),
+            ModuleConfig(decodedCustomSections = setOf(CustomSection.Name)),
         ).expect("Failed to find module at path: ${binaryFile.absolutePath}")
 
         val options = BindingOptions(

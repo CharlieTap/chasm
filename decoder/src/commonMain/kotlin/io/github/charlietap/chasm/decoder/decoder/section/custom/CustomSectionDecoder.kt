@@ -22,6 +22,7 @@ import io.github.charlietap.chasm.decoder.ext.trackBytes
 import io.github.charlietap.chasm.decoder.reader.BinaryReader
 import io.github.charlietap.chasm.decoder.section.CustomSection
 import kotlin.jvm.JvmName
+import io.github.charlietap.chasm.config.CustomSection as ConfigCustomSection
 
 internal fun CustomSectionDecoder(
     context: ModuleDecoderContext,
@@ -49,7 +50,7 @@ internal inline fun CustomSectionDecoder(
     }
 
     val custom = when {
-        nameValue.name == NAME_SECTION && context.config.decodeNameSection -> {
+        nameValue.name == NAME_SECTION && ConfigCustomSection.Name in context.config.decodedCustomSections -> {
             val nameContext = ModuleDecoderContext(context.config, BinaryReader(payload.asByteArray()))
             try {
                 nameScope(nameContext, payloadSize) { scopedContext ->

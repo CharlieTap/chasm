@@ -56,10 +56,10 @@ sealed interface io.github.charlietap.chasm.config/CpuLimits { // io.github.char
 }
 
 final class io.github.charlietap.chasm.config/ComponentConfig { // io.github.charlietap.chasm.config/ComponentConfig|null[0]
-    constructor <init>(io.github.charlietap.chasm.config/ModuleConfig = ..., kotlin.collections/Set<io.github.charlietap.chasm.config/ComponentFeature> = ..., kotlin/Boolean = ...) // io.github.charlietap.chasm.config/ComponentConfig.<init>|<init>(io.github.charlietap.chasm.config.ModuleConfig;kotlin.collections.Set<io.github.charlietap.chasm.config.ComponentFeature>;kotlin.Boolean){}[0]
+    constructor <init>(io.github.charlietap.chasm.config/ModuleConfig = ..., kotlin.collections/Set<io.github.charlietap.chasm.config/ComponentFeature> = ..., kotlin.collections/Set<io.github.charlietap.chasm.config/CustomSection> = ...) // io.github.charlietap.chasm.config/ComponentConfig.<init>|<init>(io.github.charlietap.chasm.config.ModuleConfig;kotlin.collections.Set<io.github.charlietap.chasm.config.ComponentFeature>;kotlin.collections.Set<io.github.charlietap.chasm.config.CustomSection>){}[0]
 
-    final val decodeNameSection // io.github.charlietap.chasm.config/ComponentConfig.decodeNameSection|{}decodeNameSection[0]
-        final fun <get-decodeNameSection>(): kotlin/Boolean // io.github.charlietap.chasm.config/ComponentConfig.decodeNameSection.<get-decodeNameSection>|<get-decodeNameSection>(){}[0]
+    final val decodedCustomSections // io.github.charlietap.chasm.config/ComponentConfig.decodedCustomSections|{}decodedCustomSections[0]
+        final fun <get-decodedCustomSections>(): kotlin.collections/Set<io.github.charlietap.chasm.config/CustomSection> // io.github.charlietap.chasm.config/ComponentConfig.decodedCustomSections.<get-decodedCustomSections>|<get-decodedCustomSections>(){}[0]
     final val features // io.github.charlietap.chasm.config/ComponentConfig.features|{}features[0]
         final fun <get-features>(): kotlin.collections/Set<io.github.charlietap.chasm.config/ComponentFeature> // io.github.charlietap.chasm.config/ComponentConfig.features.<get-features>|<get-features>(){}[0]
     final val moduleConfig // io.github.charlietap.chasm.config/ComponentConfig.moduleConfig|{}moduleConfig[0]
@@ -67,11 +67,25 @@ final class io.github.charlietap.chasm.config/ComponentConfig { // io.github.cha
 
     final fun component1(): io.github.charlietap.chasm.config/ModuleConfig // io.github.charlietap.chasm.config/ComponentConfig.component1|component1(){}[0]
     final fun component2(): kotlin.collections/Set<io.github.charlietap.chasm.config/ComponentFeature> // io.github.charlietap.chasm.config/ComponentConfig.component2|component2(){}[0]
-    final fun component3(): kotlin/Boolean // io.github.charlietap.chasm.config/ComponentConfig.component3|component3(){}[0]
-    final fun copy(io.github.charlietap.chasm.config/ModuleConfig = ..., kotlin.collections/Set<io.github.charlietap.chasm.config/ComponentFeature> = ..., kotlin/Boolean = ...): io.github.charlietap.chasm.config/ComponentConfig // io.github.charlietap.chasm.config/ComponentConfig.copy|copy(io.github.charlietap.chasm.config.ModuleConfig;kotlin.collections.Set<io.github.charlietap.chasm.config.ComponentFeature>;kotlin.Boolean){}[0]
+    final fun component3(): kotlin.collections/Set<io.github.charlietap.chasm.config/CustomSection> // io.github.charlietap.chasm.config/ComponentConfig.component3|component3(){}[0]
+    final fun copy(io.github.charlietap.chasm.config/ModuleConfig = ..., kotlin.collections/Set<io.github.charlietap.chasm.config/ComponentFeature> = ..., kotlin.collections/Set<io.github.charlietap.chasm.config/CustomSection> = ...): io.github.charlietap.chasm.config/ComponentConfig // io.github.charlietap.chasm.config/ComponentConfig.copy|copy(io.github.charlietap.chasm.config.ModuleConfig;kotlin.collections.Set<io.github.charlietap.chasm.config.ComponentFeature>;kotlin.collections.Set<io.github.charlietap.chasm.config.CustomSection>){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // io.github.charlietap.chasm.config/ComponentConfig.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // io.github.charlietap.chasm.config/ComponentConfig.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // io.github.charlietap.chasm.config/ComponentConfig.toString|toString(){}[0]
+}
+
+final class io.github.charlietap.chasm.config/CustomSection { // io.github.charlietap.chasm.config/CustomSection|null[0]
+    final val name // io.github.charlietap.chasm.config/CustomSection.name|{}name[0]
+        final fun <get-name>(): kotlin/String // io.github.charlietap.chasm.config/CustomSection.name.<get-name>|<get-name>(){}[0]
+
+    final fun equals(kotlin/Any?): kotlin/Boolean // io.github.charlietap.chasm.config/CustomSection.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // io.github.charlietap.chasm.config/CustomSection.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // io.github.charlietap.chasm.config/CustomSection.toString|toString(){}[0]
+
+    final object Companion { // io.github.charlietap.chasm.config/CustomSection.Companion|null[0]
+        final val Name // io.github.charlietap.chasm.config/CustomSection.Companion.Name|{}Name[0]
+            final fun <get-Name>(): io.github.charlietap.chasm.config/CustomSection // io.github.charlietap.chasm.config/CustomSection.Companion.Name.<get-Name>|<get-Name>(){}[0]
+    }
 }
 
 final class io.github.charlietap.chasm.config/Limits { // io.github.charlietap.chasm.config/Limits|null[0]
@@ -116,13 +130,13 @@ final class io.github.charlietap.chasm.config/MemoryLimits { // io.github.charli
 }
 
 final class io.github.charlietap.chasm.config/ModuleConfig { // io.github.charlietap.chasm.config/ModuleConfig|null[0]
-    constructor <init>(kotlin/Boolean = ...) // io.github.charlietap.chasm.config/ModuleConfig.<init>|<init>(kotlin.Boolean){}[0]
+    constructor <init>(kotlin.collections/Set<io.github.charlietap.chasm.config/CustomSection> = ...) // io.github.charlietap.chasm.config/ModuleConfig.<init>|<init>(kotlin.collections.Set<io.github.charlietap.chasm.config.CustomSection>){}[0]
 
-    final val decodeNameSection // io.github.charlietap.chasm.config/ModuleConfig.decodeNameSection|{}decodeNameSection[0]
-        final fun <get-decodeNameSection>(): kotlin/Boolean // io.github.charlietap.chasm.config/ModuleConfig.decodeNameSection.<get-decodeNameSection>|<get-decodeNameSection>(){}[0]
+    final val decodedCustomSections // io.github.charlietap.chasm.config/ModuleConfig.decodedCustomSections|{}decodedCustomSections[0]
+        final fun <get-decodedCustomSections>(): kotlin.collections/Set<io.github.charlietap.chasm.config/CustomSection> // io.github.charlietap.chasm.config/ModuleConfig.decodedCustomSections.<get-decodedCustomSections>|<get-decodedCustomSections>(){}[0]
 
-    final fun component1(): kotlin/Boolean // io.github.charlietap.chasm.config/ModuleConfig.component1|component1(){}[0]
-    final fun copy(kotlin/Boolean = ...): io.github.charlietap.chasm.config/ModuleConfig // io.github.charlietap.chasm.config/ModuleConfig.copy|copy(kotlin.Boolean){}[0]
+    final fun component1(): kotlin.collections/Set<io.github.charlietap.chasm.config/CustomSection> // io.github.charlietap.chasm.config/ModuleConfig.component1|component1(){}[0]
+    final fun copy(kotlin.collections/Set<io.github.charlietap.chasm.config/CustomSection> = ...): io.github.charlietap.chasm.config/ModuleConfig // io.github.charlietap.chasm.config/ModuleConfig.copy|copy(kotlin.collections.Set<io.github.charlietap.chasm.config.CustomSection>){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // io.github.charlietap.chasm.config/ModuleConfig.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // io.github.charlietap.chasm.config/ModuleConfig.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // io.github.charlietap.chasm.config/ModuleConfig.toString|toString(){}[0]

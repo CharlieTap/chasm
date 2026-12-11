@@ -1,9 +1,10 @@
 package io.github.charlietap.chasm.fixture.config
 
+import io.github.charlietap.chasm.config.CustomSection
 import io.github.charlietap.chasm.config.ModuleConfig
 
 fun moduleConfig(
-    decodeNameSection: Boolean = false,
+    decodedCustomSections: Set<CustomSection> = emptySet(),
 ) = ModuleConfig(
-    decodeNameSection = decodeNameSection,
+    decodedCustomSections = decodedCustomSections,
 )

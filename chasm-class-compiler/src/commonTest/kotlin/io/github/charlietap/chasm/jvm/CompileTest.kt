@@ -30,6 +30,7 @@ import io.github.charlietap.chasm.compiler.driver.ClassNames
 import io.github.charlietap.chasm.compiler.driver.ModuleInput
 import io.github.charlietap.chasm.compiler.driver.compileExecutor
 import io.github.charlietap.chasm.config.CpuLimits
+import io.github.charlietap.chasm.config.CustomSection
 import io.github.charlietap.chasm.config.GrowthFailureStrategy
 import io.github.charlietap.chasm.config.KB
 import io.github.charlietap.chasm.config.Limits
@@ -519,7 +520,7 @@ class CompileTest {
         val traced = compile(bytes, ClassOutput.memory(), tracedConfig).expect("compiles with stack traces")
         Files.delete(file)
 
-        val decoded = embeddingModule(bytes, ModuleConfig(decodeNameSection = true)).expect("decodes")
+        val decoded = embeddingModule(bytes, ModuleConfig(decodedCustomSections = setOf(CustomSection.Name))).expect("decodes")
         val sha256 = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { byte -> "%02x".format(byte) }
         assertEquals(config, fromBytes.config)
         assertTrue(decoded.imports.isNotEmpty())

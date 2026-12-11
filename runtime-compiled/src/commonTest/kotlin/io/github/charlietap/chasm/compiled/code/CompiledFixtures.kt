@@ -12,6 +12,7 @@ import io.github.charlietap.chasm.compiler.backend.jvm.JvmOutput
 import io.github.charlietap.chasm.compiler.backend.target.SealedModule
 import io.github.charlietap.chasm.compiler.driver.SourceLocations
 import io.github.charlietap.chasm.compiler.frontend.ModuleCompiler
+import io.github.charlietap.chasm.config.CustomSection
 import io.github.charlietap.chasm.config.ModuleConfig
 import io.github.charlietap.chasm.decoder.WasmFunctionBodyOffsets
 import io.github.charlietap.chasm.decoder.WasmModuleDecoder
@@ -106,7 +107,7 @@ private fun decodeModule(
 private fun decodeNamedModule(
     bytes: ByteArray,
 ): Module =
-    runCatching { decodeModule(bytes, ModuleConfig(decodeNameSection = true)) }.getOrElse { decodeModule(bytes) }
+    runCatching { decodeModule(bytes, ModuleConfig(decodedCustomSections = setOf(CustomSection.Name))) }.getOrElse { decodeModule(bytes) }
 
 internal class Generated : JvmOutput {
     val classes = LinkedHashMap<String, ByteArray>()

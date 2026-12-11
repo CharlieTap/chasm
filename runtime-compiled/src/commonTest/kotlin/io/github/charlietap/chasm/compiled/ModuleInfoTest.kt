@@ -3,6 +3,7 @@ package io.github.charlietap.chasm.compiled
 import com.github.michaelbull.result.getOrThrow
 import io.github.charlietap.chasm.compiled.code.fixture
 import io.github.charlietap.chasm.compiled.code.generate
+import io.github.charlietap.chasm.config.CustomSection
 import io.github.charlietap.chasm.config.ModuleConfig
 import io.github.charlietap.chasm.decoder.WasmModuleDecoder
 import io.github.charlietap.chasm.embedding.moduleInfo
@@ -19,7 +20,7 @@ class ModuleInfoTest {
     fun `module info contains the compiled module's imports and exports`() {
 
         val bytes = fixture("call_add")
-        val config = ModuleConfig(decodeNameSection = true)
+        val config = ModuleConfig(decodedCustomSections = setOf(CustomSection.Name))
         val decoded = WasmModuleDecoder(config, bytes).getOrThrow { error -> IllegalStateException(error.toString()) }
         val validated = WasmModuleValidator(config, decoded).getOrThrow { error -> IllegalStateException(error.toString()) }
         val module = generate(bytes).compiledModule()

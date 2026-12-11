@@ -1,5 +1,6 @@
 package io.github.charlietap.chasm.bindgen
 
+import io.github.charlietap.chasm.config.CustomSection
 import io.github.charlietap.chasm.config.ModuleConfig
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.chasm.embedding.shapes.expect
@@ -13,7 +14,7 @@ class ModuleInfoTest {
 
     @Test
     fun `describes a module's exports`() {
-        val info = moduleInfo(module("declarations"), ModuleConfig(decodeNameSection = true))
+        val info = moduleInfo(module("declarations"), ModuleConfig(decodedCustomSections = setOf(CustomSection.Name)))
             .expect("declarations module should decode")
 
         val started = info.exports.single { export -> export.name == "started" }

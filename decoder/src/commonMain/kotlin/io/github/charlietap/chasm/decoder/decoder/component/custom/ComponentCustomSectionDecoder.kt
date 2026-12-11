@@ -7,6 +7,7 @@ import io.github.charlietap.chasm.ast.component.Custom
 import io.github.charlietap.chasm.ast.component.NameData
 import io.github.charlietap.chasm.ast.component.Uninterpreted
 import io.github.charlietap.chasm.ast.value.NameValue
+import io.github.charlietap.chasm.config.CustomSection
 import io.github.charlietap.chasm.decoder.context.ComponentDecoderContext
 import io.github.charlietap.chasm.decoder.context.ReaderContext
 import io.github.charlietap.chasm.decoder.decoder.ReaderDecoder
@@ -37,7 +38,7 @@ internal inline fun ComponentCustomSectionDecoder(
     val payloadSize = context.sectionSize.size - nameBytes
     val payload = context.reader.ubytes(payloadSize)
 
-    if (name.name == COMPONENT_NAME_SECTION && context.config.decodeNameSection) {
+    if (name.name == COMPONENT_NAME_SECTION && CustomSection.Name in context.config.decodedCustomSections) {
         val payloadContext = object : ReaderContext {
             override var reader: WasmBinaryReader = BinaryReader(payload.asByteArray())
         }

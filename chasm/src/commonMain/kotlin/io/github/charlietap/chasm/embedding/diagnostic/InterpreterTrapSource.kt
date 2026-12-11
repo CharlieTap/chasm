@@ -13,6 +13,7 @@ import io.github.charlietap.chasm.compiler.backend.chasm.diagnostic.FunctionProv
 import io.github.charlietap.chasm.compiler.frontend.DefinedFunctionCompiler
 import io.github.charlietap.chasm.compiler.frontend.diagnostic.NO_SOURCE_INDEX
 import io.github.charlietap.chasm.compiler.frontend.diagnostic.TrapSourceLocator
+import io.github.charlietap.chasm.config.CustomSection
 import io.github.charlietap.chasm.config.ModuleConfig
 import io.github.charlietap.chasm.decoder.WasmFunctionBodyOffsets
 import io.github.charlietap.chasm.decoder.WasmModuleDecoder
@@ -37,7 +38,8 @@ internal class InterpreterTrapSource private constructor(
         runtime: RuntimeStore,
         snapshot: TrapSnapshot,
     ): ModuleFrames? {
-        val module = WasmModuleDecoder(config.copy(decodeNameSection = true), binary).get() ?: return null
+        val nameDecodingConfig = config.copy(decodedCustomSections = config.decodedCustomSections + CustomSection.Name)
+        val module = WasmModuleDecoder(nameDecodingConfig, binary).get() ?: return null
         return InterpreterFrames(instance, binary, config, module, runtime, snapshot, sourceLocator)
     }
 

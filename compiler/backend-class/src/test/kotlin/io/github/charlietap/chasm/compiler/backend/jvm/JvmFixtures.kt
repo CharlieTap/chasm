@@ -59,6 +59,7 @@ import io.github.charlietap.chasm.compiler.driver.SourceLocations
 import io.github.charlietap.chasm.compiler.driver.TrapSiteSource
 import io.github.charlietap.chasm.compiler.frontend.ModuleCompiler
 import io.github.charlietap.chasm.compiler.frontend.diagnostic.TrapSourceLocator
+import io.github.charlietap.chasm.config.CustomSection
 import io.github.charlietap.chasm.config.ModuleConfig
 import io.github.charlietap.chasm.decoder.WasmModuleDecoder
 import io.github.charlietap.chasm.module.ModuleDeclarationsFactory
@@ -177,7 +178,7 @@ internal fun SealedModule.generated(): Generated {
 internal fun decodeNamedModule(
     bytes: ByteArray,
 ): Module =
-    runCatching { decodeModule(bytes, ModuleConfig(decodeNameSection = true)) }.getOrElse { decodeModule(bytes) }
+    runCatching { decodeModule(bytes, ModuleConfig(decodedCustomSections = setOf(CustomSection.Name))) }.getOrElse { decodeModule(bytes) }
 
 internal fun longFunctionModule(steps: Int): ByteArray {
     return functionModule {
