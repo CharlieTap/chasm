@@ -14,7 +14,7 @@ class FrontendPolicy(
 
         fun of(runtime: RuntimeConfig): FrontendPolicy {
             return FrontendPolicy(
-                devirtualiseIndirectCalls = !runtime.stacktraces && runtime.limits.cpu !is CpuLimits.Metered && !runtime.interrupts,
+                devirtualiseIndirectCalls = runtime.limits.cpu !is CpuLimits.Metered && !runtime.interrupts,
                 recordProvenance = runtime.stacktraces,
             )
         }

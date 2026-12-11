@@ -166,7 +166,7 @@ private class ShapeCensus(
         runtime: RuntimeConfig,
     ): List<String> {
 
-        val devirtualise = !runtime.stacktraces && runtime.limits.cpu !is CpuLimits.Metered && !runtime.interrupts
+        val devirtualise = runtime.limits.cpu !is CpuLimits.Metered && !runtime.interrupts
         val code = ModuleCompiler(module, module.typeResolver(), recordProvenance = runtime.stacktraces, devirtualiseIndirectCalls = devirtualise)
             .getOrElse { failure -> return listOf("$moduleName\t$configuration\t-\tuncompilable\t0\t${oneLine(failure.toString())}") }
         val options = DexOptions(entryClass = CENSUS_CLASS, runtime = runtime, byteArrayBaseOffset = ART_BYTE_ARRAY_BASE_OFFSET)

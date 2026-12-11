@@ -144,7 +144,7 @@ internal fun generate(
         module = module,
         types = module.typeResolver(),
         recordProvenance = false,
-        devirtualiseIndirectCalls = !options.stacktraces && !options.meterFuel && !options.interruptible,
+        devirtualiseIndirectCalls = !options.meterFuel && !options.interruptible,
     ).getOrThrow { IllegalStateException(it.toString()) }
     return lowerClasses(module, code, options.copy(target = platformTarget())).generated()
 }

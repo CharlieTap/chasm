@@ -108,7 +108,7 @@ class DexInputTest {
     fun a_signature_interface_the_parent_defines_fails_the_first_instantiation() {
 
         val className = "io.github.charlietap.chasm.compiled.ShadowedSignature"
-        val output = dexOutput(resourceBytes(PATCH), className, TRACED)
+        val output = dexOutput(resourceBytes(PATCH), className, RuntimeConfig(stacktraces = true, interrupts = true))
         val loaded = module(DexInput.memory(output.dexFiles, output.resources), className).expect("loads")
 
         val result = runBlocking { instance(store(loaded), loaded) }

@@ -404,6 +404,52 @@ class TrapDiagnosticsTest {
     }
 
     @Test
+    fun `a trap in a function called through a closed table reports the callee and the indirect call`() = integrationTest("trap_diagnostics_devirtualised") {
+
+        val runner = fixture(DIAGNOSTICS, imports = false)
+
+        val direct = tracedTrap(runner, "dispatch", i32(0), i32(0))
+        val fallback = tracedTrap(runner, "dispatch", i32(1), i32(0))
+
+        assertEquals(TrapReason.INTEGER_DIVIDE_BY_ZERO, direct.reason, engine.name())
+        assertEquals(
+            listOf(
+                WasmFrame("devirtualised_fixture", 0, "divide", 0x75),
+                WasmFrame("devirtualised_fixture", 3, "dispatch", 0x8a),
+            ),
+            direct.frames(),
+            engine.name(),
+        )
+        assertEquals(TrapReason.INTEGER_DIVIDE_BY_ZERO, fallback.reason, engine.name())
+        assertEquals(
+            listOf(
+                WasmFrame("devirtualised_fixture", 1, "divide_same", 0x7d),
+                WasmFrame("devirtualised_fixture", 3, "dispatch", 0x8a),
+            ),
+            fallback.frames(),
+            engine.name(),
+        )
+    }
+
+    @Test
+    fun `a null or mismatched element of a closed table traps as an indirect call at that call`() = integrationTest("trap_diagnostics_devirtualised") {
+
+        val runner = fixture(DIAGNOSTICS, imports = false)
+
+        val mismatched = tracedTrap(runner, "dispatch", i32(2), i32(1))
+        val missing = tracedTrap(runner, "dispatch", i32(3), i32(1))
+        val openMismatched = tracedTrap(runner, "dispatch_open", i32(2), i32(1))
+        val openMissing = tracedTrap(runner, "dispatch_open", i32(3), i32(1))
+
+        assertEquals(TrapReason.INDIRECT_CALL_TYPE_MISMATCH, mismatched.reason, engine.name())
+        assertEquals(openMismatched.reason, mismatched.reason, engine.name())
+        assertEquals(listOf(WasmFrame("devirtualised_fixture", 3, "dispatch", 0x8a)), mismatched.frames(), engine.name())
+        assertEquals(openMissing.reason, missing.reason, engine.name())
+        assertEquals(listOf(WasmFrame("devirtualised_fixture", 3, "dispatch", 0x8a)), missing.frames(), engine.name())
+        assertEquals(listOf(WasmFrame("devirtualised_fixture", 4, "dispatch_open", 0x94)), openMissing.frames(), engine.name())
+    }
+
+    @Test
     fun `a deep trace keeps both ends and counts the omitted frames`() = integrationTest(DEEP_TRACE_FIXTURE) {
         val trap = tracedTrap(fixture(DIAGNOSTICS, imports = false), "deep", i32(1000))
         val frames = trap.frames()

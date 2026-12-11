@@ -73,7 +73,7 @@ internal object ClassFileCompiler {
             module = module,
             types = module.typeResolver(),
             recordProvenance = false,
-            devirtualiseIndirectCalls = !options.stacktraces && !options.meterFuel && !options.interruptible,
+            devirtualiseIndirectCalls = !options.meterFuel && !options.interruptible,
         ).fold({ it }) { error -> throw IllegalStateException("cannot compile: $error") }
 
         val lowered = try {
