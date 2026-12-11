@@ -29,13 +29,13 @@ internal inline fun ImportMatcher(
 ): Result<List<ExternalValue>, ModuleTrapError> = binding {
 
     val requiredImports = context.module.imports
+    val providedImports = imports.groupBy { import -> ImportName(import.moduleName, import.entityName) }
     val missingImports = mutableListOf<ModuleImport>()
 
     val matched = requiredImports.mapNotNull { requiredImport ->
-        val match = imports.firstOrNull { (moduleName, entityName, externalValue) ->
-            requiredImport.moduleName.name == moduleName &&
-                requiredImport.entityName.name == entityName &&
-                descriptorMatcher(context, requiredImport.descriptor, externalValue).bind()
+        val name = ImportName(requiredImport.moduleName.name, requiredImport.entityName.name)
+        val match = providedImports[name].orEmpty().firstOrNull { candidate ->
+            descriptorMatcher(context, requiredImport.descriptor, candidate.externalValue).bind()
         }
         if (match == null) {
             missingImports.add(requiredImport)
@@ -49,3 +49,8 @@ internal inline fun ImportMatcher(
 
     matched
 }
+
+internal data class ImportName(
+    val moduleName: String,
+    val entityName: String,
+)
