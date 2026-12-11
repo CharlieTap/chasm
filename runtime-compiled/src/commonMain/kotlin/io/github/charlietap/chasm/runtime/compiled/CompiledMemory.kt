@@ -254,15 +254,12 @@ fun memoryFill(
     throw accessFailed(exception, FailedMemoryAccess.Kind.FILL, memory, unsigned(offset), unsigned(count))
 }
 
-/** Traps for an inline access compiled code found out of bounds, recording which access it was. */
 @InternalChasmApi
-fun memoryAccessOutOfBounds(
-    memory: MemoryInstance,
-    kind: Int,
-    address: Long,
-    width: Int,
-): Nothing = throw InvocationException(InvocationError.MemoryOperationOutOfBounds)
-    .failedAccess(FailedMemoryAccess(FailedMemoryAccess.Kind.entries[kind], memory, address, width.toLong()))
+fun memoryAddressOutOfBounds(
+    address: Int,
+): Nothing {
+    throw InvocationException(InvocationError.MemoryOperationOutOfBounds).failedAtAddress(address)
+}
 
 // The JVM checks each access against the memory's bounds, so a negative address or offset, which Wasm reads as unsigned,
 // is the only check left. Failures are handled out of line to keep these small enough to inline into compiled code.

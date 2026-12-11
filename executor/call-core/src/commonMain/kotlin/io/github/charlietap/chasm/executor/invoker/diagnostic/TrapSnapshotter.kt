@@ -102,9 +102,20 @@ internal fun TrapSnapshot(
         ip = exceptionalCallSiteIp(returnIp, function.functionType.results.types.size)
     }
 
+    val failedAddress = (exception as? InvocationException)?.failedAddress ?: InvocationException.NO_FAILED_ADDRESS
+    if (failedAddress != InvocationException.NO_FAILED_ADDRESS && frames.total > 0) {
+        val faultedFunction = store.functions.getOrNull(frames.firstAddress) as? FunctionInstance.WasmFunction
+        val memoryAddresses = faultedFunction?.module?.memAddresses
+        if (memoryAddresses != null) {
+            memorySizes = LongArray(memoryAddresses.size) { memoryIndex ->
+                store.memories.getOrNull(memoryAddresses[memoryIndex].address)?.size?.toLong() ?: -1L
+            }
+        }
+    }
+
     val failedAccess = (exception as? InvocationException)?.memoryAccess
     val memoryAccess = if (failedAccess != null && frames.total > 0) memoryAccess(store, frames.firstAddress, failedAccess) else null
-    return frames.snapshot(complete, innermostFrameSlots, memorySizes, memoryAccess)
+    return frames.snapshot(complete, innermostFrameSlots, memorySizes, memoryAccess, failedAddress)
 }
 
 private fun memoryAccess(
@@ -154,6 +165,7 @@ private class FrameRecorder(
         innermostFrameSlots: LongArray,
         memorySizes: LongArray,
         memoryAccess: TrapMemoryAccess?,
+        failedAddress: Long,
     ): TrapSnapshot {
         val headCount = minOf(total, headCapacity)
         val tailRecorded = total - headCount
@@ -188,6 +200,7 @@ private class FrameRecorder(
             innermostFrameSlots = innermostFrameSlots,
             memorySizes = memorySizes,
             memoryAccess = memoryAccess,
+            failedAddress = failedAddress,
         )
     }
 

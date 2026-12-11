@@ -747,7 +747,7 @@ class CompileTest {
         compile(module("trap_diagnostics"), diagnosed, config).expect("compiles with stacktraces")
 
         fun MemoryClassOutput.records(): Boolean {
-            return classFiles.values.any { bytes -> "memoryAccessOutOfBounds" in String(bytes, Charsets.ISO_8859_1) }
+            return classFiles.values.any { bytes -> "memoryAddressOutOfBounds" in String(bytes, Charsets.ISO_8859_1) }
         }
 
         assertTrue(diagnosed.records())

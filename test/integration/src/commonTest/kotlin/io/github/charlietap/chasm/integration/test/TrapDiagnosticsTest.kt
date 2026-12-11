@@ -8,12 +8,16 @@ import io.github.charlietap.chasm.embedding.error.WasmFrame
 import io.github.charlietap.chasm.embedding.error.WasmStackTrace
 import io.github.charlietap.chasm.embedding.error.WasmTrapException
 import io.github.charlietap.chasm.embedding.function
+import io.github.charlietap.chasm.embedding.memory
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.chasm.embedding.shapes.Import
 import io.github.charlietap.chasm.embedding.shapes.expect
 import io.github.charlietap.chasm.embedding.value.ExecutionValue
 import io.github.charlietap.chasm.embedding.value.NumberValue
 import io.github.charlietap.chasm.fixture.type.functionType
+import io.github.charlietap.chasm.fixture.type.i32AddressType
+import io.github.charlietap.chasm.fixture.type.limits
+import io.github.charlietap.chasm.fixture.type.memoryType
 import io.github.charlietap.chasm.host.HostFunction
 import io.github.charlietap.chasm.host.HostFunctionException
 import io.github.charlietap.chasm.integration.EXCLUSIONS
@@ -170,6 +174,160 @@ class TrapDiagnosticsTest {
         assertEquals(
             MemoryAccessOf(MemoryAccess.Kind.WRITE, address = 65538, width = 4),
             store.memoryAccess.describe(),
+            engine.name(),
+        )
+    }
+
+    @Test
+    fun `every load and store width at a dynamic address reports its access`() = integrationTest("trap_diagnostics_access") {
+
+        val runner = fixture(DIAGNOSTICS, imports = false)
+        val accesses = listOf(
+            Triple("load8_s", MemoryAccessOf(MemoryAccess.Kind.READ, address = 65536, width = 1), WasmFrame("access_fixture", 0, "load8_s", 0x129)),
+            Triple("load8_u", MemoryAccessOf(MemoryAccess.Kind.READ, address = 65536, width = 1), WasmFrame("access_fixture", 1, "load8_u", 0x131)),
+            Triple("load16_s", MemoryAccessOf(MemoryAccess.Kind.READ, address = 65536, width = 2), WasmFrame("access_fixture", 2, "load16_s", 0x139)),
+            Triple("load16_u", MemoryAccessOf(MemoryAccess.Kind.READ, address = 65536, width = 2), WasmFrame("access_fixture", 3, "load16_u", 0x141)),
+            Triple("load32", MemoryAccessOf(MemoryAccess.Kind.READ, address = 65536, width = 4), WasmFrame("access_fixture", 4, "load32", 0x149)),
+            Triple("load64", MemoryAccessOf(MemoryAccess.Kind.READ, address = 65536, width = 8), WasmFrame("access_fixture", 5, "load64", 0x151)),
+            Triple("store8", MemoryAccessOf(MemoryAccess.Kind.WRITE, address = 65536, width = 1), WasmFrame("access_fixture", 6, "store8", 0x15b)),
+            Triple("store16", MemoryAccessOf(MemoryAccess.Kind.WRITE, address = 65536, width = 2), WasmFrame("access_fixture", 7, "store16", 0x165)),
+            Triple("store32", MemoryAccessOf(MemoryAccess.Kind.WRITE, address = 65536, width = 4), WasmFrame("access_fixture", 8, "store32", 0x16f)),
+            Triple("store64", MemoryAccessOf(MemoryAccess.Kind.WRITE, address = 65536, width = 8), WasmFrame("access_fixture", 9, "store64", 0x179)),
+        )
+
+        accesses.forEach { (name, access, frame) ->
+
+            val trap = tracedTrap(runner, name, i32(65533))
+
+            assertEquals(TrapReason.MEMORY_OUT_OF_BOUNDS, trap.reason, "${engine.name()} $name")
+            assertEquals(listOf(frame), trap.frames(), "${engine.name()} $name")
+            assertEquals(access, trap.memoryAccess.describe(), "${engine.name()} $name")
+        }
+    }
+
+    @Test
+    fun `an immediate address reports the address with its offset`() = integrationTest("trap_diagnostics_access") {
+
+        val trap = tracedTrap(fixture(DIAGNOSTICS, imports = false), "load_immediate")
+
+        assertEquals(listOf(WasmFrame("access_fixture", 10, "load_immediate", 0x183)), trap.frames(), engine.name())
+        assertEquals(
+            MemoryAccessOf(MemoryAccess.Kind.READ, address = 65535, width = 2),
+            trap.memoryAccess.describe(),
+            engine.name(),
+        )
+    }
+
+    @Test
+    fun `an immediate address whose offset passes four gigabytes reports the full address`() = integrationTest("trap_diagnostics_access") {
+
+        val trap = tracedTrap(fixture(DIAGNOSTICS, imports = false), "load_immediate_beyond_range")
+
+        assertEquals(listOf(WasmFrame("access_fixture", 11, "load_immediate_beyond_range", 0x18b)), trap.frames(), engine.name())
+        assertEquals(
+            MemoryAccessOf(MemoryAccess.Kind.READ, address = 0x1_0000_0010L, width = 4),
+            trap.memoryAccess.describe(),
+            engine.name(),
+        )
+    }
+
+    @Test
+    fun `an offset with the high bit set reports the address with its offset`() = integrationTest("trap_diagnostics_access") {
+
+        val trap = tracedTrap(fixture(DIAGNOSTICS, imports = false), "load_high_offset", i32(16))
+
+        assertEquals(listOf(WasmFrame("access_fixture", 12, "load_high_offset", 0x193)), trap.frames(), engine.name())
+        assertEquals(
+            MemoryAccessOf(MemoryAccess.Kind.READ, address = 0x8000_0010L, width = 4),
+            trap.memoryAccess.describe(),
+            engine.name(),
+        )
+    }
+
+    @Test
+    fun `an address and offset that together pass two gigabytes report their sum`() = integrationTest("trap_diagnostics_access") {
+
+        val trap = tracedTrap(fixture(DIAGNOSTICS, imports = false), "load_offset", i32(0x7FFF_FFF0))
+
+        assertEquals(listOf(WasmFrame("access_fixture", 13, "load_offset", 0x19f)), trap.frames(), engine.name())
+        assertEquals(
+            MemoryAccessOf(MemoryAccess.Kind.READ, address = 0x8000_0010L, width = 4),
+            trap.memoryAccess.describe(),
+            engine.name(),
+        )
+    }
+
+    @Test
+    fun `an access to the second memory reports that memory and its size`() = integrationTest("trap_diagnostics_access") {
+
+        val trap = tracedTrap(fixture(DIAGNOSTICS, imports = false), "load_second_memory", i32(131070))
+
+        assertEquals(listOf(WasmFrame("access_fixture", 14, "load_second_memory", 0x1a7)), trap.frames(), engine.name())
+        assertEquals(
+            MemoryAccessOf(MemoryAccess.Kind.READ, memoryIndex = 1, address = 131073, width = 4, memorySize = 2 * PAGE_SIZE),
+            trap.memoryAccess.describe(),
+            engine.name(),
+        )
+    }
+
+    @Test
+    fun `a checked access beside a proven one reports the checked access`() = integrationTest("trap_diagnostics_access") {
+
+        val trap = tracedTrap(fixture(DIAGNOSTICS, imports = false), "proven_beside_checked", i32(0), i32(65536))
+
+        assertEquals(listOf(WasmFrame("access_fixture", 15, "proven_beside_checked", 0x1bb)), trap.frames(), engine.name())
+        assertEquals(
+            MemoryAccessOf(MemoryAccess.Kind.READ, address = 65536, width = 4),
+            trap.memoryAccess.describe(),
+            engine.name(),
+        )
+    }
+
+    @Test
+    fun `one memory imported twice reports the index the instruction used`() = integrationTest("trap_diagnostics_access_alias") {
+
+        val runner = runner(config = DIAGNOSTICS) { store ->
+            val memory = memory(store, memoryType(i32AddressType(), limits(1u)))
+            listOf(Import("env", "memory", memory), Import("env", "memory", memory))
+        }
+
+        val first = tracedTrap(runner, "load_first", i32(65534))
+        val second = tracedTrap(runner, "load_second", i32(65534))
+
+        assertEquals(listOf(WasmFrame("alias_fixture", 0, "load_first", 0x59)), first.frames(), engine.name())
+        assertEquals(
+            MemoryAccessOf(MemoryAccess.Kind.READ, memoryIndex = 0, address = 65537, width = 4),
+            first.memoryAccess.describe(),
+            engine.name(),
+        )
+        assertEquals(listOf(WasmFrame("alias_fixture", 1, "load_second", 0x61)), second.frames(), engine.name())
+        assertEquals(
+            MemoryAccessOf(MemoryAccess.Kind.READ, memoryIndex = 1, address = 65537, width = 4),
+            second.memoryAccess.describe(),
+            engine.name(),
+        )
+    }
+
+    @Test
+    fun `an access that fails in a module other than the one entered reports the memory of that module`() = integrationTest("trap_diagnostics_access_caller") {
+
+        val owner = runner(config = DIAGNOSTICS, script = "trap_diagnostics_access_owner")
+        val load = assertNotNull(owner.exports().expect("owner exports").function("load"), engine.name())
+        val caller = join(owner, script, listOf(Import("owner", "load", load)))
+
+        val trap = tracedTrap(caller, "call_load", i32(131070))
+
+        assertEquals(
+            listOf(
+                WasmFrame("access_owner", 0, "load", 0x2a),
+                WasmFrame("access_caller", 1, "call_load", 0x3f),
+            ),
+            trap.frames(),
+            engine.name(),
+        )
+        assertEquals(
+            MemoryAccessOf(MemoryAccess.Kind.READ, address = 131073, width = 4, memorySize = 2 * PAGE_SIZE),
+            trap.memoryAccess.describe(),
             engine.name(),
         )
     }

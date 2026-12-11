@@ -178,30 +178,9 @@
 
     return-wide v0
 
-    :cond_5b
-    move-object/from16 v12, v16
-
     .line 5
-    iget-object v12, v12, Lchasm/dex/WasmModule$Binding;->memory0:Lio/github/charlietap/chasm/runtime/instance/MemoryInstance;
-
-    const/4 v10, 0x1
-
-    move/from16 v9, v28
-
-    int-to-long v2, v9
-
-    const-wide v4, 0xffffffffL
-
-    and-long/2addr v2, v4
-
-    const-wide/16 v4, 0x4
-
-    add-long/2addr v2, v4
-
-    const/16 v11, 0x8
-
-    .line 6
-    invoke-static {v12, v10, v2, v3, v11}, Lio/github/charlietap/chasm/runtime/compiled/CompiledMemory;->memoryAccessOutOfBounds(Lio/github/charlietap/chasm/runtime/instance/MemoryInstance;IJI)Ljava/lang/Void;
+    :cond_5b
+    invoke-static {v8}, Lio/github/charlietap/chasm/runtime/compiled/CompiledMemory;->memoryAddressOutOfBounds(I)Ljava/lang/Void;
 
     const-wide/16 v0, 0x0
 
@@ -279,30 +258,9 @@
 
     return v8
 
-    :cond_3d
-    move-object/from16 v12, v16
-
     .line 5
-    iget-object v12, v12, Lchasm/dex/WasmModule$Binding;->memory0:Lio/github/charlietap/chasm/runtime/instance/MemoryInstance;
-
-    const/4 v10, 0x1
-
-    move/from16 v9, v26
-
-    int-to-long v2, v9
-
-    const-wide v4, 0xffffffffL
-
-    and-long/2addr v2, v4
-
-    const-wide/16 v4, 0x0
-
-    add-long/2addr v2, v4
-
-    const/4 v11, 0x1
-
-    .line 6
-    invoke-static {v12, v10, v2, v3, v11}, Lio/github/charlietap/chasm/runtime/compiled/CompiledMemory;->memoryAccessOutOfBounds(Lio/github/charlietap/chasm/runtime/instance/MemoryInstance;IJI)Ljava/lang/Void;
+    :cond_3d
+    invoke-static {v8}, Lio/github/charlietap/chasm/runtime/compiled/CompiledMemory;->memoryAddressOutOfBounds(I)Ljava/lang/Void;
 
     const/4 v8, 0x0
 
@@ -370,11 +328,11 @@
 
     move/from16 v8, v26
 
-    if-ltz v8, :cond_8f
+    if-ltz v8, :cond_7d
 
     add-int/lit8 v11, v17, -0x10
 
-    if-gt v8, v11, :cond_8f
+    if-gt v8, v11, :cond_7d
 
     add-int/lit16 v8, v8, 0x8
 
@@ -441,59 +399,17 @@
 
     return-wide v0
 
-    :cond_77
-    move-object/from16 v12, v16
-
     .line 6
-    iget-object v12, v12, Lchasm/dex/WasmModule$Binding;->memory0:Lio/github/charlietap/chasm/runtime/instance/MemoryInstance;
-
-    const/4 v10, 0x1
-
-    move/from16 v9, v26
-
-    int-to-long v2, v9
-
-    const-wide v4, 0xffffffffL
-
-    and-long/2addr v2, v4
-
-    const-wide/16 v4, 0x0
-
-    add-long/2addr v2, v4
-
-    const/4 v11, 0x4
-
-    .line 7
-    invoke-static {v12, v10, v2, v3, v11}, Lio/github/charlietap/chasm/runtime/compiled/CompiledMemory;->memoryAccessOutOfBounds(Lio/github/charlietap/chasm/runtime/instance/MemoryInstance;IJI)Ljava/lang/Void;
+    :cond_77
+    invoke-static {v8}, Lio/github/charlietap/chasm/runtime/compiled/CompiledMemory;->memoryAddressOutOfBounds(I)Ljava/lang/Void;
 
     const-wide/16 v0, 0x0
 
     return-wide v0
 
-    :cond_8f
-    move-object/from16 v12, v16
-
-    .line 8
-    iget-object v12, v12, Lchasm/dex/WasmModule$Binding;->memory0:Lio/github/charlietap/chasm/runtime/instance/MemoryInstance;
-
-    const/4 v10, 0x1
-
-    move/from16 v9, v26
-
-    int-to-long v2, v9
-
-    const-wide v4, 0xffffffffL
-
-    and-long/2addr v2, v4
-
-    const-wide/16 v4, 0x8
-
-    add-long/2addr v2, v4
-
-    const/16 v11, 0x8
-
-    .line 9
-    invoke-static {v12, v10, v2, v3, v11}, Lio/github/charlietap/chasm/runtime/compiled/CompiledMemory;->memoryAccessOutOfBounds(Lio/github/charlietap/chasm/runtime/instance/MemoryInstance;IJI)Ljava/lang/Void;
+    .line 7
+    :cond_7d
+    invoke-static {v8}, Lio/github/charlietap/chasm/runtime/compiled/CompiledMemory;->memoryAddressOutOfBounds(I)Ljava/lang/Void;
 
     const-wide/16 v0, 0x0
 
@@ -662,27 +578,9 @@
 
     return v8
 
-    :cond_63
-    move-object/from16 v12, v29
-
-    const/4 v10, 0x0
-
-    move/from16 v9, v28
-
-    int-to-long v2, v9
-
-    const-wide v4, 0xffffffffL
-
-    and-long/2addr v2, v4
-
-    const-wide/16 v4, 0x0
-
-    add-long/2addr v2, v4
-
-    const/4 v11, 0x4
-
     .line 6
-    invoke-static {v12, v10, v2, v3, v11}, Lio/github/charlietap/chasm/runtime/compiled/CompiledMemory;->memoryAccessOutOfBounds(Lio/github/charlietap/chasm/runtime/instance/MemoryInstance;IJI)Ljava/lang/Void;
+    :cond_63
+    invoke-static {v8}, Lio/github/charlietap/chasm/runtime/compiled/CompiledMemory;->memoryAddressOutOfBounds(I)Ljava/lang/Void;
 
     const/4 v8, 0x0
 

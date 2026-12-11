@@ -37,11 +37,21 @@ class TrapSiteSource(
         val chunkStarts = if (isSplit) IntArray(methods.size) else IntArray(0)
         val offsets = IntArray(siteCount)
         val memories = IntArray(siteCount)
+        val accessCount = methods.sumOf { method -> method.accessSites.size }
+        val accessSites = IntArray(accessCount)
+        val accesses = LongArray(accessCount)
         var functionSite = 0
+        var functionAccess = 0
         methods.forEachIndexed { chunk, method ->
 
             if (isSplit) {
                 chunkStarts[chunk] = functionSite
+            }
+
+            for (methodAccess in method.accessSites.indices) {
+                accessSites[functionAccess] = functionSite + method.accessSites[methodAccess]
+                accesses[functionAccess] = method.accesses[methodAccess]
+                functionAccess++
             }
 
             for (methodSite in 0 until method.size) {
@@ -65,6 +75,6 @@ class TrapSiteSource(
             }
         }
 
-        return FunctionTrapSites(chunkStarts, offsets, memories)
+        return FunctionTrapSites(chunkStarts, offsets, memories, accessSites, accesses)
     }
 }

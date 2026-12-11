@@ -7,6 +7,7 @@ import io.github.charlietap.chasm.compiler.backend.dex.abi.DexReferences
 import io.github.charlietap.chasm.compiler.backend.dex.abi.Invocation
 import io.github.charlietap.chasm.compiler.backend.dex.abi.valueType
 import io.github.charlietap.chasm.compiler.backend.function.SiteRecorder
+import io.github.charlietap.chasm.runtime.diagnostic.SiteAccess
 import io.github.charlietap.dexter.ArrayKind
 import io.github.charlietap.dexter.ArrayType
 import io.github.charlietap.dexter.BinaryOp
@@ -39,6 +40,10 @@ internal class Emitter(
         fusedPart: Int = 0,
     ) {
         siteRecorder?.enterScope(position, fusedPart)
+    }
+
+    fun recordSiteAccess(access: SiteAccess) {
+        siteRecorder?.recordAccess(access)
     }
 
     fun place(label: Label) {

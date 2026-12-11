@@ -1,8 +1,10 @@
 package io.github.charlietap.chasm.compiler.backend.function
 
+import io.github.charlietap.chasm.runtime.diagnostic.SiteAccess
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -78,6 +80,31 @@ class SiteRecorderTest {
 
         assertContentEquals(intArrayOf(2, 2), sites.positions)
         assertContentEquals(intArrayOf(0, 1), sites.fusedParts)
+    }
+
+    @Test
+    fun `an access attaches to the last site`() {
+
+        val recorder = SiteRecorder()
+        recorder.enterScope(1)
+        recorder.recordSite()
+        recorder.enterScope(4)
+        recorder.recordSite()
+        recorder.recordAccess(SiteAccess(memory = 0, isWrite = true, width = 4, addend = 8))
+
+        val sites = recorder.sites()
+
+        assertContentEquals(intArrayOf(1), sites.accessSites)
+        assertContentEquals(longArrayOf(SiteAccess(memory = 0, isWrite = true, width = 4, addend = 8).packed), sites.accesses)
+    }
+
+    @Test
+    fun `an access before its site is refused`() {
+
+        val recorder = SiteRecorder()
+        recorder.enterScope(1)
+
+        assertFailsWith<IllegalStateException> { recorder.recordAccess(SiteAccess(memory = 0, isWrite = false, width = 1, addend = 0)) }
     }
 
     @Test

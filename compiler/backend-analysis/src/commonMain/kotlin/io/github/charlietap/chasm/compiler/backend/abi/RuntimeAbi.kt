@@ -113,7 +113,7 @@ val INTEGER_OVERFLOW = compiledRuntime.method("integerOverflow", returns = NOTHI
 val MEMORY_OUT_OF_BOUNDS = compiledRuntime.method("memoryOutOfBounds", returns = NOTHING)
 
 @InternalChasmApi
-val MEMORY_ACCESS_OUT_OF_BOUNDS = compiledMemory.method("memoryAccessOutOfBounds", MEMORY_INSTANCE, "I", "J", "I", returns = NOTHING)
+val MEMORY_ADDRESS_OUT_OF_BOUNDS = compiledMemory.method("memoryAddressOutOfBounds", "I", returns = NOTHING)
 
 @InternalChasmApi
 val MEMORY_COPY = compiledMemory.method("memoryCopy", MEMORY_INSTANCE, MEMORY_INSTANCE, "I", "I", "I", returns = "V")

@@ -98,7 +98,7 @@ private inline fun checkedIndex(
 
     val index = address + offset
     if ((address or index) < 0 || index > size - bytes) {
-        memoryOutOfBounds()
+        memoryAddressOutOfBounds(address)
     }
 
     return index

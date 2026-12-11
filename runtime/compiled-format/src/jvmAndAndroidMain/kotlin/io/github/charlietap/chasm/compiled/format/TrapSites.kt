@@ -71,6 +71,14 @@ class TrapSitesEncoder {
                 previousMemorySite = site
             }
         }
+
+        writer.writeUnsigned(sites.accessSites.size)
+        var previousAccessSite = 0
+        sites.accessSites.forEachIndexed { accessIndex, site ->
+            writer.writeUnsigned(site - previousAccessSite)
+            writer.writeUnsignedLong(sites.accesses[accessIndex])
+            previousAccessSite = site
+        }
     }
 }
 
@@ -126,11 +134,21 @@ class TrapSites internal constructor(
             memories[memorySite] = reader.unsigned()
         }
 
+        val accessCount = reader.count()
+        val accessSites = IntArray(accessCount)
+        val accesses = LongArray(accessCount)
+        var accessSite = 0
+        for (accessIndex in 0 until accessCount) {
+            accessSite += reader.unsigned()
+            accessSites[accessIndex] = accessSite
+            accesses[accessIndex] = reader.unsignedLong()
+        }
+
         check(reader.finished()) {
             "the trap site record of function ${firstDefinedFunction + definedFunction} has trailing bytes"
         }
 
-        return FunctionTrapSites(chunkStarts, offsets, memories)
+        return FunctionTrapSites(chunkStarts, offsets, memories, accessSites, accesses)
     }
 }
 
@@ -196,6 +214,15 @@ private class GrowableByteWriter {
             remaining = remaining ushr 7
         }
         writeByte(remaining)
+    }
+
+    fun writeUnsignedLong(value: Long) {
+        var remaining = value
+        while (remaining ushr 7 != 0L) {
+            writeByte((remaining and 0x7FL or 0x80L).toInt())
+            remaining = remaining ushr 7
+        }
+        writeByte(remaining.toInt())
     }
 
     fun writeSigned(value: Int) {
@@ -272,6 +299,20 @@ internal class Reader(
             require(shift < 35) { "varint too long" }
             result = result or ((byte and 0x7F) shl shift)
             if (byte and 0x80 == 0) return result
+            shift += 7
+        }
+    }
+
+    fun unsignedLong(): Long {
+        var result = 0L
+        var shift = 0
+        while (true) {
+            val byte = byte()
+            require(shift < 64) { "varint too long" }
+            result = result or ((byte and 0x7F).toLong() shl shift)
+            if (byte and 0x80 == 0) {
+                return result
+            }
             shift += 7
         }
     }

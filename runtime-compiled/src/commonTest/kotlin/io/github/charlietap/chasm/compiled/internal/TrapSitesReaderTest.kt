@@ -8,6 +8,7 @@ import io.github.charlietap.chasm.compiled.format.TrapSitesStamper
 import io.github.charlietap.chasm.compiled.format.trapSitesResource
 import io.github.charlietap.chasm.declarations.DataSource
 import io.github.charlietap.chasm.runtime.diagnostic.FunctionTrapSites
+import io.github.charlietap.chasm.runtime.diagnostic.SiteAccess
 import java.io.IOException
 import java.io.InputStream
 import kotlin.test.Test
@@ -144,6 +145,30 @@ class TrapSitesReaderTest {
         val function = checkNotNull(checkNotNull(TrapSitesOpener().open(bytes)).function(0))
 
         assertEquals(listOf(-1, 0x10, -1), (0 until function.size).map(function::offset))
+    }
+
+    @Test
+    fun `an access list round trips`() {
+
+        val accesses = longArrayOf(0x1234_5678_9ABC_DEFL, -1L)
+        val bytes = TrapSitesEncoder().encode(0, listOf(FunctionTrapSites(IntArray(0), intArrayOf(0x10, 0x14, 0x18, 0x1c), accessSites = intArrayOf(1, 3), accesses = accesses)))
+
+        val function = checkNotNull(checkNotNull(TrapSitesOpener().open(bytes)).function(0))
+
+        assertContentEquals(intArrayOf(1, 3), function.accessSites)
+        assertContentEquals(accesses, function.accesses)
+    }
+
+    @Test
+    fun `the access of a site reads back after a round trip`() {
+
+        val access = SiteAccess(memory = 1, isWrite = true, width = 8, addend = 0x10)
+        val bytes = TrapSitesEncoder().encode(0, listOf(FunctionTrapSites(IntArray(0), intArrayOf(0x10, 0x14, 0x18), accessSites = intArrayOf(2), accesses = longArrayOf(access.packed))))
+
+        val function = checkNotNull(checkNotNull(TrapSitesOpener().open(bytes)).function(0))
+
+        assertEquals(access, function.access(2))
+        assertEquals(SiteAccess.NONE, function.access(1))
     }
 
     @Test

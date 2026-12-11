@@ -20,6 +20,9 @@ class InvocationException(val error: InvocationError) : Exception() {
     var compiledEntries: IntArray = NO_ENTRIES
         private set
 
+    var failedAddress: Long = NO_FAILED_ADDRESS
+        private set
+
     var compiledEntryCount: Int = 0
         private set
 
@@ -30,6 +33,15 @@ class InvocationException(val error: InvocationError) : Exception() {
 
     fun failedAccess(access: FailedMemoryAccess): InvocationException {
         if (memoryAccess == null) memoryAccess = access
+        return this
+    }
+
+    fun failedAtAddress(address: Int): InvocationException {
+
+        if (failedAddress == NO_FAILED_ADDRESS) {
+            failedAddress = address.toLong() and 0xFFFF_FFFFL
+        }
+
         return this
     }
 
@@ -45,6 +57,7 @@ class InvocationException(val error: InvocationError) : Exception() {
 
     companion object {
         const val UNKNOWN_FAULT_IP = -1
+        const val NO_FAILED_ADDRESS = -1L
         private val NO_ENTRIES = IntArray(0)
         private const val INITIAL_ENTRIES = 8
     }

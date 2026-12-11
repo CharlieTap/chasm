@@ -12,6 +12,8 @@ class FunctionTrapSites(
     val chunkStarts: IntArray,
     private val offsets: IntArray,
     private val memories: IntArray = IntArray(0),
+    val accessSites: IntArray = IntArray(0),
+    val accesses: LongArray = LongArray(0),
 ) {
     val size: Int get() = offsets.size
 
@@ -33,6 +35,11 @@ class FunctionTrapSites(
         val first = (packed and 0xFFFF) - 1
         val second = (packed ushr 16) - 1
         return if (second >= 0 && !source) second else first
+    }
+
+    fun access(site: Int): SiteAccess {
+        val accessIndex = accessSites.asList().binarySearch(site)
+        return if (accessIndex < 0) SiteAccess.NONE else SiteAccess(accesses[accessIndex])
     }
 
     fun packedMemories(

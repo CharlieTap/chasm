@@ -1,8 +1,6 @@
 package io.github.charlietap.chasm.compiler.backend.jvm.lower
 
 import io.github.charlietap.chasm.cir.MemoryInstruction
-import io.github.charlietap.chasm.compiled.format.MEMORY_ACCESS_READ
-import io.github.charlietap.chasm.compiled.format.MEMORY_ACCESS_WRITE
 import io.github.charlietap.chasm.compiler.backend.abi.BUFFER_I32_LOAD
 import io.github.charlietap.chasm.compiler.backend.abi.BUFFER_I32_LOAD_16_S
 import io.github.charlietap.chasm.compiler.backend.abi.BUFFER_I32_LOAD_8_S
@@ -24,7 +22,7 @@ import io.github.charlietap.chasm.compiler.backend.abi.DOUBLE_TO_RAW_LONG_BITS
 import io.github.charlietap.chasm.compiler.backend.abi.FLOAT_TO_RAW_INT_BITS
 import io.github.charlietap.chasm.compiler.backend.abi.INT_BITS_TO_FLOAT
 import io.github.charlietap.chasm.compiler.backend.abi.LONG_BITS_TO_DOUBLE
-import io.github.charlietap.chasm.compiler.backend.abi.MEMORY_ACCESS_OUT_OF_BOUNDS
+import io.github.charlietap.chasm.compiler.backend.abi.MEMORY_ADDRESS_OUT_OF_BOUNDS
 import io.github.charlietap.chasm.compiler.backend.abi.MEMORY_BYTE_ARRAY
 import io.github.charlietap.chasm.compiler.backend.abi.MEMORY_BYTE_BUFFER
 import io.github.charlietap.chasm.compiler.backend.abi.MEMORY_COPY
@@ -44,6 +42,7 @@ import io.github.charlietap.chasm.compiler.backend.analysis.form.MemoryOperation
 import io.github.charlietap.chasm.compiler.backend.analysis.form.Operand
 import io.github.charlietap.chasm.compiler.backend.function.BoundsCheck
 import io.github.charlietap.chasm.compiler.backend.function.MemoryMode
+import io.github.charlietap.chasm.runtime.diagnostic.SiteAccess
 import io.github.charlietap.chasm.type.NumberType
 import io.github.charlietap.klaas.Condition
 import io.github.charlietap.klaas.Instruction
@@ -116,24 +115,36 @@ private fun LowerContext.inlineAccess(
 ) {
 
     val memoryMode = locals.memoryMode
-    val helperChecksBounds = memoryMode == MemoryMode.ByteBuffer && !module.options.stacktraces
+    val helperChecksBounds = memoryMode == MemoryMode.ByteBuffer
     val width = access.operation.width
     val offset = access.offset.toLong() and 0xFFFF_FFFFL
     val reach = offset + width
     val address = access.address
     if (reach > Int.MAX_VALUE) {
-        accessOutOfBounds(access) { pushUnsignedAddress(address, offset) }
+
+        if (module.options.stacktraces) {
+            trapAddress(access, offset) { pushInt(address) }
+        } else {
+            trap(MEMORY_OUT_OF_BOUNDS)
+        }
+
         return
     }
 
     if (address is Operand.Immediate) {
         val effective = (address.bits and 0xFFFF_FFFFL) + offset
         if (effective + width > Int.MAX_VALUE) {
-            accessOutOfBounds(access) { emit.long(effective) }
+
+            if (module.options.stacktraces) {
+                trapAddress(access, effective) { emit.int(0) }
+            } else {
+                trap(MEMORY_OUT_OF_BOUNDS)
+            }
+
             return
         }
         if (facts.plan.accesses.check(position) == BoundsCheck.Checked) {
-            val outOfBounds = outOfBounds(access) { emit.long(effective) }
+            val outOfBounds = outOfBounds(access, 0) { emit.int(effective.toInt()) }
             emit.int(effective.toInt())
             emit.load(LocalKind.Int, locals.memorySize)
             emit.int(width)
@@ -153,7 +164,7 @@ private fun LowerContext.inlineAccess(
         helperBufferAccess(access)
         return
     } else {
-        val outOfBounds = outOfBounds(access) { pushUnsignedScratch(offset) }
+        val outOfBounds = outOfBounds(access, offset) { emit.load(LocalKind.Int, locals.scratchInt) }
         pushInt(address)
         emit.insn(Instruction.Dup)
         emit.store(LocalKind.Int, locals.scratchInt)
@@ -187,18 +198,24 @@ private fun LowerContext.helperBufferAccess(access: MemoryAccess) {
     pushInt(access.address)
     emit.int(access.offset)
 
+    val siteAccess = SiteAccess(
+        memory = access.memory.index,
+        isWrite = access.value != null,
+        width = operation.width,
+        addend = access.offset.toLong() and 0xFFFF_FFFFL,
+    )
+
     val value = access.value
     if (value == null) {
         when (operation.width) {
             1 -> emit.invokeStatic(BUFFER_I32_LOAD_8_S)
-            2 -> {
-                emit.invokeStatic(BUFFER_I32_LOAD_16_S)
-                if (!operation.signed) {
-                    mask(0xFFFF)
-                }
-            }
+            2 -> emit.invokeStatic(BUFFER_I32_LOAD_16_S)
             4 -> emit.invokeStatic(BUFFER_I32_LOAD)
             else -> emit.invokeStatic(BUFFER_I64_LOAD)
+        }
+        emit.recordSiteAccess(siteAccess)
+        if (operation.width == 2 && !operation.signed) {
+            mask(0xFFFF)
         }
         widenLoadedValue(operation)
         store(operation.type, access.destination)
@@ -214,6 +231,7 @@ private fun LowerContext.helperBufferAccess(access: MemoryAccess) {
             else -> BUFFER_I64_STORE
         },
     )
+    emit.recordSiteAccess(siteAccess)
 }
 
 private fun LowerContext.inlineLoad(
@@ -336,7 +354,8 @@ private fun LowerContext.bufferStore(
 
 private fun LowerContext.outOfBounds(
     access: MemoryAccess,
-    pushAddress: LowerContext.() -> Unit,
+    addend: Long,
+    pushBase: LowerContext.() -> Unit,
 ): Label {
 
     if (!module.options.stacktraces) {
@@ -349,51 +368,27 @@ private fun LowerContext.outOfBounds(
         outOfLine += {
             emit.place(label)
             emit.enterSiteScope(origin, originFusedPart)
-            trapAccess(access, pushAddress)
+            trapAddress(access, addend, pushBase)
         }
     }
 }
 
-private fun LowerContext.accessOutOfBounds(
+private fun LowerContext.trapAddress(
     access: MemoryAccess,
-    pushAddress: LowerContext.() -> Unit,
-) = if (module.options.stacktraces) trapAccess(access, pushAddress) else trap(MEMORY_OUT_OF_BOUNDS)
-
-private fun LowerContext.trapAccess(
-    access: MemoryAccess,
-    pushAddress: LowerContext.() -> Unit,
+    addend: Long,
+    pushBase: LowerContext.() -> Unit,
 ) {
-    pushResource(Resource.Memory(access.memory.index))
-    emit.int(if (access.value == null) MEMORY_ACCESS_READ else MEMORY_ACCESS_WRITE)
-    pushAddress()
-    emit.int(access.operation.width)
-    trap(MEMORY_ACCESS_OUT_OF_BOUNDS)
-}
 
-private fun LowerContext.pushUnsignedAddress(
-    address: Operand,
-    offset: Long,
-) {
-    pushInt(address)
-    widenUnsigned(offset)
-}
+    pushBase()
+    trap(MEMORY_ADDRESS_OUT_OF_BOUNDS)
 
-private fun LowerContext.pushUnsignedScratch(
-    offset: Long,
-) {
-    emit.load(LocalKind.Int, locals.scratchInt)
-    widenUnsigned(offset)
-}
-
-private fun LowerContext.widenUnsigned(
-    offset: Long,
-) {
-    emit.insn(Instruction.IntToLong)
-    emit.long(0xFFFF_FFFFL)
-    emit.insn(Instruction.AndLong)
-    if (offset == 0L) return
-    emit.long(offset)
-    emit.insn(Instruction.AddLong)
+    val siteAccess = SiteAccess(
+        memory = access.memory.index,
+        isWrite = access.value != null,
+        width = access.operation.width,
+        addend = addend,
+    )
+    emit.recordSiteAccess(siteAccess)
 }
 
 private fun LowerContext.loadShort(signed: Boolean) {

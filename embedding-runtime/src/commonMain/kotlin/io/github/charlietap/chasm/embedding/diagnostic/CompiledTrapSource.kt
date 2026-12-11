@@ -5,7 +5,10 @@ import io.github.charlietap.chasm.declarations.ModuleNames
 import io.github.charlietap.chasm.embedding.error.MemoryAccess
 import io.github.charlietap.chasm.runtime.diagnostic.FailedMemoryAccess
 import io.github.charlietap.chasm.runtime.diagnostic.FunctionTrapSites
+import io.github.charlietap.chasm.runtime.diagnostic.SiteAccess
+import io.github.charlietap.chasm.runtime.diagnostic.TrapMemoryAccess
 import io.github.charlietap.chasm.runtime.diagnostic.TrapSnapshot
+import io.github.charlietap.chasm.runtime.exception.InvocationException
 import io.github.charlietap.chasm.runtime.instance.ModuleInstance
 import io.github.charlietap.chasm.runtime.store.Store
 
@@ -51,10 +54,41 @@ private class CompiledModuleFrames(
         sites: FunctionTrapSites,
         position: Int,
     ): MemoryAccess? {
-        val access = snapshot.memoryAccess ?: return null
-        val memoryIndex = sites.memoryIndex(position, access.source).takeIf { index -> index >= 0 } ?: access.memoryIndex
-        if (memoryIndex < 0 || access.address + access.width <= access.memorySize) return null
-        return MemoryAccess(kindOf(access.kind), memoryIndex, access.address, access.width, access.memorySize)
+
+        val recorded = snapshot.memoryAccess
+        if (recorded != null) {
+            return recordedMemoryAccess(sites, position, recorded)
+        }
+
+        val siteAccess = sites.access(position)
+        if (siteAccess == SiteAccess.NONE || snapshot.failedAddress == InvocationException.NO_FAILED_ADDRESS) {
+            return null
+        }
+
+        val memorySize = snapshot.memorySizes.getOrNull(siteAccess.memory) ?: return null
+        val address = snapshot.failedAddress + siteAccess.addend
+        val width = siteAccess.width.toLong()
+        if (memorySize < 0 || address + width <= memorySize) {
+            return null
+        }
+
+        val kind = if (siteAccess.isWrite) MemoryAccess.Kind.WRITE else MemoryAccess.Kind.READ
+
+        return MemoryAccess(kind, siteAccess.memory, address, width, memorySize)
+    }
+
+    private fun recordedMemoryAccess(
+        sites: FunctionTrapSites,
+        position: Int,
+        recorded: TrapMemoryAccess,
+    ): MemoryAccess? {
+
+        val memoryIndex = sites.memoryIndex(position, recorded.source).takeIf { index -> index >= 0 } ?: recorded.memoryIndex
+        if (memoryIndex < 0 || recorded.address + recorded.width <= recorded.memorySize) {
+            return null
+        }
+
+        return MemoryAccess(kindOf(recorded.kind), memoryIndex, recorded.address, recorded.width, recorded.memorySize)
     }
 }
 

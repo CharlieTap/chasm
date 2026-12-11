@@ -1,6 +1,7 @@
 package io.github.charlietap.chasm.runtime.diagnostic
 
 import io.github.charlietap.chasm.InternalChasmApi
+import io.github.charlietap.chasm.runtime.exception.InvocationException
 
 /**
  * Per-frame arrays are aligned and innermost first: the first IP is the
@@ -25,6 +26,7 @@ class TrapSnapshot(
     val memorySizes: LongArray,
     // The access compiled code recorded when it trapped, by the innermost function's memory index.
     val memoryAccess: TrapMemoryAccess? = null,
+    val failedAddress: Long = InvocationException.NO_FAILED_ADDRESS,
 ) {
     val frameCount: Int
         get() = functionAddresses.size

@@ -2,7 +2,7 @@ package io.github.charlietap.chasm.compiler.backend.dex.lower
 
 import io.github.charlietap.chasm.cir.MemoryIndex
 import io.github.charlietap.chasm.cir.MemoryInstruction
-import io.github.charlietap.chasm.compiler.backend.abi.MEMORY_ACCESS_OUT_OF_BOUNDS
+import io.github.charlietap.chasm.compiler.backend.abi.MEMORY_ADDRESS_OUT_OF_BOUNDS
 import io.github.charlietap.chasm.compiler.backend.abi.MEMORY_BYTE_ARRAY
 import io.github.charlietap.chasm.compiler.backend.abi.MEMORY_COPY
 import io.github.charlietap.chasm.compiler.backend.abi.MEMORY_FILL
@@ -20,6 +20,7 @@ import io.github.charlietap.chasm.compiler.backend.analysis.form.Operand
 import io.github.charlietap.chasm.compiler.backend.analysis.form.slot
 import io.github.charlietap.chasm.compiler.backend.function.BoundsCheck
 import io.github.charlietap.chasm.compiler.backend.function.SlotKindFlow
+import io.github.charlietap.chasm.runtime.diagnostic.SiteAccess
 import io.github.charlietap.chasm.type.NumberType
 import io.github.charlietap.dexter.ArrayKind
 import io.github.charlietap.dexter.BinaryOp
@@ -124,8 +125,9 @@ private fun LowerContext.inlineAccess(
     access: MemoryAccess,
 ) {
     val width = access.operation.width
+    val offset = access.offset.toLong() and UNSIGNED_MASK
     if (access.offset < 0) {
-        emit.gotoLabel(outOfBounds(access))
+        emit.gotoLabel(outOfBounds(access, offset) { loadInt(Registers.I0, Registers.W0, access.address) })
         return
     }
     val address = access.address
@@ -137,12 +139,12 @@ private fun LowerContext.inlineAccess(
         checkedAccess(access)
         return
     }
-    val outOfBounds = outOfBounds(access)
     val reach = access.offset.toLong() + width
     if (reach > Int.MAX_VALUE) {
-        emit.gotoLabel(outOfBounds)
+        emit.gotoLabel(outOfBounds(access, offset) { loadInt(Registers.I0, Registers.W0, access.address) })
         return
     }
+    val outOfBounds = outOfBounds(access, offset)
     loadInt(Registers.I0, Registers.W0, access.address)
     emit.branchZero(Cond.Lt, Registers.I0, outOfBounds)
     if (reach <= -Byte.MIN_VALUE) {
@@ -164,14 +166,14 @@ private fun LowerContext.constantAddressAccess(
     val width = access.operation.width
     val effective = (address.bits and UNSIGNED_MASK) + access.offset
     if (effective + width > Int.MAX_VALUE) {
-        emit.gotoLabel(outOfBounds(access))
+        emit.gotoLabel(outOfBounds(access, effective) { emit.const(Registers.I0, 0) })
         return
     }
 
     emit.const(Registers.I0, effective.toInt())
     if (facts.plan.accesses.check(position) == BoundsCheck.Checked) {
         emit.literal(LiteralOp.AddInt, Registers.I3, registers.memorySize, -width)
-        emit.branchCompare(Cond.Gt, Registers.I0, Registers.I3, outOfBounds(access))
+        emit.branchCompare(Cond.Gt, Registers.I0, Registers.I3, outOfBounds(access, 0))
     }
 
     inlineLoadOrStore(access)
@@ -202,7 +204,11 @@ private fun LowerContext.addOffset(
     }
 }
 
-private fun LowerContext.outOfBounds(access: MemoryAccess): Label {
+private fun LowerContext.outOfBounds(
+    access: MemoryAccess,
+    addend: Long,
+    loadBase: (LowerContext.() -> Unit)? = null,
+): Label {
 
     if (!worker.options.stacktraces) {
         return trapLabel(MEMORY_OUT_OF_BOUNDS)
@@ -214,19 +220,21 @@ private fun LowerContext.outOfBounds(access: MemoryAccess): Label {
     outOfLine += {
 
         emit.place(label)
-        emit.enterSiteScope(origin, originFusedPart)
 
-        loadMemory(Registers.OBJECT, access.memory)
-        emit.const(Registers.I2, if (access.value == null) ACCESS_READ else ACCESS_WRITE)
-        at(origin, originFusedPart) { loadInt(Registers.I1, Registers.W0, access.address) }
-        emit.convert(Conversion.IntToLong, Registers.W1, Registers.I1)
-        emit.constWide(Registers.W2, UNSIGNED_MASK)
-        emit.binary(BinaryOp.AndLong, Registers.W1, Registers.W1, Registers.W2)
-        emit.constWide(Registers.W2, access.offset.toLong() and UNSIGNED_MASK)
-        emit.binary(BinaryOp.AddLong, Registers.W1, Registers.W1, Registers.W2)
-        emit.const(Registers.I3, access.operation.width)
+        if (loadBase != null) {
+            at(origin, originFusedPart) { loadBase() }
+        } else {
+            emit.enterSiteScope(origin, originFusedPart)
+        }
 
-        emit.invoke(MEMORY_ACCESS_OUT_OF_BOUNDS, Registers.OBJECT, Registers.I2, Registers.W1, Registers.W1 + 1, Registers.I3)
+        val siteAccess = SiteAccess(
+            memory = access.memory.index,
+            isWrite = access.value != null,
+            width = access.operation.width,
+            addend = addend,
+        )
+        emit.invoke(MEMORY_ADDRESS_OUT_OF_BOUNDS, Registers.I0)
+        emit.recordSiteAccess(siteAccess)
         returnUnreachable()
     }
 
@@ -234,10 +242,6 @@ private fun LowerContext.outOfBounds(access: MemoryAccess): Label {
 }
 
 internal const val MEMORY_INSTANCE_REGISTER = Registers.OBJECT
-
-private const val ACCESS_READ = 0
-
-private const val ACCESS_WRITE = 1
 
 private const val UNSIGNED_MASK = 0xFFFF_FFFFL
 

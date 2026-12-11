@@ -1,11 +1,14 @@
 package io.github.charlietap.chasm.compiler.backend.function
 
 import io.github.charlietap.chasm.InternalChasmApi
+import io.github.charlietap.chasm.runtime.diagnostic.SiteAccess
 
 @InternalChasmApi
 class MethodSites(
     val positions: IntArray,
     val fusedParts: IntArray,
+    val accessSites: IntArray,
+    val accesses: LongArray,
 ) {
 
     val size: Int
@@ -14,7 +17,7 @@ class MethodSites(
         }
 
     companion object {
-        val EMPTY = MethodSites(IntArray(0), IntArray(0))
+        val EMPTY = MethodSites(IntArray(0), IntArray(0), IntArray(0), LongArray(0))
     }
 }
 
@@ -26,6 +29,9 @@ class SiteRecorder {
     private var siteCount = 0
     private var scopePosition = NO_POSITION
     private var scopeFusedPart = 0
+    private var accessSites = IntArray(4)
+    private var accesses = LongArray(4)
+    private var accessCount = 0
 
     var scopeAwaitingSite = false
         private set
@@ -58,10 +64,26 @@ class SiteRecorder {
         return siteCount
     }
 
+    fun recordAccess(access: SiteAccess) {
+
+        check(!scopeAwaitingSite && siteCount > 0) { "an access is recorded after its site" }
+
+        if (accessCount == accessSites.size) {
+            accessSites = accessSites.copyOf(accessCount * 2)
+            accesses = accesses.copyOf(accessCount * 2)
+        }
+
+        accessSites[accessCount] = siteCount - 1
+        accesses[accessCount] = access.packed
+        accessCount++
+    }
+
     fun sites(): MethodSites {
         return MethodSites(
             positions = positions.copyOf(siteCount),
             fusedParts = fusedParts.copyOf(siteCount),
+            accessSites = accessSites.copyOf(accessCount),
+            accesses = accesses.copyOf(accessCount),
         )
     }
 

@@ -28,6 +28,7 @@ import io.github.charlietap.chasm.compiler.backend.jvm.size.longUnits
 import io.github.charlietap.chasm.compiler.backend.jvm.size.lookupSwitchUnits
 import io.github.charlietap.chasm.compiler.backend.jvm.size.operandlessUnits
 import io.github.charlietap.chasm.compiler.backend.jvm.size.tableSwitchUnits
+import io.github.charlietap.chasm.runtime.diagnostic.SiteAccess
 import io.github.charlietap.klaas.CodeEmitter
 import io.github.charlietap.klaas.CodeMark
 import io.github.charlietap.klaas.Condition
@@ -127,6 +128,10 @@ internal class Emitter(
         fusedPart: Int = 0,
     ) {
         siteRecorder?.enterScope(position, fusedPart)
+    }
+
+    fun recordSiteAccess(access: SiteAccess) {
+        siteRecorder?.recordAccess(access)
     }
 
     fun insn(instruction: Instruction) {

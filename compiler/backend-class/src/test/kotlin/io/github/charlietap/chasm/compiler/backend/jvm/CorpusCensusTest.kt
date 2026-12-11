@@ -7,6 +7,7 @@ import io.github.charlietap.chasm.ast.module.typeResolver
 import io.github.charlietap.chasm.cir.CirFunction
 import io.github.charlietap.chasm.cir.FunctionIndex
 import io.github.charlietap.chasm.compiled.format.ArtifactTarget
+import io.github.charlietap.chasm.compiler.backend.abi.BUFFER_I32_LOAD
 import io.github.charlietap.chasm.compiler.backend.abi.MethodRef
 import io.github.charlietap.chasm.compiler.backend.function.FunctionPlanner
 import io.github.charlietap.chasm.compiler.backend.jvm.size.BytecodeSizeCounter
@@ -23,8 +24,12 @@ import io.github.charlietap.chasm.config.MemoryLimits
 import io.github.charlietap.chasm.config.RuntimeConfig
 import io.github.charlietap.chasm.config.fuel
 import io.github.charlietap.klaas.ClassBuilder
+import org.objectweb.asm.ClassReader
+import org.objectweb.asm.tree.ClassNode
+import org.objectweb.asm.tree.MethodInsnNode
 import java.io.File
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class CorpusCensusTest {
@@ -65,6 +70,44 @@ class CorpusCensusTest {
         output.writeText(lines.joinToString("\n", postfix = "\n"))
         File(output.parentFile, "shape-ledger.tsv").writeText(ledger.events.joinToString("\n", prefix = "$LEDGER_COLUMNS\n", postfix = "\n"))
         println("SHAPES modules=${modules.size} lines=${lines.size - 1} output=$output")
+    }
+
+    @Test
+    fun `stack traces add no buffer helper calls on HotSpot`() {
+
+        val root = System.getProperty("codegen.shapes")?.let(::File) ?: return
+        val modules = root.walkTopDown().filter { file -> file.extension == "wasm" }.sortedBy { file -> file.path }.toList()
+        assertTrue(modules.isNotEmpty(), "no corpus modules under $root")
+
+        val bufferOwner = BUFFER_I32_LOAD.owner.removePrefix("L").removeSuffix(";")
+        var compared = 0
+        for (file in modules) {
+            val name = file.relativeTo(root).invariantSeparatorsPath
+            val module = runCatching { decodeModule(file.readBytes()) }.getOrNull() ?: continue
+            val counts = listOf(false, true).map { stacktraces ->
+                val code = ModuleCompiler(module, module.typeResolver(), recordProvenance = stacktraces, devirtualiseIndirectCalls = true)
+                    .getOrElse { return@map null }
+                val options = JvmOptions(
+                    entryClass = CENSUS_CLASS,
+                    runtime = RuntimeConfig(stacktraces = stacktraces),
+                    memory = MemoryLowering.BYTE_BUFFER,
+                    target = ArtifactTarget.HOTSPOT,
+                )
+                val sealed = runCatching { lowerModule(module, code, options) }.getOrNull() ?: return@map null
+                sealed.classFiles.sumOf { classFile ->
+                    val node = ClassNode()
+                    ClassReader(classFile.bytes).accept(node, 0)
+                    node.methods.sumOf { method -> method.instructions.count { instruction -> instruction is MethodInsnNode && instruction.owner == bufferOwner } }
+                }
+            }
+
+            assertEquals(counts[0], counts[1], name)
+            if (counts[0] != null) {
+                compared++
+            }
+        }
+
+        assertTrue(compared > 0, "no corpus module lowered")
     }
 }
 
