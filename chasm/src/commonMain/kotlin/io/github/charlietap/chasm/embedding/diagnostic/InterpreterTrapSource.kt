@@ -7,6 +7,7 @@ import io.github.charlietap.chasm.ast.module.FunctionNameSubsection
 import io.github.charlietap.chasm.ast.module.ModuleNameSubsection
 import io.github.charlietap.chasm.ast.module.NameData
 import io.github.charlietap.chasm.ast.module.toInt
+import io.github.charlietap.chasm.cir.AggregateInstruction
 import io.github.charlietap.chasm.compiler.backend.chasm.diagnostic.FunctionProvenance
 import io.github.charlietap.chasm.compiler.backend.chasm.diagnostic.FunctionProvenanceLinker
 import io.github.charlietap.chasm.compiler.frontend.DefinedFunctionCompiler
@@ -19,6 +20,7 @@ import io.github.charlietap.chasm.embedding.error.MemoryAccess
 import io.github.charlietap.chasm.embedding.shapes.DecodedModule
 import io.github.charlietap.chasm.runtime.diagnostic.TrapSnapshot
 import io.github.charlietap.chasm.runtime.ext.data
+import io.github.charlietap.chasm.runtime.ext.isNullableReference
 import io.github.charlietap.chasm.runtime.instance.ModuleInstance
 import io.github.charlietap.chasm.ast.module.Module as AstModule
 import io.github.charlietap.chasm.cir.Instruction as CirInstruction
@@ -102,6 +104,21 @@ private class InterpreterFrames(
         val offsets = WasmFunctionBodyOffsets(config, binary, definedIndex)
             ?.takeIf { offsets -> offsets.size == body.size } ?: return null
         return FunctionResolution(provenance, body, offsets, sourceLocator)
+    }
+
+    fun fusedPart(compiled: CirInstruction?): Int {
+
+        val slots = snapshot.innermostFrameSlots
+
+        return when (compiled) {
+            is AggregateInstruction.StructGetStructGetS -> {
+                if (slots[compiled.addressSlot].isNullableReference()) 0 else 1
+            }
+            is AggregateInstruction.RefCastStructGetS -> {
+                if (compiled.typeTest.nullable && slots[compiled.referenceSlot].isNullableReference()) 1 else 0
+            }
+            else -> 0
+        }
     }
 
     /** Null unless the reconstructed range is actually out of bounds. */
@@ -199,12 +216,18 @@ private class FunctionResolution(
         frames: InterpreterFrames,
     ): SourceSite? {
         if (compiledOffset !in 0 until provenance.size) return null
-        val chosen = sourceLocator.sourceIndex(body, provenance.sourceStart(compiledOffset), provenance.sourceEnd(compiledOffset))
+        val compiled = provenance.instruction(compiledOffset)
+        val chosen = sourceLocator.sourceIndex(
+            body = body,
+            start = provenance.sourceStart(compiledOffset),
+            end = provenance.sourceEnd(compiledOffset),
+            fusedPart = frames.fusedPart(compiled),
+        )
         if (chosen == NO_SOURCE_INDEX) return null
         return SourceSite(
             offset = offsets[chosen],
             instruction = body[chosen],
-            compiled = provenance.instruction(compiledOffset),
+            compiled = compiled,
             frames = frames,
         )
     }

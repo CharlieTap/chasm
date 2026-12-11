@@ -475,9 +475,8 @@ class TrapDiagnosticsTest {
     fun `a fused instruction with several trap sites reports the part that trapped`() = integrationTest(FIXTURE) {
 
         val trap = tracedTrap(fixture(DIAGNOSTICS), "chained_struct_get")
-        val offset = if (engine.name() == INTERPRETER) 0x1e8 else 0x1ec
 
-        assertEquals(listOf(WasmFrame("trap_fixture", 19, "chained_struct_get", offset)), trap.frames(), engine.name())
+        assertEquals(listOf(WasmFrame("trap_fixture", 19, "chained_struct_get", 0x1ec)), trap.frames(), engine.name())
     }
 
     @Test
@@ -537,7 +536,7 @@ class TrapDiagnosticsTest {
     @Test
     fun `a chained struct get with a null inner reference is reported at the second get`() = integrationTest(
         "trap_diagnostics_fused",
-        EXCLUSIONS + mapOf(INTERPRETER to setOf("trap_diagnostics_fused")),
+        EXCLUSIONS,
     ) {
 
         val trap = tracedTrap(fixture(DIAGNOSTICS, imports = false), "inner_null")
@@ -558,7 +557,7 @@ class TrapDiagnosticsTest {
     @Test
     fun `a cast and struct get of a null reference is reported at the struct get`() = integrationTest(
         "trap_diagnostics_fused",
-        EXCLUSIONS + mapOf(INTERPRETER to setOf("trap_diagnostics_fused")),
+        EXCLUSIONS,
     ) {
 
         val trap = tracedTrap(fixture(DIAGNOSTICS, imports = false), "cast_null")
