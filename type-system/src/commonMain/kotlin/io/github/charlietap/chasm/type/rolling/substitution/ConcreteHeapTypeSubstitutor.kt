@@ -27,7 +27,7 @@ fun TypeIndexToDefinedTypeSubstitutor(
     types: List<DefinedType>,
 ): ConcreteHeapTypeSubstitutor = { concreteHeapType ->
     when (concreteHeapType) {
-        is ConcreteHeapType.TypeIndex -> if (concreteHeapType.index < types.size) {
+        is ConcreteHeapType.TypeIndex -> if (concreteHeapType.index in types.indices) {
             ConcreteHeapType.Defined(types[concreteHeapType.index])
         } else {
             concreteHeapType
