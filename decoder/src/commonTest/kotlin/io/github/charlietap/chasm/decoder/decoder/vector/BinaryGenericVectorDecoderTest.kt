@@ -1,8 +1,10 @@
 package io.github.charlietap.chasm.decoder.decoder.vector
 
+import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Ok
 import io.github.charlietap.chasm.ast.value.NameValue
 import io.github.charlietap.chasm.decoder.decoder.Decoder
+import io.github.charlietap.chasm.decoder.error.ModuleDecodeError
 import io.github.charlietap.chasm.decoder.fixture.assertWasmDecodeError
 import io.github.charlietap.chasm.decoder.fixture.decoderContext
 import io.github.charlietap.chasm.decoder.fixture.ioError
@@ -28,6 +30,23 @@ class BinaryGenericVectorDecoderTest {
         val names = sequenceOf(NameValue("one"), NameValue("two")).iterator()
         val subDecoder: Decoder<NameValue> = {
             Ok(names.next())
+        }
+
+        val actual = VectorDecoder(context, subDecoder)
+
+        assertEquals(expected, actual)
+    }
+
+    @Test
+    fun `rejects a vector length that does not fit an int`() {
+
+        val expected = Err(ModuleDecodeError.VectorTooLarge(2_147_483_648u))
+
+        val reader = FakeUIntReader { Ok(2_147_483_648u) }
+        val context = decoderContext(reader)
+
+        val subDecoder: Decoder<NameValue> = {
+            Ok(NameValue(""))
         }
 
         val actual = VectorDecoder(context, subDecoder)
