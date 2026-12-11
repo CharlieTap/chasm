@@ -226,6 +226,29 @@ class ExecutionErrorTest {
         }
     }
 
+    @Test
+    fun `a class cast exception a host function throws escapes the invocation`() = integrationTest(HOST_FIXTURE) {
+
+        val runner = runner { store ->
+
+            val nested = function(store, functionType(results = resultType(listOf(i32ValueType()))), HostFunction { _, _ -> })
+            val escape = function(
+                store,
+                functionType(),
+                HostFunction { _, _ ->
+                    throw ClassCastException("the host cast fails")
+                },
+            )
+
+            listOf(Import("env", "nested", nested), Import("env", "escape", escape))
+        }
+
+        val failure = assertFailsWith<ClassCastException>(engine.name()) {
+            runner.invoke("call_escape")
+        }
+        assertEquals("the host cast fails", failure.message, engine.name())
+    }
+
     private suspend fun TestScope.runnerObservingPendingException(
         pendingDuringCallback: MutableList<Boolean> = mutableListOf(),
     ): Pair<Store, TestRunner> {

@@ -56,9 +56,9 @@ private class ManagedEntry {
         } catch (exception: InvocationException) {
             closeFrame(context, stack)
             if (context.config.stacktraces) traceableTrap(store, context.vstack, exception, entryIp(function)) else exception.error
-        } catch (_: ClassCastException) {
+        } catch (fault: ClassCastException) {
             closeFrame(context, stack)
-            InvocationError.FailedToCastReference
+            generatedFault(context, fault, InvocationError.FailedToCastReference, function) ?: throw fault
         } catch (fault: NullPointerException) {
             closeFrame(context, stack)
             generatedFault(context, fault, InvocationError.NonNullReferenceExpected, function) ?: throw fault
