@@ -38,34 +38,35 @@ internal inline fun TableInitializer(
     val segments = context.module.elementSegments
 
     segments.forEachIndexed { segmentIndex, segment ->
-        val mode = segment.mode as? ElementSegmentDeclaration.Mode.Active ?: return@forEachIndexed
-        val offset = constantExpressionEvaluator(store, instance, context.types, mode.offsetExpr).bind().toInt()
-        val tableAddress = instance.tableAddress(mode.tableIndex.toInt()).bind()
-        val tableInstance = store.table(tableAddress)
-        val elementAddress = instance.elementAddress(segmentIndex).bind()
-        val elementInstance = store.element(elementAddress)
-        val elementsToInit = segment.initExpressions.size
 
-        try {
-            if (bridge != null) {
-                bridge.initializeTable(tableInstance, elementInstance, offset, elementsToInit)
-            } else {
-                elementInstance.elements.copyInto(tableInstance.elements, offset, 0, elementsToInit)
-            }
-        } catch (_: IndexOutOfBoundsException) {
-            Err(InvocationError.TableOperationOutOfBounds).bind<Unit>()
-        } catch (_: IllegalArgumentException) {
-            Err(InvocationError.TableOperationOutOfBounds).bind<Unit>()
+        val mode = segment.mode
+        if (mode == ElementSegmentDeclaration.Mode.Passive) {
+            return@forEachIndexed
         }
 
-        elementInstance.elements = longArrayOf()
-        bridge?.dropElement(elementInstance)
-    }
-
-    segments.forEachIndexed { segmentIndex, segment ->
-        if (segment.mode != ElementSegmentDeclaration.Mode.Declarative) return@forEachIndexed
         val elementAddress = instance.elementAddress(segmentIndex).bind()
         val elementInstance = store.element(elementAddress)
+
+        if (mode is ElementSegmentDeclaration.Mode.Active) {
+
+            val offset = constantExpressionEvaluator(store, instance, context.types, mode.offsetExpr).bind().toInt()
+            val tableAddress = instance.tableAddress(mode.tableIndex.toInt()).bind()
+            val tableInstance = store.table(tableAddress)
+            val elementsToInit = segment.initExpressions.size
+
+            try {
+                if (bridge != null) {
+                    bridge.initializeTable(tableInstance, elementInstance, offset, elementsToInit)
+                } else {
+                    elementInstance.elements.copyInto(tableInstance.elements, offset, 0, elementsToInit)
+                }
+            } catch (_: IndexOutOfBoundsException) {
+                Err(InvocationError.TableOperationOutOfBounds).bind<Unit>()
+            } catch (_: IllegalArgumentException) {
+                Err(InvocationError.TableOperationOutOfBounds).bind<Unit>()
+            }
+        }
+
         elementInstance.elements = longArrayOf()
         bridge?.dropElement(elementInstance)
     }

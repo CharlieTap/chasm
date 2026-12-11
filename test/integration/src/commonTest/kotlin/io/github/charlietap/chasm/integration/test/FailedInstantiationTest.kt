@@ -14,7 +14,6 @@ import io.github.charlietap.chasm.fixture.type.i32AddressType
 import io.github.charlietap.chasm.fixture.type.i32ValueType
 import io.github.charlietap.chasm.fixture.type.limits
 import io.github.charlietap.chasm.fixture.type.memoryType
-import io.github.charlietap.chasm.integration.INTERPRETER
 import io.github.charlietap.chasm.integration.assertTrapped
 import io.github.charlietap.chasm.integration.integrationTest
 import io.github.charlietap.chasm.integration.join
@@ -55,10 +54,7 @@ class FailedInstantiationTest {
     }
 
     @Test
-    fun `a declarative element segment is dropped at its own position`() = integrationTest(
-        script = "segment_failure_owner",
-        exclusions = mapOf(INTERPRETER to setOf("segment_failure_owner")),
-    ) {
+    fun `a declarative element segment is dropped at its own position`() = integrationTest("segment_failure_owner") {
 
         val owner = runner()
         val exports = owner.exports().expect("owner exports")
