@@ -2,6 +2,7 @@ plugins {
     alias(libs.plugins.conventions.kmp.jvm)
     alias(libs.plugins.conventions.linting)
     alias(libs.plugins.conventions.publishing)
+    alias(libs.plugins.conventions.jvm.functional.test)
 }
 
 kotlin {
