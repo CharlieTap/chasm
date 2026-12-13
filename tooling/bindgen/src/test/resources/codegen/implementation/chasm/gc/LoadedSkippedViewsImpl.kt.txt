@@ -1,24 +1,16 @@
-@file:OptIn(ExperimentalChasmApi::class)
-
 package com.test
 
-import io.github.charlietap.chasm.ExperimentalChasmApi
 import io.github.charlietap.chasm.compiled.store
 import io.github.charlietap.chasm.embedding.codegen.CodegenImport
 import io.github.charlietap.chasm.embedding.codegen.allocateImports
+import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.instance
-import io.github.charlietap.chasm.embedding.invokeUnboxed
-import io.github.charlietap.chasm.embedding.prepareFunction
 import io.github.charlietap.chasm.embedding.shapes.Instance
 import io.github.charlietap.chasm.embedding.shapes.Module
-import io.github.charlietap.chasm.embedding.shapes.PreparedFunction
 import io.github.charlietap.chasm.embedding.shapes.Store
+import io.github.charlietap.chasm.embedding.shapes.UnboxedCall
 import io.github.charlietap.chasm.embedding.shapes.`expect`
-import kotlin.Any
-import kotlin.Array
 import kotlin.Long
-import kotlin.LongArray
-import kotlin.OptIn
 import kotlin.collections.List
 
 public suspend fun loadedSkippedViews(module: Module, imports: List<CodegenImport> = emptyList()): LoadedSkippedViews {
@@ -32,21 +24,12 @@ private class LoadedSkippedViewsImpl(
   private val store: Store,
   private val instance: Instance,
 ) : LoadedSkippedViews {
-  private val usesKeptPreparedFunction: PreparedFunction =
-      prepareFunction(instance, "uses_kept").`expect`("Failed to prepare function uses_kept")
-
-  private val usesKeptWords: LongArray = LongArray(1)
-
-  private val usesKeptReferences: Array<Any?> = arrayOfNulls<Any>(1)
+  private val usesKeptCall: UnboxedCall = function(instance, "uses_kept").unboxed()
 
   override fun usesKept(p0: LoadedSkippedViews.Struct2): Long {
-    try {
-      usesKeptReferences[0] = p0.reference
-      usesKeptPreparedFunction.invokeUnboxed(usesKeptWords, usesKeptReferences).`expect`("Failed to invoke function usesKept")
-      val result = usesKeptWords[0]
-      return result
-    } finally {
-      usesKeptReferences[0] = null
-    }
+    usesKeptCall.writeReference(0, p0.reference)
+    usesKeptCall.invoke().`expect`("Failed to invoke function usesKept")
+    val result = usesKeptCall.readI64(0)
+    return result
   }
 }

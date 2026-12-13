@@ -1,50 +1,20 @@
 package io.github.charlietap.chasm.bindgen
 
-import com.squareup.kotlinpoet.ANY
 import com.squareup.kotlinpoet.ClassName
 import com.squareup.kotlinpoet.CodeBlock
 import com.squareup.kotlinpoet.KModifier
-import com.squareup.kotlinpoet.LONG_ARRAY
 import com.squareup.kotlinpoet.MemberName
-import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
 import com.squareup.kotlinpoet.PropertySpec
 import io.github.charlietap.chasm.type.PackedType
-import io.github.charlietap.chasm.type.ValueType
 
 internal class UnboxedFunctionCallConvention {
 
     fun reservedNames(functions: List<Function>): List<String> {
-
-        val lanes = functions.flatMap { function ->
-            listOf(functionWordsPropertyName(function), functionReferencesPropertyName(function))
-        }
-        val arrayTypes = functions.flatMap(Function::gcArrayTypeIndices).map(::gcArrayTypePropertyName)
-
-        return lanes + listOf(NO_WORDS_NAME, NO_REFERENCES_NAME) + arrayTypes
+        return functions.flatMap(Function::gcArrayTypeIndices).map(::gcArrayTypePropertyName)
     }
 
     fun properties(functions: List<Function>): List<PropertySpec> {
-
-        val lanes = functions.flatMap { function ->
-            buildList {
-                if (function.invocationSlotCount > 0) {
-                    add(wordsProperty(functionWordsPropertyName(function), function.invocationSlotCount))
-                }
-                if (passesReferences(function)) {
-                    add(referencesProperty(functionReferencesPropertyName(function), function.invocationSlotCount))
-                }
-            }
-        }
-        val sharedLanes = buildList {
-            if (functions.any { function -> function.invocationSlotCount == 0 }) {
-                add(wordsProperty(NO_WORDS_NAME, 0))
-            }
-            if (functions.any { function -> !passesReferences(function) }) {
-                add(referencesProperty(NO_REFERENCES_NAME, 0))
-            }
-        }
-
-        val arrayTypes = functions.flatMap(Function::gcArrayTypeIndices)
+        return functions.flatMap(Function::gcArrayTypeIndices)
             .distinct()
             .sorted()
             .map { typeIndex ->
@@ -53,8 +23,6 @@ internal class UnboxedFunctionCallConvention {
                     .initializer("%M(instance, %L)", RUNTIME_TYPE, typeIndex)
                     .build()
             }
-
-        return lanes + sharedLanes + arrayTypes
     }
 
     fun argumentAssignment(
@@ -63,20 +31,20 @@ internal class UnboxedFunctionCallConvention {
         type: Type,
         value: CodeBlock,
     ): CodeBlock {
-        return if (type.isReference) {
-            CodeBlock.builder()
-                .addStatement("%N[%L] = %L", referencesLane(function), index, valueToReference(value, type))
-                .build()
+
+        val argument = if (type.isReference) {
+            valueToReference(value, type)
         } else {
-            CodeBlock.builder()
-                .addStatement("%N[%L] = %L", wordsLane(function), index, valueToWord(value, type))
-                .build()
+            value
         }
+
+        return CodeBlock.builder()
+            .addStatement("%N.%L(%L, %L)", unboxedCallPropertyName(function), writer(type), index, argument)
+            .build()
     }
 
-    fun stringArrayArgumentAssignment(
-        function: Function,
-        index: Int,
+    fun stringArrayAllocation(
+        array: String,
         value: String,
         encoding: GcArrayString,
     ): CodeBlock {
@@ -88,9 +56,8 @@ internal class UnboxedFunctionCallConvention {
 
         return CodeBlock.builder()
             .addStatement(
-                "%N[%L] = %M(store, %N, %L)",
-                referencesLane(function),
-                index,
+                "val %L = %M(store, %N, %L)",
+                array,
                 UNSAFE_ALLOCATE_ARRAY,
                 gcArrayTypePropertyName(encoding.typeIndex),
                 contents,
@@ -101,11 +68,8 @@ internal class UnboxedFunctionCallConvention {
     fun invocation(function: Function): CodeBlock {
         return CodeBlock.builder()
             .addStatement(
-                "%N.%M(%N, %N).%M(%S)",
-                preparedFunctionPropertyName(function),
-                INVOKE_UNBOXED,
-                wordsLane(function),
-                referencesLane(function),
+                "%N.invoke().%M(%S)",
+                unboxedCallPropertyName(function),
                 CHASM_EXPECT,
                 "Failed to invoke function ${function.name}",
             )
@@ -118,9 +82,9 @@ internal class UnboxedFunctionCallConvention {
         type: Type,
     ): CodeBlock {
         return if (type.isReference) {
-            referenceToValue(CodeBlock.of("%N[%L]", referencesLane(function), index), type)
+            referenceToValue(CodeBlock.of("%N.takeReference(%L)", unboxedCallPropertyName(function), index), type)
         } else {
-            wordToValue(CodeBlock.of("%N[%L]", wordsLane(function), index), type)
+            CodeBlock.of("%N.%L(%L)", unboxedCallPropertyName(function), reader(type), index)
         }
     }
 
@@ -129,7 +93,7 @@ internal class UnboxedFunctionCallConvention {
         encoding: StringEncodingStrategy,
     ): CodeBlock {
 
-        val array = CodeBlock.of("%N[0] as %T", referencesLane(function), ARRAY_REFERENCE_CLASS_NAME)
+        val array = CodeBlock.of("%N.takeReference(0) as %T", unboxedCallPropertyName(function), ARRAY_REFERENCE_CLASS_NAME)
 
         return when (encoding) {
             StringEncodingStrategy.GC_UTF16_ARRAY -> CodeBlock.of("%M(%L).concatToString()", UNSAFE_BORROW_CHARS, array)
@@ -138,79 +102,33 @@ internal class UnboxedFunctionCallConvention {
         }
     }
 
-    fun referenceRelease(function: Function): CodeBlock {
-        return CodeBlock.builder().apply {
-            referenceSlots(function).forEach { slot ->
-                addStatement("%N[%L] = null", referencesLane(function), slot)
-            }
-        }.build()
-    }
-
-    private fun referenceSlots(function: Function): List<Int> {
-
-        var slot = 0
-        val argumentSlots = function.params.flatMap { param ->
-
-            val first = slot
-            slot += if (param.linearMemoryStrategy == StringEncodingStrategy.POINTER_AND_LENGTH) 2 else 1
-
-            if (param.type.isReference || param.stringEncoding is GcArrayString) listOf(first) else emptyList()
+    private fun writer(type: Type): String {
+        return when (type) {
+            Scalar.Integer -> "writeI32"
+            Scalar.Long -> "writeI64"
+            Scalar.Float -> "writeF32"
+            Scalar.Double -> "writeF64"
+            is StructViewType,
+            is ArrayReferenceType,
+            is AnyReferenceType,
+            -> "writeReference"
+            else -> error("Cannot write $type to a call")
         }
-        val resultSlots = function.resultTypes.indices.filter { index ->
-            function.resultTypes[index] is ValueType.Reference
+    }
+
+    private fun reader(type: Type): String {
+        return when (type) {
+            Scalar.Integer -> "readI32"
+            Scalar.Long -> "readI64"
+            Scalar.Float -> "readF32"
+            Scalar.Double -> "readF64"
+            else -> error("Cannot read $type from a call")
         }
-
-        return (argumentSlots + resultSlots).distinct().sorted()
-    }
-
-    private fun passesReferences(function: Function): Boolean {
-        return referenceSlots(function).isNotEmpty()
-    }
-
-    private fun wordsLane(function: Function): String {
-        return if (function.invocationSlotCount > 0) functionWordsPropertyName(function) else NO_WORDS_NAME
-    }
-
-    private fun referencesLane(function: Function): String {
-        return if (passesReferences(function)) functionReferencesPropertyName(function) else NO_REFERENCES_NAME
-    }
-
-    private fun wordsProperty(
-        name: String,
-        slots: Int,
-    ): PropertySpec {
-        return PropertySpec.builder(name, LONG_ARRAY)
-            .addModifiers(KModifier.PRIVATE)
-            .initializer("LongArray(%L)", slots)
-            .build()
-    }
-
-    private fun referencesProperty(
-        name: String,
-        slots: Int,
-    ): PropertySpec {
-        return PropertySpec.builder(name, NULLABLE_ANY_ARRAY)
-            .addModifiers(KModifier.PRIVATE)
-            .initializer("arrayOfNulls<%T>(%L)", ANY, slots)
-            .build()
-    }
-
-    private fun functionWordsPropertyName(function: Function): String {
-        return function.name + "Words"
-    }
-
-    private fun functionReferencesPropertyName(function: Function): String {
-        return function.name + "References"
     }
 }
 
-private const val NO_WORDS_NAME = "noWords"
-private const val NO_REFERENCES_NAME = "noReferences"
-
-private val NULLABLE_ANY_ARRAY = ClassName("kotlin", "Array").parameterizedBy(ANY.copy(nullable = true))
 private val HOST_GC_TYPE_CLASS_NAME = ClassName("io.github.charlietap.chasm.host", "HostGcType")
 private val RUNTIME_TYPE = MemberName("io.github.charlietap.chasm.embedding.reference", "runtimeType")
-private val INVOKE_UNBOXED = MemberName("io.github.charlietap.chasm.embedding", "invokeUnboxed", isExtension = true)
 private val UNSAFE_ALLOCATE_ARRAY = MemberName(COMPILED_PACKAGE, "unsafeAllocateArray")
 private val UNSAFE_BORROW_CHARS = MemberName(COMPILED_PACKAGE, "unsafeBorrowChars")
 private val UNSAFE_BORROW_BYTES = MemberName(COMPILED_PACKAGE, "unsafeBorrowBytes")

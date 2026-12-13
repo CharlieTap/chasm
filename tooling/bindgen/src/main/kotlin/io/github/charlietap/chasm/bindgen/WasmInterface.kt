@@ -97,14 +97,13 @@ internal fun preparedFunctionPropertyName(function: Function): String {
     return function.name + "PreparedFunction"
 }
 
+internal fun unboxedCallPropertyName(function: Function): String {
+    return function.name + "Call"
+}
+
 internal fun gcArrayTypePropertyName(typeIndex: Int): String {
     return "arrayType$typeIndex"
 }
-
-internal val Function.invocationSlotCount: Int
-    get() {
-        return maxOf(inputCount, resultTypes.size)
-    }
 
 internal val Function.gcArrayTypeIndices: List<Int>
     get() {

@@ -1,31 +1,24 @@
-@file:OptIn(ExperimentalChasmApi::class)
-
 package com.test
 
-import io.github.charlietap.chasm.ExperimentalChasmApi
 import io.github.charlietap.chasm.embedding.codegen.CodegenImport
 import io.github.charlietap.chasm.embedding.codegen.allocateImports
+import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.instance
-import io.github.charlietap.chasm.embedding.invokeUnboxed
 import io.github.charlietap.chasm.embedding.module
-import io.github.charlietap.chasm.embedding.prepareFunction
 import io.github.charlietap.chasm.embedding.shapes.Import
 import io.github.charlietap.chasm.embedding.shapes.Instance
 import io.github.charlietap.chasm.embedding.shapes.Module
-import io.github.charlietap.chasm.embedding.shapes.PreparedFunction
 import io.github.charlietap.chasm.embedding.shapes.Store
+import io.github.charlietap.chasm.embedding.shapes.UnboxedCall
 import io.github.charlietap.chasm.embedding.shapes.`expect`
 import io.github.charlietap.chasm.embedding.store
 import io.github.charlietap.chasm.reference.ArrayReference
 import io.github.charlietap.chasm.reference.StructReference
 import kotlin.Any
-import kotlin.Array
 import kotlin.ByteArray
 import kotlin.Double
 import kotlin.Float
 import kotlin.Int
-import kotlin.LongArray
-import kotlin.OptIn
 import kotlin.collections.List
 
 public suspend fun structViews(
@@ -49,143 +42,68 @@ private class StructViewsImpl(
   private val store: Store,
   private val instance: Instance,
 ) : StructViews {
-  private val makeLeafPreparedFunction: PreparedFunction =
-      prepareFunction(instance, "make_leaf").`expect`("Failed to prepare function make_leaf")
+  private val makeLeafCall: UnboxedCall = function(instance, "make_leaf").unboxed()
 
-  private val leafValuePreparedFunction: PreparedFunction =
-      prepareFunction(instance, "leaf_value").`expect`("Failed to prepare function leaf_value")
+  private val leafValueCall: UnboxedCall = function(instance, "leaf_value").unboxed()
 
-  private val nextPreparedFunction: PreparedFunction =
-      prepareFunction(instance, "next").`expect`("Failed to prepare function next")
+  private val nextCall: UnboxedCall = function(instance, "next").unboxed()
 
-  private val linkPreparedFunction: PreparedFunction =
-      prepareFunction(instance, "link").`expect`("Failed to prepare function link")
+  private val linkCall: UnboxedCall = function(instance, "link").unboxed()
 
-  private val secondValuePreparedFunction: PreparedFunction =
-      prepareFunction(instance, "second_value").`expect`("Failed to prepare function second_value")
+  private val secondValueCall: UnboxedCall = function(instance, "second_value").unboxed()
 
-  private val leafPairPreparedFunction: PreparedFunction =
-      prepareFunction(instance, "leaf_pair").`expect`("Failed to prepare function leaf_pair")
+  private val leafPairCall: UnboxedCall = function(instance, "leaf_pair").unboxed()
 
-  private val mixedPreparedFunction: PreparedFunction =
-      prepareFunction(instance, "mixed").`expect`("Failed to prepare function mixed")
+  private val mixedCall: UnboxedCall = function(instance, "mixed").unboxed()
 
-  private val identityAnyPreparedFunction: PreparedFunction =
-      prepareFunction(instance, "identity_any").`expect`("Failed to prepare function identity_any")
+  private val identityAnyCall: UnboxedCall = function(instance, "identity_any").unboxed()
 
-  private val externPreparedFunction: PreparedFunction =
-      prepareFunction(instance, "extern").`expect`("Failed to prepare function extern")
+  private val externCall: UnboxedCall = function(instance, "extern").unboxed()
 
-  private val arrayParamPreparedFunction: PreparedFunction =
-      prepareFunction(instance, "array_param").`expect`("Failed to prepare function array_param")
-
-  private val makeLeafWords: LongArray = LongArray(1)
-
-  private val makeLeafReferences: Array<Any?> = arrayOfNulls<Any>(1)
-
-  private val leafValueWords: LongArray = LongArray(1)
-
-  private val leafValueReferences: Array<Any?> = arrayOfNulls<Any>(1)
-
-  private val nextWords: LongArray = LongArray(1)
-
-  private val nextReferences: Array<Any?> = arrayOfNulls<Any>(1)
-
-  private val linkWords: LongArray = LongArray(2)
-
-  private val linkReferences: Array<Any?> = arrayOfNulls<Any>(2)
-
-  private val secondValueWords: LongArray = LongArray(1)
-
-  private val secondValueReferences: Array<Any?> = arrayOfNulls<Any>(1)
-
-  private val leafPairWords: LongArray = LongArray(2)
-
-  private val leafPairReferences: Array<Any?> = arrayOfNulls<Any>(2)
-
-  private val mixedWords: LongArray = LongArray(3)
-
-  private val mixedReferences: Array<Any?> = arrayOfNulls<Any>(3)
-
-  private val identityAnyWords: LongArray = LongArray(1)
-
-  private val identityAnyReferences: Array<Any?> = arrayOfNulls<Any>(1)
-
-  private val externWords: LongArray = LongArray(1)
-
-  private val externReferences: Array<Any?> = arrayOfNulls<Any>(1)
-
-  private val arrayParamWords: LongArray = LongArray(1)
-
-  private val arrayParamReferences: Array<Any?> = arrayOfNulls<Any>(1)
+  private val arrayParamCall: UnboxedCall = function(instance, "array_param").unboxed()
 
   override fun makeLeaf(p0: Int): StructViews.Struct1 {
-    try {
-      makeLeafWords[0] = p0.toLong()
-      makeLeafPreparedFunction.invokeUnboxed(makeLeafWords, makeLeafReferences).`expect`("Failed to invoke function makeLeaf")
-      val result = StructViews.Struct1(makeLeafReferences[0] as StructReference)
-      return result
-    } finally {
-      makeLeafReferences[0] = null
-    }
+    makeLeafCall.writeI32(0, p0)
+    makeLeafCall.invoke().`expect`("Failed to invoke function makeLeaf")
+    val result = StructViews.Struct1(makeLeafCall.takeReference(0) as StructReference)
+    return result
   }
 
   override fun leafValue(p0: StructViews.Struct1): Int {
-    try {
-      leafValueReferences[0] = p0.reference
-      leafValuePreparedFunction.invokeUnboxed(leafValueWords, leafValueReferences).`expect`("Failed to invoke function leafValue")
-      val result = leafValueWords[0].toInt()
-      return result
-    } finally {
-      leafValueReferences[0] = null
-    }
+    leafValueCall.writeReference(0, p0.reference)
+    leafValueCall.invoke().`expect`("Failed to invoke function leafValue")
+    val result = leafValueCall.readI32(0)
+    return result
   }
 
   override fun next(p0: StructViews.Struct2?): StructViews.Struct2? {
-    try {
-      nextReferences[0] = p0?.reference
-      nextPreparedFunction.invokeUnboxed(nextWords, nextReferences).`expect`("Failed to invoke function next")
-      val result = (nextReferences[0] as StructReference?)?.let { structReference -> StructViews.Struct2(structReference) }
-      return result
-    } finally {
-      nextReferences[0] = null
-    }
+    nextCall.writeReference(0, p0?.reference)
+    nextCall.invoke().`expect`("Failed to invoke function next")
+    val result = (nextCall.takeReference(0) as StructReference?)?.let { structReference -> StructViews.Struct2(structReference) }
+    return result
   }
 
   override fun link(p0: StructViews.Struct2, p1: StructViews.Struct2?) {
-    try {
-      linkReferences[0] = p0.reference
-      linkReferences[1] = p1?.reference
-      linkPreparedFunction.invokeUnboxed(linkWords, linkReferences).`expect`("Failed to invoke function link")
-    } finally {
-      linkReferences[0] = null
-      linkReferences[1] = null
-    }
+    linkCall.writeReference(0, p0.reference)
+    linkCall.writeReference(1, p1?.reference)
+    linkCall.invoke().`expect`("Failed to invoke function link")
   }
 
   override fun secondValue(p0: StructViews.Struct4): Int {
-    try {
-      secondValueReferences[0] = p0.reference
-      secondValuePreparedFunction.invokeUnboxed(secondValueWords, secondValueReferences).`expect`("Failed to invoke function secondValue")
-      val result = secondValueWords[0].toInt()
-      return result
-    } finally {
-      secondValueReferences[0] = null
-    }
+    secondValueCall.writeReference(0, p0.reference)
+    secondValueCall.invoke().`expect`("Failed to invoke function secondValue")
+    val result = secondValueCall.readI32(0)
+    return result
   }
 
   override fun leafPair(p0: Int): LeafPairResult {
-    try {
-      leafPairWords[0] = p0.toLong()
-      leafPairPreparedFunction.invokeUnboxed(leafPairWords, leafPairReferences).`expect`("Failed to invoke function leafPair")
-      val result = LeafPairResult(
-        r0 = leafPairWords[0].toInt(),
-        r1 = StructViews.Struct1(leafPairReferences[1] as StructReference),
-      )
-      return result
-    } finally {
-      leafPairReferences[1] = null
-    }
+    leafPairCall.writeI32(0, p0)
+    leafPairCall.invoke().`expect`("Failed to invoke function leafPair")
+    val result = LeafPairResult(
+      r0 = leafPairCall.readI32(0),
+      r1 = StructViews.Struct1(leafPairCall.takeReference(1) as StructReference),
+    )
+    return result
   }
 
   override fun mixed(
@@ -193,48 +111,32 @@ private class StructViewsImpl(
     p1: StructViews.Struct1,
     p2: Double,
   ): Double {
-    try {
-      mixedWords[0] = p0.toRawBits().toLong()
-      mixedReferences[1] = p1.reference
-      mixedWords[2] = p2.toRawBits()
-      mixedPreparedFunction.invokeUnboxed(mixedWords, mixedReferences).`expect`("Failed to invoke function mixed")
-      val result = Double.fromBits(mixedWords[0])
-      return result
-    } finally {
-      mixedReferences[1] = null
-    }
+    mixedCall.writeF32(0, p0)
+    mixedCall.writeReference(1, p1.reference)
+    mixedCall.writeF64(2, p2)
+    mixedCall.invoke().`expect`("Failed to invoke function mixed")
+    val result = mixedCall.readF64(0)
+    return result
   }
 
   override fun identityAny(p0: Any?): Any? {
-    try {
-      identityAnyReferences[0] = p0
-      identityAnyPreparedFunction.invokeUnboxed(identityAnyWords, identityAnyReferences).`expect`("Failed to invoke function identityAny")
-      val result = identityAnyReferences[0]
-      return result
-    } finally {
-      identityAnyReferences[0] = null
-    }
+    identityAnyCall.writeReference(0, p0)
+    identityAnyCall.invoke().`expect`("Failed to invoke function identityAny")
+    val result = identityAnyCall.takeReference(0)
+    return result
   }
 
   override fun extern(p0: Any): Any? {
-    try {
-      externReferences[0] = p0
-      externPreparedFunction.invokeUnboxed(externWords, externReferences).`expect`("Failed to invoke function extern")
-      val result = externReferences[0]
-      return result
-    } finally {
-      externReferences[0] = null
-    }
+    externCall.writeReference(0, p0)
+    externCall.invoke().`expect`("Failed to invoke function extern")
+    val result = externCall.takeReference(0)
+    return result
   }
 
   override fun arrayParam(p0: ArrayReference?): ArrayReference {
-    try {
-      arrayParamReferences[0] = p0
-      arrayParamPreparedFunction.invokeUnboxed(arrayParamWords, arrayParamReferences).`expect`("Failed to invoke function arrayParam")
-      val result = arrayParamReferences[0] as ArrayReference
-      return result
-    } finally {
-      arrayParamReferences[0] = null
-    }
+    arrayParamCall.writeReference(0, p0)
+    arrayParamCall.invoke().`expect`("Failed to invoke function arrayParam")
+    val result = arrayParamCall.takeReference(0) as ArrayReference
+    return result
   }
 }

@@ -1,26 +1,18 @@
-@file:OptIn(ExperimentalChasmApi::class)
-
 package com.test
 
 import com.test.aot.WasmModule
-import io.github.charlietap.chasm.ExperimentalChasmApi
 import io.github.charlietap.chasm.compiled.module
 import io.github.charlietap.chasm.compiled.store
 import io.github.charlietap.chasm.embedding.codegen.CodegenImport
 import io.github.charlietap.chasm.embedding.codegen.allocateImports
+import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.instance
-import io.github.charlietap.chasm.embedding.invokeUnboxed
-import io.github.charlietap.chasm.embedding.prepareFunction
 import io.github.charlietap.chasm.embedding.shapes.Instance
-import io.github.charlietap.chasm.embedding.shapes.PreparedFunction
 import io.github.charlietap.chasm.embedding.shapes.Store
+import io.github.charlietap.chasm.embedding.shapes.UnboxedCall
 import io.github.charlietap.chasm.embedding.shapes.`expect`
 import io.github.charlietap.chasm.reference.StructReference
-import kotlin.Any
-import kotlin.Array
 import kotlin.Int
-import kotlin.LongArray
-import kotlin.OptIn
 import kotlin.collections.List
 
 public suspend fun compiledStructStorage(imports: List<CodegenImport> = emptyList()): CompiledStructStorage {
@@ -35,38 +27,20 @@ private class CompiledStructStorageImpl(
   private val store: Store,
   private val instance: Instance,
 ) : CompiledStructStorage {
-  private val makeDerivedPreparedFunction: PreparedFunction =
-      prepareFunction(instance, "make_derived").`expect`("Failed to prepare function make_derived")
+  private val makeDerivedCall: UnboxedCall = function(instance, "make_derived").unboxed()
 
-  private val makeWidePreparedFunction: PreparedFunction =
-      prepareFunction(instance, "make_wide").`expect`("Failed to prepare function make_wide")
-
-  private val makeDerivedWords: LongArray = LongArray(1)
-
-  private val makeDerivedReferences: Array<Any?> = arrayOfNulls<Any>(1)
-
-  private val makeWideWords: LongArray = LongArray(1)
-
-  private val makeWideReferences: Array<Any?> = arrayOfNulls<Any>(1)
+  private val makeWideCall: UnboxedCall = function(instance, "make_wide").unboxed()
 
   override fun makeDerived(p0: Int): CompiledStructStorage.Struct2 {
-    try {
-      makeDerivedWords[0] = p0.toLong()
-      makeDerivedPreparedFunction.invokeUnboxed(makeDerivedWords, makeDerivedReferences).`expect`("Failed to invoke function makeDerived")
-      val result = CompiledStructStorage.Struct2(makeDerivedReferences[0] as StructReference)
-      return result
-    } finally {
-      makeDerivedReferences[0] = null
-    }
+    makeDerivedCall.writeI32(0, p0)
+    makeDerivedCall.invoke().`expect`("Failed to invoke function makeDerived")
+    val result = CompiledStructStorage.Struct2(makeDerivedCall.takeReference(0) as StructReference)
+    return result
   }
 
   override fun makeWide(): CompiledStructStorage.Struct3 {
-    try {
-      makeWidePreparedFunction.invokeUnboxed(makeWideWords, makeWideReferences).`expect`("Failed to invoke function makeWide")
-      val result = CompiledStructStorage.Struct3(makeWideReferences[0] as StructReference)
-      return result
-    } finally {
-      makeWideReferences[0] = null
-    }
+    makeWideCall.invoke().`expect`("Failed to invoke function makeWide")
+    val result = CompiledStructStorage.Struct3(makeWideCall.takeReference(0) as StructReference)
+    return result
   }
 }

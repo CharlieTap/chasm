@@ -205,8 +205,9 @@ class WasmInterfaceFactoryTest {
                         functionType = functionType(params = resultType(listOf(i32ValueType()))),
                     ),
                 ),
-                exportDefinition(name = "noWords", index = memoryIndex(), type = memoryExternalType()),
+                exportDefinition(name = "tickCall", index = memoryIndex(), type = memoryExternalType()),
                 exportDefinition(name = "functionInputBuffer", index = memoryIndex(), type = memoryExternalType()),
+                exportDefinition(name = "tickPreparedFunction", index = memoryIndex(), type = memoryExternalType()),
             ),
         )
 
@@ -218,8 +219,8 @@ class WasmInterfaceFactoryTest {
             wasmInterface.memories.map { memory -> memory.name }
         }
 
-        assertEquals(listOf("noWords", "functionInputBuffer_"), memoryNames[CodegenRuntime.PORTABLE_VM])
-        assertEquals(listOf("noWords_", "functionInputBuffer"), memoryNames[CodegenRuntime.CHASM])
+        assertEquals(listOf("tickCall", "functionInputBuffer_", "tickPreparedFunction_"), memoryNames[CodegenRuntime.PORTABLE_VM])
+        assertEquals(listOf("tickCall_", "functionInputBuffer", "tickPreparedFunction"), memoryNames[CodegenRuntime.CHASM])
     }
 
     @Test

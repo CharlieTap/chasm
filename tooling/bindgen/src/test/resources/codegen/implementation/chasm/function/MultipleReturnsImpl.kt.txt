@@ -1,28 +1,18 @@
-@file:OptIn(ExperimentalChasmApi::class)
-
 package com.test
 
-import io.github.charlietap.chasm.ExperimentalChasmApi
 import io.github.charlietap.chasm.embedding.codegen.CodegenImport
 import io.github.charlietap.chasm.embedding.codegen.allocateImports
+import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.instance
-import io.github.charlietap.chasm.embedding.invokeUnboxed
 import io.github.charlietap.chasm.embedding.module
-import io.github.charlietap.chasm.embedding.prepareFunction
 import io.github.charlietap.chasm.embedding.shapes.Import
 import io.github.charlietap.chasm.embedding.shapes.Instance
 import io.github.charlietap.chasm.embedding.shapes.Module
-import io.github.charlietap.chasm.embedding.shapes.PreparedFunction
 import io.github.charlietap.chasm.embedding.shapes.Store
+import io.github.charlietap.chasm.embedding.shapes.UnboxedCall
 import io.github.charlietap.chasm.embedding.shapes.`expect`
 import io.github.charlietap.chasm.embedding.store
-import kotlin.Any
-import kotlin.Array
 import kotlin.ByteArray
-import kotlin.Double
-import kotlin.Float
-import kotlin.LongArray
-import kotlin.OptIn
 import kotlin.collections.List
 
 public suspend fun multipleReturns(
@@ -46,20 +36,15 @@ private class MultipleReturnsImpl(
   private val store: Store,
   private val instance: Instance,
 ) : MultipleReturns {
-  private val invokePreparedFunction: PreparedFunction =
-      prepareFunction(instance, "invoke").`expect`("Failed to prepare function invoke")
-
-  private val invokeWords: LongArray = LongArray(4)
-
-  private val noReferences: Array<Any?> = arrayOfNulls<Any>(0)
+  private val invokeCall: UnboxedCall = function(instance, "invoke").unboxed()
 
   override fun invoke(): MultipleReturnsResult {
-    invokePreparedFunction.invokeUnboxed(invokeWords, noReferences).`expect`("Failed to invoke function invoke")
+    invokeCall.invoke().`expect`("Failed to invoke function invoke")
     val result = MultipleReturnsResult(
-      r0 = invokeWords[0].toInt(),
-      r1 = invokeWords[1],
-      r2 = Float.fromBits(invokeWords[2].toInt()),
-      r3 = Double.fromBits(invokeWords[3]),
+      r0 = invokeCall.readI32(0),
+      r1 = invokeCall.readI64(1),
+      r2 = invokeCall.readF32(2),
+      r3 = invokeCall.readF64(3),
     )
     return result
   }

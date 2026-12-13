@@ -87,17 +87,14 @@ internal class WasmInterfaceGenerator(
                         function.returns.stringEncodingStrategy.storedInGcArray
                 }
 
-                addAnnotation(
-                    AnnotationSpec.builder(OPT_IN_CLASS_NAME)
-                        .useSiteTarget(AnnotationSpec.UseSiteTarget.FILE)
-                        .addMember("%T::class", CHASM_EXPERIMENTAL_API_CLASS_NAME)
-                        .apply {
-                            if (borrowsGcArrays) {
-                                addMember("%T::class", UNSAFE_HOST_API_CLASS_NAME)
-                            }
-                        }
-                        .build(),
-                )
+                if (borrowsGcArrays) {
+                    addAnnotation(
+                        AnnotationSpec.builder(OPT_IN_CLASS_NAME)
+                            .useSiteTarget(AnnotationSpec.UseSiteTarget.FILE)
+                            .addMember("%T::class", UNSAFE_HOST_API_CLASS_NAME)
+                            .build(),
+                    )
+                }
             }
             val controls = config.storeControls
             controls.forEach { control -> addAliasedImport(chasmStoreFunction(control.function), control.function.alias) }

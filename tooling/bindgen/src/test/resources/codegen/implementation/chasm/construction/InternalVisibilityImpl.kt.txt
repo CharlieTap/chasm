@@ -1,8 +1,5 @@
-@file:OptIn(ExperimentalChasmApi::class)
-
 package com.test
 
-import io.github.charlietap.chasm.ExperimentalChasmApi
 import io.github.charlietap.chasm.embedding.codegen.CodegenImport
 import io.github.charlietap.chasm.embedding.codegen.allocateImports
 import io.github.charlietap.chasm.embedding.instance
@@ -14,7 +11,6 @@ import io.github.charlietap.chasm.embedding.shapes.Store
 import io.github.charlietap.chasm.embedding.shapes.`expect`
 import io.github.charlietap.chasm.embedding.store
 import kotlin.ByteArray
-import kotlin.OptIn
 import kotlin.collections.List
 
 internal suspend fun internalVisibility(

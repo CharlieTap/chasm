@@ -1,40 +1,32 @@
-@file:OptIn(ExperimentalChasmApi::class)
-
 package com.test.chasm
 
-import io.github.charlietap.chasm.ExperimentalChasmApi
 import io.github.charlietap.chasm.embedding.codegen.CodegenImport
 import io.github.charlietap.chasm.embedding.codegen.allocateImports
 import io.github.charlietap.chasm.embedding.exports
+import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.global.readGlobal
 import io.github.charlietap.chasm.embedding.global.writeGlobal
 import io.github.charlietap.chasm.embedding.instance
-import io.github.charlietap.chasm.embedding.invokeUnboxed
 import io.github.charlietap.chasm.embedding.memory.readBytes
 import io.github.charlietap.chasm.embedding.memory.readInt
 import io.github.charlietap.chasm.embedding.memory.readNullTerminatedUtf8String
 import io.github.charlietap.chasm.embedding.memory.readUtf8String
 import io.github.charlietap.chasm.embedding.memory.writeBytes
 import io.github.charlietap.chasm.embedding.module
-import io.github.charlietap.chasm.embedding.prepareFunction
 import io.github.charlietap.chasm.embedding.shapes.Global
 import io.github.charlietap.chasm.embedding.shapes.Import
 import io.github.charlietap.chasm.embedding.shapes.Instance
 import io.github.charlietap.chasm.embedding.shapes.Memory
 import io.github.charlietap.chasm.embedding.shapes.Module
-import io.github.charlietap.chasm.embedding.shapes.PreparedFunction
 import io.github.charlietap.chasm.embedding.shapes.Store
+import io.github.charlietap.chasm.embedding.shapes.UnboxedCall
 import io.github.charlietap.chasm.embedding.shapes.`expect`
 import io.github.charlietap.chasm.embedding.store
-import kotlin.Any
-import kotlin.Array
 import kotlin.ByteArray
 import kotlin.Double
 import kotlin.Float
 import kotlin.Int
 import kotlin.Long
-import kotlin.LongArray
-import kotlin.OptIn
 import kotlin.String
 import kotlin.collections.List
 
@@ -59,62 +51,33 @@ private class TestServiceImpl(
   private val store: Store,
   private val instance: Instance,
 ) : TestService {
-  private val intFunctionPreparedFunction: PreparedFunction =
-      prepareFunction(instance, "int_function").`expect`("Failed to prepare function int_function")
+  private val intFunctionCall: UnboxedCall = function(instance, "int_function").unboxed()
 
-  private val longFunctionPreparedFunction: PreparedFunction =
-      prepareFunction(instance, "long_function").`expect`("Failed to prepare function long_function")
+  private val longFunctionCall: UnboxedCall = function(instance, "long_function").unboxed()
 
-  private val floatFunctionPreparedFunction: PreparedFunction =
-      prepareFunction(instance, "float_function").`expect`("Failed to prepare function float_function")
+  private val floatFunctionCall: UnboxedCall = function(instance, "float_function").unboxed()
 
-  private val doubleFunctionPreparedFunction: PreparedFunction =
-      prepareFunction(instance, "double_function").`expect`("Failed to prepare function double_function")
+  private val doubleFunctionCall: UnboxedCall = function(instance, "double_function").unboxed()
 
-  private val palStringFunctionPreparedFunction: PreparedFunction =
-      prepareFunction(instance, "pal_string_function").`expect`("Failed to prepare function pal_string_function")
+  private val palStringFunctionCall: UnboxedCall =
+      function(instance, "pal_string_function").unboxed()
 
-  private val lengthPrefixedStringFunctionPreparedFunction: PreparedFunction =
-      prepareFunction(instance, "length_prefixed_string_function").`expect`("Failed to prepare function length_prefixed_string_function")
+  private val lengthPrefixedStringFunctionCall: UnboxedCall =
+      function(instance, "length_prefixed_string_function").unboxed()
 
-  private val nullTerminatedStringFunctionPreparedFunction: PreparedFunction =
-      prepareFunction(instance, "null_terminated_string_function").`expect`("Failed to prepare function null_terminated_string_function")
+  private val nullTerminatedStringFunctionCall: UnboxedCall =
+      function(instance, "null_terminated_string_function").unboxed()
 
-  private val packedI64StringFunctionPreparedFunction: PreparedFunction =
-      prepareFunction(instance, "packed_i64_string_function").`expect`("Failed to prepare function packed_i64_string_function")
+  private val packedI64StringFunctionCall: UnboxedCall =
+      function(instance, "packed_i64_string_function").unboxed()
 
-  private val unitFunctionPreparedFunction: PreparedFunction =
-      prepareFunction(instance, "unit_function").`expect`("Failed to prepare function unit_function")
+  private val unitFunctionCall: UnboxedCall = function(instance, "unit_function").unboxed()
 
-  private val multipleParamFunctionPreparedFunction: PreparedFunction =
-      prepareFunction(instance, "multiple_param_function").`expect`("Failed to prepare function multiple_param_function")
+  private val multipleParamFunctionCall: UnboxedCall =
+      function(instance, "multiple_param_function").unboxed()
 
-  private val multipleReturnFunctionPreparedFunction: PreparedFunction =
-      prepareFunction(instance, "multiple_return_function").`expect`("Failed to prepare function multiple_return_function")
-
-  private val intFunctionWords: LongArray = LongArray(1)
-
-  private val longFunctionWords: LongArray = LongArray(1)
-
-  private val floatFunctionWords: LongArray = LongArray(1)
-
-  private val doubleFunctionWords: LongArray = LongArray(1)
-
-  private val palStringFunctionWords: LongArray = LongArray(2)
-
-  private val lengthPrefixedStringFunctionWords: LongArray = LongArray(1)
-
-  private val nullTerminatedStringFunctionWords: LongArray = LongArray(1)
-
-  private val packedI64StringFunctionWords: LongArray = LongArray(1)
-
-  private val multipleParamFunctionWords: LongArray = LongArray(2)
-
-  private val multipleReturnFunctionWords: LongArray = LongArray(2)
-
-  private val noWords: LongArray = LongArray(0)
-
-  private val noReferences: Array<Any?> = arrayOfNulls<Any>(0)
+  private val multipleReturnFunctionCall: UnboxedCall =
+      function(instance, "multiple_return_function").unboxed()
 
   private val _memory: Memory =
       exports(instance).memory("memory") ?: error("Failed to find memory export with name memory")
@@ -137,55 +100,55 @@ private class TestServiceImpl(
   override val memory: TestService.Memory = MemoryImpl(_memory)
 
   override fun intFunction(): Int {
-    intFunctionPreparedFunction.invokeUnboxed(intFunctionWords, noReferences).`expect`("Failed to invoke function intFunction")
-    val result = intFunctionWords[0].toInt()
+    intFunctionCall.invoke().`expect`("Failed to invoke function intFunction")
+    val result = intFunctionCall.readI32(0)
     return result
   }
 
   override fun longFunction(): Long {
-    longFunctionPreparedFunction.invokeUnboxed(longFunctionWords, noReferences).`expect`("Failed to invoke function longFunction")
-    val result = longFunctionWords[0]
+    longFunctionCall.invoke().`expect`("Failed to invoke function longFunction")
+    val result = longFunctionCall.readI64(0)
     return result
   }
 
   override fun floatFunction(): Float {
-    floatFunctionPreparedFunction.invokeUnboxed(floatFunctionWords, noReferences).`expect`("Failed to invoke function floatFunction")
-    val result = Float.fromBits(floatFunctionWords[0].toInt())
+    floatFunctionCall.invoke().`expect`("Failed to invoke function floatFunction")
+    val result = floatFunctionCall.readF32(0)
     return result
   }
 
   override fun doubleFunction(): Double {
-    doubleFunctionPreparedFunction.invokeUnboxed(doubleFunctionWords, noReferences).`expect`("Failed to invoke function doubleFunction")
-    val result = Double.fromBits(doubleFunctionWords[0])
+    doubleFunctionCall.invoke().`expect`("Failed to invoke function doubleFunction")
+    val result = doubleFunctionCall.readF64(0)
     return result
   }
 
   override fun palStringFunction(): String {
-    palStringFunctionPreparedFunction.invokeUnboxed(palStringFunctionWords, noReferences).`expect`("Failed to invoke function palStringFunction")
-    val pointer = palStringFunctionWords[0].toInt()
-    val length = palStringFunctionWords[1].toInt()
+    palStringFunctionCall.invoke().`expect`("Failed to invoke function palStringFunction")
+    val pointer = palStringFunctionCall.readI32(0)
+    val length = palStringFunctionCall.readI32(1)
     val result = readUtf8String(_memory, pointer, length)
     return result
   }
 
   override fun lengthPrefixedStringFunction(): String {
-    lengthPrefixedStringFunctionPreparedFunction.invokeUnboxed(lengthPrefixedStringFunctionWords, noReferences).`expect`("Failed to invoke function lengthPrefixedStringFunction")
-    val pointer = lengthPrefixedStringFunctionWords[0].toInt()
+    lengthPrefixedStringFunctionCall.invoke().`expect`("Failed to invoke function lengthPrefixedStringFunction")
+    val pointer = lengthPrefixedStringFunctionCall.readI32(0)
     val length = readInt(_memory, pointer)
     val result = readUtf8String(_memory, pointer + 4, length)
     return result
   }
 
   override fun nullTerminatedStringFunction(): String {
-    nullTerminatedStringFunctionPreparedFunction.invokeUnboxed(nullTerminatedStringFunctionWords, noReferences).`expect`("Failed to invoke function nullTerminatedStringFunction")
-    val pointer = nullTerminatedStringFunctionWords[0].toInt()
+    nullTerminatedStringFunctionCall.invoke().`expect`("Failed to invoke function nullTerminatedStringFunction")
+    val pointer = nullTerminatedStringFunctionCall.readI32(0)
     val result = readNullTerminatedUtf8String(_memory, pointer)
     return result
   }
 
   override fun packedI64StringFunction(): String {
-    packedI64StringFunctionPreparedFunction.invokeUnboxed(packedI64StringFunctionWords, noReferences).`expect`("Failed to invoke function packedI64StringFunction")
-    val packed = packedI64StringFunctionWords[0]
+    packedI64StringFunctionCall.invoke().`expect`("Failed to invoke function packedI64StringFunction")
+    val packed = packedI64StringFunctionCall.readI64(0)
     val pointer = (packed ushr 32).toInt()
     val length = packed.toInt()
     val result = readUtf8String(_memory, pointer, length)
@@ -193,22 +156,22 @@ private class TestServiceImpl(
   }
 
   override fun unitFunction() {
-    unitFunctionPreparedFunction.invokeUnboxed(noWords, noReferences).`expect`("Failed to invoke function unitFunction")
+    unitFunctionCall.invoke().`expect`("Failed to invoke function unitFunction")
   }
 
   override fun multipleParamFunction(p0: Int, p1: Double): Double {
-    multipleParamFunctionWords[0] = p0.toLong()
-    multipleParamFunctionWords[1] = p1.toRawBits()
-    multipleParamFunctionPreparedFunction.invokeUnboxed(multipleParamFunctionWords, noReferences).`expect`("Failed to invoke function multipleParamFunction")
-    val result = Double.fromBits(multipleParamFunctionWords[0])
+    multipleParamFunctionCall.writeI32(0, p0)
+    multipleParamFunctionCall.writeF64(1, p1)
+    multipleParamFunctionCall.invoke().`expect`("Failed to invoke function multipleParamFunction")
+    val result = multipleParamFunctionCall.readF64(0)
     return result
   }
 
   override fun multipleReturnFunction(): MultipleReturnFunctionResult {
-    multipleReturnFunctionPreparedFunction.invokeUnboxed(multipleReturnFunctionWords, noReferences).`expect`("Failed to invoke function multipleReturnFunction")
+    multipleReturnFunctionCall.invoke().`expect`("Failed to invoke function multipleReturnFunction")
     val result = MultipleReturnFunctionResult(
-      r0 = multipleReturnFunctionWords[0].toInt(),
-      r1 = multipleReturnFunctionWords[1],
+      r0 = multipleReturnFunctionCall.readI32(0),
+      r1 = multipleReturnFunctionCall.readI64(1),
     )
     return result
   }

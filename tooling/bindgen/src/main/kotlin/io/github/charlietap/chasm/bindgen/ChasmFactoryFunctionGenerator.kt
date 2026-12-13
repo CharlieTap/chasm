@@ -244,7 +244,6 @@ internal val CHASM_MEMORY_LIMITS_CLASS_NAME = ClassName("io.github.charlietap.ch
 internal val CHASM_FUEL_CLASS_NAME = ClassName("io.github.charlietap.chasm.config", "Fuel")
 internal val CHASM_BYTES_CLASS_NAME = ClassName("io.github.charlietap.chasm.config", "Bytes")
 internal val CHASM_GROWTH_FAILURE_STRATEGY_CLASS_NAME = ClassName("io.github.charlietap.chasm.config", "GrowthFailureStrategy")
-internal val CHASM_EXPERIMENTAL_API_CLASS_NAME = ClassName("io.github.charlietap.chasm", "ExperimentalChasmApi")
 internal val CHASM_INTERNAL_API_CLASS_NAME = ClassName("io.github.charlietap.chasm", "InternalChasmApi")
 internal val OPT_IN_CLASS_NAME = ClassName("kotlin", "OptIn")
 internal val UNSAFE_HOST_API_CLASS_NAME = ClassName("io.github.charlietap.chasm.host", "UnsafeHostApi")

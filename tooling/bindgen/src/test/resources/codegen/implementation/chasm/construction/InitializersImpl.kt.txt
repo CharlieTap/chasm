@@ -1,12 +1,9 @@
-@file:OptIn(ExperimentalChasmApi::class)
-
 package com.test
 
-import io.github.charlietap.chasm.ExperimentalChasmApi
 import io.github.charlietap.chasm.embedding.codegen.CodegenImport
 import io.github.charlietap.chasm.embedding.codegen.allocateImports
+import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.instance
-import io.github.charlietap.chasm.embedding.invoke
 import io.github.charlietap.chasm.embedding.module
 import io.github.charlietap.chasm.embedding.shapes.Import
 import io.github.charlietap.chasm.embedding.shapes.Instance
@@ -15,7 +12,6 @@ import io.github.charlietap.chasm.embedding.shapes.Store
 import io.github.charlietap.chasm.embedding.shapes.`expect`
 import io.github.charlietap.chasm.embedding.store
 import kotlin.ByteArray
-import kotlin.OptIn
 import kotlin.collections.List
 
 public suspend fun initializers(
@@ -40,7 +36,7 @@ private class InitializersImpl(
   private val instance: Instance,
 ) : Initializers {
   init {
-    invoke(instance, "initialize").`expect`("Initializer function initialize failed")
-    invoke(instance, "start").`expect`("Initializer function start failed")
+    function(instance, "initialize")().`expect`("Initializer function initialize failed")
+    function(instance, "start")().`expect`("Initializer function start failed")
   }
 }

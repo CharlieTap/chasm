@@ -31,7 +31,7 @@ internal class ChasmClassImplementationGenerator(
             addModifiers(visibility.modifier())
             addSuperinterface(ClassName(packageName, interfaceName))
             addConstructor()
-            addPreparedFunctions(wasmInterface)
+            addFunctionProperties(wasmInterface)
             addProperties(callConvention.properties(wasmInterface.functions))
             addBindings(packageName, interfaceName, wasmInterface)
 
@@ -78,19 +78,14 @@ internal class ChasmClassImplementationGenerator(
         )
     }
 
-    private fun TypeSpec.Builder.addPreparedFunctions(wasmInterface: WasmInterface) {
+    private fun TypeSpec.Builder.addFunctionProperties(wasmInterface: WasmInterface) {
         wasmInterface.functions.forEach { function ->
             val proxy = function.implementation as FunctionProxy
             addProperty(
-                PropertySpec.builder(preparedFunctionPropertyName(function), CHASM_PREPARED_FUNCTION_CLASS_NAME)
+                PropertySpec.builder(unboxedCallPropertyName(function), CHASM_UNBOXED_CALL_CLASS_NAME)
                     .addModifiers(KModifier.PRIVATE)
-                    .initializer(
-                        "%M(instance, %S).%M(%S)",
-                        CHASM_PREPARE_FUNCTION,
-                        proxy.name,
-                        CHASM_EXPECT,
-                        "Failed to prepare function ${proxy.name}",
-                    ).build(),
+                    .initializer("%M(instance, %S).unboxed()", CHASM_FUNCTION, proxy.name)
+                    .build(),
             )
         }
     }
@@ -210,8 +205,8 @@ internal class ChasmClassImplementationGenerator(
         return CodeBlock.builder().apply {
             initializers.forEach { name ->
                 addStatement(
-                    "%M(instance, %S).%M(%S)",
-                    CHASM_INVOKE_FUNCTION,
+                    "%M(instance, %S)().%M(%S)",
+                    CHASM_FUNCTION,
                     name,
                     CHASM_EXPECT,
                     "Initializer function $name failed",
@@ -232,60 +227,47 @@ internal class ChasmClassImplementationGenerator(
             function.params.forEach { param -> addParameter(param.name, param.type.asTypeName()) }
 
             val allocationsToFree = writeStringParameters(function)
-            val referenceRelease = callConvention.referenceRelease(function)
-
-            if (referenceRelease.isEmpty()) {
-                writeCall(function, returnType, allocationsToFree)
-            } else {
-                beginControlFlow("try")
-                writeCall(function, returnType, allocationsToFree)
-                nextControlFlow("finally")
-                addCode(referenceRelease)
-                endControlFlow()
-            }
+            writeArguments(function)
+            writeReturn(function, returnType, allocationsToFree)
         }.build()
-    }
-
-    private fun FunSpec.Builder.writeCall(
-        function: Function,
-        returnType: TypeName,
-        allocationsToFree: List<String>,
-    ) {
-        writeArguments(function)
-        writeReturn(function, returnType, allocationsToFree)
     }
 
     private fun FunSpec.Builder.writeStringParameters(function: Function): List<String> {
         val allocationsToFree = mutableListOf<String>()
-        val linearMemoryStringParams = function.params.filter { param ->
-            param.stringEncoding is LinearMemoryString
-        }
-        linearMemoryStringParams.forEach { param ->
-            val bytes = param.name + "Bytes"
-            val allocation = param.name + "Alloc"
-            addStatement("val %L = %L.encodeToByteArray()", bytes, param.name)
-            when (requireNotNull(param.linearMemoryStrategy)) {
-                StringEncodingStrategy.POINTER_AND_LENGTH,
-                StringEncodingStrategy.PACKED_POINTER_AND_LENGTH,
-                -> {
-                    addStatement("val %L = allocator.alloc(%L.size)", allocation, bytes)
-                    writeBytes(allocation, bytes)
+        function.params.forEach { param ->
+            when (val encoding = param.stringEncoding) {
+                is GcArrayString -> addCode(callConvention.stringArrayAllocation(param.name + "Array", param.name, encoding))
+                is LinearMemoryString -> {
+                    val bytes = param.name + "Bytes"
+                    val allocation = param.name + "Alloc"
+                    addStatement("val %L = %L.encodeToByteArray()", bytes, param.name)
+                    when (encoding.strategy) {
+                        StringEncodingStrategy.POINTER_AND_LENGTH,
+                        StringEncodingStrategy.PACKED_POINTER_AND_LENGTH,
+                        -> {
+                            addStatement("val %L = allocator.alloc(%L.size)", allocation, bytes)
+                            writeBytes(allocation, bytes)
+                        }
+                        StringEncodingStrategy.NULL_TERMINATED -> {
+                            addStatement("val %L = allocator.alloc(%L.size + 1)", allocation, bytes)
+                            writeBytes(allocation, bytes)
+                            addStatement("%M(%L, %L + %L.size, 0)", CHASM_WRITE_BYTE_FUNCTION, DEFAULT_MEMORY_BACKING_NAME, allocation, bytes)
+                        }
+                        StringEncodingStrategy.LENGTH_PREFIXED -> {
+                            addStatement("val %L = allocator.alloc(%L.size + 4)", allocation, bytes)
+                            addStatement("%M(%L, %L, %L.size)", CHASM_WRITE_INT_FUNCTION, DEFAULT_MEMORY_BACKING_NAME, allocation, bytes)
+                            addStatement("%M(%L, %L + 4, %L)", CHASM_WRITE_BYTES_FUNCTION, DEFAULT_MEMORY_BACKING_NAME, allocation, bytes)
+                        }
+                        StringEncodingStrategy.GC_UTF16_ARRAY,
+                        StringEncodingStrategy.GC_UTF8_ARRAY,
+                        -> error("GC array strings are not written to linear memory")
+                    }
+                    if (param.stringAllocationStrategy?.freeAfterCall == true) {
+                        allocationsToFree.add(allocation)
+                    }
                 }
-                StringEncodingStrategy.NULL_TERMINATED -> {
-                    addStatement("val %L = allocator.alloc(%L.size + 1)", allocation, bytes)
-                    writeBytes(allocation, bytes)
-                    addStatement("%M(%L, %L + %L.size, 0)", CHASM_WRITE_BYTE_FUNCTION, DEFAULT_MEMORY_BACKING_NAME, allocation, bytes)
-                }
-                StringEncodingStrategy.LENGTH_PREFIXED -> {
-                    addStatement("val %L = allocator.alloc(%L.size + 4)", allocation, bytes)
-                    addStatement("%M(%L, %L, %L.size)", CHASM_WRITE_INT_FUNCTION, DEFAULT_MEMORY_BACKING_NAME, allocation, bytes)
-                    addStatement("%M(%L, %L + 4, %L)", CHASM_WRITE_BYTES_FUNCTION, DEFAULT_MEMORY_BACKING_NAME, allocation, bytes)
-                }
-                StringEncodingStrategy.GC_UTF16_ARRAY,
-                StringEncodingStrategy.GC_UTF8_ARRAY,
-                -> error("GC array strings are not written to linear memory")
+                null -> Unit
             }
-            if (param.stringAllocationStrategy?.freeAfterCall == true) allocationsToFree.add(allocation)
         }
         return allocationsToFree
     }
@@ -321,7 +303,9 @@ internal class ChasmClassImplementationGenerator(
                         -> error("GC array strings are not written to linear memory")
                     }
                 }
-                is GcArrayString -> addCode(callConvention.stringArrayArgumentAssignment(function, inputIndex++, param.name, encoding))
+                is GcArrayString -> addCode(
+                    callConvention.argumentAssignment(function, inputIndex++, ArrayReferenceType(nullable = false), CodeBlock.of("%L", param.name + "Array")),
+                )
                 null -> addCode(callConvention.argumentAssignment(function, inputIndex++, param.type, CodeBlock.of("%L", param.name)))
             }
         }

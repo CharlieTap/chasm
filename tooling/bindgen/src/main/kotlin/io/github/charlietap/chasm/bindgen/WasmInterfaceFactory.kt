@@ -538,12 +538,11 @@ internal class WasmInterfaceFactory(
         }
 
         val runtimePropertyNames = when (config.runtime) {
-            CodegenRuntime.PORTABLE_VM -> portableVmBufferNames(functions)
-            CodegenRuntime.CHASM -> callConvention.reservedNames(functions)
+            CodegenRuntime.PORTABLE_VM -> functions.map(::preparedFunctionPropertyName) + portableVmBufferNames(functions)
+            CodegenRuntime.CHASM -> functions.map(::unboxedCallPropertyName) + callConvention.reservedNames(functions)
         }
         val reservedNames = IMPLEMENTATION_PROPERTY_NAMES +
             properties.map { property -> property.name } +
-            functions.map(::preparedFunctionPropertyName) +
             runtimePropertyNames
         val memories = memoryBindingFactory(memoryExports, reservedNames)
 

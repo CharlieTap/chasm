@@ -1,8 +1,5 @@
-@file:OptIn(ExperimentalChasmApi::class)
-
 package com.test
 
-import io.github.charlietap.chasm.ExperimentalChasmApi
 import io.github.charlietap.chasm.config.Bytes
 import io.github.charlietap.chasm.config.CpuLimits
 import io.github.charlietap.chasm.config.Fuel
@@ -22,7 +19,6 @@ import io.github.charlietap.chasm.embedding.store
 import kotlin.Boolean
 import kotlin.ByteArray
 import kotlin.Long
-import kotlin.OptIn
 import kotlin.Unit
 import kotlin.collections.List
 import io.github.charlietap.chasm.embedding.addFuel as chasmAddFuel

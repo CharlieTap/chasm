@@ -1,27 +1,19 @@
-@file:OptIn(ExperimentalChasmApi::class)
-
 package com.test
 
-import io.github.charlietap.chasm.ExperimentalChasmApi
 import io.github.charlietap.chasm.embedding.codegen.CodegenImport
 import io.github.charlietap.chasm.embedding.codegen.allocateImports
+import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.instance
-import io.github.charlietap.chasm.embedding.invokeUnboxed
 import io.github.charlietap.chasm.embedding.module
-import io.github.charlietap.chasm.embedding.prepareFunction
 import io.github.charlietap.chasm.embedding.shapes.Import
 import io.github.charlietap.chasm.embedding.shapes.Instance
 import io.github.charlietap.chasm.embedding.shapes.Module
-import io.github.charlietap.chasm.embedding.shapes.PreparedFunction
 import io.github.charlietap.chasm.embedding.shapes.Store
+import io.github.charlietap.chasm.embedding.shapes.UnboxedCall
 import io.github.charlietap.chasm.embedding.shapes.`expect`
 import io.github.charlietap.chasm.embedding.store
-import kotlin.Any
-import kotlin.Array
 import kotlin.ByteArray
 import kotlin.Int
-import kotlin.LongArray
-import kotlin.OptIn
 import kotlin.collections.List
 
 public suspend fun multipleArities(
@@ -45,32 +37,21 @@ private class MultipleAritiesImpl(
   private val store: Store,
   private val instance: Instance,
 ) : MultipleArities {
-  private val onePreparedFunction: PreparedFunction =
-      prepareFunction(instance, "one").`expect`("Failed to prepare function one")
+  private val oneCall: UnboxedCall = function(instance, "one").unboxed()
 
-  private val twoPreparedFunction: PreparedFunction =
-      prepareFunction(instance, "two").`expect`("Failed to prepare function two")
+  private val twoCall: UnboxedCall = function(instance, "two").unboxed()
 
-  private val threePreparedFunction: PreparedFunction =
-      prepareFunction(instance, "three").`expect`("Failed to prepare function three")
-
-  private val oneWords: LongArray = LongArray(1)
-
-  private val twoWords: LongArray = LongArray(2)
-
-  private val threeWords: LongArray = LongArray(3)
-
-  private val noReferences: Array<Any?> = arrayOfNulls<Any>(0)
+  private val threeCall: UnboxedCall = function(instance, "three").unboxed()
 
   override fun one(p0: Int) {
-    oneWords[0] = p0.toLong()
-    onePreparedFunction.invokeUnboxed(oneWords, noReferences).`expect`("Failed to invoke function one")
+    oneCall.writeI32(0, p0)
+    oneCall.invoke().`expect`("Failed to invoke function one")
   }
 
   override fun two(p0: Int, p1: Int) {
-    twoWords[0] = p0.toLong()
-    twoWords[1] = p1.toLong()
-    twoPreparedFunction.invokeUnboxed(twoWords, noReferences).`expect`("Failed to invoke function two")
+    twoCall.writeI32(0, p0)
+    twoCall.writeI32(1, p1)
+    twoCall.invoke().`expect`("Failed to invoke function two")
   }
 
   override fun three(
@@ -78,9 +59,9 @@ private class MultipleAritiesImpl(
     p1: Int,
     p2: Int,
   ) {
-    threeWords[0] = p0.toLong()
-    threeWords[1] = p1.toLong()
-    threeWords[2] = p2.toLong()
-    threePreparedFunction.invokeUnboxed(threeWords, noReferences).`expect`("Failed to invoke function three")
+    threeCall.writeI32(0, p0)
+    threeCall.writeI32(1, p1)
+    threeCall.writeI32(2, p2)
+    threeCall.invoke().`expect`("Failed to invoke function three")
   }
 }

@@ -1,27 +1,19 @@
-@file:OptIn(ExperimentalChasmApi::class)
-
 package com.test
 
-import io.github.charlietap.chasm.ExperimentalChasmApi
 import io.github.charlietap.chasm.embedding.codegen.CodegenImport
 import io.github.charlietap.chasm.embedding.codegen.allocateImports
+import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.instance
-import io.github.charlietap.chasm.embedding.invokeUnboxed
 import io.github.charlietap.chasm.embedding.module
-import io.github.charlietap.chasm.embedding.prepareFunction
 import io.github.charlietap.chasm.embedding.shapes.Import
 import io.github.charlietap.chasm.embedding.shapes.Instance
 import io.github.charlietap.chasm.embedding.shapes.Module
-import io.github.charlietap.chasm.embedding.shapes.PreparedFunction
 import io.github.charlietap.chasm.embedding.shapes.Store
+import io.github.charlietap.chasm.embedding.shapes.UnboxedCall
 import io.github.charlietap.chasm.embedding.shapes.`expect`
 import io.github.charlietap.chasm.embedding.store
-import kotlin.Any
-import kotlin.Array
 import kotlin.ByteArray
 import kotlin.Int
-import kotlin.LongArray
-import kotlin.OptIn
 import kotlin.collections.List
 
 public suspend fun intParam(
@@ -45,15 +37,10 @@ private class IntParamImpl(
   private val store: Store,
   private val instance: Instance,
 ) : IntParam {
-  private val invokePreparedFunction: PreparedFunction =
-      prepareFunction(instance, "invoke").`expect`("Failed to prepare function invoke")
-
-  private val invokeWords: LongArray = LongArray(1)
-
-  private val noReferences: Array<Any?> = arrayOfNulls<Any>(0)
+  private val invokeCall: UnboxedCall = function(instance, "invoke").unboxed()
 
   override fun invoke(`value`: Int) {
-    invokeWords[0] = value.toLong()
-    invokePreparedFunction.invokeUnboxed(invokeWords, noReferences).`expect`("Failed to invoke function invoke")
+    invokeCall.writeI32(0, value)
+    invokeCall.invoke().`expect`("Failed to invoke function invoke")
   }
 }
