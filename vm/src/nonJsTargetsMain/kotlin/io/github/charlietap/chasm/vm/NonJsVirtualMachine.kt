@@ -5,12 +5,10 @@ import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.global.readGlobal
 import io.github.charlietap.chasm.embedding.global.writeGlobal
 import io.github.charlietap.chasm.embedding.instance
-import io.github.charlietap.chasm.embedding.invoke
 import io.github.charlietap.chasm.embedding.memory.readBytes
 import io.github.charlietap.chasm.embedding.memory.readNullTerminatedUtf8String
 import io.github.charlietap.chasm.embedding.memory.writeBytes
 import io.github.charlietap.chasm.embedding.module
-import io.github.charlietap.chasm.embedding.prepareFunction
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.chasm.embedding.shapes.expect
 import io.github.charlietap.chasm.embedding.shapes.map
@@ -20,6 +18,7 @@ import io.github.charlietap.chasm.vm.WasmVirtualMachine.Result
 import io.github.charlietap.chasm.vm.WasmVirtualMachine.Value
 import kotlinx.coroutines.runBlocking
 import kotlin.contextOf
+import io.github.charlietap.chasm.embedding.shapes.Function as ChasmFunction
 import io.github.charlietap.chasm.host.HostFunction as ChasmHostFunction
 
 internal object NonJsVirtualMachine : WasmVirtualMachine {
@@ -113,13 +112,11 @@ internal object NonJsVirtualMachine : WasmVirtualMachine {
         functionName: String,
         resultTypes: List<ValueType>,
     ): Result<PreparedFunction> {
-        return prepareFunction(instance.reference, functionName).let(ResultFactory::new).map { function ->
-            PreparedFunction { args ->
-                function(args.map(ValueMapper::from)).map { values ->
-                    values.map(ValueMapper::to)
-                }.let(ResultFactory::new)
-            }
-        }
+
+        val function = exports(instance.reference).function(functionName)
+            ?: return Result.Error("Failed to find function export with name $functionName")
+
+        return Result.Ok(PreparedFunction { args -> call(function, args) })
     }
 
     override fun functionInvoke(
@@ -128,9 +125,11 @@ internal object NonJsVirtualMachine : WasmVirtualMachine {
         functionName: String,
         args: List<Value>,
     ): Result<List<Value>> {
-        return invoke(instance.reference, functionName, args.map(ValueMapper::from)).map { values ->
-            values.map(ValueMapper::to)
-        }.let(ResultFactory::new)
+
+        val function = exports(instance.reference).function(functionName)
+            ?: return Result.Error("Failed to find function export with name $functionName")
+
+        return call(function, args)
     }
 
     override fun functionInvokeTyped(
@@ -213,6 +212,15 @@ internal object NonJsVirtualMachine : WasmVirtualMachine {
         return catchingAccessorFailure {
             readNullTerminatedUtf8String(memory.reference, pointer)
         }
+    }
+
+    private fun call(
+        function: ChasmFunction,
+        args: List<Value>,
+    ): Result<List<Value>> {
+        return function(args.map(ValueMapper::from)).map { values ->
+            values.map(ValueMapper::to)
+        }.let(ResultFactory::new)
     }
 
     private inline fun <T> catchingAccessorFailure(access: () -> T): Result<T> {

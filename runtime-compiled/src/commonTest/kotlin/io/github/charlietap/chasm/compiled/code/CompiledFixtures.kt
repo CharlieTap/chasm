@@ -16,8 +16,8 @@ import io.github.charlietap.chasm.config.CustomSection
 import io.github.charlietap.chasm.config.ModuleConfig
 import io.github.charlietap.chasm.decoder.WasmFunctionBodyOffsets
 import io.github.charlietap.chasm.decoder.WasmModuleDecoder
+import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.instance
-import io.github.charlietap.chasm.embedding.invoke
 import io.github.charlietap.chasm.embedding.module
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.chasm.embedding.shapes.Instance
@@ -213,13 +213,13 @@ internal class InterpretedFixture(
         name: String,
         vararg args: ExecutionValue,
     ): ChasmResult<List<ExecutionValue>, *> =
-        invoke(instance, name, args.toList())
+        function(instance, name)(args.toList())
 
     fun call(
         name: String,
         vararg args: ExecutionValue,
     ): List<ExecutionValue> =
-        invoke(instance, name, args.toList()).expect(name)
+        function(instance, name)(args.toList()).expect(name)
 }
 
 internal class CompiledFixture(
@@ -239,11 +239,11 @@ internal class CompiledFixture(
         name: String,
         vararg args: ExecutionValue,
     ): ChasmResult<List<ExecutionValue>, *> =
-        invoke(instance, name, args.toList())
+        function(instance, name)(args.toList())
 
     fun call(
         name: String,
         vararg args: ExecutionValue,
     ): List<ExecutionValue> =
-        invoke(instance, name, args.toList()).expect(name)
+        function(instance, name)(args.toList()).expect(name)
 }

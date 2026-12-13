@@ -4,13 +4,10 @@ import io.github.charlietap.chasm.embedding.dsl.FunctionTypeBuilder
 import io.github.charlietap.chasm.embedding.error.ExecutionError
 import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.instance
-import io.github.charlietap.chasm.embedding.invoke
-import io.github.charlietap.chasm.embedding.invokeUnboxed
-import io.github.charlietap.chasm.embedding.prepareFunction
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
+import io.github.charlietap.chasm.embedding.shapes.Function
 import io.github.charlietap.chasm.embedding.shapes.Import
 import io.github.charlietap.chasm.embedding.shapes.Instance
-import io.github.charlietap.chasm.embedding.shapes.PreparedFunction
 import io.github.charlietap.chasm.embedding.shapes.Store
 import io.github.charlietap.chasm.embedding.shapes.expect
 import io.github.charlietap.chasm.embedding.value.NumberValue.F64
@@ -36,18 +33,17 @@ class ReferenceLaneTest {
     private val module = dexModule("reference_lane")
     private val store = store(module)
     private var echoed: Any? = null
-    private var reentry: PreparedFunction? = null
+    private var reentry: Function? = null
     private val instance by lazy { instantiate() }
 
     @Test
     fun guestStructsCrossHostFunctionsByIdentity() {
 
-        val call = prepare("echo_same")
-        val words = LongArray(call.slots)
+        val call = function(instance, "echo_same").unboxed()
 
-        call.invokeUnboxed(words, arrayOfNulls(call.slots)).expect("echo_same")
+        call().expect("echo_same")
 
-        assertEquals(1, words[0].toInt())
+        assertEquals(1, call.readI32(0))
         assertIs<StructReference>(echoed)
     }
 
@@ -55,93 +51,86 @@ class ReferenceLaneTest {
     fun hostValuesSurviveCollectionsInsideTheGuest() {
 
         val value = Any()
-        val park = prepare("park")
-        val parked = prepare("parked")
-        val references = arrayOfNulls<Any>(1)
-        references[0] = value
+        val park = function(instance, "park").unboxed()
+        val parked = function(instance, "parked").unboxed()
+        park.writeReference(0, value)
 
-        park.invokeUnboxed(LongArray(1), references).expect("park")
-        references[0] = null
+        park().expect("park")
         System.gc()
-        parked.invokeUnboxed(LongArray(1), references).expect("parked")
+        parked().expect("parked")
 
-        assertSame(value, references[0])
+        assertSame(value, parked.takeReference(0))
     }
 
     @Test
     fun numbersAndReferencesShareSlotPositions() {
 
-        val call = prepare("mix")
-        val words = LongArray(call.slots)
-        val references = arrayOfNulls<Any>(call.slots)
-        words[0] = 7L
-        references[1] = "value"
-        words[2] = 2.5.toRawBits()
+        val call = function(instance, "mix").unboxed()
+        call.writeI32(0, 7)
+        call.writeReference(1, "value")
+        call.writeF64(2, 2.5)
 
-        call.invokeUnboxed(words, references).expect("mix")
+        call().expect("mix")
 
-        assertEquals("7:2.5:value", references[0])
+        assertEquals("7:2.5:value", call.takeReference(0))
     }
 
     @Test
     fun nullReferencesPassThrough() {
 
-        val call = prepare("identity")
-        val references = arrayOfNulls<Any>(1)
+        val call = function(instance, "identity").unboxed()
 
-        call.invokeUnboxed(LongArray(1), references).expect("identity")
+        call().expect("identity")
 
-        assertNull(references[0])
+        assertNull(call.takeReference(0))
     }
 
     @Test
     fun numericCallsTakeNoReferenceSlots() {
 
-        val call = prepare("add")
-        val words = longArrayOf(40L, 2L)
+        val call = function(instance, "add").unboxed()
+        call.writeI32(0, 40)
+        call.writeI32(1, 2)
 
-        call.invokeUnboxed(words, arrayOfNulls(0)).expect("add")
+        call().expect("add")
 
-        assertEquals(42, words[0].toInt())
+        assertEquals(42, call.readI32(0))
     }
 
     @Test
     fun hostFunctionsCanCallBackIntoTheGuest() {
 
-        reentry = prepare("identity")
-        val call = prepare("reenter")
+        reentry = function(instance, "identity")
+        val call = function(instance, "reenter").unboxed()
         val value = Any()
-        val references = arrayOfNulls<Any>(1)
-        references[0] = value
+        call.writeReference(0, value)
 
-        call.invokeUnboxed(LongArray(1), references).expect("reenter")
+        call().expect("reenter")
 
-        assertSame(value, references[0])
+        assertSame(value, call.takeReference(0))
     }
 
     @Test
     fun trapsAndExceptionsFailOnlyTheirCall() {
 
-        val trap = prepare("trap").invokeUnboxed(LongArray(0), arrayOfNulls(0))
-        val thrown = prepare("throw").invokeUnboxed(LongArray(0), arrayOfNulls(0))
-        val words = longArrayOf(1L, 2L)
-        prepare("add").invokeUnboxed(words, arrayOfNulls(0)).expect("add")
+        val trap = function(instance, "trap").unboxed()()
+        val thrown = function(instance, "throw").unboxed()()
+        val add = function(instance, "add").unboxed()
+        add.writeI32(0, 1)
+        add.writeI32(1, 2)
+        add().expect("add")
 
         assertIs<ExecutionError.Trapped>(assertIs<ChasmResult.Error<*>>(trap).error)
         assertIs<ExecutionError.Thrown>(assertIs<ChasmResult.Error<*>>(thrown).error)
-        assertEquals(3, words[0].toInt())
+        assertEquals(3, add.readI32(0))
     }
 
     @Test
     fun exportedHostFunctionsAnswerBoxedCalls() {
 
-        val result = invoke(instance, "mix_import", listOf(I32(3), ReferenceValue.Extern("value"), F64(0.5))).expect("mix_import")
+        val result = function(instance, "mix_import")(listOf(I32(3), ReferenceValue.Extern("value"), F64(0.5))).expect("mix_import")
 
         assertEquals("3:0.5:value", assertIs<ReferenceValue.Extern>(result.single()).value)
-    }
-
-    private fun prepare(name: String): PreparedFunction {
-        return prepareFunction(instance, name).expect(name)
     }
 
     private fun instantiate(): Instance {
@@ -224,10 +213,10 @@ class ReferenceLaneTest {
     }
 
     private val reenter = HostFunction { parameters, results ->
-        val references = arrayOfNulls<Any>(1)
-        references[0] = parameters.readReference(0)
-        checkNotNull(reentry).invokeUnboxed(LongArray(1), references).expect("identity")
-        results.writeReference(0, references[0])
+        val call = checkNotNull(reentry).unboxed()
+        call.writeReference(0, parameters.readReference(0))
+        call().expect("identity")
+        results.writeReference(0, call.takeReference(0))
     }
 }
 

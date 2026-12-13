@@ -6,7 +6,6 @@ import io.github.charlietap.chasm.embedding.exports
 import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.global.readGlobal
 import io.github.charlietap.chasm.embedding.instance
-import io.github.charlietap.chasm.embedding.invoke
 import io.github.charlietap.chasm.embedding.reference.readPayload
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.chasm.embedding.shapes.Import
@@ -36,7 +35,7 @@ class HostRaiseReentryTest {
     @Test
     fun aRaiseSurvivesACleanupCallIntoTheGuest() {
 
-        val caught = invoke(instance, "catch_after_cleanup", listOf(I32(4))).expect("catch_after_cleanup")
+        val caught = function(instance, "catch_after_cleanup")(listOf(I32(4))).expect("catch_after_cleanup")
 
         assertEquals(I32(4), caught.single())
         assertEquals(1L, readGlobal(checkNotNull(exports(instance).global("cleanups"))))
@@ -47,7 +46,7 @@ class HostRaiseReentryTest {
 
         cleanup = "throw_in_cleanup"
 
-        val caught = invoke(instance, "catch_after_cleanup", listOf(I32(6))).expect("catch_after_cleanup")
+        val caught = function(instance, "catch_after_cleanup")(listOf(I32(6))).expect("catch_after_cleanup")
 
         assertEquals(I32(6), caught.single())
     }
@@ -55,7 +54,7 @@ class HostRaiseReentryTest {
     @Test
     fun anUncaughtRaiseSurvivesCollection() {
 
-        val result = invoke(instance, "uncaught_after_cleanup", listOf(I32(5)))
+        val result = function(instance, "uncaught_after_cleanup")(listOf(I32(5)))
         val error = assertIs<ExecutionError.Thrown>(assertIs<ChasmResult.Error<*>>(result).error)
 
         System.gc()
@@ -78,7 +77,7 @@ class HostRaiseReentryTest {
                         raise(createException(words, arrayOfNulls(1)))
                     }
                 } finally {
-                    invoke(created, cleanup)
+                    function(created, cleanup)()
                 }
             },
         )

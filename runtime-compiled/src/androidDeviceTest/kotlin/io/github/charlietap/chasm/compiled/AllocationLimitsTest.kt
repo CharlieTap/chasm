@@ -5,7 +5,6 @@ import io.github.charlietap.chasm.embedding.error.ExecutionError
 import io.github.charlietap.chasm.embedding.error.TrapReason
 import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.instance
-import io.github.charlietap.chasm.embedding.invoke
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.chasm.embedding.shapes.Import
 import io.github.charlietap.chasm.embedding.shapes.Instance
@@ -25,9 +24,9 @@ class AllocationLimitsTest {
 
         val instance = instantiate()
 
-        val exhausted = invoke(instance, "grow", listOf(I32(Int.MAX_VALUE)))
-        invoke(instance, "release", emptyList()).expect("release")
-        invoke(instance, "grow", listOf(I32(4))).expect("grow")
+        val exhausted = function(instance, "grow")(listOf(I32(Int.MAX_VALUE)))
+        function(instance, "release")().expect("release")
+        function(instance, "grow")(listOf(I32(4))).expect("grow")
 
         assertEquals(TrapReason.GUEST_HEAP_EXHAUSTED, trapReason(exhausted))
     }
@@ -37,7 +36,7 @@ class AllocationLimitsTest {
 
         val instance = instantiate()
 
-        val huge = invoke(instance, "huge", emptyList())
+        val huge = function(instance, "huge")()
 
         assertEquals(TrapReason.GUEST_HEAP_EXHAUSTED, trapReason(huge))
     }

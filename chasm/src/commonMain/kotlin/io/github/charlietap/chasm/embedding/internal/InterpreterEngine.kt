@@ -14,16 +14,16 @@ import io.github.charlietap.chasm.embedding.shapes.Exports
 import io.github.charlietap.chasm.embedding.shapes.Function
 import io.github.charlietap.chasm.embedding.shapes.Global
 import io.github.charlietap.chasm.embedding.shapes.Import
+import io.github.charlietap.chasm.embedding.shapes.Importable
 import io.github.charlietap.chasm.embedding.shapes.Instance
 import io.github.charlietap.chasm.embedding.shapes.Memory
 import io.github.charlietap.chasm.embedding.shapes.Module
-import io.github.charlietap.chasm.embedding.shapes.PreparedFunction
 import io.github.charlietap.chasm.embedding.shapes.Store
 import io.github.charlietap.chasm.embedding.shapes.Table
 import io.github.charlietap.chasm.embedding.shapes.Tag
 import io.github.charlietap.chasm.embedding.shapes._exports
+import io.github.charlietap.chasm.embedding.shapes._function
 import io.github.charlietap.chasm.embedding.shapes._payload
-import io.github.charlietap.chasm.embedding.shapes._preparedFunction
 import io.github.charlietap.chasm.embedding.value.ExecutionValue
 import io.github.charlietap.chasm.embedding.value.NumberValue
 import io.github.charlietap.chasm.embedding.value.ReferenceValue
@@ -38,6 +38,7 @@ import io.github.charlietap.chasm.reference.ArrayReference
 import io.github.charlietap.chasm.reference.ExceptionReference
 import io.github.charlietap.chasm.reference.FunctionReference
 import io.github.charlietap.chasm.reference.StructReference
+import io.github.charlietap.chasm.runtime.address.Address
 import io.github.charlietap.chasm.runtime.exception.InvocationException
 import io.github.charlietap.chasm.runtime.heap.WasmHeap
 import io.github.charlietap.chasm.runtime.host.HostMemory
@@ -53,7 +54,6 @@ import io.github.charlietap.chasm.type.MemoryType
 import io.github.charlietap.chasm.type.TableType
 import io.github.charlietap.chasm.type.TagType
 import io.github.charlietap.chasm.type.ValueType
-import io.github.charlietap.chasm.runtime.error.InvocationError as RuntimeInvocationError
 
 internal class InterpreterEngine(
     private val storeRuntime: StoreRuntime,
@@ -64,7 +64,7 @@ internal class InterpreterEngine(
     private val heldReferences: HeldReferences,
     private val codec: ReferenceCodec,
     private val handles: EngineHandles,
-    private val values: ValueBoxing,
+    private val values: BoxedValues,
     private val hostCalls: HostCallAdapters,
     private val globals: GlobalAccess,
     private val tables: TableAccess,
@@ -181,112 +181,46 @@ internal class InterpreterEngine(
         }
 
         val exports = _exports(
-            interpreterInstance.module.exports.map { export -> Export(export.name.name, handles.importable(export.value)) },
+            interpreterInstance.module.exports.map { export -> Export(export.name.name, exported(interpreterInstance, export.value)) },
         )
         interpreterInstance.exports = exports
 
         return exports
     }
 
-    override fun prepareFunction(
+    override fun function(
         instance: Instance,
-        name: String,
-    ): ChasmResult<PreparedFunction, ExecutionError.Rejected> {
+        reference: FunctionReference,
+    ): Function {
 
         val interpreterInstance = handles.interpreterInstance(instance)
 
-        val cached = interpreterInstance.prepared[name]
-        if (cached != null) {
-            return ChasmResult.Success(cached)
-        }
-
-        val export = interpreterInstance.module.exports.firstOrNull { export -> export.name.name == name }
-        val address = (export?.value as? ExternalValue.Function)?.address
-            ?: return ChasmResult.Error(ExecutionError.Rejected(RuntimeInvocationError.FunctionNotFound(name).toString()))
-
-        val function = storeRuntime.store.functions[address.address]
-        val type = function.functionType
-        if (usesVector(type)) {
-            return ChasmResult.Error(ExecutionError.Rejected("$name uses v128, which cannot cross the interpreter's embedding boundary"))
-        }
-
-        val call = PreparedCall(
-            owner = this,
-            instance = interpreterInstance,
-            function = function,
-            parameterSlots = codec.slots(type.params.types),
-            resultSlots = codec.slots(type.results.types),
-        )
-        val prepared = _preparedFunction(type, this, call)
-        interpreterInstance.prepared[name] = prepared
-
-        return ChasmResult.Success(prepared)
+        return callable(interpreterInstance, Address.Function(codec.function(reference)))
     }
 
     override fun invoke(
-        function: PreparedFunction,
-        args: List<ExecutionValue>,
-    ): ChasmResult<List<ExecutionValue>, InvocationError> {
-
-        val mismatch = argumentMismatch(function.type, args)
-        if (mismatch != null) {
-            return ChasmResult.Error(ExecutionError.Rejected(mismatch))
-        }
-
-        val call = preparedCall(function)
-        val words = LongArray(function.slots)
-        val references = if (call.usesReferenceLane) {
-            arrayOfNulls<Any>(function.slots)
-        } else {
-            NO_REFERENCES
-        }
-        val rejection = values.lower(args, words, references)
-        if (rejection != null) {
-            return ChasmResult.Error(ExecutionError.Rejected(rejection))
-        }
-
-        return when (val result = invokeUnboxed(function, words, references)) {
-            is ChasmResult.Success -> ChasmResult.Success(values.raise(function.type.results.types, words, references))
-            is ChasmResult.Error -> result
-        }
-    }
-
-    override fun invokeUnboxed(
-        function: PreparedFunction,
+        call: Any,
         words: LongArray,
         references: Array<Any?>,
     ): ChasmResult<Unit, InvocationError> {
 
-        val call = preparedCall(function)
-        val rejection = rejection(call, function.slots, words, references)
-        if (rejection != null) {
-            return ChasmResult.Error(ExecutionError.Rejected(rejection))
-        }
-
-        if (call.parameterSlots.isEmpty) {
-            return execute(call, words, references)
+        val functionCall = call as FunctionCall
+        if (functionCall.parameterSlots.isEmpty) {
+            return execute(functionCall, words, references)
         }
 
         val marker = heap.beginScope(0)
         try {
 
-            val failure = encodeArguments(call, words, references)
+            val failure = encodeArguments(functionCall, words, references)
             if (failure != null) {
                 return failure
             }
 
-            return execute(call, words, references)
+            return execute(functionCall, words, references)
         } finally {
             heap.endScope(marker)
         }
-    }
-
-    override fun unsafeInvokeUnboxed(
-        function: PreparedFunction,
-        words: LongArray,
-        references: Array<Any?>,
-    ): ChasmResult<Unit, InvocationError> {
-        return invokeUnboxed(function, words, references)
     }
 
     override fun sizeMemory(memory: Memory): Int {
@@ -849,7 +783,7 @@ internal class InterpreterEngine(
     }
 
     private fun execute(
-        call: PreparedCall,
+        call: FunctionCall,
         words: LongArray,
         references: Array<Any?>,
     ): ChasmResult<Unit, InvocationError> {
@@ -873,7 +807,7 @@ internal class InterpreterEngine(
     }
 
     private fun encodeArguments(
-        call: PreparedCall,
+        call: FunctionCall,
         words: LongArray,
         references: Array<Any?>,
     ): ChasmResult<Unit, InvocationError>? {
@@ -888,7 +822,7 @@ internal class InterpreterEngine(
             try {
                 words[index] = codec.encode(types[position], references[index])
             } catch (exception: IllegalArgumentException) {
-                return ChasmResult.Error(ExecutionError.Rejected("argument $index: ${exception.message}"))
+                throw IllegalArgumentException("argument $index: ${exception.message}")
             } catch (exception: InvocationException) {
                 return ChasmResult.Error(storeRuntime.invocationError(exception.error) { pendingException() })
             }
@@ -898,7 +832,7 @@ internal class InterpreterEngine(
     }
 
     private fun decodeResults(
-        call: PreparedCall,
+        call: FunctionCall,
         words: LongArray,
         references: Array<Any?>,
     ) {
@@ -907,25 +841,34 @@ internal class InterpreterEngine(
         }
     }
 
-    private fun preparedCall(function: PreparedFunction): PreparedCall {
-
-        val call = function._payload() as? PreparedCall
-        require(call != null && call.owner === this) { "the function belongs to a different store" }
-
-        return call
+    private fun exported(
+        instance: InterpreterInstance,
+        value: ExternalValue,
+    ): Importable {
+        return when (value) {
+            is ExternalValue.Function -> callable(instance, value.address)
+            is ExternalValue.Memory -> handles.memory(value.address)
+            is ExternalValue.Global -> handles.global(value.address)
+            is ExternalValue.Table -> handles.table(value.address)
+            is ExternalValue.Tag -> handles.tag(value.address)
+        }
     }
 
-    private fun rejection(
-        call: PreparedCall,
-        slots: Int,
-        words: LongArray,
-        references: Array<Any?>,
-    ): String? {
-        return when {
-            words.size < slots -> "the word lane holds ${words.size} slots but the function needs $slots"
-            call.usesReferenceLane && references.size < slots -> "the reference lane holds ${references.size} slots but the function needs $slots"
-            else -> null
-        }
+    private fun callable(
+        instance: InterpreterInstance,
+        address: Address.Function,
+    ): Function {
+
+        val function = storeRuntime.store.functions[address.address]
+        val type = function.functionType
+        val call = FunctionCall(
+            instance = instance,
+            function = function,
+            parameterSlots = codec.slots(type.params.types),
+            resultSlots = codec.slots(type.results.types),
+        )
+
+        return _function(this, ExternalValue.Function(address), type, call)
     }
 
     private fun word(
@@ -949,6 +892,5 @@ internal class InterpreterEngine(
 
     private companion object {
         val SUCCESS: ChasmResult<Unit, Nothing> = ChasmResult.Success(Unit)
-        val NO_REFERENCES = arrayOfNulls<Any>(0)
     }
 }

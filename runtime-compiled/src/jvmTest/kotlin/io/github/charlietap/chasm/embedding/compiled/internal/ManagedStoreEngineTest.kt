@@ -1,6 +1,7 @@
 package io.github.charlietap.chasm.embedding.compiled.internal
 
 import io.github.charlietap.chasm.embedding.error.ExecutionError
+import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.internal.StoreRuntime
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.chasm.embedding.shapes._module
@@ -22,7 +23,7 @@ import kotlin.test.assertSame
 class ManagedStoreEngineTest {
 
     @Test
-    fun `instance asks the instantiator and prepares the instance's exports`() {
+    fun `instance asks the instantiator and keeps one function for each export`() {
         runTest {
 
             val store = Store()
@@ -40,7 +41,7 @@ class ManagedStoreEngineTest {
 
             assertEquals(listOf(module), instantiator.requests)
             assertSame(engine.instanceOf(moduleInstance), instance)
-            assertSame(engine.prepareFunction(instance, "run").expect("prepared"), engine.prepareFunction(instance, "run").expect("prepared"))
+            assertSame(function(instance, "run"), function(instance, "run"))
         }
     }
 

@@ -5,7 +5,6 @@ import io.github.charlietap.chasm.embedding.error.ExecutionError
 import io.github.charlietap.chasm.embedding.exports
 import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.instance
-import io.github.charlietap.chasm.embedding.invoke
 import io.github.charlietap.chasm.embedding.reference.readPayload
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.chasm.embedding.shapes.Import
@@ -64,7 +63,7 @@ class HostExceptionsTest {
     @Test
     fun hostTrapsAreNotCaughtByCatchAll() {
 
-        val trapped = invoke(instance, "trap_is_not_caught", emptyList())
+        val trapped = function(instance, "trap_is_not_caught")()
 
         assertIs<ExecutionError.Trapped>(assertIs<ChasmResult.Error<*>>(trapped).error)
         assertEquals(31, call("catch_here", 3))
@@ -73,7 +72,7 @@ class HostExceptionsTest {
     @Test
     fun uncaughtHostExceptionsFailOnlyTheirCall() {
 
-        val uncaught = invoke(instance, "uncaught_reaches_the_host", listOf(I32(3)))
+        val uncaught = function(instance, "uncaught_reaches_the_host")(listOf(I32(3)))
 
         val thrown = assertIs<ExecutionError.Thrown>(assertIs<ChasmResult.Error<*>>(uncaught).error)
         assertEquals(3 * PAYLOAD_SCALE, readPayload(thrown.exception, 0))
@@ -84,7 +83,7 @@ class HostExceptionsTest {
         name: String,
         argument: Int,
     ): Int {
-        val result = invoke(instance, name, listOf(I32(argument))).expect(name).single()
+        val result = function(instance, name)(listOf(I32(argument))).expect(name).single()
         return (result as I32).value
     }
 

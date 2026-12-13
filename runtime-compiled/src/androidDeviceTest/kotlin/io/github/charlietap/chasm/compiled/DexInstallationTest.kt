@@ -10,8 +10,8 @@ import io.github.charlietap.chasm.compiler.frontend.ModuleCompiler
 import io.github.charlietap.chasm.config.ModuleConfig
 import io.github.charlietap.chasm.config.RuntimeConfig
 import io.github.charlietap.chasm.decoder.WasmModuleDecoder
+import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.instance
-import io.github.charlietap.chasm.embedding.invoke
 import io.github.charlietap.chasm.embedding.shapes.expect
 import io.github.charlietap.chasm.embedding.value.NumberValue.I32
 import io.github.charlietap.chasm.embedding.value.NumberValue.I64
@@ -33,8 +33,8 @@ class DexInstallationTest {
         val instance = runBlocking { instance(store(loaded), loaded) }.expect("instantiates")
 
         assertEquals(EIGHT_FILES, lowered.dex.size)
-        assertEquals(listOf(I32(5 + STEP_SUM)), invoke(instance, FIRST_NARROW, listOf(I32(5))).expect(FIRST_NARROW))
-        assertEquals(listOf(I64(7L + STEP_SUM)), invoke(instance, LAST_WIDE, listOf(I64(7))).expect(LAST_WIDE))
+        assertEquals(listOf(I32(5 + STEP_SUM)), function(instance, FIRST_NARROW)(listOf(I32(5))).expect(FIRST_NARROW))
+        assertEquals(listOf(I64(7L + STEP_SUM)), function(instance, LAST_WIDE)(listOf(I64(7))).expect(LAST_WIDE))
     }
 
     @Test
@@ -46,7 +46,7 @@ class DexInstallationTest {
         val loaded = module(DexInput.memory(lowered.dex, lowered.resources), className).expect("loads")
         val instance = runBlocking { instance(store(loaded), loaded) }.expect("instantiates")
 
-        assertEquals(listOf(I32(LATE_GLOBAL + 2 * 5)), invoke(instance, "read_late", listOf(I32(5))).expect("read_late"))
+        assertEquals(listOf(I32(LATE_GLOBAL + 2 * 5)), function(instance, "read_late")(listOf(I32(5))).expect("read_late"))
     }
 
     private fun lower(

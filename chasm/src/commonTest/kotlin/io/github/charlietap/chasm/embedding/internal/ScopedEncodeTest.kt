@@ -4,7 +4,6 @@ import io.github.charlietap.chasm.embedding.fixture.PAIRS_MODULE
 import io.github.charlietap.chasm.embedding.fixture.instantiate
 import io.github.charlietap.chasm.embedding.fixture.interpreterStore
 import io.github.charlietap.chasm.embedding.function
-import io.github.charlietap.chasm.embedding.invoke
 import io.github.charlietap.chasm.embedding.shapes.Import
 import io.github.charlietap.chasm.embedding.shapes.Store
 import io.github.charlietap.chasm.embedding.shapes.expect
@@ -39,7 +38,7 @@ class ScopedEncodeTest {
             val first = Any()
             val second = Any()
 
-            val results = invoke(instance, "swap", listOf(ReferenceValue.Extern(first), ReferenceValue.Extern(second)))
+            val results = function(instance, "swap")(listOf(ReferenceValue.Extern(first), ReferenceValue.Extern(second)))
                 .expect("swap runs")
 
             assertSame(second, assertIs<ReferenceValue.Extern>(results[0]).value)
@@ -58,7 +57,7 @@ class ScopedEncodeTest {
 
             produced = Pair(Any(), Any())
 
-            val results = invoke(instance, "host_pair").expect("host_pair runs")
+            val results = function(instance, "host_pair")().expect("host_pair runs")
 
             assertSame(produced.first, assertIs<ReferenceValue.Extern>(results[0]).value)
             assertSame(produced.second, assertIs<ReferenceValue.Extern>(results[1]).value)

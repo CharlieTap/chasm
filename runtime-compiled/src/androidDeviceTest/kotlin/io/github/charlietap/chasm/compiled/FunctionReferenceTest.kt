@@ -6,14 +6,10 @@ import io.github.charlietap.chasm.embedding.error.ExecutionError
 import io.github.charlietap.chasm.embedding.exports
 import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.instance
-import io.github.charlietap.chasm.embedding.invoke
-import io.github.charlietap.chasm.embedding.invokeUnboxed
-import io.github.charlietap.chasm.embedding.prepareFunction
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.chasm.embedding.shapes.Import
 import io.github.charlietap.chasm.embedding.shapes.Instance
 import io.github.charlietap.chasm.embedding.shapes.Module
-import io.github.charlietap.chasm.embedding.shapes.PreparedFunction
 import io.github.charlietap.chasm.embedding.shapes.Store
 import io.github.charlietap.chasm.embedding.shapes.expect
 import io.github.charlietap.chasm.embedding.value.NumberValue.I32
@@ -25,6 +21,7 @@ import io.github.charlietap.chasm.type.FunctionType
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNotSame
 import kotlin.test.assertSame
@@ -60,7 +57,7 @@ class FunctionReferenceTest {
     @Test
     fun callIndirectReachesFunctionsFromAnElementSegment() {
 
-        prepare(importer, "init").invokeUnboxed(LongArray(0), arrayOfNulls(0)).expect("init")
+        function(importer, "init").unboxed()().expect("init")
 
         assertEquals(14, callIndirect(0, 7))
         assertEquals(21, callIndirect(1, 7))
@@ -84,18 +81,13 @@ class FunctionReferenceTest {
 
         val otherStore = store(exporterModule)
         val otherExporter = instantiate(otherStore, exporterModule, emptyList())
-        val foreignCall = prepareFunction(otherExporter, "double_ref").expect("double_ref")
-        val foreignReferences = arrayOfNulls<Any>(foreignCall.slots)
-        foreignCall.invokeUnboxed(LongArray(foreignCall.slots), foreignReferences).expect("double_ref")
-        val foreign = foreignReferences[0]
+        val foreignCall = function(otherExporter, "double_ref").unboxed()
+        foreignCall().expect("double_ref")
 
-        val call = prepare(importer, "call_ref")
-        val references = arrayOfNulls<Any>(call.slots)
-        references[0] = foreign
+        val call = function(importer, "call_ref").unboxed()
+        call.writeReference(0, foreignCall.takeReference(0))
 
-        val result = call.invokeUnboxed(LongArray(call.slots), references)
-
-        assertIs<ChasmResult.Error<*>>(result)
+        assertFailsWith<IllegalArgumentException> { call() }
     }
 
     @Test
@@ -123,13 +115,10 @@ class FunctionReferenceTest {
     @Test
     fun functionReferencesAreRejectedAsExternReferences() {
 
-        val call = prepare(importer, "extern_identity")
-        val references = arrayOfNulls<Any>(call.slots)
-        references[0] = reference(exporter, "double_ref")
+        val call = function(importer, "extern_identity").unboxed()
+        call.writeReference(0, reference(exporter, "double_ref"))
 
-        val result = call.invokeUnboxed(LongArray(call.slots), references)
-
-        assertIs<ChasmResult.Error<*>>(result)
+        assertFailsWith<IllegalArgumentException> { call() }
     }
 
     @Test
@@ -140,7 +129,7 @@ class FunctionReferenceTest {
         val debugStore = store(debugExporterModule)
         val debugExporter = instantiate(debugStore, debugExporterModule, emptyList())
         val debugImporter = instantiate(debugStore, dexModule("function_importer", debug), imports(debugStore, debugExporter))
-        val result = invoke(debugImporter, "call_boom", listOf(I32(1)))
+        val result = function(debugImporter, "call_boom")(listOf(I32(1)))
 
         val error = assertIs<ChasmResult.Error<*>>(result).error
         val frames = checkNotNull(assertIs<ExecutionError.Trapped>(error).trap.stackTrace).frames
@@ -152,40 +141,36 @@ class FunctionReferenceTest {
         name: String,
     ): Any? {
 
-        val call = prepare(instance, name)
-        val references = arrayOfNulls<Any>(call.slots)
+        val call = function(instance, name).unboxed()
 
-        call.invokeUnboxed(LongArray(call.slots), references).expect(name)
+        call().expect(name)
 
-        return references[0]
+        return call.takeReference(0)
     }
 
     private fun pass(
         name: String,
-        function: Any?,
+        target: Any?,
     ) {
 
-        val call = prepare(importer, name)
-        val references = arrayOfNulls<Any>(call.slots)
-        references[0] = function
+        val call = function(importer, name).unboxed()
+        call.writeReference(0, target)
 
-        call.invokeUnboxed(LongArray(call.slots), references).expect(name)
+        call().expect(name)
     }
 
     private fun callRef(
-        function: Any?,
+        target: Any?,
         argument: Int,
     ): Int {
 
-        val call = prepare(importer, "call_ref")
-        val words = LongArray(call.slots)
-        val references = arrayOfNulls<Any>(call.slots)
-        references[0] = function
-        words[1] = argument.toLong()
+        val call = function(importer, "call_ref").unboxed()
+        call.writeReference(0, target)
+        call.writeI32(1, argument)
 
-        call.invokeUnboxed(words, references).expect("call_ref")
+        call().expect("call_ref")
 
-        return words[0].toInt()
+        return call.readI32(0)
     }
 
     private fun callIndirect(
@@ -193,34 +178,26 @@ class FunctionReferenceTest {
         argument: Int,
     ): Int {
 
-        val call = prepare(importer, "call_indirect")
-        val words = longArrayOf(index.toLong(), argument.toLong())
+        val call = function(importer, "call_indirect").unboxed()
+        call.writeI32(0, index)
+        call.writeI32(1, argument)
 
-        call.invokeUnboxed(words, arrayOfNulls(call.slots)).expect("call_indirect")
+        call().expect("call_indirect")
 
-        return words[0].toInt()
+        return call.readI32(0)
     }
 
     private fun test(
         name: String,
-        function: Any?,
+        target: Any?,
     ): Int {
 
-        val call = prepare(importer, name)
-        val words = LongArray(call.slots)
-        val references = arrayOfNulls<Any>(call.slots)
-        references[0] = function
+        val call = function(importer, name).unboxed()
+        call.writeReference(0, target)
 
-        call.invokeUnboxed(words, references).expect(name)
+        call().expect(name)
 
-        return words[0].toInt()
-    }
-
-    private fun prepare(
-        instance: Instance,
-        name: String,
-    ): PreparedFunction {
-        return prepareFunction(instance, name).expect(name)
+        return call.readI32(0)
     }
 
     private fun instantiate(

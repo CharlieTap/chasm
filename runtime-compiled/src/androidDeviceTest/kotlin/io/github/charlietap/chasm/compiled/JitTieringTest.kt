@@ -1,8 +1,5 @@
-@file:OptIn(ExperimentalChasmApi::class)
-
 package io.github.charlietap.chasm.compiled
 
-import io.github.charlietap.chasm.ExperimentalChasmApi
 import io.github.charlietap.chasm.config.Limits
 import io.github.charlietap.chasm.config.MB
 import io.github.charlietap.chasm.config.MemoryLimits
@@ -10,7 +7,6 @@ import io.github.charlietap.chasm.config.RuntimeConfig
 import io.github.charlietap.chasm.embedding.exports
 import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.instance
-import io.github.charlietap.chasm.embedding.invoke
 import io.github.charlietap.chasm.embedding.memory.growMemory
 import io.github.charlietap.chasm.embedding.memory.readBytes
 import io.github.charlietap.chasm.embedding.memory.writeBytes
@@ -63,11 +59,11 @@ class JitTieringTest {
         val rom = fixtureRom()
         growMemory(memory, 1)
         writeBytes(memory, 0, rom)
-        invoke(instance, "init_extern", listOf(I32(rom.size))).expect("init")
+        function(instance, "init_extern")(listOf(I32(rom.size))).expect("init")
 
         val frameMicros = List(FRAME_COUNT) {
             val start = System.nanoTime()
-            invoke(instance, "run_frame_extern").expect("frame")
+            function(instance, "run_frame_extern")().expect("frame")
             (System.nanoTime() - start) / 1_000
         }
 

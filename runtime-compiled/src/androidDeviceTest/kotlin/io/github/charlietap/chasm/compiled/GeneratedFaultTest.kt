@@ -15,7 +15,6 @@ import io.github.charlietap.chasm.embedding.error.TrapReason
 import io.github.charlietap.chasm.embedding.error.WasmFrame
 import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.instance
-import io.github.charlietap.chasm.embedding.invoke
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.chasm.embedding.shapes.Import
 import io.github.charlietap.chasm.embedding.shapes.Instance
@@ -48,8 +47,8 @@ class GeneratedFaultTest {
 
         val instance = compiled(RuntimeConfig())
 
-        assertTrap(TrapReason.NULL_REFERENCE, invoke(instance, "null_read", emptyList()))
-        assertTrap(TrapReason.NULL_REFERENCE, invoke(instance, "late_null_read", listOf(I32(2))))
+        assertTrap(TrapReason.NULL_REFERENCE, function(instance, "null_read")())
+        assertTrap(TrapReason.NULL_REFERENCE, function(instance, "late_null_read")(listOf(I32(2))))
     }
 
     @Test
@@ -58,11 +57,11 @@ class GeneratedFaultTest {
         val instance = compiled(RuntimeConfig())
 
         OUT_OF_BOUNDS.forEach { index ->
-            assertTrap(TrapReason.ARRAY_OUT_OF_BOUNDS, invoke(instance, "bounds_read", listOf(I32(index))))
-            assertTrap(TrapReason.ARRAY_OUT_OF_BOUNDS, invoke(instance, "bounds_write", listOf(I32(index))))
-            assertTrap(TrapReason.ARRAY_OUT_OF_BOUNDS, invoke(instance, "late_bounds_read", listOf(I32(index))))
+            assertTrap(TrapReason.ARRAY_OUT_OF_BOUNDS, function(instance, "bounds_read")(listOf(I32(index))))
+            assertTrap(TrapReason.ARRAY_OUT_OF_BOUNDS, function(instance, "bounds_write")(listOf(I32(index))))
+            assertTrap(TrapReason.ARRAY_OUT_OF_BOUNDS, function(instance, "late_bounds_read")(listOf(I32(index))))
         }
-        assertEquals(listOf(I32(0)), invoke(instance, "bounds_read", listOf(I32(3))).expect("bounds_read"))
+        assertEquals(listOf(I32(0)), function(instance, "bounds_read")(listOf(I32(3))).expect("bounds_read"))
     }
 
     @Test
@@ -70,7 +69,7 @@ class GeneratedFaultTest {
 
         val instance = compiled(RuntimeConfig())
 
-        assertTrap(TrapReason.NULL_REFERENCE, invoke(instance, "null_in_handler_region", emptyList()))
+        assertTrap(TrapReason.NULL_REFERENCE, function(instance, "null_in_handler_region")())
     }
 
     @Test
@@ -84,10 +83,10 @@ class GeneratedFaultTest {
             val instance = runBlocking { instance(store, module, imports(store)) }.expect("instantiates")
 
             assertTrue(lowered.dex.any { dex -> CHUNK_MARKER in String(dex, Charsets.ISO_8859_1) }, "split $split")
-            assertTrap(TrapReason.NULL_REFERENCE, invoke(instance, "late_null_read", listOf(I32(2))))
-            assertTrap(TrapReason.ARRAY_OUT_OF_BOUNDS, invoke(instance, "late_bounds_read", listOf(I32(4))))
-            assertTrap(TrapReason.ARRAY_OUT_OF_BOUNDS, invoke(instance, "late_bounds_read", listOf(I32(-1))))
-            assertEquals(listOf(I32(9)), invoke(instance, "late_bounds_read", listOf(I32(2))).expect("late_bounds_read"))
+            assertTrap(TrapReason.NULL_REFERENCE, function(instance, "late_null_read")(listOf(I32(2))))
+            assertTrap(TrapReason.ARRAY_OUT_OF_BOUNDS, function(instance, "late_bounds_read")(listOf(I32(4))))
+            assertTrap(TrapReason.ARRAY_OUT_OF_BOUNDS, function(instance, "late_bounds_read")(listOf(I32(-1))))
+            assertEquals(listOf(I32(9)), function(instance, "late_bounds_read")(listOf(I32(2))).expect("late_bounds_read"))
         }
     }
 
@@ -95,14 +94,14 @@ class GeneratedFaultTest {
     fun repeated_faults_in_one_store_keep_trapping_at_the_same_site() {
 
         val instance = compiled(RUNTIME_WITH_STACKTRACES)
-        val firstNull = topFrame(invoke(instance, "null_read", emptyList()))
-        val firstBounds = topFrame(invoke(instance, "bounds_read", listOf(I32(4))))
+        val firstNull = topFrame(function(instance, "null_read")())
+        val firstBounds = topFrame(function(instance, "bounds_read")(listOf(I32(4))))
 
         repeat(REPEATS) {
-            assertSameFrame(firstNull, topFrame(invoke(instance, "null_read", emptyList())))
-            assertSameFrame(firstBounds, topFrame(invoke(instance, "bounds_read", listOf(I32(4)))))
+            assertSameFrame(firstNull, topFrame(function(instance, "null_read")()))
+            assertSameFrame(firstBounds, topFrame(function(instance, "bounds_read")(listOf(I32(4)))))
         }
-        assertEquals(listOf(I32(0)), invoke(instance, "bounds_read", listOf(I32(0))).expect("bounds_read"))
+        assertEquals(listOf(I32(0)), function(instance, "bounds_read")(listOf(I32(0))).expect("bounds_read"))
     }
 
     @Test
@@ -111,8 +110,8 @@ class GeneratedFaultTest {
         val instance = compiled(RuntimeConfig())
 
         repeat(REPEATS) {
-            assertTrap(TrapReason.NULL_REFERENCE, invoke(instance, "null_read", emptyList()))
-            assertTrap(TrapReason.ARRAY_OUT_OF_BOUNDS, invoke(instance, "bounds_read", listOf(I32(4))))
+            assertTrap(TrapReason.NULL_REFERENCE, function(instance, "null_read")())
+            assertTrap(TrapReason.ARRAY_OUT_OF_BOUNDS, function(instance, "bounds_read")(listOf(I32(4))))
         }
     }
 
@@ -123,7 +122,7 @@ class GeneratedFaultTest {
         val interpreted = interpreted()
 
         FAULTING_CALLS.forEach { (name, arguments) ->
-            assertSameFrame(topFrame(invoke(interpreted, name, arguments)), topFrame(invoke(compiled, name, arguments)))
+            assertSameFrame(topFrame(function(interpreted, name)(arguments)), topFrame(function(compiled, name)(arguments)))
         }
     }
 
@@ -133,9 +132,9 @@ class GeneratedFaultTest {
         listOf(RuntimeConfig(), RUNTIME_WITH_STACKTRACES).forEach { config ->
             val instance = compiled(config)
 
-            assertHostFailure(hostNull, TrapReason.NULL_REFERENCE) { invoke(instance, "call_host_null", emptyList()) }
-            assertHostFailure(hostBounds, TrapReason.ARRAY_OUT_OF_BOUNDS) { invoke(instance, "call_host_bounds", emptyList()) }
-            assertEquals(listOf(I32(0)), invoke(instance, "bounds_read", listOf(I32(1))).expect("bounds_read"))
+            assertHostFailure(hostNull, TrapReason.NULL_REFERENCE) { function(instance, "call_host_null")() }
+            assertHostFailure(hostBounds, TrapReason.ARRAY_OUT_OF_BOUNDS) { function(instance, "call_host_bounds")() }
+            assertEquals(listOf(I32(0)), function(instance, "bounds_read")(listOf(I32(1))).expect("bounds_read"))
         }
     }
 

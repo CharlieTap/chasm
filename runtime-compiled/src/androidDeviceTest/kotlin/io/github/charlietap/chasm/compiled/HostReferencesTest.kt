@@ -5,7 +5,6 @@ import io.github.charlietap.chasm.embedding.exports
 import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.global.writeGlobalReference
 import io.github.charlietap.chasm.embedding.instance
-import io.github.charlietap.chasm.embedding.invoke
 import io.github.charlietap.chasm.embedding.reference.readStructField
 import io.github.charlietap.chasm.embedding.reference.readStructReference
 import io.github.charlietap.chasm.embedding.reference.writeStructField
@@ -40,7 +39,7 @@ class HostReferencesTest {
 
         val instance = instantiate()
 
-        val result = invoke(instance, "inspect", listOf(I32(3))).expect("inspect")
+        val result = function(instance, "inspect")(listOf(I32(3))).expect("inspect")
 
         assertEquals(listOf<ExecutionValue>(I32(3 + 200 + 7 + 1000)), result)
     }
@@ -50,7 +49,7 @@ class HostReferencesTest {
 
         val instance = instantiate()
 
-        val result = invoke(instance, "make", emptyList()).expect("make")
+        val result = function(instance, "make")().expect("make")
 
         assertEquals(listOf<ExecutionValue>(I32(5 + 1)), result)
     }
@@ -60,7 +59,7 @@ class HostReferencesTest {
 
         val instance = instantiate()
 
-        val result = invoke(instance, "catch_host", listOf(I32(20))).expect("catch_host")
+        val result = function(instance, "catch_host")(listOf(I32(20))).expect("catch_host")
 
         assertEquals(listOf<ExecutionValue>(I32(41)), result)
     }
@@ -70,12 +69,12 @@ class HostReferencesTest {
 
         val instance = instantiate()
         val exports = exports(instance)
-        invoke(instance, "store", listOf(I32(9))).expect("store")
+        function(instance, "store")(listOf(I32(9))).expect("store")
 
         val struct = assertIs<StructReference>(readTable(checkNotNull(exports.table("things")), 1))
         val field = readStructField(struct, 0)
         writeGlobalReference(checkNotNull(exports.global("saved")), struct)
-        val saved = invoke(instance, "saved_x", emptyList()).expect("saved_x")
+        val saved = function(instance, "saved_x")().expect("saved_x")
 
         assertEquals(9L, field)
         assertEquals(listOf<ExecutionValue>(I32(9)), saved)

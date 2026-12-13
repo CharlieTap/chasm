@@ -4,8 +4,8 @@ import com.sun.management.UnixOperatingSystemMXBean
 import io.github.charlietap.chasm.compiled.code.fixture
 import io.github.charlietap.chasm.compiled.internal.CompiledModulePayload
 import io.github.charlietap.chasm.embedding.error.ModuleError
+import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.instance
-import io.github.charlietap.chasm.embedding.invoke
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.chasm.embedding.shapes.Module
 import io.github.charlietap.chasm.embedding.shapes._payload
@@ -151,7 +151,7 @@ class ClassInputTest {
         val module = module(ClassInput.memory(output.classFiles, output.resources), entry).expect("loads")
         val instance = instance(store(module), module).expect("instantiates")
 
-        assertEquals(listOf(I32(5)), invoke(instance, "add", listOf(I32(2), I32(3))).expect("add"))
+        assertEquals(listOf(I32(5)), function(instance, "add")(listOf(I32(2), I32(3))).expect("add"))
         val loader = artifactLoader(module)
         assertSame(loader, Class.forName(nested, false, loader).classLoader)
         assertNotSame(`NestedShadow$Code0`::class.java, Class.forName(nested, false, loader))
@@ -197,7 +197,7 @@ class ClassInputTest {
         val module = module(ClassInput.jar(jar), ENTRY_CLASS).expect("loads")
         val instance = instance(store(module), module).expect("instantiates")
 
-        assertEquals(listOf(I32(100)), invoke(instance, "read_passive").expect("read_passive"))
+        assertEquals(listOf(I32(100)), function(instance, "read_passive")().expect("read_passive"))
     }
 
     @Test
@@ -210,10 +210,10 @@ class ClassInputTest {
         val first = instance(store, module).expect("instantiates")
         val second = instance(store, module).expect("instantiates")
 
-        invoke(first, "drop").expect("drops")
+        function(first, "drop")().expect("drops")
 
-        assertEquals(listOf(I32(100)), invoke(second, "init").expect("init"))
-        assertIs<ChasmResult.Error<*>>(invoke(first, "init"))
+        assertEquals(listOf(I32(100)), function(second, "init")().expect("init"))
+        assertIs<ChasmResult.Error<*>>(function(first, "init")())
     }
 
     @Test
@@ -259,7 +259,7 @@ class ClassInputTest {
         val declarationsModule = module(declarationsInput, ENTRY_CLASS).expect("declarations loads")
         val adderInstance = instance(store(adderModule), adderModule).expect("adder instantiates")
 
-        assertEquals(listOf(I32(5)), invoke(adderInstance, "add", listOf(I32(2), I32(3))).expect("add"))
+        assertEquals(listOf(I32(5)), function(adderInstance, "add")(listOf(I32(2), I32(3))).expect("add"))
         assertEquals(listOf(I32(ACTIVE_DATA)), activeData(declarationsModule))
         assertNotSame(artifactLoader(adderModule), artifactLoader(declarationsModule))
     }
@@ -294,7 +294,7 @@ class ClassInputTest {
 
         val instance = instance(store(module), module).expect("instantiates")
 
-        return invoke(instance, "active_data").expect("active_data")
+        return function(instance, "active_data")().expect("active_data")
     }
 
     private fun artifactLoader(module: Module): ClassLoader {

@@ -1,15 +1,10 @@
-@file:OptIn(ExperimentalChasmApi::class)
-
 package io.github.charlietap.chasm.benchmark.embedding
 
-import io.github.charlietap.chasm.ExperimentalChasmApi
 import io.github.charlietap.chasm.benchmark.BenchmarkConfig
 import io.github.charlietap.chasm.benchmark.StabilizedBenchmark
+import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.instance
-import io.github.charlietap.chasm.embedding.invoke
-import io.github.charlietap.chasm.embedding.invokeUnboxed
 import io.github.charlietap.chasm.embedding.module
-import io.github.charlietap.chasm.embedding.prepareFunction
 import io.github.charlietap.chasm.embedding.shapes.expect
 import io.github.charlietap.chasm.embedding.store
 import io.github.charlietap.chasm.embedding.value.NumberValue
@@ -30,7 +25,7 @@ import kotlinx.coroutines.runBlocking
 @OutputTimeUnit(BenchmarkTimeUnit.NANOSECONDS)
 @Warmup(iterations = BenchmarkConfig.WARMUP_ITERATIONS, time = BenchmarkConfig.ITERATION_TIME)
 @Measurement(iterations = BenchmarkConfig.MEASUREMENT_ITERATIONS, time = BenchmarkConfig.ITERATION_TIME)
-class PreparedFunctionBenchmark : StabilizedBenchmark() {
+class FunctionCallBenchmark : StabilizedBenchmark() {
 
     private val store = store()
     private val instance = runBlocking {
@@ -40,39 +35,32 @@ class PreparedFunctionBenchmark : StabilizedBenchmark() {
             imports = emptyList(),
         )
     }.expect("Failed to instantiate benchmark module")
-    private val preparedFunction = prepareFunction(instance, FUNCTION_NAME)
-        .expect("Failed to prepare benchmark function")
+    private val identity = function(instance, FUNCTION_NAME)
     private val arguments = listOf(NumberValue.I32(ARGUMENT))
-    private val words = LongArray(1)
-    private val references = arrayOfNulls<Any>(1)
+    private val call = identity.unboxed()
 
     @Benchmark
-    fun invokeByName(blackhole: Blackhole) {
-        blackhole.consume(invoke(instance, FUNCTION_NAME, arguments))
+    fun list(blackhole: Blackhole) {
+        blackhole.consume(identity(arguments))
     }
 
     @Benchmark
-    fun invokePrepared(blackhole: Blackhole) {
-        blackhole.consume(preparedFunction(arguments))
+    fun raw(blackhole: Blackhole) {
+
+        call.writeI32(0, ARGUMENT)
+
+        blackhole.consume(call())
+        blackhole.consume(call.readI32(0))
     }
 
     @Benchmark
-    fun invokeUnboxed(blackhole: Blackhole) {
-
-        words[0] = ARGUMENT.toLong()
-
-        blackhole.consume(preparedFunction.invokeUnboxed(words, references))
-        blackhole.consume(words[0])
-    }
-
-    @Benchmark
-    fun prepare(blackhole: Blackhole) {
-        blackhole.consume(prepareFunction(instance, FUNCTION_NAME))
+    fun lookUp(blackhole: Blackhole) {
+        blackhole.consume(function(instance, FUNCTION_NAME))
     }
 
     private companion object {
         const val FUNCTION_NAME = "identity"
-        const val ARGUMENT = 42
+        const val ARGUMENT = 1_000_000
 
         // (module (func (export "identity") (param i32) (result i32) local.get 0))
         val IDENTITY_MODULE = byteArrayOf(

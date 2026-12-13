@@ -3,7 +3,7 @@ package io.github.charlietap.chasm.embedding.codegen
 import io.github.charlietap.chasm.embedding.fixture.ORDERED_IMPORTS_MODULE
 import io.github.charlietap.chasm.embedding.fixture.instantiate
 import io.github.charlietap.chasm.embedding.fixture.interpreterStore
-import io.github.charlietap.chasm.embedding.invoke
+import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.shapes.expect
 import io.github.charlietap.chasm.embedding.value.NumberValue
 import io.github.charlietap.chasm.fixture.runtime.store
@@ -51,8 +51,8 @@ class CodegenImportTest {
         assertEquals(listOf(firstType, secondType), runtime.functions.map { function -> function.functionType })
 
         val instance = instantiate(store, ORDERED_IMPORTS_MODULE, allocated)
-        invoke(instance, "first").expect("first runs")
-        invoke(instance, "second", listOf(NumberValue.I32(0))).expect("second runs")
+        function(instance, "first")().expect("first runs")
+        function(instance, "second")(listOf(NumberValue.I32(0))).expect("second runs")
 
         assertEquals(listOf("first", "second"), invocations)
     }

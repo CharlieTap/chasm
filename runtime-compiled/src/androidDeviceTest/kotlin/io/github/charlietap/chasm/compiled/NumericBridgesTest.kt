@@ -4,14 +4,11 @@ import io.github.charlietap.chasm.embedding.dsl.FunctionTypeBuilder
 import io.github.charlietap.chasm.embedding.exports
 import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.instance
-import io.github.charlietap.chasm.embedding.invoke
-import io.github.charlietap.chasm.embedding.prepareFunction
+import io.github.charlietap.chasm.embedding.shapes.Function
 import io.github.charlietap.chasm.embedding.shapes.Import
 import io.github.charlietap.chasm.embedding.shapes.Instance
-import io.github.charlietap.chasm.embedding.shapes.PreparedFunction
 import io.github.charlietap.chasm.embedding.shapes.Store
 import io.github.charlietap.chasm.embedding.shapes.expect
-import io.github.charlietap.chasm.embedding.value.ExecutionValue
 import io.github.charlietap.chasm.embedding.value.NumberValue.I32
 import io.github.charlietap.chasm.host.HostFunction
 import io.github.charlietap.chasm.host.readI32
@@ -25,7 +22,7 @@ class NumericBridgesTest {
     private val exporterModule = dexModule("function_exporter")
     private val store = store(exporterModule)
 
-    private var countdown: PreparedFunction? = null
+    private var countdown: Function? = null
 
     private val instance = instantiate(store)
 
@@ -64,7 +61,7 @@ class NumericBridgesTest {
         vararg arguments: Int,
     ): Int {
 
-        val result = invoke(instance, name, arguments.map { argument -> I32(argument) }).expect(name)
+        val result = function(instance, name)(arguments.map { argument -> I32(argument) }).expect(name)
 
         return (result.single() as I32).value
     }
@@ -90,7 +87,7 @@ class NumericBridgesTest {
                 results { i32() }
             }.build(),
             HostFunction { parameters, results ->
-                val result = checkNotNull(countdown).invoke(listOf<ExecutionValue>(I32(parameters.readI32(0)))).expect("countdown")
+                val result = checkNotNull(countdown)(listOf(I32(parameters.readI32(0)))).expect("countdown")
                 results.writeI32(0, (result.single() as I32).value)
             },
         )
@@ -100,7 +97,7 @@ class NumericBridgesTest {
             Import("other", "double", checkNotNull(exports(other).function("double"))),
         )
         val instance = runBlocking { instance(store, dexModule("numeric_bridges"), imports) }.expect("numeric_bridges")
-        countdown = prepareFunction(instance, "countdown").expect("prepare countdown")
+        countdown = function(instance, "countdown")
 
         return instance
     }

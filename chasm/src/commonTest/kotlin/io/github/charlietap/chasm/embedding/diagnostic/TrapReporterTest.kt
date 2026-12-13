@@ -10,9 +10,9 @@ import io.github.charlietap.chasm.embedding.fixture.TRAPS_MODULE
 import io.github.charlietap.chasm.embedding.fixture.decodedModule
 import io.github.charlietap.chasm.embedding.fixture.instantiate
 import io.github.charlietap.chasm.embedding.fixture.interpreterStore
+import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.instance
 import io.github.charlietap.chasm.embedding.internal.TrapSources
-import io.github.charlietap.chasm.embedding.invoke
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.chasm.embedding.shapes.DecodedModule
 import io.github.charlietap.chasm.embedding.shapes.Store
@@ -35,7 +35,7 @@ class TrapReporterTest {
         val store = interpreterStore()
         val instance = instantiate(store, TRAPS_MODULE)
 
-        val trap = trap(invoke(instance, "nested"))
+        val trap = trap(function(instance, "nested")())
 
         assertEquals(TrapReason.UNREACHABLE, trap.reason)
         assertNull(trap.stackTrace)
@@ -47,7 +47,7 @@ class TrapReporterTest {
         val store = interpreterStore(store(config = DEBUG_INFO), NoTrapSources())
         val instance = instantiate(store, TRAPS_MODULE)
 
-        val trap = trap(invoke(instance, "nested"))
+        val trap = trap(function(instance, "nested")())
 
         val expected = listOf(
             WasmFrame(null, 0, null, null),
@@ -64,7 +64,7 @@ class TrapReporterTest {
         val store = namedStore()
         val instance = instantiate(store, TRAPS_MODULE)
 
-        val trap = trap(invoke(instance, "nested"))
+        val trap = trap(function(instance, "nested")())
 
         val expected = listOf(
             WasmFrame(MODULE_NAME, 0, "function0", null),
@@ -80,7 +80,7 @@ class TrapReporterTest {
         val store = namedStore()
         val instance = instantiate(store, TRAPS_MODULE)
 
-        val trap = trap(invoke(instance, "out_of_bounds"))
+        val trap = trap(function(instance, "out_of_bounds")())
 
         assertEquals(TrapReason.MEMORY_OUT_OF_BOUNDS, trap.reason)
         assertEquals(WasmFrame(MODULE_NAME, 3, "function3", null), assertNotNull(trap.stackTrace).frames.single())

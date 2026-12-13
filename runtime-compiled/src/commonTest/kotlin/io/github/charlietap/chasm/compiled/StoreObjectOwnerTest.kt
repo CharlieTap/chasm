@@ -22,8 +22,6 @@ import io.github.charlietap.chasm.embedding.global.unsafeWriteGlobalReference
 import io.github.charlietap.chasm.embedding.global.writeGlobalReference
 import io.github.charlietap.chasm.embedding.instance
 import io.github.charlietap.chasm.embedding.internal.StoreRuntime
-import io.github.charlietap.chasm.embedding.invoke
-import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.chasm.embedding.shapes.Global
 import io.github.charlietap.chasm.embedding.shapes.Import
 import io.github.charlietap.chasm.embedding.shapes.Instance
@@ -57,8 +55,8 @@ class StoreObjectOwnerTest {
 
         assertFailsWith<IllegalArgumentException> { writeGlobalReference(global(first, "head"), node.reference) }
         assertFailsWith<IllegalArgumentException> { writeGlobalReference(global(first, "extern"), node.reference) }
-        assertIs<ChasmResult.Error<*>>(invoke(first.instance, "adopt", listOf(node)))
-        assertIs<ChasmResult.Error<*>>(invoke(first.instance, "adopt-extern", listOf(ReferenceValue.Extern(node.reference))))
+        assertFailsWith<IllegalArgumentException> { function(first.instance, "adopt")(listOf(node)) }
+        assertFailsWith<IllegalArgumentException> { function(first.instance, "adopt-extern")(listOf(ReferenceValue.Extern(node.reference))) }
     }
 
     @Test
@@ -119,7 +117,7 @@ class StoreObjectOwnerTest {
         count: Int,
         length: Int,
     ): ReferenceValue.Struct {
-        return assertIs<ReferenceValue.Struct>(invoke(store.instance, "chain", listOf(I32(count), I32(length))).expect("chain").single())
+        return assertIs<ReferenceValue.Struct>(function(store.instance, "chain")(listOf(I32(count), I32(length))).expect("chain").single())
     }
 
     private fun global(

@@ -10,11 +10,11 @@ import io.github.charlietap.chasm.compiler.frontend.diagnostic.TrapSourceLocator
 import io.github.charlietap.chasm.config.ModuleConfig
 import io.github.charlietap.chasm.embedding.error.ExecutionError
 import io.github.charlietap.chasm.embedding.fixture.publicModule
+import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.instance
 import io.github.charlietap.chasm.embedding.internal.InterpreterTrapSources
 import io.github.charlietap.chasm.embedding.internal.StoreRuntime
 import io.github.charlietap.chasm.embedding.internal.interpreterEngine
-import io.github.charlietap.chasm.embedding.invoke
 import io.github.charlietap.chasm.embedding.module
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.chasm.embedding.shapes.DecodedModule
@@ -72,13 +72,13 @@ class ParallelInstantiationTest {
         assertEquals(serialStore.runtime.program.size, parallelStore.runtime.program.size)
         assertEquals(serialStore.compiledFunctions(), parallelStore.compiledFunctions())
 
-        invoke(serialInstance, "allocate")
+        function(serialInstance, "allocate")()
             .expect("expected serial allocation function to execute")
-        invoke(parallelInstance, "allocate")
+        function(parallelInstance, "allocate")()
             .expect("expected parallel allocation function to execute")
-        val serialResult = invoke(serialInstance, "nested-array-length")
+        val serialResult = function(serialInstance, "nested-array-length")()
             .expect("expected serial function to execute")
-        val parallelResult = invoke(parallelInstance, "nested-array-length")
+        val parallelResult = function(parallelInstance, "nested-array-length")()
             .expect("expected parallel function to execute")
 
         assertEquals(listOf(NumberValue.I32(2)), serialResult)
@@ -102,9 +102,9 @@ class ParallelInstantiationTest {
                         emptyList(),
                     ).expect("expected fixture to instantiate in parallel")
                     assertEquals(1, taskExecutor.executionCount)
-                    invoke(instance, "allocate")
+                    function(instance, "allocate")()
                         .expect("expected parallel allocation function to execute")
-                    val result = invoke(instance, "nested-array-length")
+                    val result = function(instance, "nested-array-length")()
                         .expect("expected parallel function to execute")
                     CompilationResult(store.runtime.program.size, store.compiledFunctions(), result)
                 }

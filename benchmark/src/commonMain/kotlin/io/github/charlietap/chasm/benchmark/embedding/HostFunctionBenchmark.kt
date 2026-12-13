@@ -5,7 +5,6 @@ import io.github.charlietap.chasm.benchmark.BenchmarkConfig
 import io.github.charlietap.chasm.benchmark.StabilizedBenchmark
 import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.instance
-import io.github.charlietap.chasm.embedding.invoke
 import io.github.charlietap.chasm.embedding.module
 import io.github.charlietap.chasm.embedding.shapes.Import
 import io.github.charlietap.chasm.embedding.shapes.expect
@@ -125,7 +124,7 @@ class HostFunctionBenchmark : StabilizedBenchmark() {
     }
 
     private fun invokeExport(name: String): Int {
-        return (invoke(instance, name, arguments).expect("Failed to invoke $name").first() as NumberValue.I32).value
+        return (function(instance, name)(arguments).expect("Failed to invoke $name").first() as NumberValue.I32).value
     }
 
     private companion object {

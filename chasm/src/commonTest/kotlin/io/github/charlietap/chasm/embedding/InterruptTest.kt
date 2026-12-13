@@ -51,7 +51,7 @@ class InterruptTest {
         val import = Import("host", "interrupt", function(store, functionType(), hostFunction))
         val instance = instantiate(store, INTERRUPT_MODULE, listOf(import))
 
-        val result = invoke(instance, "run")
+        val result = function(instance, "run")()
 
         val error = assertIs<ExecutionError.Trapped>(assertIs<ChasmResult.Error<*>>(result).error)
         assertEquals(TrapReason.INTERRUPTED, error.trap.reason)

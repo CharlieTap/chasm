@@ -2,7 +2,6 @@ package io.github.charlietap.chasm.integration.test
 
 import io.github.charlietap.chasm.embedding.error.TrapReason
 import io.github.charlietap.chasm.embedding.function
-import io.github.charlietap.chasm.embedding.invoke
 import io.github.charlietap.chasm.embedding.shapes.Import
 import io.github.charlietap.chasm.embedding.shapes.Instance
 import io.github.charlietap.chasm.embedding.shapes.Store
@@ -175,14 +174,14 @@ class CallPlanTest {
         }
 
         private val reenter = HostFunction { parameters, results ->
-            val inner = invoke(instance, "inner", listOf(NumberValue.I32(parameters.readI32(0)))).expect("inner")
+            val inner = function(instance, "inner")(listOf(NumberValue.I32(parameters.readI32(0)))).expect("inner")
             results.writeI32(0, (inner.single() as NumberValue.I32).value)
         }
 
         private val tailTarget = HostFunction { parameters, results ->
             val argument = parameters.readI32(0)
             tailArguments += argument
-            invoke(instance, "inner", listOf(NumberValue.I32(argument - 2))).expect("inner")
+            function(instance, "inner")(listOf(NumberValue.I32(argument - 2))).expect("inner")
             tailArguments += parameters.readI32(0)
             results.writeI32(0, argument + 1)
         }

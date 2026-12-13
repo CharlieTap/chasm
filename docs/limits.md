@@ -100,8 +100,8 @@ store still reaches, and Chasm checks it around the calls the host makes.
   reaches. If that is more than `gcHeap`, the call fails with
   `GuestHeapOutOfMemory`. The guest has already run to the end: its writes to
   memories, globals and tables stand, and so do the host functions it called.
-  Its results are not returned, and the reference result slots of an
-  `invokeUnboxed` call are set to `null`.
+  Its results are not returned, and the reference results of an unboxed call
+  are cleared.
 - The same check runs before a call starts whenever the store may be over
   its cap, and a store that is over its cap refuses the call. The call after
   a failed return is the exception; see below.

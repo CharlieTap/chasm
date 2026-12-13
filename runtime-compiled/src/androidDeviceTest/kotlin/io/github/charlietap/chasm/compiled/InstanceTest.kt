@@ -1,10 +1,7 @@
-@file:OptIn(ExperimentalChasmApi::class)
-
 package io.github.charlietap.chasm.compiled
 
-import io.github.charlietap.chasm.ExperimentalChasmApi
+import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.instance
-import io.github.charlietap.chasm.embedding.invoke
 import io.github.charlietap.chasm.embedding.shapes.expect
 import io.github.charlietap.chasm.embedding.value.ExecutionValue
 import io.github.charlietap.chasm.embedding.value.NumberValue.I32
@@ -20,7 +17,7 @@ class InstanceTest {
         val store = store(module)
         val instance = runBlocking { instance(store, module, emptyList()) }.expect("instance")
 
-        val result = invoke(instance, "loops", listOf(I32(10))).expect("loops")
+        val result = function(instance, "loops")(listOf(I32(10))).expect("loops")
 
         assertEquals(listOf<ExecutionValue>(I32(expected(10))), result)
     }
@@ -31,7 +28,7 @@ class InstanceTest {
         val store = store(module)
         val instances = List(2) { runBlocking { instance(store, module, emptyList()) }.expect("instance") }
 
-        val results = instances.mapIndexed { index, instance -> invoke(instance, "loops", listOf(I32(index + 3))).expect("loops") }
+        val results = instances.mapIndexed { index, instance -> function(instance, "loops")(listOf(I32(index + 3))).expect("loops") }
 
         assertEquals(listOf(listOf<ExecutionValue>(I32(expected(3))), listOf<ExecutionValue>(I32(expected(4)))), results)
     }
@@ -43,7 +40,7 @@ class InstanceTest {
         val store = store(module)
         val instance = runBlocking { instance(store, module, emptyList()) }.expect("instance")
 
-        val result = invoke(instance, "swap", listOf(I32(3))).expect("swap")
+        val result = function(instance, "swap")(listOf(I32(3))).expect("swap")
 
         assertEquals(listOf<ExecutionValue>(I32(21)), result)
     }

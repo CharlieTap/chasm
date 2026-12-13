@@ -4,7 +4,6 @@ import io.github.charlietap.chasm.config.RuntimeConfig
 import io.github.charlietap.chasm.embedding.shapes.Exports
 import io.github.charlietap.chasm.embedding.shapes.Global
 import io.github.charlietap.chasm.embedding.shapes.Memory
-import io.github.charlietap.chasm.embedding.shapes.PreparedFunction
 import io.github.charlietap.chasm.embedding.shapes.Table
 import io.github.charlietap.chasm.embedding.shapes.Tag
 import io.github.charlietap.chasm.runtime.instance.ModuleInstance
@@ -14,9 +13,6 @@ internal class ManagedInstance(
     val config: RuntimeConfig,
     private val instances: ManagedInstances,
 ) {
-
-    @Volatile
-    var prepared: Map<String, PreparedFunction> = emptyMap()
 
     @Volatile
     var exports: Exports? = null

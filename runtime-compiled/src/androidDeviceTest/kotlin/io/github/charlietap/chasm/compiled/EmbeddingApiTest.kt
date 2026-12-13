@@ -15,7 +15,6 @@ import io.github.charlietap.chasm.embedding.global.readGlobal
 import io.github.charlietap.chasm.embedding.global.writeGlobal
 import io.github.charlietap.chasm.embedding.instance
 import io.github.charlietap.chasm.embedding.interrupt
-import io.github.charlietap.chasm.embedding.invoke
 import io.github.charlietap.chasm.embedding.memory
 import io.github.charlietap.chasm.embedding.memory.copyMemory
 import io.github.charlietap.chasm.embedding.memory.fillMemory
@@ -229,8 +228,8 @@ class EmbeddingApiTest {
 
         val (_, instance) = instantiate()
 
-        assertIs<ExecutionError.Rejected>(error(invoke(instance, "inc", emptyList())))
-        assertIs<ExecutionError.Rejected>(error(invoke(instance, "inc", listOf(F32(1f)))))
+        assertFailsWith<IllegalArgumentException> { function(instance, "inc")() }
+        assertFailsWith<IllegalArgumentException> { function(instance, "inc")(listOf(F32(1f))) }
         assertEquals(ReferenceValue.Null(AbstractHeapType.NoFunc), call(instance, "null_func").single())
         assertEquals(ReferenceValue.Null(AbstractHeapType.NoException), call(instance, "null_exn").single())
         assertEquals(5, (call(instance, "i31", I32(5)).single() as ReferenceValue.I31).reference.value)
@@ -258,7 +257,7 @@ class EmbeddingApiTest {
 
         val (store, instance) = instantiate(RuntimeConfig(interrupts = true))
         var result: ChasmResult<List<ExecutionValue>, *>? = null
-        val guest = Thread { result = invoke(instance, "spin") }
+        val guest = Thread { result = function(instance, "spin")() }
 
         guest.start()
         val deadline = System.nanoTime() + INTERRUPT_DEADLINE
@@ -291,8 +290,8 @@ class EmbeddingApiTest {
 
         val (store, instance) = instantiate()
         val failed = checkNotNull(exports(instance).tag("failed"))
-        val first = assertIs<ExecutionError.Thrown>(error(invoke(instance, "fail", listOf(I32(1))))).exception
-        val second = assertIs<ExecutionError.Thrown>(error(invoke(instance, "fail", listOf(I32(2))))).exception
+        val first = assertIs<ExecutionError.Thrown>(error(function(instance, "fail")(listOf(I32(1))))).exception
+        val second = assertIs<ExecutionError.Thrown>(error(function(instance, "fail")(listOf(I32(2))))).exception
 
         assertEquals(failed, exceptionTag(first))
         assertSame(exceptionTag(first), exceptionTag(second))
@@ -402,7 +401,7 @@ class EmbeddingApiTest {
 
     private val relay = HostFunction { parameters, results ->
         val module = contextOf<HostModuleInstance>()
-        val thrown = invoke(module.instance, "fail", listOf(I32(parameters.readI32(0))))
+        val thrown = function(module.instance, "fail")(listOf(I32(parameters.readI32(0))))
         val exception = assertIs<ExecutionError.Thrown>(error(thrown)).exception
         check(!hasPending)
         results.writeI32(0, 0)
@@ -418,7 +417,7 @@ class EmbeddingApiTest {
         name: String,
         vararg args: ExecutionValue,
     ): List<ExecutionValue> {
-        return invoke(instance, name, args.toList()).expect(name)
+        return function(instance, name)(args.toList()).expect(name)
     }
 
     private fun error(result: ChasmResult<*, *>): Any? {

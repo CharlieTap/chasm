@@ -7,8 +7,8 @@ import io.github.charlietap.chasm.embedding.error.ExecutionError
 import io.github.charlietap.chasm.embedding.error.WasmFrame
 import io.github.charlietap.chasm.embedding.error.WasmStackTrace
 import io.github.charlietap.chasm.embedding.exports
+import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.instance
-import io.github.charlietap.chasm.embedding.invoke
 import io.github.charlietap.chasm.embedding.module
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.chasm.embedding.shapes.Import
@@ -51,7 +51,7 @@ class SplitFunctionTrapTest {
         val boom = assertNotNull(exports(ownerInstance).function("boom"))
         val callerInstance = instance(store, caller, listOf(Import("owner", "boom", boom))).expect("caller instantiates")
 
-        val result = invoke(callerInstance, "call_owner")
+        val result = function(callerInstance, "call_owner")()
 
         val trapped = assertIs<ExecutionError.Trapped>(assertIs<ChasmResult.Error<*>>(result).error)
         return assertNotNull(trapped.trap.stackTrace)

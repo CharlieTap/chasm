@@ -1,13 +1,9 @@
 package io.github.charlietap.chasm.compiled
 
 import io.github.charlietap.chasm.embedding.engine.Engine
+import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.instance
-import io.github.charlietap.chasm.embedding.invoke
-import io.github.charlietap.chasm.embedding.invokeUnboxed
-import io.github.charlietap.chasm.embedding.prepareFunction
-import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.chasm.embedding.shapes.Instance
-import io.github.charlietap.chasm.embedding.shapes.PreparedFunction
 import io.github.charlietap.chasm.embedding.shapes.expect
 import io.github.charlietap.chasm.embedding.value.ReferenceValue
 import io.github.charlietap.chasm.reference.I31Reference
@@ -15,6 +11,7 @@ import io.github.charlietap.chasm.reference.StructReference
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNotSame
 import kotlin.test.assertSame
@@ -57,57 +54,48 @@ class ExternIdentityTest {
     @Test
     fun internalisedHostObjectsMatchOnlyAny() {
 
-        val call = prepare("casts")
-        val words = LongArray(call.slots)
-        val references = arrayOfNulls<Any>(call.slots)
-        references[0] = "host"
+        val call = function(instance, "casts").unboxed()
+        call.writeReference(0, "host")
 
-        call.invokeUnboxed(words, references).expect("casts")
+        call().expect("casts")
 
-        assertEquals(1, words[0].toInt())
+        assertEquals(1, call.readI32(0))
     }
 
     @Test
     fun hostObjectsAreRejectedWhereStructsAreExpected() {
 
-        val call = prepare("takes_box")
-        val references = arrayOfNulls<Any>(call.slots)
-        references[0] = "not a struct"
+        val call = function(instance, "takes_box").unboxed()
+        call.writeReference(0, "not a struct")
 
-        val result = call.invokeUnboxed(LongArray(call.slots), references)
-
-        assertIs<ChasmResult.Error<*>>(result)
+        assertFailsWith<IllegalArgumentException> { call() }
     }
 
     @Test
     fun nullIsRejectedForNonNullableParameters() {
 
-        val nonNullable = prepare("takes_box")
-        val nullable = prepare("takes_nullable_box")
-        val words = LongArray(nullable.slots)
+        val nonNullable = function(instance, "takes_box").unboxed()
+        val nullable = function(instance, "takes_nullable_box").unboxed()
 
-        val rejected = nonNullable.invokeUnboxed(LongArray(nonNullable.slots), arrayOfNulls(nonNullable.slots))
-        nullable.invokeUnboxed(words, arrayOfNulls(nullable.slots)).expect("takes_nullable_box")
+        nullable().expect("takes_nullable_box")
 
-        assertIs<ChasmResult.Error<*>>(rejected)
-        assertEquals(1, words[0].toInt())
+        assertFailsWith<IllegalArgumentException> { nonNullable() }
+        assertEquals(1, nullable.readI32(0))
     }
 
     @Test
     fun hostBuiltI31ReferencesKeepThirtyOneBits() {
 
-        val unsigned = prepare("i31_unsigned")
-        val same = prepare("same_i31")
-        val words = LongArray(1)
-        val references = arrayOfNulls<Any>(1)
-        references[0] = I31Reference(-1)
+        val unsigned = function(instance, "i31_unsigned").unboxed()
+        val same = function(instance, "same_i31").unboxed()
+        unsigned.writeReference(0, I31Reference(-1))
+        same.writeReference(0, I31Reference(-1))
 
-        unsigned.invokeUnboxed(words, references).expect("i31_unsigned")
-        val bits = words[0].toInt()
-        same.invokeUnboxed(words, references).expect("same_i31")
+        unsigned().expect("i31_unsigned")
+        same().expect("same_i31")
 
-        assertEquals(0x7FFFFFFF, bits)
-        assertEquals(1, words[0].toInt())
+        assertEquals(0x7FFFFFFF, unsigned.readI32(0))
+        assertEquals(1, same.readI32(0))
     }
 
     @Test
@@ -115,13 +103,10 @@ class ExternIdentityTest {
 
         for (name in listOf("takes_box", "takes_eq")) {
 
-            val call = prepare(name)
-            val references = arrayOfNulls<Any>(call.slots)
-            references[0] = Forged()
+            val call = function(instance, name).unboxed()
+            call.writeReference(0, Forged())
 
-            val result = call.invokeUnboxed(LongArray(call.slots), references)
-
-            assertIs<ChasmResult.Error<*>>(result, name)
+            assertFailsWith<IllegalArgumentException>(name) { call() }
         }
     }
 
@@ -141,20 +126,18 @@ class ExternIdentityTest {
     @Test
     fun structsCarryEveryStorageKind() {
 
-        val make = prepare("make_all")
-        val words = LongArray(make.slots)
-        val references = arrayOfNulls<Any>(make.slots)
+        val make = function(instance, "make_all").unboxed()
         val label = Label("field")
-        words[0] = -3L
-        words[1] = 0xFFFE
-        words[2] = 123_456L
-        words[3] = Long.MIN_VALUE + 7
-        words[4] = 1.5f.toRawBits().toLong()
-        words[5] = 2.25.toRawBits()
-        references[6] = label
+        make.writeI32(0, -3)
+        make.writeI32(1, 0xFFFE)
+        make.writeI32(2, 123_456)
+        make.writeI64(3, Long.MIN_VALUE + 7)
+        make.writeF32(4, 1.5f)
+        make.writeF64(5, 2.25)
+        make.writeReference(6, label)
 
-        make.invokeUnboxed(words, references).expect("make_all")
-        val all = assertIs<StructReference>(references[0])
+        make().expect("make_all")
+        val all = assertIs<StructReference>(make.takeReference(0))
 
         assertEquals(-3, readWord("read_i8", all).toInt())
         assertEquals(0xFFFE, readWord("read_i16", all).toInt())
@@ -171,13 +154,12 @@ class ExternIdentityTest {
         value: Any,
     ): Any? {
 
-        val call = prepare(name)
-        val references = arrayOfNulls<Any>(call.slots)
-        references[0] = value
+        val call = function(instance, name).unboxed()
+        call.writeReference(0, value)
 
-        call.invokeUnboxed(LongArray(call.slots), references).expect(name)
+        call().expect(name)
 
-        return references[0]
+        return call.takeReference(0)
     }
 
     private fun call(
@@ -185,21 +167,19 @@ class ExternIdentityTest {
         value: Any,
     ) {
 
-        val call = prepare(name)
-        val references = arrayOfNulls<Any>(call.slots)
-        references[0] = value
+        val call = function(instance, name).unboxed()
+        call.writeReference(0, value)
 
-        call.invokeUnboxed(LongArray(call.slots), references).expect(name)
+        call().expect(name)
     }
 
     private fun result(name: String): Any? {
 
-        val call = prepare(name)
-        val references = arrayOfNulls<Any>(call.slots)
+        val call = function(instance, name).unboxed()
 
-        call.invokeUnboxed(LongArray(call.slots), references).expect(name)
+        call().expect(name)
 
-        return references[0]
+        return call.takeReference(0)
     }
 
     private fun readWord(
@@ -207,14 +187,12 @@ class ExternIdentityTest {
         all: StructReference,
     ): Long {
 
-        val call = prepare(name)
-        val words = LongArray(call.slots)
-        val references = arrayOfNulls<Any>(call.slots)
-        references[0] = all
+        val call = function(instance, name).unboxed()
+        call.writeReference(0, all)
 
-        call.invokeUnboxed(words, references).expect(name)
+        call().expect(name)
 
-        return words[0]
+        return call.readI64(0)
     }
 
     private fun readReference(
@@ -222,24 +200,19 @@ class ExternIdentityTest {
         all: StructReference,
     ): Any? {
 
-        val call = prepare(name)
-        val references = arrayOfNulls<Any>(call.slots)
-        references[0] = all
+        val call = function(instance, name).unboxed()
+        call.writeReference(0, all)
 
-        call.invokeUnboxed(LongArray(call.slots), references).expect(name)
+        call().expect(name)
 
-        return references[0]
+        return call.takeReference(0)
     }
 
     private fun boxedIdentity(value: Any): Any {
 
-        val result = invoke(instance, "identity", listOf(ReferenceValue.Extern(value))).expect("identity")
+        val result = function(instance, "identity")(listOf(ReferenceValue.Extern(value))).expect("identity")
 
         return assertIs<ReferenceValue.Extern>(result.single()).value
-    }
-
-    private fun prepare(name: String): PreparedFunction {
-        return prepareFunction(instance, name).expect(name)
     }
 
     private fun instantiate(): Instance {

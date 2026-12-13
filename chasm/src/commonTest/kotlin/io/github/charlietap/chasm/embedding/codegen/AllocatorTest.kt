@@ -10,12 +10,13 @@ import io.github.charlietap.chasm.embedding.shapes._payload
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 
 class AllocatorTest {
 
     @Test
-    fun `prepares allocator functions once`() = runTest {
+    fun `looks allocator functions up once`() = runTest {
 
         val store = interpreterStore()
         val instance = instantiate(store, ALLOCATOR_MODULE)
@@ -28,12 +29,19 @@ class AllocatorTest {
         val holder = instance._payload() as InterpreterInstance
 
         holder.module.exports.clear()
-        holder.prepared.clear()
 
         val address = allocator.alloc(17)
         allocator.free(address)
 
         assertEquals(117, address)
         assertEquals(117L, readGlobal(freed))
+    }
+
+    @Test
+    fun `an allocator for a function the instance does not export cannot be made`() = runTest {
+
+        val instance = instantiate(interpreterStore(), ALLOCATOR_MODULE)
+
+        assertFailsWith<IllegalArgumentException> { Wasm32Allocator(instance, "missing", "free") }
     }
 }

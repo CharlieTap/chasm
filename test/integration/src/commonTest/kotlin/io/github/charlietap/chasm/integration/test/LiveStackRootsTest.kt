@@ -2,7 +2,6 @@ package io.github.charlietap.chasm.integration.test
 
 import io.github.charlietap.chasm.embedding.collect
 import io.github.charlietap.chasm.embedding.function
-import io.github.charlietap.chasm.embedding.invoke
 import io.github.charlietap.chasm.embedding.shapes.Import
 import io.github.charlietap.chasm.embedding.shapes.Instance
 import io.github.charlietap.chasm.embedding.shapes.Store
@@ -67,11 +66,11 @@ class LiveStackRootsTest {
         }
 
         private val reenter = HostFunction { _, _ ->
-            invoke(instance, "churn").expect("churn")
+            function(instance, "churn")().expect("churn")
         }
 
         private val reenterMiddle = HostFunction { _, _ ->
-            invoke(instance, "middle").expect("middle")
+            function(instance, "middle")().expect("middle")
         }
 
         private val collectGarbage = HostFunction { _, _ ->

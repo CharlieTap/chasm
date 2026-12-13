@@ -4,8 +4,8 @@ import io.github.charlietap.chasm.compiled.code.fixture
 import io.github.charlietap.chasm.compiled.internal.CompiledModulePayload
 import io.github.charlietap.chasm.config.RuntimeConfig
 import io.github.charlietap.chasm.embedding.error.ModuleError
+import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.instance
-import io.github.charlietap.chasm.embedding.invoke
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.chasm.embedding.shapes._payload
 import io.github.charlietap.chasm.embedding.shapes.expect
@@ -45,7 +45,7 @@ class LoadedCodeTest {
         val module = module(loader, ENTRY_CLASS).expect("loads")
         val instance = instance(store(module), module).expect("instantiates")
 
-        assertEquals(listOf(I32(5)), invoke(instance, "add", listOf(I32(2), I32(3))).expect("add"))
+        assertEquals(listOf(I32(5)), function(instance, "add")(listOf(I32(2), I32(3))).expect("add"))
     }
 
     @Test
@@ -58,7 +58,7 @@ class LoadedCodeTest {
         val module = module(loader, ENTRY_CLASS).expect("loads")
         val instance = instance(store(module), module).expect("instantiates")
 
-        assertEquals(listOf(I32(ACTIVE_DATA)), invoke(instance, "active_data").expect("active_data"))
+        assertEquals(listOf(I32(ACTIVE_DATA)), function(instance, "active_data")().expect("active_data"))
     }
 
     @Test
@@ -81,7 +81,7 @@ class LoadedCodeTest {
         val module = module(ResourcesOnce(output), ENTRY_CLASS).expect("loads")
         val instance = instance(store(module), module).expect("instantiates")
 
-        assertEquals(listOf(I32(ACTIVE_DATA)), invoke(instance, "active_data").expect("active_data"))
+        assertEquals(listOf(I32(ACTIVE_DATA)), function(instance, "active_data")().expect("active_data"))
     }
 
     @Test

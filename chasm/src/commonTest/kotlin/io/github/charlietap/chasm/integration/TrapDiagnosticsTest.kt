@@ -7,9 +7,7 @@ import io.github.charlietap.chasm.embedding.error.WasmFrame
 import io.github.charlietap.chasm.embedding.error.WasmStackTrace
 import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.instance
-import io.github.charlietap.chasm.embedding.invoke
 import io.github.charlietap.chasm.embedding.module
-import io.github.charlietap.chasm.embedding.prepareFunction
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.chasm.embedding.shapes.Import
 import io.github.charlietap.chasm.embedding.shapes.Instance
@@ -30,11 +28,10 @@ import kotlin.test.assertNull
 class TrapDiagnosticsTest {
 
     @Test
-    fun `prepared functions report traps too`() = runTest {
+    fun `a trap carries the frames of the call`() = runTest {
         val fixture = fixture(DIAGNOSTICS)
-        val prepared = prepareFunction(fixture.instance, "nested_unreachable").expect("prepare")
 
-        val result = prepared.invoke(emptyList())
+        val result = function(fixture.instance, "nested_unreachable")()
 
         val error = assertIs<ChasmResult.Error<*>>(result).error
         val stackTrace = assertNotNull(assertIs<ExecutionError.Trapped>(error).trap.stackTrace)
@@ -92,7 +89,7 @@ class TrapDiagnosticsTest {
         val instance: Instance,
     ) {
 
-        fun invoke(name: String, vararg args: ExecutionValue) = invoke(instance, name, args.toList())
+        fun invoke(name: String, vararg args: ExecutionValue) = function(instance, name)(args.toList())
 
         fun stackTrace(
             name: String,

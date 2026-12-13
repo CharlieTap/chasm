@@ -1,8 +1,7 @@
-@file:OptIn(UnsafeHostApi::class, ExperimentalChasmApi::class)
+@file:OptIn(UnsafeHostApi::class)
 
 package io.github.charlietap.chasm.compiled
 
-import io.github.charlietap.chasm.ExperimentalChasmApi
 import io.github.charlietap.chasm.embedding.compiled.unsafeAllocateArray
 import io.github.charlietap.chasm.embedding.compiled.unsafeBorrowBytes
 import io.github.charlietap.chasm.embedding.compiled.unsafeBorrowElements
@@ -19,8 +18,6 @@ import io.github.charlietap.chasm.embedding.global.unsafeWriteGlobalReference
 import io.github.charlietap.chasm.embedding.global.writeGlobal
 import io.github.charlietap.chasm.embedding.global.writeGlobalReference
 import io.github.charlietap.chasm.embedding.instance
-import io.github.charlietap.chasm.embedding.invokeUnboxed
-import io.github.charlietap.chasm.embedding.prepareFunction
 import io.github.charlietap.chasm.embedding.reference.allocateNumericArray
 import io.github.charlietap.chasm.embedding.reference.allocateReferenceArray
 import io.github.charlietap.chasm.embedding.reference.allocateStruct
@@ -65,7 +62,6 @@ import io.github.charlietap.chasm.embedding.table.sizeTable
 import io.github.charlietap.chasm.embedding.table.unsafeWriteTable
 import io.github.charlietap.chasm.embedding.table.writeTable
 import io.github.charlietap.chasm.embedding.table.writeTableElements
-import io.github.charlietap.chasm.embedding.unsafeInvokeUnboxed
 import io.github.charlietap.chasm.host.HostFunction
 import io.github.charlietap.chasm.host.HostGcType
 import io.github.charlietap.chasm.host.UnsafeHostApi
@@ -80,6 +76,7 @@ import io.github.charlietap.chasm.reference.I31Reference
 import io.github.charlietap.chasm.reference.StructReference
 import io.github.charlietap.chasm.runtime.type.ExternalType
 import io.github.charlietap.chasm.type.FunctionType
+import io.github.charlietap.chasm.type.ValueType
 import kotlinx.coroutines.runBlocking
 import java.lang.ref.WeakReference
 import kotlin.test.Test
@@ -215,7 +212,7 @@ class ObjectCallsTest {
         createException(carry, LongArray(1), arrayOf(subtype))
 
         assertEquals(7, call("x", references = arrayOf(subtype)).words[0].toInt())
-        assertIs<ExecutionError.Rejected>(failure("x", references = arrayOf(sibling)))
+        assertFailsWith<IllegalArgumentException> { failure("x", references = arrayOf(sibling)) }
         assertFailsWith<IllegalArgumentException> { writeStructReference(point, 5, sibling) }
         assertFailsWith<IllegalArgumentException> { writeArrayReference(points, 0, sibling) }
         assertFailsWith<IllegalArgumentException> { writeTable(table("slots"), 0, sibling) }
@@ -258,7 +255,7 @@ class ObjectCallsTest {
         assertFailsWith<IllegalArgumentException> { writeGlobalReference(global("origin"), null) }
         assertFailsWith<IllegalArgumentException> { writeTable(table("required"), 0, null) }
         assertFailsWith<IllegalArgumentException> { createException(tag("strict_carry"), LongArray(1), arrayOfNulls(1)) }
-        assertIs<ExecutionError.Rejected>(failure("x", references = arrayOfNulls(1)))
+        assertFailsWith<IllegalArgumentException> { failure("x", references = arrayOfNulls(1)) }
 
         writeGlobalReference(global("origin"), point)
 
@@ -479,7 +476,7 @@ class ObjectCallsTest {
 
         val foreign = foreignException()
 
-        assertIs<ExecutionError.Rejected>(failure("rethrow", references = arrayOf(foreign)))
+        assertFailsWith<IllegalArgumentException> { failure("rethrow", references = arrayOf(foreign)) }
     }
 
     @Test
@@ -587,19 +584,8 @@ class ObjectCallsTest {
 
     @Test
     fun callArgumentsAreCheckedAgainstExactTypes() {
-        assertIs<ExecutionError.Rejected>(failure("x", references = arrayOf(foreignPoint())))
-        assertIs<ExecutionError.Rejected>(failure("x", references = arrayOf("text")))
-    }
-
-    @Test
-    fun uncheckedCallsFailInsideTheGuest() {
-
-        val prepared = prepareFunction(instance, "x").expect("x")
-
-        val result = prepared.unsafeInvokeUnboxed(LongArray(prepared.slots), arrayOf("text"))
-
-        val trap = assertIs<ExecutionError.Trapped>(assertIs<ChasmResult.Error<InvocationError>>(result).error).trap
-        assertEquals(TrapReason.CAST_FAILURE, trap.reason)
+        assertFailsWith<IllegalArgumentException> { failure("x", references = arrayOf(foreignPoint())) }
+        assertFailsWith<IllegalArgumentException> { failure("x", references = arrayOf("text")) }
     }
 
     private fun point(x: Int): StructReference {
@@ -628,8 +614,7 @@ class ObjectCallsTest {
 
     private fun foreignException(): Any {
 
-        val prepared = prepareFunction(instantiate(store(module)), "throw").expect("throw")
-        val result = prepared.invokeUnboxed(LongArray(prepared.slots), arrayOfNulls(prepared.slots))
+        val result = function(instantiate(store(module)), "throw").unboxed()()
 
         return assertIs<ExecutionError.Thrown>(assertIs<ChasmResult.Error<InvocationError>>(result).error).exception
     }
@@ -657,12 +642,24 @@ class ObjectCallsTest {
         references: Array<Any?>,
     ): Lanes {
 
-        val prepared = prepareFunction(instance, name).expect(name)
-        val lanes = Lanes(words.copyOf(prepared.slots), references.copyOf(prepared.slots))
+        val function = function(instance, name)
+        val results = function.type.results.types
+        val call = function.unboxed()
+        words.forEachIndexed { index, word -> call.writeI64(index, word) }
+        references.forEachIndexed { index, reference -> call.writeReference(index, reference) }
 
-        prepared.invokeUnboxed(lanes.words, lanes.references).expect(name)
+        call().expect(name)
 
-        return lanes
+        return Lanes(
+            LongArray(results.size) { index -> call.readI64(index) },
+            Array(results.size) { index ->
+                if (results[index] is ValueType.Reference) {
+                    call.takeReference(index)
+                } else {
+                    null
+                }
+            },
+        )
     }
 
     private fun failure(
@@ -671,10 +668,11 @@ class ObjectCallsTest {
         references: Array<Any?> = arrayOf(),
     ): InvocationError {
 
-        val prepared = prepareFunction(instance, name).expect(name)
-        val result = prepared.invokeUnboxed(words.copyOf(prepared.slots), references.copyOf(prepared.slots))
+        val call = function(instance, name).unboxed()
+        words.forEachIndexed { index, word -> call.writeI64(index, word) }
+        references.forEachIndexed { index, reference -> call.writeReference(index, reference) }
 
-        return assertIs<ChasmResult.Error<InvocationError>>(result).error
+        return assertIs<ChasmResult.Error<InvocationError>>(call()).error
     }
 
     private fun table(name: String): Table {

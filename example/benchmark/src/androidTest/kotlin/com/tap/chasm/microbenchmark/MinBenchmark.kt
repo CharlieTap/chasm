@@ -4,8 +4,8 @@ import androidx.benchmark.junit4.BenchmarkRule
 import androidx.benchmark.junit4.measureRepeated
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.instance
-import io.github.charlietap.chasm.embedding.invoke
 import io.github.charlietap.chasm.embedding.module
 import io.github.charlietap.chasm.embedding.shapes.expect
 import io.github.charlietap.chasm.embedding.store
@@ -35,7 +35,7 @@ class MinBenchmark {
     @Test
     fun benchmark() {
         benchmarkRule.measureRepeated {
-            invoke(instance, "min", listOf(op1, op2))
+            function(instance, "min")(listOf(op1, op2))
         }
     }
 }

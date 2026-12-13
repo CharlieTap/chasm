@@ -1,8 +1,5 @@
-@file:OptIn(ExperimentalChasmApi::class)
-
 package io.github.charlietap.chasm.compiled
 
-import io.github.charlietap.chasm.ExperimentalChasmApi
 import io.github.charlietap.chasm.compiled.code.fixture
 import io.github.charlietap.chasm.compiled.code.generate
 import io.github.charlietap.chasm.compiled.format.ArtifactTarget
@@ -24,9 +21,6 @@ import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.global.readGlobalReference
 import io.github.charlietap.chasm.embedding.global.writeGlobalReference
 import io.github.charlietap.chasm.embedding.instance
-import io.github.charlietap.chasm.embedding.invoke
-import io.github.charlietap.chasm.embedding.invokeUnboxed
-import io.github.charlietap.chasm.embedding.prepareFunction
 import io.github.charlietap.chasm.embedding.reference.allocateNumericArray
 import io.github.charlietap.chasm.embedding.reference.arrayType
 import io.github.charlietap.chasm.embedding.reference.exceptionTag
@@ -67,8 +61,8 @@ class HeapLimitBoundaryTest {
         val below = instantiate(65.bytes)
         val exact = instantiate(66.bytes)
 
-        assertGuestHeapExhausted(invoke(below.instance, "clear"))
-        assertSucceeded(invoke(exact.instance, "clear"))
+        assertGuestHeapExhausted(function(below.instance, "clear")())
+        assertSucceeded(function(exact.instance, "clear")())
     }
 
     @Test
@@ -76,9 +70,9 @@ class HeapLimitBoundaryTest {
 
         val limited = instantiate(66.bytes)
 
-        assertSucceeded(invoke(limited.instance, "drop-array", listOf(I32(34))))
-        assertGuestHeapExhausted(invoke(limited.instance, "drop-array", listOf(I32(35))))
-        assertSucceeded(invoke(limited.instance, "clear"))
+        assertSucceeded(function(limited.instance, "drop-array")(listOf(I32(34))))
+        assertGuestHeapExhausted(function(limited.instance, "drop-array")(listOf(I32(35))))
+        assertSucceeded(function(limited.instance, "clear")())
     }
 
     @Test
@@ -86,7 +80,7 @@ class HeapLimitBoundaryTest {
 
         val limited = instantiate(66.bytes)
 
-        assertGuestHeapExhausted(invoke(limited.instance, "drop-wide"))
+        assertGuestHeapExhausted(function(limited.instance, "drop-wide")())
     }
 
     @Test
@@ -95,7 +89,7 @@ class HeapLimitBoundaryTest {
         val limited = instantiate(1.MB)
 
         assertGuestHeapExhausted(retain(limited, RETAINED_COUNT))
-        assertSucceeded(invoke(limited.instance, "release"))
+        assertSucceeded(function(limited.instance, "release")())
         assertSucceeded(retain(limited, RECOVERED_COUNT))
     }
 
@@ -105,7 +99,7 @@ class HeapLimitBoundaryTest {
         val limited = instantiate(1.MB)
 
         repeat(GARBAGE_CALLS) {
-            assertSucceeded(invoke(limited.instance, "drop-array", listOf(I32(RETAINED_LENGTH))))
+            assertSucceeded(function(limited.instance, "drop-array")(listOf(I32(RETAINED_LENGTH))))
         }
     }
 
@@ -114,7 +108,7 @@ class HeapLimitBoundaryTest {
 
         val limited = instantiate(1.MB)
 
-        val result = invoke(limited.instance, "retain-around-host", listOf(I32(RETAINED_COUNT), I32(RETAINED_LENGTH)))
+        val result = function(limited.instance, "retain-around-host")(listOf(I32(RETAINED_COUNT), I32(RETAINED_LENGTH)))
 
         assertSucceeded(checkNotNull(reentered))
         assertSucceeded(result)
@@ -125,10 +119,10 @@ class HeapLimitBoundaryTest {
 
         val limited = instantiate(1.MB)
 
-        val result = invoke(limited.instance, "retain-then-trap", listOf(I32(RETAINED_COUNT), I32(RETAINED_LENGTH)))
+        val result = function(limited.instance, "retain-then-trap")(listOf(I32(RETAINED_COUNT), I32(RETAINED_LENGTH)))
 
         assertTrapped(TrapReason.UNREACHABLE, result)
-        assertSucceeded(invoke(limited.instance, "release"))
+        assertSucceeded(function(limited.instance, "release")())
         assertSucceeded(retain(limited, RECOVERED_COUNT))
     }
 
@@ -137,7 +131,7 @@ class HeapLimitBoundaryTest {
 
         val limited = instantiate(1.MB)
 
-        assertGuestHeapExhausted(invoke(limited.instance, "chain", listOf(I32(RETAINED_COUNT), I32(RETAINED_LENGTH))))
+        assertGuestHeapExhausted(function(limited.instance, "chain")(listOf(I32(RETAINED_COUNT), I32(RETAINED_LENGTH))))
     }
 
     @Test
@@ -148,9 +142,9 @@ class HeapLimitBoundaryTest {
         assertGuestHeapExhausted(retain(limited, RETAINED_COUNT))
         allocateHostArray(limited)
 
-        assertGuestHeapExhausted(invoke(limited.instance, "release"))
+        assertGuestHeapExhausted(function(limited.instance, "release")())
         writeGlobalReference(global(limited.instance, "head"), null)
-        assertSucceeded(invoke(limited.instance, "release"))
+        assertSucceeded(function(limited.instance, "release")())
     }
 
     @Test
@@ -166,13 +160,13 @@ class HeapLimitBoundaryTest {
 
         val limited = instantiate(1.MB)
 
-        val result = invoke(limited.instance, "retain-then-throw", listOf(I32(RETAINED_COUNT), I32(RETAINED_LENGTH)))
+        val result = function(limited.instance, "retain-then-throw")(listOf(I32(RETAINED_COUNT), I32(RETAINED_LENGTH)))
 
         val error = assertIs<ChasmResult.Error<*>>(result).error
         val thrown = assertIs<ExecutionError.Thrown>(error)
         assertEquals(checkNotNull(exports(limited.instance).tag("failure")), exceptionTag(thrown.exception))
 
-        assertSucceeded(invoke(limited.instance, "release"))
+        assertSucceeded(function(limited.instance, "release")())
         assertSucceeded(retain(limited, RECOVERED_COUNT))
     }
 
@@ -182,26 +176,26 @@ class HeapLimitBoundaryTest {
         val limited = instantiate(1.MB)
 
         assertFailsWith<IllegalStateException> {
-            invoke(limited.instance, "retain-then-fail", listOf(I32(RETAINED_COUNT), I32(RETAINED_LENGTH)))
+            function(limited.instance, "retain-then-fail")(listOf(I32(RETAINED_COUNT), I32(RETAINED_LENGTH)))
         }
 
-        assertGuestHeapExhausted(invoke(limited.instance, "release"))
+        assertGuestHeapExhausted(function(limited.instance, "release")())
     }
 
     @Test
     fun `a refused unboxed call clears its reference results`() {
 
         val limited = instantiate(1.MB)
-        val pair = prepareFunction(limited.instance, "pair").expect("pair is exported")
-        val words = longArrayOf(RETAINED_COUNT.toLong(), RETAINED_LENGTH.toLong())
-        val references = arrayOfNulls<Any>(2)
+        val pair = function(limited.instance, "pair").unboxed()
 
-        val result = pair.invokeUnboxed(words, references)
+        pair.writeI32(0, RETAINED_COUNT)
+        pair.writeI32(1, RETAINED_LENGTH)
+        val result = pair()
 
         assertGuestHeapExhausted(result)
-        assertNull(references[0])
-        assertNull(references[1])
-        assertSucceeded(invoke(limited.instance, "release"))
+        assertNull(pair.takeReference(0))
+        assertNull(pair.takeReference(1))
+        assertSucceeded(function(limited.instance, "release")())
     }
 
     @Test
@@ -209,7 +203,7 @@ class HeapLimitBoundaryTest {
 
         val limited = instantiate(4.GB)
 
-        assertSucceeded(invoke(limited.instance, "churn", listOf(I32(CHURN_COUNT), I32(CHURN_LENGTH))))
+        assertSucceeded(function(limited.instance, "churn")(listOf(I32(CHURN_COUNT), I32(CHURN_LENGTH))))
         assertSucceeded(retain(limited, RECOVERED_COUNT))
     }
 
@@ -218,7 +212,7 @@ class HeapLimitBoundaryTest {
 
         val limited = instantiateFixture(HEAP_LIMIT_DROP_ARRAY, 31.bytes).expect("heap_limit_drop_array instantiates")
 
-        assertGuestHeapExhausted(invoke(limited, "drop-array", listOf(I32(0))))
+        assertGuestHeapExhausted(function(limited, "drop-array")(listOf(I32(0))))
     }
 
     @Test
@@ -234,9 +228,9 @@ class HeapLimitBoundaryTest {
 
         val limited = instantiateFixture(HEAP_LIMIT_START, 1.MB).expect("heap_limit_start instantiates")
 
-        assertGuestHeapExhausted(invoke(limited, "release"))
+        assertGuestHeapExhausted(function(limited, "release")())
         writeGlobalReference(global(limited, "head"), null)
-        assertSucceeded(invoke(limited, "release"))
+        assertSucceeded(function(limited, "release")())
     }
 
     @Test
@@ -246,10 +240,10 @@ class HeapLimitBoundaryTest {
 
         val first = chain(limited)
         val second = chain(limited)
-        assertSucceeded(invoke(limited.instance, "adopt", listOf(first)))
+        assertSucceeded(function(limited.instance, "adopt")(listOf(first)))
         writeGlobalReference(global(limited.instance, "extern"), second.reference)
 
-        assertGuestHeapExhausted(invoke(limited.instance, "drop-array", listOf(I32(MEASURING_ARRAY_LENGTH))))
+        assertGuestHeapExhausted(function(limited.instance, "drop-array")(listOf(I32(MEASURING_ARRAY_LENGTH))))
     }
 
     @Test
@@ -258,8 +252,8 @@ class HeapLimitBoundaryTest {
         val below = instantiateFixture(HEAP_LIMIT_CONSTANTS, (constantsBytes - 1).bytes).expect("heap_limit_constants instantiates")
         val exact = instantiateFixture(HEAP_LIMIT_CONSTANTS, constantsBytes.bytes).expect("heap_limit_constants instantiates")
 
-        assertGuestHeapExhausted(invoke(below, "clear"))
-        assertSucceeded(invoke(exact, "clear"))
+        assertGuestHeapExhausted(function(below, "clear")())
+        assertSucceeded(function(exact, "clear")())
     }
 
     @Test
@@ -282,7 +276,7 @@ class HeapLimitBoundaryTest {
             store,
             FunctionTypeBuilder().build(),
             HostFunction { _, _ ->
-                reentered = invoke(created, "drop-array", listOf(I32(1)))
+                reentered = function(created, "drop-array")(listOf(I32(1)))
             },
         )
         val fail = function(
@@ -316,12 +310,12 @@ class HeapLimitBoundaryTest {
         limited: LimitedInstance,
         count: Int,
     ): ChasmResult<List<ExecutionValue>, *> {
-        return invoke(limited.instance, "retain", listOf(I32(count), I32(RETAINED_LENGTH)))
+        return function(limited.instance, "retain")(listOf(I32(count), I32(RETAINED_LENGTH)))
     }
 
     private fun chain(limited: LimitedInstance): ReferenceValue.Struct {
 
-        val result = invoke(limited.instance, "chain", listOf(I32(HANDED_BACK_COUNT), I32(RETAINED_LENGTH)))
+        val result = function(limited.instance, "chain")(listOf(I32(HANDED_BACK_COUNT), I32(RETAINED_LENGTH)))
 
         return assertIs<ReferenceValue.Struct>(result.expect("chain succeeds").single())
     }

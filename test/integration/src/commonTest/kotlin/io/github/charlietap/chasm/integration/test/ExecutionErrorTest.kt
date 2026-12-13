@@ -4,9 +4,7 @@ import io.github.charlietap.chasm.embedding.collect
 import io.github.charlietap.chasm.embedding.error.ExecutionError
 import io.github.charlietap.chasm.embedding.error.TrapReason
 import io.github.charlietap.chasm.embedding.function
-import io.github.charlietap.chasm.embedding.invoke
 import io.github.charlietap.chasm.embedding.memory.readInt
-import io.github.charlietap.chasm.embedding.prepareFunction
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.chasm.embedding.shapes.Import
 import io.github.charlietap.chasm.embedding.shapes.Instance
@@ -108,42 +106,23 @@ class ExecutionErrorTest {
     }
 
     @Test
-    fun `invoking a missing export is rejected`() = integrationTest(FIXTURE) {
+    fun `invoking a missing export throws`() = integrationTest(FIXTURE) {
 
         val (_, runner) = runnerObservingPendingException()
 
-        assertIs<ExecutionError.Rejected>(errorOf(runner.invoke("missing")), engine.name())
+        assertFailsWith<IllegalArgumentException>(engine.name()) { runner.invoke("missing") }
     }
 
     @Test
-    fun `invoking with the wrong arguments is rejected`() = integrationTest(FIXTURE) {
+    fun `a function refuses the wrong arguments and returns a thrown exception`() = integrationTest(FIXTURE) {
 
         val (_, runner) = runnerObservingPendingException()
+        val throwing = function(runner.instance().expect("instance"), "throw")
 
-        assertIs<ExecutionError.Rejected>(errorOf(runner.invoke("throw")), engine.name())
-        assertIs<ExecutionError.Rejected>(errorOf(runner.invoke("throw", listOf(NumberValue.I64(42)))), engine.name())
-    }
+        assertFailsWith<IllegalArgumentException>(engine.name()) { throwing() }
+        assertFailsWith<IllegalArgumentException>(engine.name()) { throwing(listOf(NumberValue.I64(42))) }
 
-    @Test
-    fun `preparing a missing export is rejected`() = integrationTest(FIXTURE) {
-
-        val (_, runner) = runnerObservingPendingException()
-
-        val result = prepareFunction(runner.instance().expect("instance"), "missing")
-
-        assertIs<ExecutionError.Rejected>(errorOf(result), engine.name())
-    }
-
-    @Test
-    fun `a prepared function rejects the wrong arguments and returns a thrown exception`() = integrationTest(FIXTURE) {
-
-        val (_, runner) = runnerObservingPendingException()
-        val prepared = prepareFunction(runner.instance().expect("instance"), "throw").expect("prepare")
-
-        assertIs<ExecutionError.Rejected>(errorOf(prepared(emptyList())), engine.name())
-        assertIs<ExecutionError.Rejected>(errorOf(prepared(listOf(NumberValue.I64(42)))), engine.name())
-
-        val thrown = assertIs<ExecutionError.Thrown>(errorOf(prepared(listOf(NumberValue.I32(42)))), engine.name())
+        val thrown = assertIs<ExecutionError.Thrown>(errorOf(throwing(listOf(NumberValue.I32(42)))), engine.name())
         assertEquals(
             ChasmResult.Success(listOf(NumberValue.I32(42))),
             runner.invoke("catch", listOf(ReferenceValue.Exception(thrown.exception))),
@@ -180,13 +159,13 @@ class ExecutionErrorTest {
                 functionType(results = resultType(listOf(i32ValueType()))),
                 HostFunction { _, results ->
 
-                    val error = errorOf(invoke(instance, "throw", listOf(NumberValue.I32(42))))
+                    val error = errorOf(function(instance, "throw")(listOf(NumberValue.I32(42))))
                     val exception = assertIs<ExecutionError.Thrown>(error).exception
 
-                    assertEquals(ChasmResult.Success(emptyList<ExecutionValue>()), invoke(instance, "noop"))
+                    assertEquals(ChasmResult.Success(emptyList<ExecutionValue>()), function(instance, "noop")())
 
                     val caught = assertIs<ChasmResult.Success<List<ExecutionValue>>>(
-                        invoke(instance, "catch", listOf(ReferenceValue.Exception(exception))),
+                        function(instance, "catch")(listOf(ReferenceValue.Exception(exception))),
                     )
                     results.writeI32(0, assertIs<NumberValue.I32>(caught.result.single()).value)
                 },

@@ -25,8 +25,8 @@ import io.github.charlietap.chasm.dex.DexOutput
 import io.github.charlietap.chasm.dex.compile
 import io.github.charlietap.chasm.embedding.error.ExecutionError
 import io.github.charlietap.chasm.embedding.error.ModuleError
+import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.instance
-import io.github.charlietap.chasm.embedding.invoke
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.chasm.embedding.shapes.Module
 import io.github.charlietap.chasm.embedding.shapes.Store
@@ -261,7 +261,7 @@ class DexInputTest {
         val module = module(DexInput.jar(jar), className).expect("loads")
         val instance = runBlocking { instance(store(module), module) }.expect("instantiates")
 
-        assertEquals(listOf(I32(100)), invoke(instance, "read_passive").expect("read_passive"))
+        assertEquals(listOf(I32(100)), function(instance, "read_passive")().expect("read_passive"))
     }
 
     @Test
@@ -341,8 +341,8 @@ class DexInputTest {
         val instance = runBlocking { instance(store(loaded), loaded) }.expect("instantiates")
 
         assertTrue(dex.dex.size > MIN_SPLIT_FILES, "${dex.dex.size} DEX files")
-        assertEquals(listOf(I64(SPLIT_POINT)), invoke(instance, "point", listOf(I32(2), I64(10))).expect("point"))
-        assertEquals(listOf(I32(SPLIT_FIXED)), invoke(instance, "fixed", listOf(I32(5))).expect("fixed"))
+        assertEquals(listOf(I64(SPLIT_POINT)), function(instance, "point")(listOf(I32(2), I64(10))).expect("point"))
+        assertEquals(listOf(I32(SPLIT_FIXED)), function(instance, "fixed")(listOf(I32(5))).expect("fixed"))
     }
 
     @Test
@@ -397,7 +397,7 @@ class DexInputTest {
 
         val instance = runBlocking { instance(store, module) }.expect("instantiates")
 
-        return (invoke(instance, "load").expect("load").single() as I32).value
+        return (function(instance, "load")().expect("load").single() as I32).value
     }
 
     private fun assertMalformed(

@@ -6,8 +6,8 @@ import io.github.charlietap.chasm.config.RuntimeConfig
 import io.github.charlietap.chasm.embedding.compiled.internal.ManagedMemory
 import io.github.charlietap.chasm.embedding.error.ExecutionError
 import io.github.charlietap.chasm.embedding.error.TrapReason
+import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.instance
-import io.github.charlietap.chasm.embedding.invoke
 import io.github.charlietap.chasm.embedding.memory
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.chasm.embedding.shapes.Module
@@ -133,7 +133,7 @@ class UnloadingTest {
         val instance = runBlocking { instance(store, module) }.expect("instantiates")
         val memory = memory(store, memoryType(limits = limits(min = 1u, max = 1u)))
 
-        assertEquals(listOf(I32(42)), invoke(instance, "active_data").expect("active_data"))
+        assertEquals(listOf(I32(42)), function(instance, "active_data")().expect("active_data"))
 
         return WeakReference((memory._payload() as ManagedMemory).instance)
     }
@@ -146,11 +146,11 @@ class UnloadingTest {
         val store = store(module)
         val instance = runBlocking { instance(store, module) }.expect("instantiates")
 
-        val point = invoke(instance, "make_point", listOf(I32(4), I32(5))).expect("make_point").single()
-        invoke(instance, "keep", listOf(point)).expect("keep")
-        val kept = invoke(instance, "kept").expect("kept").single()
+        val point = function(instance, "make_point")(listOf(I32(4), I32(5))).expect("make_point").single()
+        function(instance, "keep")(listOf(point)).expect("keep")
+        val kept = function(instance, "kept")().expect("kept").single()
 
-        assertEquals(listOf(I32(4)), invoke(instance, "x", listOf(kept)).expect("x"))
+        assertEquals(listOf(I32(4)), function(instance, "x")(listOf(kept)).expect("x"))
 
         loader.close()
 
@@ -185,9 +185,9 @@ class UnloadingTest {
         val store = store(module)
         val instance = runBlocking { instance(store, module) }.expect("instantiates")
 
-        assertEquals(listOf(I32(42)), invoke(instance, "active_data").expect("active_data"))
+        assertEquals(listOf(I32(42)), function(instance, "active_data")().expect("active_data"))
 
-        val result = invoke(instance, "call_direct", listOf(I32(5), I32(1)))
+        val result = function(instance, "call_direct")(listOf(I32(5), I32(1)))
         val trapped = assertIs<ExecutionError.Trapped>(assertIs<ChasmResult.Error<*>>(result).error)
         val frame = checkNotNull(trapped.trap.stackTrace).frames.first()
 

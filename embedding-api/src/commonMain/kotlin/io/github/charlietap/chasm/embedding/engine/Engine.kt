@@ -1,7 +1,6 @@
 package io.github.charlietap.chasm.embedding.engine
 
 import io.github.charlietap.chasm.InternalChasmApi
-import io.github.charlietap.chasm.embedding.error.ExecutionError
 import io.github.charlietap.chasm.embedding.error.InstantiationError
 import io.github.charlietap.chasm.embedding.error.InvocationError
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
@@ -12,7 +11,6 @@ import io.github.charlietap.chasm.embedding.shapes.Import
 import io.github.charlietap.chasm.embedding.shapes.Instance
 import io.github.charlietap.chasm.embedding.shapes.Memory
 import io.github.charlietap.chasm.embedding.shapes.Module
-import io.github.charlietap.chasm.embedding.shapes.PreparedFunction
 import io.github.charlietap.chasm.embedding.shapes.Table
 import io.github.charlietap.chasm.embedding.shapes.Tag
 import io.github.charlietap.chasm.embedding.value.ExecutionValue
@@ -70,24 +68,13 @@ interface Engine {
 
     fun exports(instance: Instance): Exports
 
-    fun prepareFunction(
+    fun function(
         instance: Instance,
-        name: String,
-    ): ChasmResult<PreparedFunction, ExecutionError.Rejected>
+        reference: FunctionReference,
+    ): Function
 
     fun invoke(
-        function: PreparedFunction,
-        args: List<ExecutionValue>,
-    ): ChasmResult<List<ExecutionValue>, InvocationError>
-
-    fun invokeUnboxed(
-        function: PreparedFunction,
-        words: LongArray,
-        references: Array<Any?>,
-    ): ChasmResult<Unit, InvocationError>
-
-    fun unsafeInvokeUnboxed(
-        function: PreparedFunction,
+        call: Any,
         words: LongArray,
         references: Array<Any?>,
     ): ChasmResult<Unit, InvocationError>

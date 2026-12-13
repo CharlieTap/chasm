@@ -5,7 +5,6 @@ import io.github.charlietap.chasm.embedding.error.ExecutionError
 import io.github.charlietap.chasm.embedding.error.TrapReason
 import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.instance
-import io.github.charlietap.chasm.embedding.invoke
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.chasm.embedding.shapes.Import
 import io.github.charlietap.chasm.embedding.shapes.Instance
@@ -46,9 +45,9 @@ class ArrayBoundsTest {
     @Test
     fun aFailedSetLeavesTheArrayUnchanged() {
 
-        invoke(instance, "set_shared", listOf(I32(1), I32(7))).expect("set")
+        function(instance, "set_shared")(listOf(I32(1), I32(7))).expect("set")
 
-        assertArrayTrap(invoke(instance, "set_shared", listOf(I32(4), I32(9))))
+        assertArrayTrap(function(instance, "set_shared")(listOf(I32(4), I32(9))))
         assertEquals(I32(7), call("read_shared", 1).expect("read").single())
         assertEquals(I32(0), call("read_shared", 3).expect("read").single())
     }
@@ -61,7 +60,7 @@ class ArrayBoundsTest {
     @Test
     fun hostArrayIndexFailuresAreNotReportedAsArrayTraps() {
 
-        val result = runCatching { invoke(instance, "host_failure", emptyList()) }
+        val result = runCatching { function(instance, "host_failure")() }
         val failure = result.exceptionOrNull()
 
         if (failure != null) {
@@ -81,7 +80,7 @@ class ArrayBoundsTest {
     private fun call(
         name: String,
         index: Int,
-    ) = invoke(instance, name, listOf(I32(index)))
+    ) = function(instance, name)(listOf(I32(index)))
 
     private fun instantiate(store: Store): Instance {
 

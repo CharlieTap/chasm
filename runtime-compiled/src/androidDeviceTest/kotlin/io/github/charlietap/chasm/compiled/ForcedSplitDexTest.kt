@@ -13,8 +13,8 @@ import io.github.charlietap.chasm.decoder.WasmModuleDecoder
 import io.github.charlietap.chasm.embedding.error.ExecutionError
 import io.github.charlietap.chasm.embedding.error.Trap
 import io.github.charlietap.chasm.embedding.error.TrapReason
+import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.instance
-import io.github.charlietap.chasm.embedding.invoke
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.chasm.embedding.shapes.expect
 import io.github.charlietap.chasm.embedding.value.ExecutionValue
@@ -69,12 +69,12 @@ class ForcedSplitDexTest {
             assertTrue(lowered.dex.any { dex -> RECUT_MARKER in String(dex, Charsets.ISO_8859_1) }, "stacktraces ${runtime.stacktraces}")
             LATE_ARGUMENTS.forEach { argument ->
                 val arguments = listOf(I32(argument))
-                assertEquals(invoke(interpreted, LATE_FUNCTION, arguments).expect("late"), invoke(compiled, LATE_FUNCTION, arguments).expect("late"), "late($argument)")
+                assertEquals(function(interpreted, LATE_FUNCTION)(arguments).expect("late"), function(compiled, LATE_FUNCTION)(arguments).expect("late"), "late($argument)")
             }
             LATE_TRAPS.forEach { argument ->
                 val arguments = listOf(I32(argument))
-                val expected = trap(invoke(interpreted, LATE_FUNCTION, arguments))
-                val actual = trap(invoke(compiled, LATE_FUNCTION, arguments))
+                val expected = trap(function(interpreted, LATE_FUNCTION)(arguments))
+                val actual = trap(function(compiled, LATE_FUNCTION)(arguments))
                 assertEquals(expected.reason, actual.reason, "late($argument)")
                 if (runtime.stacktraces) {
                     val expectedFrame = checkNotNull(expected.stackTrace).frames.first()
@@ -93,7 +93,7 @@ class ForcedSplitDexTest {
         val loaded = module(DexInput.memory(lowered.dex, lowered.resources), className).expect("loads")
         val compiled = runBlocking { instance(store(loaded), loaded) }.expect("instantiates")
 
-        val trap = trap(invoke(compiled, "exit_trap", listOf(I32(1))))
+        val trap = trap(function(compiled, "exit_trap")(listOf(I32(1))))
 
         assertTrue(lowered.dex.any { dex -> CHUNK_MARKER in String(dex, Charsets.ISO_8859_1) })
         assertEquals(TrapReason.INTEGER_DIVIDE_BY_ZERO, trap.reason)
@@ -108,7 +108,7 @@ class ForcedSplitDexTest {
         val loaded = module(DexInput.memory(lowered.dex, lowered.resources), className).expect("loads")
         val compiled = runBlocking { instance(store(loaded), loaded) }.expect("instantiates")
 
-        val trap = trap(invoke(compiled, "exit_trap", listOf(I32(1))))
+        val trap = trap(function(compiled, "exit_trap")(listOf(I32(1))))
 
         assertTrue(lowered.dex.any { dex -> "f0\$c0" in String(dex, Charsets.ISO_8859_1) })
         assertTrue(lowered.dex.none { dex -> CHUNK_MARKER in String(dex, Charsets.ISO_8859_1) })
@@ -123,7 +123,7 @@ class ForcedSplitDexTest {
         val loaded = module(DexInput.memory(lowered.dex, lowered.resources), className).expect("loads")
         val compiled = runBlocking { instance(store(loaded), loaded) }.expect("instantiates")
 
-        val trap = trap(invoke(compiled, "recurse", listOf(I32(0))))
+        val trap = trap(function(compiled, "recurse")(listOf(I32(0))))
 
         val frames = checkNotNull(trap.stackTrace).frames
         assertEquals(TrapReason.CALL_STACK_EXHAUSTED, trap.reason)
@@ -151,8 +151,8 @@ class ForcedSplitDexTest {
 
             assertTrue(lowered.dex.any { dex -> CHUNK_MARKER in String(dex, Charsets.ISO_8859_1) }, "$name split $split")
             calls.forEach { (function, arguments) ->
-                val expected = invoke(interpreted, function, arguments).expect(function)
-                assertEquals(expected, invoke(compiled, function, arguments).expect(function), "$name $function$arguments split $split")
+                val expected = function(interpreted, function)(arguments).expect(function)
+                assertEquals(expected, function(compiled, function)(arguments).expect(function), "$name $function$arguments split $split")
             }
         }
     }

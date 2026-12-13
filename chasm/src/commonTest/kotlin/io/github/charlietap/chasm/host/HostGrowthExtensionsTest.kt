@@ -10,7 +10,6 @@ import io.github.charlietap.chasm.config.pages
 import io.github.charlietap.chasm.embedding.exports
 import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.instance
-import io.github.charlietap.chasm.embedding.invoke
 import io.github.charlietap.chasm.embedding.memory.memoryByteSize
 import io.github.charlietap.chasm.embedding.memory.sizeMemory
 import io.github.charlietap.chasm.embedding.module
@@ -44,7 +43,7 @@ class HostGrowthExtensionsTest {
         }
         val instance = growthInstance(FILE_HOST_GROWTH, RuntimeConfig(), hostFunction)
 
-        invoke(instance, "run").expect("the host function grows the memory")
+        function(instance, "run")().expect("the host function grows the memory")
 
         val exports = exports(instance)
         val target = exports.memory("target")!!
@@ -72,7 +71,7 @@ class HostGrowthExtensionsTest {
         writeTable(table, 0, SEVEN)
         writeTable(table, 1, NINE)
 
-        invoke(instance, "run").expect("the host function grows the table")
+        function(instance, "run")().expect("the host function grows the table")
 
         assertEquals(listOf(2), growth)
         assertEquals(listOf(4), sizes)
@@ -93,7 +92,7 @@ class HostGrowthExtensionsTest {
         val config = RuntimeConfig(limits = Limits(memory = MemoryLimits(linearMemory = 2.pages, onGrowthFailure = GrowthFailureStrategy.Trap)))
         val instance = growthInstance(FILE_HOST_GROWTH_LIMITS, config, hostFunction)
 
-        invoke(instance, "run").expect("the host function grows the memory")
+        function(instance, "run")().expect("the host function grows the memory")
 
         val memory = exports(instance).memory("memory")!!
         assertEquals(listOf(1, -1), growth)
@@ -118,7 +117,7 @@ class HostGrowthExtensionsTest {
         writeTable(table, 0, SEVEN)
         writeTable(table, 1, NINE)
 
-        invoke(instance, "run").expect("the host function grows the table")
+        function(instance, "run")().expect("the host function grows the table")
 
         assertEquals(listOf(-1, 2), growth)
         assertEquals(listOf(3), sizes)

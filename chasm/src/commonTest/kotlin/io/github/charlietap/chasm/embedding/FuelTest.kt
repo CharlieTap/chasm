@@ -75,7 +75,7 @@ class FuelTest {
         addFuel(store, 1_000L)
         val instance = instantiate(store, INSTANCE_MODULE)
 
-        val result = invoke(instance, "identity", listOf(NumberValue.I32(117)))
+        val result = function(instance, "identity")(listOf(NumberValue.I32(117)))
 
         assertEquals(ChasmResult.Success(listOf(NumberValue.I32(117))), result)
         assertTrue(remainingFuel(store) < 1_000L)
@@ -88,7 +88,7 @@ class FuelTest {
         addFuel(store, 1_000L)
         val instance = instantiate(store, INSTANCE_MODULE)
 
-        val result = invoke(instance, "spin")
+        val result = function(instance, "spin")()
 
         val error = assertIs<ExecutionError.Trapped>(assertIs<ChasmResult.Error<*>>(result).error)
         assertEquals(TrapReason.FUEL_EXHAUSTED, error.trap.reason)

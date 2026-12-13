@@ -28,8 +28,8 @@ import io.github.charlietap.chasm.config.RuntimeConfig
 import io.github.charlietap.chasm.embedding.error.ExecutionError
 import io.github.charlietap.chasm.embedding.error.WasmFrame
 import io.github.charlietap.chasm.embedding.exports
+import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.instance
-import io.github.charlietap.chasm.embedding.invoke
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.chasm.embedding.shapes.Import
 import io.github.charlietap.chasm.embedding.shapes.Module
@@ -117,8 +117,8 @@ class SameNameTest {
         val first = instance(store, module).expect("first instantiates")
         val second = instance(store, module).expect("second instantiates")
 
-        assertEquals(listOf(I32(5)), invoke(first, "add", listOf(I32(2), I32(3))).expect("first adds"))
-        assertEquals(listOf(I32(7)), invoke(second, "add", listOf(I32(3), I32(4))).expect("second adds"))
+        assertEquals(listOf(I32(5)), function(first, "add")(listOf(I32(2), I32(3))).expect("first adds"))
+        assertEquals(listOf(I32(7)), function(second, "add")(listOf(I32(3), I32(4))).expect("second adds"))
     }
 
     @Test
@@ -145,8 +145,8 @@ class SameNameTest {
         val adder = instance(store(first), first).expect("first instantiates")
         val declarations = instance(store(second), second).expect("second instantiates")
 
-        assertEquals(listOf(I32(5)), invoke(adder, "add", listOf(I32(2), I32(3))).expect("add"))
-        assertEquals(listOf(I32(40)), invoke(declarations, "started").expect("started"))
+        assertEquals(listOf(I32(5)), function(adder, "add")(listOf(I32(2), I32(3))).expect("add"))
+        assertEquals(listOf(I32(40)), function(declarations, "started")().expect("started"))
     }
 
     @Test
@@ -175,7 +175,7 @@ class SameNameTest {
         val explode = assertNotNull(exports(boomInstance).function("boom"))
         val callerInstance = instance(store, caller, listOf(Import("owner", "boom", explode))).expect("caller instantiates")
 
-        val trapped = assertIs<ExecutionError.Trapped>(assertIs<ChasmResult.Error<*>>(invoke(callerInstance, "call_owner")).error)
+        val trapped = assertIs<ExecutionError.Trapped>(assertIs<ChasmResult.Error<*>>(function(callerInstance, "call_owner")()).error)
 
         return checkNotNull(trapped.trap.stackTrace).frames
     }

@@ -46,10 +46,6 @@ kotlin {
         }
     }
 
-    compilerOptions {
-        optIn.add("io.github.charlietap.chasm.ExperimentalChasmApi")
-    }
-
     sourceSets {
         commonMain {
             dependencies {

@@ -4,15 +4,12 @@ import io.github.charlietap.chasm.config.Bytes
 import io.github.charlietap.chasm.config.MemoryLimits
 import io.github.charlietap.chasm.config.RuntimeConfig
 import io.github.charlietap.chasm.embedding.collect
-import io.github.charlietap.chasm.embedding.error.ExecutionError
 import io.github.charlietap.chasm.embedding.fixture.GC_BOUNDARY_MODULE
 import io.github.charlietap.chasm.embedding.fixture.collectPlatformGarbage
 import io.github.charlietap.chasm.embedding.fixture.instantiate
 import io.github.charlietap.chasm.embedding.fixture.interpreterStore
 import io.github.charlietap.chasm.embedding.fixture.registerArrayType
 import io.github.charlietap.chasm.embedding.function
-import io.github.charlietap.chasm.embedding.invoke
-import io.github.charlietap.chasm.embedding.prepareFunction
 import io.github.charlietap.chasm.embedding.reference.allocateNumericArray
 import io.github.charlietap.chasm.embedding.reference.allocateStruct
 import io.github.charlietap.chasm.embedding.reference.readStructField
@@ -53,6 +50,7 @@ import io.github.charlietap.chasm.type.factory.DefinedTypeFactory
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
@@ -61,18 +59,17 @@ import io.github.charlietap.chasm.config.Limits as RuntimeLimits
 class GcBoundaryTest {
 
     @Test
-    fun `a prepared call accepts a struct of the parameter's defined type and rejects an unrelated one`() = runTest {
+    fun `a call accepts a struct of the parameter's defined type and refuses an unrelated one`() = runTest {
 
         val store = interpreterStore()
         val instance = boundaryInstance(store)
         val point = allocateStruct(store, runtimeType(instance, POINT), longArrayOf(1L), arrayOfNulls(1))
         val other = allocateStruct(store, runtimeType(instance, OTHER), longArrayOf(2L), arrayOfNulls(1))
 
-        val accepted = invoke(instance, "point_identity", listOf(ReferenceValue.Struct(point))).expect("point_identity runs")
-        val rejected = invoke(instance, "point_identity", listOf(ReferenceValue.Struct(other)))
+        val accepted = function(instance, "point_identity")(listOf(ReferenceValue.Struct(point))).expect("point_identity runs")
 
         assertEquals(point, assertIs<ReferenceValue.Struct>(accepted.single()).reference)
-        assertIs<ExecutionError.Rejected>(assertIs<ChasmResult.Error<*>>(rejected).error)
+        assertFailsWith<IllegalArgumentException> { function(instance, "point_identity")(listOf(ReferenceValue.Struct(other))) }
     }
 
     @Test
@@ -85,7 +82,7 @@ class GcBoundaryTest {
         }
         instance = boundaryInstance(store, makePoint = makePoint)
 
-        val result = invoke(instance, "call_make_point")
+        val result = function(instance, "call_make_point")()
 
         assertIs<ChasmResult.Error<*>>(result)
     }
@@ -97,9 +94,9 @@ class GcBoundaryTest {
         val instance = boundaryInstance(store)
         val point = allocateStruct(store, runtimeType(instance, POINT), longArrayOf(117L), arrayOfNulls(1))
 
-        val externalized = invoke(instance, "externalize", listOf(ReferenceValue.Struct(point))).expect("externalize runs")
+        val externalized = function(instance, "externalize")(listOf(ReferenceValue.Struct(point))).expect("externalize runs")
         val extern = assertIs<ReferenceValue.Extern>(externalized.single()).value
-        val internalized = invoke(instance, "internalize", listOf(ReferenceValue.Extern(extern))).expect("internalize runs")
+        val internalized = function(instance, "internalize")(listOf(ReferenceValue.Extern(extern))).expect("internalize runs")
 
         assertEquals(point, extern)
         assertEquals(point, assertIs<ReferenceValue.Struct>(internalized.single()).reference)
@@ -119,14 +116,14 @@ class GcBoundaryTest {
     }
 
     @Test
-    fun `preparing a function with a v128 signature is rejected`() = runTest {
+    fun `a function with a v128 signature cannot be called`() = runTest {
 
         val store = interpreterStore()
         val instance = boundaryInstance(store)
 
-        val prepared = prepareFunction(instance, "vector")
+        val vector = function(instance, "vector")
 
-        assertIs<ExecutionError.Rejected>(assertIs<ChasmResult.Error<*>>(prepared).error)
+        assertFailsWith<IllegalArgumentException> { vector() }
     }
 
     @Test
@@ -144,7 +141,7 @@ class GcBoundaryTest {
 
             val argument = Any()
 
-            val result = invoke(instance, "deep_echo", listOf(ReferenceValue.Extern(argument))).expect("deep_echo runs")
+            val result = function(instance, "deep_echo")(listOf(ReferenceValue.Extern(argument))).expect("deep_echo runs")
 
             assertSame(argument, assertIs<ReferenceValue.Extern>(result.single()).value)
         }
@@ -171,7 +168,7 @@ class GcBoundaryTest {
         }
         val instance = boundaryInstance(store, burn = burn)
 
-        invoke(instance, "call_burn").expect("call_burn runs")
+        function(instance, "call_burn")().expect("call_burn runs")
 
         assertEquals(words[0], words[1])
     }
@@ -196,7 +193,7 @@ class GcBoundaryTest {
         }
         val instance = boundaryInstance(store, burn = burn)
 
-        invoke(instance, "call_burn").expect("call_burn runs")
+        function(instance, "call_burn")().expect("call_burn runs")
 
         assertEquals(-1, runtime.heap.arrayRuntimeTypeIdOrNegative(garbage))
         assertEquals(words[0], words[1])
@@ -209,7 +206,7 @@ class GcBoundaryTest {
     ): Any {
 
         val point = allocateStruct(store, runtimeType(instance, POINT), longArrayOf(value), arrayOfNulls(1))
-        val externalized = invoke(instance, "externalize", listOf(ReferenceValue.Struct(point))).expect("externalize runs")
+        val externalized = function(instance, "externalize")(listOf(ReferenceValue.Struct(point))).expect("externalize runs")
 
         return assertIs<ReferenceValue.Extern>(externalized.single()).value
     }

@@ -17,9 +17,9 @@ import io.github.charlietap.chasm.embedding.compiled.internal.ManagedStoreEngine
 import io.github.charlietap.chasm.embedding.compiled.unsafeAllocateArray
 import io.github.charlietap.chasm.embedding.error.ExecutionError
 import io.github.charlietap.chasm.embedding.exports
+import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.instance
 import io.github.charlietap.chasm.embedding.internal.StoreRuntime
-import io.github.charlietap.chasm.embedding.invoke
 import io.github.charlietap.chasm.embedding.reference.createException
 import io.github.charlietap.chasm.embedding.reference.runtimeType
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
@@ -43,7 +43,7 @@ class AllocationChargeTest {
 
         val limited = instantiate()
 
-        val result = invoke(limited.instance, "throw", listOf(I32(1)))
+        val result = function(limited.instance, "throw")(listOf(I32(1)))
 
         assertIs<ExecutionError.Thrown>(assertIs<ChasmResult.Error<*>>(result).error)
         assertEquals(LIMIT.value - GUEST_EXCEPTION_BYTES, limited.runtime.allocation.remaining)

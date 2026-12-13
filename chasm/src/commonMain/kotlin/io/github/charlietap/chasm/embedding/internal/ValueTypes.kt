@@ -5,27 +5,11 @@ import io.github.charlietap.chasm.embedding.value.NumberValue
 import io.github.charlietap.chasm.embedding.value.ReferenceValue
 import io.github.charlietap.chasm.embedding.value.VectorValue
 import io.github.charlietap.chasm.type.FieldType
-import io.github.charlietap.chasm.type.FunctionType
 import io.github.charlietap.chasm.type.NumberType
 import io.github.charlietap.chasm.type.PackedType
 import io.github.charlietap.chasm.type.ReferenceType
 import io.github.charlietap.chasm.type.StorageType
 import io.github.charlietap.chasm.type.ValueType
-
-internal fun argumentMismatch(
-    type: FunctionType,
-    args: List<ExecutionValue>,
-): String? {
-
-    val params = type.params.types
-    if (args.size != params.size) {
-        return "ArgumentCountMismatch(expected=${params.size}, actual=${args.size})"
-    }
-
-    val index = params.indices.firstOrNull { index -> !matchesType(params[index], args[index]) } ?: return null
-
-    return "ArgumentTypeMismatch(index=$index, expected=${params[index]}, actual=${args[index]})"
-}
 
 internal fun matchesType(
     type: ValueType,
@@ -44,11 +28,6 @@ internal fun matchesType(
         }
         is ValueType.Bottom -> false
     }
-}
-
-internal fun usesVector(type: FunctionType): Boolean {
-    return type.params.types.any { valueType -> valueType is ValueType.Vector } ||
-        type.results.types.any { valueType -> valueType is ValueType.Vector }
 }
 
 internal fun referenceType(type: ValueType): ReferenceType? {

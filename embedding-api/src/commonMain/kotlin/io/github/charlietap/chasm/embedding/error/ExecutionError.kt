@@ -35,14 +35,6 @@ sealed interface ExecutionError {
             return message
         }
     }
-
-    @JvmInline
-    value class Rejected(val message: String) : InvocationError {
-
-        override fun toString(): String {
-            return message
-        }
-    }
 }
 
 sealed interface InstantiationError : ExecutionError

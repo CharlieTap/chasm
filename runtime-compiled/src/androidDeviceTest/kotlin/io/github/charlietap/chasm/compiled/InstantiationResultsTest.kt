@@ -19,7 +19,6 @@ import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.global.readGlobal
 import io.github.charlietap.chasm.embedding.global.readGlobalReference
 import io.github.charlietap.chasm.embedding.instance
-import io.github.charlietap.chasm.embedding.invoke
 import io.github.charlietap.chasm.embedding.reference.payloadSize
 import io.github.charlietap.chasm.embedding.reference.readPayload
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
@@ -125,14 +124,14 @@ class InstantiationResultsTest {
             FunctionTypeBuilder().build(),
             HostFunction { _, _ ->
                 val hostModule = contextOf<HostModuleInstance>()
-                seen = invoke(hostModule.instance, "value").expect("value during start")
+                seen = function(hostModule.instance, "value")().expect("value during start")
             },
         )
 
         val instance = instantiate(store, module, listOf(Import("host", "during_start", duringStart)))
 
         assertEquals(listOf<ExecutionValue>(I32(3)), seen)
-        assertEquals(listOf<ExecutionValue>(I32(3)), invoke(instance, "value").expect("value"))
+        assertEquals(listOf<ExecutionValue>(I32(3)), function(instance, "value")().expect("value"))
     }
 
     @Test

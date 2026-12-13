@@ -4,8 +4,8 @@ import io.github.charlietap.chasm.compiled.code.fixture
 import io.github.charlietap.chasm.compiled.code.generate
 import io.github.charlietap.chasm.compiler.backend.jvm.JvmOptions
 import io.github.charlietap.chasm.embedding.exports
+import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.instance
-import io.github.charlietap.chasm.embedding.invoke
 import io.github.charlietap.chasm.embedding.reference.allocateStruct
 import io.github.charlietap.chasm.embedding.reference.readStructField
 import io.github.charlietap.chasm.embedding.reference.runtimeType
@@ -108,6 +108,6 @@ class SharedTypeLinkingTest {
         name: String,
         vararg arguments: ExecutionValue,
     ): List<ExecutionValue> {
-        return invoke(instance, name, arguments.toList()).expect(name)
+        return function(instance, name)(arguments.toList()).expect(name)
     }
 }

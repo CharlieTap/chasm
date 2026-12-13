@@ -2,7 +2,7 @@
 
 `chasm-class-compiler` compiles a WebAssembly module to JVM classes, usually at
 build time. `runtime-compiled` runs those classes, on the JVM or on Android,
-with the same embedding API as the interpreter: `instance` and `invoke` are
+with the same embedding API as the interpreter: `instance` and `function` are
 unchanged, and only the module and the store are created differently.
 
 ```kotlin
@@ -65,7 +65,7 @@ The entry class exposes itself as `COMPILED`:
 val module = module(ParserModule.COMPILED).expect("parser loads")
 val store = store(module)
 val instance = instance(store, module, imports).expect("parser instantiates")
-val result = invoke(instance, "parse", listOf(NumberValue.I32(42)))
+val results = function(instance, "parse")(listOf(NumberValue.I32(42)))
 ```
 
 ## Settings

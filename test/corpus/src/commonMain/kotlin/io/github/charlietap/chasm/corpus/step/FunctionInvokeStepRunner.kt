@@ -7,7 +7,7 @@ import io.github.charlietap.chasm.corpus.value.matches
 import io.github.charlietap.chasm.corpus.value.parseValue
 import io.github.charlietap.chasm.embedding.error.ExecutionError
 import io.github.charlietap.chasm.embedding.error.TrapReason
-import io.github.charlietap.chasm.embedding.invoke
+import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.chasm.embedding.value.ExecutionValue
 import io.github.charlietap.chasm.type.FunctionType
@@ -38,8 +38,8 @@ private fun FunctionInvokeStepRunner(
     hostEffectsVerifier: HostEffectsVerifier,
 ): CorpusResult {
     val setup = context.setup
-    val function = step.string("function")
-    val functionType = setup.functionType(function)
+    val functionName = step.string("function")
+    val functionType = setup.functionType(functionName)
     val params = step.array("params").mapIndexed { index, value ->
         parseValue(value.jsonObject, context.captures, functionType?.params?.types?.getOrNull(index))
     }
@@ -48,7 +48,13 @@ private fun FunctionInvokeStepRunner(
     val hostEffects = step["host_effects"]?.jsonObject
     val expectedExitCode = hostEffects?.get("exit_code")?.jsonPrimitive?.intOrNull
 
-    val results = when (val invocation = context.timings.invocation { invoke(setup.instance, function, params) }) {
+    val invocation = try {
+        context.timings.invocation { function(setup.instance, functionName)(params) }
+    } catch (refusal: IllegalArgumentException) {
+        return context.failure("the invocation was refused", expected = functionName, actual = refusal.message.orEmpty())
+    }
+
+    val results = when (invocation) {
         is ChasmResult.Success -> invocation.result
         is ChasmResult.Error -> {
             if (trap != null) {

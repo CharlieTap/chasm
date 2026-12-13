@@ -4,8 +4,8 @@ import com.goncalossilva.resources.Resource
 import io.github.charlietap.chasm.config.RuntimeConfig
 import io.github.charlietap.chasm.embedding.error.WasmStackTrace
 import io.github.charlietap.chasm.embedding.exports
+import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.instance
-import io.github.charlietap.chasm.embedding.invoke
 import io.github.charlietap.chasm.embedding.shapes.Import
 import io.github.charlietap.chasm.embedding.shapes.expect
 import io.github.charlietap.chasm.integration.ClassFiles
@@ -50,7 +50,7 @@ class MixedEngineTrapTest {
         val imports = listOf(Import("owner", "boom", boom))
         val callerInstance = instance(store, callerModule, imports).expect("caller instantiates")
 
-        val result = invoke(callerInstance, "call_owner")
+        val result = function(callerInstance, "call_owner")()
 
         val label = "${owner.name()} owner, ${caller.name()} caller"
         return assertNotNull(trapOf(result, label).stackTrace, label)

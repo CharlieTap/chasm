@@ -8,7 +8,6 @@ import io.github.charlietap.chasm.embedding.error.ExecutionError
 import io.github.charlietap.chasm.embedding.error.TrapReason
 import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.instance
-import io.github.charlietap.chasm.embedding.invoke
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.chasm.embedding.shapes.Import
 import io.github.charlietap.chasm.embedding.shapes.Instance
@@ -67,10 +66,10 @@ class PatchTest {
     private fun assertExports(instance: Instance) {
 
         EXPECTED.forEach { (name, value) ->
-            assertEquals(listOf(value), invoke(instance, name).expect(name), name)
+            assertEquals(listOf(value), function(instance, name)().expect(name), name)
         }
 
-        val trap = assertIs<ExecutionError.Trapped>(assertIs<ChasmResult.Error<*>>(invoke(instance, "trap")).error)
+        val trap = assertIs<ExecutionError.Trapped>(assertIs<ChasmResult.Error<*>>(function(instance, "trap")()).error)
         assertEquals(TrapReason.UNREACHABLE, trap.trap.reason)
     }
 

@@ -1,6 +1,6 @@
 package io.github.charlietap.chasm.script.action
 
-import io.github.charlietap.chasm.embedding.invoke
+import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.shapes.fold
 import io.github.charlietap.chasm.script.ScriptContext
 import io.github.charlietap.chasm.script.value.ValueMapper
@@ -26,11 +26,12 @@ private fun InvokeActionRunner(
     action: InvokeAction,
     valueMapper: ValueMapper,
 ): ActionResult {
-    val result = invoke(
-        context.instances[action.moduleName]!!,
-        action.field,
-        action.args.mapNotNull(valueMapper),
-    )
+
+    val result = try {
+        function(context.instances[action.moduleName]!!, action.field)(action.args.mapNotNull(valueMapper))
+    } catch (refusal: IllegalArgumentException) {
+        return ActionResult.Failure(command, "invoke action was refused: ${refusal.message}")
+    }
 
     return result.fold({ results ->
         ActionResult.Success(results)

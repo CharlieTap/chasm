@@ -3,8 +3,8 @@ package io.github.charlietap.chasm.compiled
 import io.github.charlietap.chasm.compiled.code.CompiledFixture
 import io.github.charlietap.chasm.compiled.code.fixture
 import io.github.charlietap.chasm.compiled.code.generate
+import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.instance
-import io.github.charlietap.chasm.embedding.invoke
 import io.github.charlietap.chasm.embedding.reference.allocateStruct
 import io.github.charlietap.chasm.embedding.reference.readArrayReference
 import io.github.charlietap.chasm.embedding.reference.readStructReference
@@ -40,16 +40,16 @@ class MultiStoreTest {
         val secondPoint = point(second, 3, 4)
 
         assertNotSame(firstPoint.reference, secondPoint.reference)
-        assertEquals(ChasmResult.Success(listOf(I32(1))), invoke(first, "x", listOf(firstPoint)))
-        assertEquals(ChasmResult.Success(listOf(I32(3))), invoke(second, "x", listOf(secondPoint)))
+        assertEquals(ChasmResult.Success(listOf(I32(1))), function(first, "x")(listOf(firstPoint)))
+        assertEquals(ChasmResult.Success(listOf(I32(3))), function(second, "x")(listOf(secondPoint)))
     }
 
     @Test
-    fun `a struct of one store is rejected by another store's export`() {
+    fun `a struct of one store is refused by another store's export`() {
 
         val point = point(first, 1, 2)
 
-        assertIs<ChasmResult.Error<*>>(invoke(second, "x", listOf(point)))
+        assertFailsWith<IllegalArgumentException> { function(second, "x")(listOf(point)) }
     }
 
     @Test
@@ -113,7 +113,7 @@ class MultiStoreTest {
         x: Int,
         y: Int,
     ): ReferenceValue.Struct {
-        return assertIs<ReferenceValue.Struct>(invoke(instance, "make_point", listOf(I32(x), I32(y))).expect("make_point").single())
+        return assertIs<ReferenceValue.Struct>(function(instance, "make_point")(listOf(I32(x), I32(y))).expect("make_point").single())
     }
 
     private companion object {

@@ -5,8 +5,8 @@ import io.github.charlietap.chasm.config.RuntimeConfig
 import io.github.charlietap.chasm.embedding.error.ExecutionError
 import io.github.charlietap.chasm.embedding.error.Trap
 import io.github.charlietap.chasm.embedding.error.TrapReason
+import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.instance
-import io.github.charlietap.chasm.embedding.invoke
 import io.github.charlietap.chasm.embedding.module
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.chasm.embedding.shapes.expect
@@ -54,10 +54,10 @@ class ForcedSplitExecutionTest {
 
             assertTrue(compiled.generated.classes.values.any { generated -> RECUT_MARKER in String(generated, Charsets.ISO_8859_1) }, "stacktraces ${runtime.stacktraces}")
             LATE_ARGUMENTS.forEach { argument ->
-                assertEquals(invoke(interpreted, LATE_FUNCTION, listOf(I32(argument))).expect("late"), compiled.call(LATE_FUNCTION, I32(argument)), "late($argument)")
+                assertEquals(function(interpreted, LATE_FUNCTION)(listOf(I32(argument))).expect("late"), compiled.call(LATE_FUNCTION, I32(argument)), "late($argument)")
             }
             LATE_TRAPS.forEach { argument ->
-                val expected = trap(invoke(interpreted, LATE_FUNCTION, listOf(I32(argument))))
+                val expected = trap(function(interpreted, LATE_FUNCTION)(listOf(I32(argument))))
                 val actual = trap(compiled.invoke(LATE_FUNCTION, I32(argument)))
                 assertEquals(expected.reason, actual.reason, "late($argument)")
                 if (runtime.stacktraces) {

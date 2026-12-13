@@ -1,7 +1,7 @@
 package io.github.charlietap.chasm.compiled
 
+import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.instance
-import io.github.charlietap.chasm.embedding.invoke
 import io.github.charlietap.chasm.embedding.reference.readStructField
 import io.github.charlietap.chasm.embedding.shapes.Instance
 import io.github.charlietap.chasm.embedding.shapes.Store
@@ -20,14 +20,14 @@ class StoreCollectionTest {
 
     @Test
     fun storesThatRanNumericCodeAreCollected() {
-        assertCollected(dropped("function_exporter") { instance -> invoke(instance, "double", listOf(I32(2))).expect("double") })
+        assertCollected(dropped("function_exporter") { instance -> function(instance, "double")(listOf(I32(2))).expect("double") })
     }
 
     @Test
     fun storesWhoseStructsTheHostReadAreCollected() {
         assertCollected(
             dropped("struct_accessors") { instance ->
-                val struct = (invoke(instance, "kinds").expect("kinds").single() as ReferenceValue.Struct).reference
+                val struct = (function(instance, "kinds")().expect("kinds").single() as ReferenceValue.Struct).reference
                 readStructField(struct, 0)
             },
         )
@@ -38,7 +38,7 @@ class StoreCollectionTest {
 
         var held: StructReference? = null
         val reference = dropped("struct_accessors") { instance ->
-            held = (invoke(instance, "kinds").expect("kinds").single() as ReferenceValue.Struct).reference
+            held = (function(instance, "kinds")().expect("kinds").single() as ReferenceValue.Struct).reference
         }
 
         collectGarbage(reference)

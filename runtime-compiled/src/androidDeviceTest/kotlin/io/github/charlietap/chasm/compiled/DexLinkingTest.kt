@@ -6,8 +6,8 @@ import io.github.charlietap.chasm.config.pages
 import io.github.charlietap.chasm.embedding.error.ExecutionError
 import io.github.charlietap.chasm.embedding.error.TrapReason
 import io.github.charlietap.chasm.embedding.exports
+import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.instance
-import io.github.charlietap.chasm.embedding.invoke
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.chasm.embedding.shapes.Import
 import io.github.charlietap.chasm.embedding.shapes.Instance
@@ -57,7 +57,7 @@ class DexLinkingTest {
 
         val linked = linked()
 
-        val result = invoke(linked.consumer, "flags_first", listOf(linked.produce("point", 1, 2)))
+        val result = function(linked.consumer, "flags_first")(listOf(linked.produce("point", 1, 2)))
 
         assertTrapped(TrapReason.CAST_FAILURE, result)
     }
@@ -98,7 +98,7 @@ class DexLinkingTest {
 
         val linked = linked(producerConfig = TRACED, consumerConfig = TRACED)
 
-        val trap = assertIs<ExecutionError.Trapped>(assertIs<ChasmResult.Error<*>>(invoke(linked.consumer, "run")).error).trap
+        val trap = assertIs<ExecutionError.Trapped>(assertIs<ChasmResult.Error<*>>(function(linked.consumer, "run")()).error).trap
         val frames = assertNotNull(trap.stackTrace).frames
             .map { frame -> Triple(frame.moduleName, frame.functionIndex, frame.functionName) }
 
@@ -150,14 +150,14 @@ class DexLinkingTest {
             name: String,
             vararg arguments: Int,
         ): ExecutionValue {
-            return invoke(producer, name, arguments.map { argument -> I32(argument) }).expect(name).single()
+            return function(producer, name)(arguments.map { argument -> I32(argument) }).expect(name).single()
         }
 
         fun consume(
             name: String,
             value: ExecutionValue,
         ): Int {
-            return (invoke(consumer, name, listOf(value)).expect(name).single() as I32).value
+            return (function(consumer, name)(listOf(value)).expect(name).single() as I32).value
         }
     }
 

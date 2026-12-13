@@ -15,7 +15,6 @@ import io.github.charlietap.chasm.runtime.compiled.gc.enterObjects
 import io.github.charlietap.chasm.runtime.compiled.gc.takeException
 import io.github.charlietap.chasm.runtime.exception.InvocationException
 import io.github.charlietap.chasm.runtime.execution.ExecutionContext
-import io.github.charlietap.chasm.runtime.ext.function
 import io.github.charlietap.chasm.runtime.instance.FunctionInstance
 import io.github.charlietap.chasm.runtime.instance.ModuleInstance
 import io.github.charlietap.chasm.runtime.stack.ValueStack
@@ -30,7 +29,6 @@ internal class ObjectCall(
     private val runtime: RuntimeStore,
     private val instance: ModuleInstance,
     private val config: RuntimeConfig,
-    private val address: Address.Function,
     private val function: FunctionInstance,
     private val referenceParameters: IntArray,
     private val parameterChecks: Array<ReferenceCheck>,
@@ -43,9 +41,6 @@ internal class ObjectCall(
 
     private val slots = maxOf(type.params.types.size, type.results.types.size)
 
-    private val carriesReferences = type.params.types.any { value -> value is ValueType.Reference } ||
-        type.results.types.any { value -> value is ValueType.Reference }
-
     private val idle = AtomicReference<ExecutionContext?>()
 
     fun call(
@@ -53,41 +48,12 @@ internal class ObjectCall(
         references: Array<Any?>,
     ): ChasmResult<Unit, InvocationError> {
 
-        val rejection = rejection(stack, references)
-        if (rejection != null) {
-            return rejection
-        }
-
         for (position in referenceParameters.indices) {
             val index = referenceParameters[position]
-            if (!parameterChecks[position].accepts(references[index])) {
-                return ChasmResult.Error(ExecutionError.Rejected("argument $index does not match its type"))
-            }
+            require(parameterChecks[position].accepts(references[index])) { "argument $index does not match its type" }
         }
 
         return enter(stack, references)
-    }
-
-    fun unsafeCall(
-        stack: LongArray,
-        references: Array<Any?>,
-    ): ChasmResult<Unit, InvocationError> {
-        return rejection(stack, references) ?: enter(stack, references)
-    }
-
-    private fun rejection(
-        stack: LongArray,
-        references: Array<Any?>,
-    ): ChasmResult.Error<ExecutionError.Rejected>? {
-
-        if (runtime.functions.getOrNull(address.address) !== function) {
-            return ChasmResult.Error(ExecutionError.Rejected(RuntimeInvocationError.FunctionLookupFailed(address).toString()))
-        }
-
-        require(stack.size >= slots) { "the stack holds ${stack.size} slots but the call needs $slots" }
-        require(!carriesReferences || references.size >= slots) { "the references hold ${references.size} slots but the call needs $slots" }
-
-        return null
     }
 
     private fun enter(
@@ -192,14 +158,10 @@ internal class ObjectCall(
             config: RuntimeConfig,
             address: Address.Function,
             managedStore: ManagedStore,
-        ): ChasmResult<ObjectCall, ExecutionError.Rejected> {
+        ): ObjectCall {
 
             val runtime = store.store
-            val function = try {
-                runtime.function(address)
-            } catch (exception: InvocationException) {
-                return ChasmResult.Error(ExecutionError.Rejected(exception.error.toString()))
-            }
+            val function = runtime.functions[address.address]
 
             val heapLimit = managedStore.heapLimit
             val results = function.functionType.results.types
@@ -212,8 +174,7 @@ internal class ObjectCall(
             val parameters = function.functionType.params.types
             val referenceParameters = parameters.indices.filter { index -> parameters[index] is ValueType.Reference }.toIntArray()
             if (referenceParameters.isEmpty()) {
-                val call = ObjectCall(store, runtime, instance, config, address, function, referenceParameters, NO_PARAMETER_CHECKS, managedStore.pending, heapLimit, referenceResults)
-                return ChasmResult.Success(call)
+                return ObjectCall(store, runtime, instance, config, function, referenceParameters, NO_PARAMETER_CHECKS, managedStore.pending, heapLimit, referenceResults)
             }
 
             val owner = managedStore.definedType(HostGcType(function.rtt.value))
@@ -222,7 +183,7 @@ internal class ObjectCall(
                 managedStore.checks.check((parameters[referenceParameters[position]] as ValueType.Reference).referenceType, owner)
             }
 
-            return ChasmResult.Success(ObjectCall(store, runtime, instance, config, address, function, referenceParameters, parameterChecks, managedStore.pending, heapLimit, referenceResults))
+            return ObjectCall(store, runtime, instance, config, function, referenceParameters, parameterChecks, managedStore.pending, heapLimit, referenceResults)
         }
     }
 }

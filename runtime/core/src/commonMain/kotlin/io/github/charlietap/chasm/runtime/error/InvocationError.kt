@@ -17,9 +17,6 @@ sealed interface InvocationError : ModuleTrapError {
     data object ForeignHandle : InvocationError
 
     @JvmInline
-    value class FunctionNotFound(val function: String) : InvocationError
-
-    @JvmInline
     value class FunctionLookupFailed(val address: Address.Function) : InvocationError
 
     @JvmInline

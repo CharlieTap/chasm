@@ -9,8 +9,8 @@ import io.github.charlietap.chasm.config.fuel
 import io.github.charlietap.chasm.config.pages
 import io.github.charlietap.chasm.embedding.error.ExecutionError
 import io.github.charlietap.chasm.embedding.error.TrapReason
+import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.instance
-import io.github.charlietap.chasm.embedding.invoke
 import io.github.charlietap.chasm.embedding.memory
 import io.github.charlietap.chasm.embedding.remainingFuel
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
@@ -44,22 +44,22 @@ class SharedConfigTest {
         val limitedStore = store(limited)
         val trappingStore = store(trapping)
 
-        assertTrapped(TrapReason.FUEL_EXHAUSTED, invoke(instantiate(meteredStore, metered), "spin"))
+        assertTrapped(TrapReason.FUEL_EXHAUSTED, function(instantiate(meteredStore, metered), "spin")())
         assertEquals(0L, remainingFuel(meteredStore))
 
         val growing = instantiate(limitedStore, limited)
-        assertEquals(ChasmResult.Success(listOf(I32(1))), invoke(growing, "memory-grow", listOf(I32(2))))
-        assertEquals(ChasmResult.Success(listOf(I32(-1))), invoke(growing, "memory-grow", listOf(I32(1))))
-        assertEquals(ChasmResult.Success(listOf(I32(1))), invoke(growing, "table-grow", listOf(I32(3))))
-        assertEquals(ChasmResult.Success(listOf(I32(-1))), invoke(growing, "table-grow", listOf(I32(1))))
+        assertEquals(ChasmResult.Success(listOf(I32(1))), function(growing, "memory-grow")(listOf(I32(2))))
+        assertEquals(ChasmResult.Success(listOf(I32(-1))), function(growing, "memory-grow")(listOf(I32(1))))
+        assertEquals(ChasmResult.Success(listOf(I32(1))), function(growing, "table-grow")(listOf(I32(3))))
+        assertEquals(ChasmResult.Success(listOf(I32(-1))), function(growing, "table-grow")(listOf(I32(1))))
 
         assertFailsWith<IllegalArgumentException> {
             memory(limitedStore, MemoryType(AddressType.I32, Limits(4u), SharedStatus.Unshared))
         }
 
         val trapped = instantiate(trappingStore, trapping)
-        assertEquals(ChasmResult.Success(listOf(I32(1))), invoke(trapped, "memory-grow", listOf(I32(2))))
-        assertTrapped(TrapReason.MEMORY_GROW_FAILED, invoke(trapped, "memory-grow", listOf(I32(1))))
+        assertEquals(ChasmResult.Success(listOf(I32(1))), function(trapped, "memory-grow")(listOf(I32(2))))
+        assertTrapped(TrapReason.MEMORY_GROW_FAILED, function(trapped, "memory-grow")(listOf(I32(1))))
     }
 
     @Test

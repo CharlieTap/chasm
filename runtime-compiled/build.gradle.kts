@@ -101,7 +101,6 @@ kotlin {
         getByName("androidDeviceTest") {
             kotlin.srcDir(tasks.named<GenerateTestsTask>("generateCoreTests").flatMap { task -> task.outputDirectory })
             resources.srcDir(sweetResources)
-            languageSettings.optIn("io.github.charlietap.chasm.ExperimentalChasmApi")
             dependencies {
                 implementation(projects.chasm)
                 implementation(projects.chasmDexCompiler)

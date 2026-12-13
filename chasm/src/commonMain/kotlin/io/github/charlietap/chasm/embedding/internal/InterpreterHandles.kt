@@ -33,8 +33,6 @@ internal interface EngineHandles {
 
     fun tag(address: Address.Tag): Tag
 
-    fun importable(value: ExternalValue): Importable
-
     fun context(
         module: ModuleInstance,
         config: RuntimeConfig,
@@ -62,7 +60,7 @@ internal class InterpreterHandles(
 ) : EngineHandles {
 
     override fun function(address: Address.Function): Function {
-        return _function(binding.engine, ExternalValue.Function(address), store.store.functions[address.address].functionType)
+        return _function(binding.engine, ExternalValue.Function(address), store.store.functions[address.address].functionType, null)
     }
 
     override fun memory(address: Address.Memory): Memory {
@@ -93,16 +91,6 @@ internal class InterpreterHandles(
 
     override fun tag(address: Address.Tag): Tag {
         return _tag(binding.engine, ExternalValue.Tag(address), store.store.heap.tag(address).type)
-    }
-
-    override fun importable(value: ExternalValue): Importable {
-        return when (value) {
-            is ExternalValue.Function -> function(value.address)
-            is ExternalValue.Memory -> memory(value.address)
-            is ExternalValue.Global -> global(value.address)
-            is ExternalValue.Table -> table(value.address)
-            is ExternalValue.Tag -> tag(value.address)
-        }
     }
 
     override fun context(

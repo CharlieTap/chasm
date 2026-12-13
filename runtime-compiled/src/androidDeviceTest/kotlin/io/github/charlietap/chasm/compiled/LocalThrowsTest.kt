@@ -1,8 +1,8 @@
 package io.github.charlietap.chasm.compiled
 
 import io.github.charlietap.chasm.embedding.exports
+import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.instance
-import io.github.charlietap.chasm.embedding.invoke
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.chasm.embedding.shapes.Import
 import io.github.charlietap.chasm.embedding.shapes.Instance
@@ -70,7 +70,7 @@ class LocalThrowsTest {
     @Test
     fun uncaughtLocalThrowsFailTheCall() {
 
-        val uncaught = invoke(instance, "uncaught_propagates", listOf(I32(3)))
+        val uncaught = function(instance, "uncaught_propagates")(listOf(I32(3)))
 
         assertIs<ChasmResult.Error<*>>(uncaught)
         assertEquals(I32(5), call("catch_all_then_continue", I32(3)))
@@ -80,7 +80,7 @@ class LocalThrowsTest {
         name: String,
         argument: ExecutionValue,
     ): ExecutionValue {
-        return invoke(instance, name, listOf(argument)).expect(name).single()
+        return function(instance, name)(listOf(argument)).expect(name).single()
     }
 
     private fun instantiate(store: Store): Instance {

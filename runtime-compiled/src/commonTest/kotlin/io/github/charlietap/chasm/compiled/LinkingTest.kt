@@ -15,8 +15,8 @@ import io.github.charlietap.chasm.config.fuel
 import io.github.charlietap.chasm.config.pages
 import io.github.charlietap.chasm.embedding.error.ExecutionError
 import io.github.charlietap.chasm.embedding.exports
+import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.instance
-import io.github.charlietap.chasm.embedding.invoke
 import io.github.charlietap.chasm.embedding.remainingFuel
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.chasm.embedding.shapes.Import
@@ -50,7 +50,7 @@ class LinkingTest {
             val add = assertNotNull(exports(adder).function("add"))
             val caller = instance(store, second, listOf(Import("add", "add", add))).expect("second instantiates")
 
-            assertEquals(ChasmResult.Success(listOf(I32(5))), invoke(caller, "call_add", listOf(I32(2), I32(3))))
+            assertEquals(ChasmResult.Success(listOf(I32(5))), function(caller, "call_add")(listOf(I32(2), I32(3))))
         }
     }
 
@@ -172,8 +172,8 @@ class LinkingTest {
             val module = compiled(LIMITS, memoryLimits(MemoryLimits(linearMemory = 2.pages)))
             val instance = instance(store(module), module).expect("instantiates")
 
-            assertEquals(ChasmResult.Success(listOf(I32(1))), invoke(instance, "memory-grow", listOf(I32(1))))
-            assertEquals(ChasmResult.Success(listOf(I32(-1))), invoke(instance, "memory-grow", listOf(I32(1))))
+            assertEquals(ChasmResult.Success(listOf(I32(1))), function(instance, "memory-grow")(listOf(I32(1))))
+            assertEquals(ChasmResult.Success(listOf(I32(-1))), function(instance, "memory-grow")(listOf(I32(1))))
         }
     }
 

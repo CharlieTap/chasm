@@ -1,7 +1,7 @@
 package io.github.charlietap.chasm.compiled
 
+import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.instance
-import io.github.charlietap.chasm.embedding.invoke
 import io.github.charlietap.chasm.embedding.reference.allocateStruct
 import io.github.charlietap.chasm.embedding.reference.readStructField
 import io.github.charlietap.chasm.embedding.reference.runtimeType
@@ -114,7 +114,7 @@ class DexManagedObjectsTest {
         name: String,
         vararg arguments: ExecutionValue,
     ): List<ExecutionValue> {
-        return invoke(instance, name, arguments.toList()).expect(name)
+        return function(instance, name)(arguments.toList()).expect(name)
     }
 
     private fun point(

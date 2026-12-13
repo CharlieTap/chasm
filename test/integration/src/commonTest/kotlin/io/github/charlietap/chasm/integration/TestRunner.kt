@@ -3,6 +3,7 @@ package io.github.charlietap.chasm.integration
 import io.github.charlietap.chasm.config.RuntimeConfig
 import io.github.charlietap.chasm.embedding.error.ExecutionError
 import io.github.charlietap.chasm.embedding.error.InstantiationError
+import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.chasm.embedding.shapes.Exports
 import io.github.charlietap.chasm.embedding.shapes.Instance
@@ -10,7 +11,6 @@ import io.github.charlietap.chasm.embedding.shapes.Store
 import io.github.charlietap.chasm.embedding.shapes.map
 import io.github.charlietap.chasm.embedding.value.ExecutionValue
 import io.github.charlietap.chasm.embedding.exports as embeddingExports
-import io.github.charlietap.chasm.embedding.invoke as embeddingInvoke
 
 interface TestRunner {
 
@@ -43,7 +43,7 @@ class IntegrationTestRunner(
         arguments: List<ExecutionValue>,
     ): ChasmResult<List<ExecutionValue>, ExecutionError> {
         return when (instance) {
-            is ChasmResult.Success -> embeddingInvoke(instance.result, name, arguments)
+            is ChasmResult.Success -> function(instance.result, name)(arguments)
             is ChasmResult.Error -> instance
         }
     }

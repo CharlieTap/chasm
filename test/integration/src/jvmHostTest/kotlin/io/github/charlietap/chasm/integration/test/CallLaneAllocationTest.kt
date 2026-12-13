@@ -5,7 +5,6 @@ import com.sun.management.ThreadMXBean
 import io.github.charlietap.chasm.config.RuntimeConfig
 import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.instance
-import io.github.charlietap.chasm.embedding.invoke
 import io.github.charlietap.chasm.embedding.shapes.Import
 import io.github.charlietap.chasm.embedding.shapes.expect
 import io.github.charlietap.chasm.embedding.value.NumberValue
@@ -34,15 +33,15 @@ class CallLaneAllocationTest {
         val unary = FunctionType(ResultType(listOf(I32)), ResultType(emptyList()))
         val ignore = HostFunction { _, _ -> }
         val imports = IMPORTS.map { (name, type) -> Import("env", name, function(store, type ?: unary, ignore)) }
-        val loaded = instance(store, module, imports).expect("instantiates")
+        val recordLoop = function(instance(store, module, imports).expect("instantiates"), "record_loop")
         val threads = ManagementFactory.getThreadMXBean() as ThreadMXBean
 
-        repeat(WARM_UP_ROUNDS) { invoke(loaded, "record_loop", listOf(NumberValue.I32(SHORT_LOOP))).expect("warm up") }
+        repeat(WARM_UP_ROUNDS) { recordLoop(listOf(NumberValue.I32(SHORT_LOOP))).expect("warm up") }
         val beforeShort = threads.currentThreadAllocatedBytes
-        invoke(loaded, "record_loop", listOf(NumberValue.I32(SHORT_LOOP))).expect("short loop")
+        recordLoop(listOf(NumberValue.I32(SHORT_LOOP))).expect("short loop")
         val short = threads.currentThreadAllocatedBytes - beforeShort
         val beforeLong = threads.currentThreadAllocatedBytes
-        invoke(loaded, "record_loop", listOf(NumberValue.I32(LONG_LOOP))).expect("long loop")
+        recordLoop(listOf(NumberValue.I32(LONG_LOOP))).expect("long loop")
         val long = threads.currentThreadAllocatedBytes - beforeLong
 
         assertTrue(long - short < (LONG_LOOP - SHORT_LOOP).toLong() * GROWTH_BYTES_PER_CALL, "short $short bytes, long $long bytes")

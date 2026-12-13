@@ -114,34 +114,19 @@ val store = store()
 val instance = instance(store, module).expect("Failed to instantiate module")
 ```
 
-Instances allow you to invoke functions that are exported from the
-module:
+Instances allow you to call functions that are exported from the module. Look the function
+up once and keep it:
 
 ```kotlin
-val result = invoke(instance, "fibonacci", listOf(NumberValue.I32(10)))
+val fibonacci = function(instance, "fibonacci")
+
+val results = fibonacci(listOf(NumberValue.I32(10)))
 ```
 
-Preparing a function resolves the named export and its runtime function up
-front, making invocation faster because it no longer has to resolve the
-function. This is useful when either:
-
-- the same function will be called repeatedly, so the preparation cost is
-  amortized across those calls; or
-- the function is known ahead of time and can be prepared during setup or
-  instantiation, moving resolution work out of a later invocation.
-
-Prepare the function once and retain the returned handle:
-
-```kotlin
-val fibonacci = prepareFunction(instance, "fibonacci")
-    .expect("Failed to prepare fibonacci")
-
-val result = fibonacci(listOf(NumberValue.I32(10)))
-```
-
-Prepared functions remain tied to the store and instance used to create them.
-Ordinary `invoke` remains useful when the export is selected dynamically or
-there is no useful opportunity to prepare it ahead of invocation.
+Arguments and results are wasm values, in order. The call returns a `ChasmResult` whose error
+is a trap or an exception the module threw. Calling a function the wrong way, with the wrong
+number or kind of arguments, throws. `function(instance, name)` throws when the instance has no
+exported function of that name; `exports(instance).function(name)` returns null instead.
 
 ### Engines
 

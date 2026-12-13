@@ -2,7 +2,6 @@ package io.github.charlietap.chasm.embedding.compiled.internal
 
 import io.github.charlietap.chasm.config.RuntimeConfig
 import io.github.charlietap.chasm.embedding.compiled.ManagedEngine
-import io.github.charlietap.chasm.embedding.error.ExecutionError
 import io.github.charlietap.chasm.embedding.error.InstantiationError
 import io.github.charlietap.chasm.embedding.error.InvocationError
 import io.github.charlietap.chasm.embedding.internal.StoreRuntime
@@ -16,7 +15,6 @@ import io.github.charlietap.chasm.embedding.shapes.Importable
 import io.github.charlietap.chasm.embedding.shapes.Instance
 import io.github.charlietap.chasm.embedding.shapes.Memory
 import io.github.charlietap.chasm.embedding.shapes.Module
-import io.github.charlietap.chasm.embedding.shapes.PreparedFunction
 import io.github.charlietap.chasm.embedding.shapes.Table
 import io.github.charlietap.chasm.embedding.shapes.Tag
 import io.github.charlietap.chasm.embedding.shapes._engine
@@ -26,7 +24,6 @@ import io.github.charlietap.chasm.embedding.shapes._global
 import io.github.charlietap.chasm.embedding.shapes._instance
 import io.github.charlietap.chasm.embedding.shapes._memory
 import io.github.charlietap.chasm.embedding.shapes._payload
-import io.github.charlietap.chasm.embedding.shapes._preparedFunction
 import io.github.charlietap.chasm.embedding.shapes._store
 import io.github.charlietap.chasm.embedding.shapes._table
 import io.github.charlietap.chasm.embedding.shapes._tag
@@ -41,6 +38,7 @@ import io.github.charlietap.chasm.reference.ExceptionReference
 import io.github.charlietap.chasm.reference.FunctionReference
 import io.github.charlietap.chasm.reference.StructReference
 import io.github.charlietap.chasm.runtime.address.Address
+import io.github.charlietap.chasm.runtime.compiled.gc.ManagedFunction
 import io.github.charlietap.chasm.runtime.compiled.gc.ManagedStore
 import io.github.charlietap.chasm.runtime.compiled.gc.ReferenceGlobal
 import io.github.charlietap.chasm.runtime.compiled.gc.ReferenceTable
@@ -62,7 +60,6 @@ import io.github.charlietap.chasm.type.MemoryType
 import io.github.charlietap.chasm.type.TableType
 import io.github.charlietap.chasm.type.TagType
 import io.github.charlietap.chasm.type.ValueType
-import io.github.charlietap.chasm.runtime.error.InvocationError as RuntimeInvocationError
 
 internal class ManagedStoreEngine(
     private val storeRuntime: StoreRuntime,
@@ -117,7 +114,7 @@ internal class ManagedStoreEngine(
         type: FunctionType,
         function: HostFunction,
     ): Function {
-        return _function(this, storeRuntime.function(type, ManagedHostFunction(type, function, this, resources)), type)
+        return _function(this, storeRuntime.function(type, ManagedHostFunction(type, function, this, resources)), type, null)
     }
 
     override fun memory(type: MemoryType): Memory {
@@ -175,25 +172,10 @@ internal class ManagedStoreEngine(
         return when (val result = instantiator.instantiate(module, imports)) {
             is ChasmResult.Success -> {
                 val instance = instanceOf(result.result.instance)
-                prepareExports(managed(instance))
+                exports(instance)
                 ChasmResult.Success(instance)
             }
             is ChasmResult.Error -> result
-        }
-    }
-
-    private fun prepareExports(managed: ManagedInstance) {
-
-        managed.prepared = buildMap(managed.module.exports.size) {
-            managed.module.exports.forEach { export ->
-                val value = export.value
-                if (value is ExternalValue.Function) {
-                    val preparation = ObjectCall.prepare(storeRuntime, managed.module, managed.config, value.address, managedStore)
-                    if (preparation is ChasmResult.Success) {
-                        put(export.name.name, _preparedFunction(preparation.result.type, this@ManagedStoreEngine, preparation.result))
-                    }
-                }
-            }
         }
     }
 
@@ -206,66 +188,29 @@ internal class ManagedStoreEngine(
             return cached
         }
 
-        val exports = _exports(managed.module.exports.map { export -> Export(export.name.name, importable(export.value)) })
+        val exports = _exports(managed.module.exports.map { export -> Export(export.name.name, exported(managed, export.value)) })
         managed.exports = exports
 
         return exports
     }
 
-    override fun prepareFunction(
+    override fun function(
         instance: Instance,
-        name: String,
-    ): ChasmResult<PreparedFunction, ExecutionError.Rejected> {
+        reference: FunctionReference,
+    ): Function {
 
         val managed = managed(instance)
+        require(reference is ManagedFunction && managedStore.functions.owns(reference)) { "the function reference belongs to a different store" }
 
-        val cached = managed.prepared[name]
-        if (cached != null) {
-            return ChasmResult.Success(cached)
-        }
-
-        val export = managed.module.exports.firstOrNull { candidate -> candidate.name.name == name }
-        val address = (export?.value as? ExternalValue.Function)?.address
-            ?: return ChasmResult.Error(ExecutionError.Rejected(RuntimeInvocationError.FunctionNotFound(name).toString()))
-
-        return when (val prepared = ObjectCall.prepare(storeRuntime, managed.module, managed.config, address, managedStore)) {
-            is ChasmResult.Success -> ChasmResult.Success(_preparedFunction(prepared.result.type, this, prepared.result))
-            is ChasmResult.Error -> prepared
-        }
+        return callable(managed, Address.Function(reference.address))
     }
 
     override fun invoke(
-        function: PreparedFunction,
-        args: List<ExecutionValue>,
-    ): ChasmResult<List<ExecutionValue>, InvocationError> {
-
-        val words = LongArray(function.slots)
-        val references = arrayOfNulls<Any>(function.slots)
-        val rejection = values.write(function.type.params.types, args, words, references)
-        if (rejection != null) {
-            return ChasmResult.Error(ExecutionError.Rejected(rejection))
-        }
-
-        return when (val result = call(function).call(words, references)) {
-            is ChasmResult.Success -> ChasmResult.Success(values.read(function.type.results.types, words, references))
-            is ChasmResult.Error -> result
-        }
-    }
-
-    override fun invokeUnboxed(
-        function: PreparedFunction,
+        call: Any,
         words: LongArray,
         references: Array<Any?>,
     ): ChasmResult<Unit, InvocationError> {
-        return call(function).call(words, references)
-    }
-
-    override fun unsafeInvokeUnboxed(
-        function: PreparedFunction,
-        words: LongArray,
-        references: Array<Any?>,
-    ): ChasmResult<Unit, InvocationError> {
-        return call(function).unsafeCall(words, references)
+        return (call as ObjectCall).call(words, references)
     }
 
     override fun sizeMemory(memory: Memory): Int {
@@ -877,9 +822,12 @@ internal class ManagedStoreEngine(
         return _tag(this, ExternalValue.Tag(address), runtime.heap.tag(address).type)
     }
 
-    private fun importable(value: ExternalValue): Importable {
+    private fun exported(
+        managed: ManagedInstance,
+        value: ExternalValue,
+    ): Importable {
         return when (value) {
-            is ExternalValue.Function -> _function(this, value, runtime.functions[value.address.address].functionType)
+            is ExternalValue.Function -> callable(managed, value.address)
             is ExternalValue.Memory -> memoryAt(value.address)
             is ExternalValue.Global -> globalAt(value.address)
             is ExternalValue.Table -> tableAt(value.address)
@@ -887,18 +835,21 @@ internal class ManagedStoreEngine(
         }
     }
 
+    private fun callable(
+        managed: ManagedInstance,
+        address: Address.Function,
+    ): Function {
+
+        val call = ObjectCall.prepare(storeRuntime, managed.module, managed.config, address, managedStore)
+
+        return _function(this, ExternalValue.Function(address), call.type, call)
+    }
+
     private fun managed(instance: Instance): ManagedInstance {
 
         require(instance._engine() === this) { "the instance belongs to a different store" }
 
         return instance._payload() as ManagedInstance
-    }
-
-    private fun call(function: PreparedFunction): ObjectCall {
-
-        require(function._engine() === this) { "the function belongs to a different store" }
-
-        return function._payload() as ObjectCall
     }
 
     private fun memoryInstance(memory: Memory): MemoryInstance {

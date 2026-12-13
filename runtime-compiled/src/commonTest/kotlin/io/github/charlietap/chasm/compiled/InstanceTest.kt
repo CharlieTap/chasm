@@ -18,8 +18,8 @@ import io.github.charlietap.chasm.config.RuntimeConfig
 import io.github.charlietap.chasm.embedding.error.ExecutionError
 import io.github.charlietap.chasm.embedding.error.ModuleError
 import io.github.charlietap.chasm.embedding.error.TrapReason
+import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.instance
-import io.github.charlietap.chasm.embedding.invoke
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.chasm.embedding.shapes.Module
 import io.github.charlietap.chasm.embedding.shapes.expect
@@ -112,8 +112,8 @@ class InstanceTest {
         val small = generate(fixture(LIMITS), JvmOptions(runtime = RuntimeConfig(limits = Limits(memory = MemoryLimits(stack = Bytes(SMALL_STACK_BYTES)))))).compiledModule()
         val deep = listOf(I32(DEEP_RECURSION))
 
-        val unset = invoke(instance(store(defaults), defaults).expect("instantiates"), "recurse", deep)
-        val limited = invoke(instance(store(small), small).expect("instantiates"), "recurse", deep)
+        val unset = function(instance(store(defaults), defaults).expect("instantiates"), "recurse")(deep)
+        val limited = function(instance(store(small), small).expect("instantiates"), "recurse")(deep)
 
         assertEquals(ChasmResult.Success(listOf(I32(DEEP_RECURSION))), unset)
         val trapped = assertIs<ExecutionError.Trapped>(assertIs<ChasmResult.Error<*>>(limited).error)

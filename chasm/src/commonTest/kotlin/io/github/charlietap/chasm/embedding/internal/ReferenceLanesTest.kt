@@ -4,7 +4,6 @@ import io.github.charlietap.chasm.embedding.fixture.REENTRY_MODULE
 import io.github.charlietap.chasm.embedding.fixture.instantiate
 import io.github.charlietap.chasm.embedding.fixture.interpreterStore
 import io.github.charlietap.chasm.embedding.function
-import io.github.charlietap.chasm.embedding.invoke
 import io.github.charlietap.chasm.embedding.shapes.Import
 import io.github.charlietap.chasm.embedding.shapes.Instance
 import io.github.charlietap.chasm.embedding.shapes.expect
@@ -37,7 +36,7 @@ class ReferenceLanesTest {
 
         val outer = HostFunction { parameters, results ->
             val before = parameters.readReference(0)
-            val nested = invoke(instance, "reenter", listOf(ReferenceValue.Extern(innerArgument))).expect("reenter runs")
+            val nested = function(instance, "reenter")(listOf(ReferenceValue.Extern(innerArgument))).expect("reenter runs")
             val after = parameters.readReference(0)
             results.writeReference(0, Visit(before, after, assertIs<ReferenceValue.Extern>(nested.single()).value))
         }
@@ -53,7 +52,7 @@ class ReferenceLanesTest {
         )
         instance = instantiate(store, REENTRY_MODULE, imports)
 
-        val result = invoke(instance, "start", listOf(ReferenceValue.Extern(outerArgument))).expect("start runs")
+        val result = function(instance, "start")(listOf(ReferenceValue.Extern(outerArgument))).expect("start runs")
 
         val visit = assertIs<Visit>(assertIs<ReferenceValue.Extern>(result.single()).value)
         assertSame(outerArgument, visit.before)

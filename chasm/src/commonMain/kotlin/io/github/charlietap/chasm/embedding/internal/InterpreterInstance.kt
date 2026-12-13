@@ -1,12 +1,10 @@
 package io.github.charlietap.chasm.embedding.internal
 
 import io.github.charlietap.chasm.config.RuntimeConfig
-import io.github.charlietap.chasm.embedding.engine.Engine
 import io.github.charlietap.chasm.embedding.shapes.Exports
 import io.github.charlietap.chasm.embedding.shapes.Global
 import io.github.charlietap.chasm.embedding.shapes.Instance
 import io.github.charlietap.chasm.embedding.shapes.Memory
-import io.github.charlietap.chasm.embedding.shapes.PreparedFunction
 import io.github.charlietap.chasm.embedding.shapes.Table
 import io.github.charlietap.chasm.embedding.shapes.Tag
 import io.github.charlietap.chasm.host.HostModuleInstance
@@ -20,8 +18,6 @@ internal class InterpreterInstance(
 ) {
 
     var exports: Exports? = null
-
-    val prepared = HashMap<String, PreparedFunction>()
 
     private val memories = arrayOfNulls<Memory>(module.memAddresses.size)
     private val tables = arrayOfNulls<Table>(module.tableAddresses.size)
@@ -50,13 +46,9 @@ internal data class InterpreterModuleContext(
     val interpreterInstance: InterpreterInstance,
 ) : HostModuleInstance
 
-internal class PreparedCall(
-    val owner: Engine,
+internal class FunctionCall(
     val instance: InterpreterInstance,
     val function: FunctionInstance,
     val parameterSlots: ReferenceSlots,
     val resultSlots: ReferenceSlots,
-) {
-
-    val usesReferenceLane: Boolean = !parameterSlots.isEmpty || !resultSlots.isEmpty
-}
+)

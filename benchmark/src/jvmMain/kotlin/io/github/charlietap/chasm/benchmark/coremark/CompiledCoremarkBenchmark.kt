@@ -6,7 +6,6 @@ import io.github.charlietap.chasm.compiled.module
 import io.github.charlietap.chasm.compiled.store
 import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.instance
-import io.github.charlietap.chasm.embedding.invoke
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.chasm.embedding.shapes.Import
 import io.github.charlietap.chasm.embedding.shapes.expect
@@ -40,7 +39,7 @@ fun main(
     val clockType = FunctionType(ResultType(emptyList()), ResultType(listOf(ValueType.Number(NumberType.I64))))
     val imports = listOf(Import("env", "clock_ms", function(store, clockType, clock)))
 
-    val results = runBlocking { instance(store, module, imports) }.flatMap { instance -> invoke(instance, "run") }
+    val results = runBlocking { instance(store, module, imports) }.flatMap { instance -> function(instance, "run")() }
     if (results is ChasmResult.Success<List<ExecutionValue>>) {
         val score = results.result.first() as NumberValue.F32
         println("CoreMark 1.0 : ${score.value}")

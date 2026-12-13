@@ -8,10 +8,6 @@ kotlin {
         namespace = "io.github.charlietap.chasm.test.compiled"
     }
 
-    compilerOptions {
-        optIn.add("io.github.charlietap.chasm.ExperimentalChasmApi")
-    }
-
     sourceSets {
         commonMain {
             dependencies {

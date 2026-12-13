@@ -8,8 +8,8 @@ import io.github.charlietap.chasm.config.Limits
 import io.github.charlietap.chasm.config.RuntimeConfig
 import io.github.charlietap.chasm.config.fuel
 import io.github.charlietap.chasm.embedding.dsl.imports
+import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.instance
-import io.github.charlietap.chasm.embedding.invoke
 import io.github.charlietap.chasm.embedding.module
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.chasm.embedding.shapes.expect
@@ -80,7 +80,7 @@ class CoremarkBenchmark(private val config: RuntimeConfig = RuntimeConfig()) {
 
         val results = runBlocking {
             instance(store, module(bytes).expect("CoreMark decodes"), imports)
-        }.flatMap { instance -> invoke(instance, "run") }
+        }.flatMap { instance -> function(instance, "run")() }
 
         if (results is ChasmResult.Success<List<ExecutionValue>>) {
             val score = results.result.first() as NumberValue.F32

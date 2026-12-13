@@ -12,11 +12,10 @@ import io.github.charlietap.chasm.embedding.memory.writeInt
 import io.github.charlietap.chasm.embedding.reference.allocateNumericArray
 import io.github.charlietap.chasm.embedding.reference.arrayLength
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
+import io.github.charlietap.chasm.embedding.shapes.Function
 import io.github.charlietap.chasm.embedding.shapes.Global
 import io.github.charlietap.chasm.embedding.shapes.Instance
 import io.github.charlietap.chasm.embedding.shapes.Memory
-import io.github.charlietap.chasm.embedding.shapes.PreparedFunction
-import io.github.charlietap.chasm.embedding.shapes.getOrNull
 import io.github.charlietap.chasm.embedding.value.ReferenceValue
 import io.github.charlietap.chasm.fixture.runtime.store
 import io.github.charlietap.chasm.fixture.type.i32ValueType
@@ -95,9 +94,9 @@ class StoreLifetimeTest {
     }
 
     @Test
-    fun `a prepared function keeps its store and memory`() = runTest {
+    fun `a function keeps its store and memory`() = runTest {
 
-        val held = preparedFunction()
+        val held = instanceFunction()
 
         awaitUnrelatedStoreCollected()
 
@@ -163,12 +162,11 @@ class StoreLifetimeTest {
         return instantiatedStore().graph
     }
 
-    private suspend fun preparedFunction(): Held<PreparedFunction> {
+    private suspend fun instanceFunction(): Held<Function> {
 
         val instantiated = instantiatedStore()
-        val prepared = assertNotNull(prepareFunction(instantiated.handle, "trap").getOrNull())
 
-        return Held(instantiated.graph, prepared)
+        return Held(instantiated.graph, function(instantiated.handle, "trap"))
     }
 
     private fun arrayReference(): Held<ArrayReference> {

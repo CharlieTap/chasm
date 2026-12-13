@@ -1,12 +1,7 @@
 public final class io/github/charlietap/chasm/embedding/InvocationKt {
 	public static final fun exports (Lio/github/charlietap/chasm/embedding/shapes/Instance;)Lio/github/charlietap/chasm/embedding/shapes/Exports;
-	public static final fun invoke (Lio/github/charlietap/chasm/embedding/shapes/Instance;Ljava/lang/String;Ljava/util/List;)Lio/github/charlietap/chasm/embedding/shapes/ChasmResult;
-	public static final fun invoke (Lio/github/charlietap/chasm/embedding/shapes/PreparedFunction;Ljava/util/List;)Lio/github/charlietap/chasm/embedding/shapes/ChasmResult;
-	public static synthetic fun invoke$default (Lio/github/charlietap/chasm/embedding/shapes/Instance;Ljava/lang/String;Ljava/util/List;ILjava/lang/Object;)Lio/github/charlietap/chasm/embedding/shapes/ChasmResult;
-	public static synthetic fun invoke$default (Lio/github/charlietap/chasm/embedding/shapes/PreparedFunction;Ljava/util/List;ILjava/lang/Object;)Lio/github/charlietap/chasm/embedding/shapes/ChasmResult;
-	public static final fun invokeUnboxed (Lio/github/charlietap/chasm/embedding/shapes/PreparedFunction;[J[Ljava/lang/Object;)Lio/github/charlietap/chasm/embedding/shapes/ChasmResult;
-	public static final fun prepareFunction (Lio/github/charlietap/chasm/embedding/shapes/Instance;Ljava/lang/String;)Lio/github/charlietap/chasm/embedding/shapes/ChasmResult;
-	public static final fun unsafeInvokeUnboxed (Lio/github/charlietap/chasm/embedding/shapes/PreparedFunction;[J[Ljava/lang/Object;)Lio/github/charlietap/chasm/embedding/shapes/ChasmResult;
+	public static final fun function (Lio/github/charlietap/chasm/embedding/shapes/Instance;Lio/github/charlietap/chasm/reference/FunctionReference;)Lio/github/charlietap/chasm/embedding/shapes/Function;
+	public static final fun function (Lio/github/charlietap/chasm/embedding/shapes/Instance;Ljava/lang/String;)Lio/github/charlietap/chasm/embedding/shapes/Function;
 }
 
 public final class io/github/charlietap/chasm/embedding/ModuleInfoKt {
@@ -254,20 +249,6 @@ public final class io/github/charlietap/chasm/embedding/dsl/ValueTypeListKt {
 }
 
 public abstract interface class io/github/charlietap/chasm/embedding/error/ExecutionError {
-}
-
-public final class io/github/charlietap/chasm/embedding/error/ExecutionError$Rejected : io/github/charlietap/chasm/embedding/error/InvocationError {
-	public static final synthetic fun box-impl (Ljava/lang/String;)Lio/github/charlietap/chasm/embedding/error/ExecutionError$Rejected;
-	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
-	public fun equals (Ljava/lang/Object;)Z
-	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
-	public static final fun equals-impl0 (Ljava/lang/String;Ljava/lang/String;)Z
-	public final fun getMessage ()Ljava/lang/String;
-	public fun hashCode ()I
-	public static fun hashCode-impl (Ljava/lang/String;)I
-	public fun toString ()Ljava/lang/String;
-	public static fun toString-impl (Ljava/lang/String;)Ljava/lang/String;
-	public final synthetic fun unbox-impl ()Ljava/lang/String;
 }
 
 public final class io/github/charlietap/chasm/embedding/error/ExecutionError$Thrown : io/github/charlietap/chasm/embedding/error/InstantiationError, io/github/charlietap/chasm/embedding/error/InvocationError {
@@ -630,6 +611,9 @@ public final class io/github/charlietap/chasm/embedding/shapes/Exports {
 
 public final class io/github/charlietap/chasm/embedding/shapes/Function : io/github/charlietap/chasm/embedding/shapes/Importable {
 	public final fun getType ()Lio/github/charlietap/chasm/type/FunctionType;
+	public final fun invoke (Ljava/util/List;)Lio/github/charlietap/chasm/embedding/shapes/ChasmResult;
+	public static synthetic fun invoke$default (Lio/github/charlietap/chasm/embedding/shapes/Function;Ljava/util/List;ILjava/lang/Object;)Lio/github/charlietap/chasm/embedding/shapes/ChasmResult;
+	public final fun unboxed ()Lio/github/charlietap/chasm/embedding/shapes/UnboxedCall;
 }
 
 public final class io/github/charlietap/chasm/embedding/shapes/FunctionNameData : io/github/charlietap/chasm/embedding/shapes/NameData {
@@ -720,13 +704,6 @@ public final class io/github/charlietap/chasm/embedding/shapes/ModuleInfo {
 public abstract interface class io/github/charlietap/chasm/embedding/shapes/NameData {
 }
 
-public final class io/github/charlietap/chasm/embedding/shapes/PreparedFunction {
-	public final fun getEngine ()Lio/github/charlietap/chasm/embedding/engine/Engine;
-	public final fun getPayload ()Ljava/lang/Object;
-	public final fun getSlots ()I
-	public final fun getType ()Lio/github/charlietap/chasm/type/FunctionType;
-}
-
 public final class io/github/charlietap/chasm/embedding/shapes/Store {
 	public final fun getEngine ()Lio/github/charlietap/chasm/embedding/engine/Engine;
 }
@@ -737,6 +714,20 @@ public final class io/github/charlietap/chasm/embedding/shapes/Table : io/github
 
 public final class io/github/charlietap/chasm/embedding/shapes/Tag : io/github/charlietap/chasm/embedding/shapes/Importable {
 	public final fun getType ()Lio/github/charlietap/chasm/type/TagType;
+}
+
+public final class io/github/charlietap/chasm/embedding/shapes/UnboxedCall {
+	public final fun invoke ()Lio/github/charlietap/chasm/embedding/shapes/ChasmResult;
+	public final fun readF32 (I)F
+	public final fun readF64 (I)D
+	public final fun readI32 (I)I
+	public final fun readI64 (I)J
+	public final fun takeReference (I)Ljava/lang/Object;
+	public final fun writeF32 (IF)V
+	public final fun writeF64 (ID)V
+	public final fun writeI32 (II)V
+	public final fun writeI64 (IJ)V
+	public final fun writeReference (ILjava/lang/Object;)V
 }
 
 public final class io/github/charlietap/chasm/embedding/table/TableCallsKt {

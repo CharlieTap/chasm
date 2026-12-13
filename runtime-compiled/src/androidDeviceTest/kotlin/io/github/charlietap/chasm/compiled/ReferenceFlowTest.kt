@@ -1,7 +1,7 @@
 package io.github.charlietap.chasm.compiled
 
+import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.instance
-import io.github.charlietap.chasm.embedding.invoke
 import io.github.charlietap.chasm.embedding.shapes.Instance
 import io.github.charlietap.chasm.embedding.shapes.Store
 import io.github.charlietap.chasm.embedding.shapes.expect
@@ -45,8 +45,8 @@ class ReferenceFlowTest {
     @Test
     fun siblingCastsSelectTheTestedType() {
 
-        val left = invoke(instance, "make_left").expect("make_left").single()
-        val right = invoke(instance, "make_right").expect("make_right").single()
+        val left = function(instance, "make_left")().expect("make_left").single()
+        val right = function(instance, "make_right")().expect("make_right").single()
 
         assertEquals(33, call("sibling_casts", left))
         assertEquals(-1, call("sibling_casts", right))
@@ -105,7 +105,7 @@ class ReferenceFlowTest {
         name: String,
         vararg arguments: ExecutionValue,
     ): Int {
-        val result = invoke(instance, name, arguments.toList()).expect(name).single()
+        val result = function(instance, name)(arguments.toList()).expect(name).single()
         return (result as I32).value
     }
 

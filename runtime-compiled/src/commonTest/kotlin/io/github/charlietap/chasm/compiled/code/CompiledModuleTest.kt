@@ -16,10 +16,9 @@ import io.github.charlietap.chasm.embedding.error.ModuleError
 import io.github.charlietap.chasm.embedding.error.TrapReason
 import io.github.charlietap.chasm.embedding.error.WasmFrame
 import io.github.charlietap.chasm.embedding.exports
+import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.instance
-import io.github.charlietap.chasm.embedding.invoke
 import io.github.charlietap.chasm.embedding.module
-import io.github.charlietap.chasm.embedding.prepareFunction
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.chasm.embedding.shapes.Import
 import io.github.charlietap.chasm.embedding.shapes.Module
@@ -73,7 +72,7 @@ class CompiledModuleTest {
             val store = store(compiled)
             val instance = instance(store, compiled).expect("instantiates")
             calls.forEachIndexed { index, (name, arguments) ->
-                assertEquals(expected[index], invoke(instance, name, arguments).expect(name), name)
+                assertEquals(expected[index], function(instance, name)(arguments).expect(name), name)
             }
         }
     }
@@ -122,7 +121,7 @@ class CompiledModuleTest {
                 start.await()
                 val store = store(compiled)
                 val instance = runBlocking { instance(store, compiled) }.expect("instantiates")
-                results += invoke(instance, "add", listOf(I32(thread), I32(1))).expect("add")
+                results += function(instance, "add")(listOf(I32(thread), I32(1))).expect("add")
             }.apply { start() }
         }
         start.countDown()
@@ -133,11 +132,11 @@ class CompiledModuleTest {
     }
 
     @Test
-    fun `a prepared function runs compiled code each time it is called`() = runBlocking<Unit> {
+    fun `a function runs compiled code each time it is called`() = runBlocking<Unit> {
         val compiled = generate(fixture("add")).compiledModule()
         val store = store(compiled)
         val instance = instance(store, compiled).expect("instantiates")
-        val add = prepareFunction(instance, "add").expect("prepares")
+        val add = function(instance, "add")
 
         assertEquals(listOf(I32(5)), add(listOf(I32(2), I32(3))).expect("first call"))
         assertEquals(listOf(I32(-1)), add(listOf(I32(Int.MAX_VALUE), I32(Int.MIN_VALUE))).expect("second call"))
@@ -155,7 +154,7 @@ class CompiledModuleTest {
             instance(other, compiled, imports)
         }
         assertEquals("the import owner.${imports.first().entityName} belongs to a different store", imported.message)
-        assertEquals(listOf(I32(40)), invoke(instance, "started").expect("started"))
+        assertEquals(listOf(I32(40)), function(instance, "started")().expect("started"))
     }
 
     @Test
@@ -166,10 +165,10 @@ class CompiledModuleTest {
         val first = instance(store, compiled).expect("first instantiates")
         val second = instance(store, compiled).expect("second instantiates")
 
-        assertEquals(listOf(I32(40)), invoke(first, "started").expect("first started"))
-        assertEquals(listOf(I32(40)), invoke(second, "started").expect("second started"))
-        assertEquals(listOf(I32(7)), invoke(second, "passive_data").expect("second passive"))
-        assertEquals(listOf(I32(7)), invoke(first, "passive_data").expect("first passive"))
+        assertEquals(listOf(I32(40)), function(first, "started")().expect("first started"))
+        assertEquals(listOf(I32(40)), function(second, "started")().expect("second started"))
+        assertEquals(listOf(I32(7)), function(second, "passive_data")().expect("second passive"))
+        assertEquals(listOf(I32(7)), function(first, "passive_data")().expect("first passive"))
     }
 
     @Test
@@ -185,8 +184,8 @@ class CompiledModuleTest {
             val addInstance = instance(store, add).expect("add instantiates")
             val declarationsInstance = instance(store, declarations).expect("declarations instantiates")
 
-            assertEquals(listOf(I32(5)), invoke(addInstance, "add", listOf(I32(2), I32(3))).expect("add"))
-            assertEquals(listOf(I32(40)), invoke(declarationsInstance, "started").expect("started"))
+            assertEquals(listOf(I32(5)), function(addInstance, "add")(listOf(I32(2), I32(3))).expect("add"))
+            assertEquals(listOf(I32(40)), function(declarationsInstance, "started")().expect("started"))
         }
     }
 
@@ -255,8 +254,8 @@ class CompiledModuleTest {
         val explode = assertNotNull(exports(boomInstance).function("boom"))
         val callerInstance = instance(store, caller, listOf(Import("owner", "boom", explode))).expect("caller instantiates")
 
-        val direct = assertIs<ExecutionError.Trapped>(assertIs<ChasmResult.Error<*>>(invoke(boomInstance, "boom")).error)
-        val called = assertIs<ExecutionError.Trapped>(assertIs<ChasmResult.Error<*>>(invoke(callerInstance, "call_owner")).error)
+        val direct = assertIs<ExecutionError.Trapped>(assertIs<ChasmResult.Error<*>>(function(boomInstance, "boom")()).error)
+        val called = assertIs<ExecutionError.Trapped>(assertIs<ChasmResult.Error<*>>(function(callerInstance, "call_owner")()).error)
 
         return checkNotNull(direct.trap.stackTrace).frames to checkNotNull(called.trap.stackTrace).frames
     }
@@ -278,7 +277,7 @@ class CompiledModuleTest {
                 val store = store(compiled)
                 val instance = instance(store, compiled).expect("instantiates")
                 calls.forEachIndexed { index, name ->
-                    assertEquals(expected[index], invoke(instance, name).expect(name), name)
+                    assertEquals(expected[index], function(instance, name)().expect(name), name)
                 }
             }
         }
@@ -343,7 +342,7 @@ class CompiledModuleTest {
 
         val instance = instance(store, compiled).expect("instantiates")
 
-        assertEquals(listOf(I32(5)), invoke(instance, "add", listOf(I32(2), I32(3))).expect("add"))
+        assertEquals(listOf(I32(5)), function(instance, "add")(listOf(I32(2), I32(3))).expect("add"))
     }
 
     @Test
