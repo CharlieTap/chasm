@@ -36,6 +36,7 @@ import io.github.charlietap.chasm.runtime.host.HostReferences
 import io.github.charlietap.chasm.runtime.host.HostTag
 import io.github.charlietap.chasm.runtime.host.RawHostModuleInstance
 import io.github.charlietap.chasm.runtime.host.RawHostResources
+import io.github.charlietap.chasm.runtime.instance.FunctionInstance
 import io.github.charlietap.chasm.runtime.instance.ModuleInstance
 import io.github.charlietap.chasm.runtime.instance.TagInstance
 import io.github.charlietap.chasm.runtime.stack.ValueStack
@@ -1147,9 +1148,10 @@ class WasmHeap internal constructor(
             rootMarker.markRoot(pendingExceptionReference)
         }
 
+        val largestFrameSlots = largestFrameSlots(store)
         var liveStack = store.liveStacks
         while (liveStack != null) {
-            liveStack.stack.visitGcRoots(rootMarker)
+            liveStack.stack.visitGcRoots(rootMarker, largestFrameSlots)
             liveStack = liveStack.next
         }
 
@@ -1198,6 +1200,21 @@ class WasmHeap internal constructor(
             }
             segmentIndex++
         }
+    }
+
+    private fun largestFrameSlots(store: Store): Int {
+
+        var largest = 0
+        var functionIndex = 0
+        while (functionIndex < store.functions.size) {
+            val function = store.functions[functionIndex]
+            if (function is FunctionInstance.WasmFunction) {
+                largest = maxOf(largest, function.callStrategy.frameSlots)
+            }
+            functionIndex++
+        }
+
+        return largest
     }
 
     fun collectGarbage(store: Store) {

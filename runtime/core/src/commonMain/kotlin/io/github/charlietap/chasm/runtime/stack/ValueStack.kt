@@ -65,6 +65,8 @@ import io.github.charlietap.chasm.runtime.instruction.OperandTransfer
  * [fp] and [sp] are virtual-machine registers. Entry sets SP to the exclusive
  * end of the compiler-sized frame, `FP + F`; return restores the caller's FP and
  * contracts SP to the exclusive end of the result interface, `callee FP + R`.
+ * After a return or a catch, SP can therefore sit below the end of the active
+ * frame, so root scanning does not treat it as the end of the live slots.
  * Compiled execution uses assigned slots rather than dynamically pushing Wasm
  * operands. Push/pop operations remain for API boundaries and constant
  * expressions.
@@ -82,7 +84,7 @@ class ValueStack(
     /** `FP`: absolute index of slot 0 in the active activation frame. */
     var fp = 0
 
-    /** `SP`: absolute exclusive end of the active stack region. */
+    /** `SP`: absolute stack depth, which can be below the end of the active frame after a return or a catch. */
     var sp = 0
         private set
 
@@ -439,8 +441,7 @@ class ValueStack(
      * Restores the caller from the current activation header and returns its IP.
      *
      * Results remain in the current frame's interface slots. [sp] is moved to
-     * the end of that result interface so the slots remain live to boundary and
-     * root-scanning code without retaining the rest of the completed frame.
+     * the end of that result interface so boundary code can pop them.
      */
     fun restoreCallerFrame(
         resultCount: Int,
@@ -566,8 +567,11 @@ class ValueStack(
         return heap.allocateException(descriptorKey, elements, sourceOffset)
     }
 
-    internal fun visitGcRoots(rootMarker: GcRootMarker) {
-        val end = sp
+    internal fun visitGcRoots(
+        rootMarker: GcRootMarker,
+        largestFrameSlots: Int,
+    ) {
+        val end = minOf(elements.size, maxOf(sp, fp + largestFrameSlots))
         var index = 0
         while (index < end) {
             rootMarker.markRoot(elements[index])
