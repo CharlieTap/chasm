@@ -309,7 +309,7 @@ WASI is an evolving spec (far more nascent than WASM) and we have the following 
 
 - WASI Preview 1
 
-Full support through the library [WASI Emscripten Host](https://github.com/illarionov/wasi-emscripten-host)
+Full support through the library [WASI Emscripten Host](https://github.com/CharlieTap/wasi-emscripten-host)
 
 - WASI Preview 2/3
 

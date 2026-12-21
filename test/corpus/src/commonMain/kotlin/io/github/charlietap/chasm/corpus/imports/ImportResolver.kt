@@ -69,7 +69,6 @@ private fun ImportResolver(
     if (wasiHost != null && hasWasiImports) {
         val host = wasiHostFactory(wasiHost, stdout, stderr)
         hosts += host
-        // TODO: pass moduleInfo(module) once wasi-emscripten-host is published with the ModuleInfo builder and bumped
         imports += ChasmWasiPreview1Builder(store, module) {
             this.host = host
         }.build()
