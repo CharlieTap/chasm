@@ -83,6 +83,7 @@ kotlin {
                 implementation(projects.test.fixture.runtime)
 
                 implementation(libs.kotlinx.benchmark)
+                implementation(libs.kotlinx.coroutines.core)
                 implementation(libs.kotlinx.test.resources)
             }
         }

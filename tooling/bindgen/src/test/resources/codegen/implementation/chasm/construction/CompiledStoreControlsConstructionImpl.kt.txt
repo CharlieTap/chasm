@@ -13,16 +13,18 @@ import kotlin.Boolean
 import kotlin.Long
 import kotlin.Unit
 import kotlin.collections.List
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import io.github.charlietap.chasm.embedding.addFuel as chasmAddFuel
 import io.github.charlietap.chasm.embedding.interrupt as chasmInterrupt
 import io.github.charlietap.chasm.embedding.remainingFuel as chasmRemainingFuel
 
-public suspend fun compiledStoreControlsConstruction(imports: List<CodegenImport> = emptyList()): CompiledStoreControlsConstruction {
+public suspend fun compiledStoreControlsConstruction(imports: List<CodegenImport> = emptyList()): CompiledStoreControlsConstruction = withContext(Dispatchers.Default) {
   val module = module(WasmModule.COMPILED).`expect`("Failed to load com.test.aot.WasmModule")
   val store = store(module)
   val allocatedImports = allocateImports(store, imports)
   val instance = instance(store, module, allocatedImports).`expect`("Failed to instantiate module")
-  return CompiledStoreControlsConstructionImpl(store = store, instance = instance)
+  CompiledStoreControlsConstructionImpl(store = store, instance = instance)
 }
 
 private class CompiledStoreControlsConstructionImpl(

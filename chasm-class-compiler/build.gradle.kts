@@ -36,7 +36,6 @@ kotlin {
             dependencies {
                 api(projects.config)
                 api(projects.embeddingApi)
-                api(libs.kotlinx.coroutines.core)
 
                 implementation(projects.ast)
                 implementation(projects.moduleDeclarations)
@@ -46,6 +45,7 @@ kotlin {
                 implementation(projects.module)
                 implementation(projects.runtime.compiledFormat)
                 implementation(projects.validator)
+                implementation(libs.kotlinx.coroutines.core)
                 implementation(libs.result)
             }
         }

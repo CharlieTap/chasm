@@ -1499,6 +1499,7 @@ class ChasmPluginFunctionalTest {
         )
         val result = project.build("dependencies", "--configuration=implementation")
         assertContains(result.output, "io.github.charlietap.chasm:chasm:")
+        assertContains(result.output, "org.jetbrains.kotlinx:kotlinx-coroutines-core:")
         assertFalse(result.output.contains("io.github.charlietap.chasm:chasm-jvm:"))
         assertFalse(result.output.contains("io.github.charlietap.chasm:vm:"))
     }

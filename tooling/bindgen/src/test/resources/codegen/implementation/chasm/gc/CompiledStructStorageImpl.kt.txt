@@ -14,13 +14,15 @@ import io.github.charlietap.chasm.embedding.shapes.`expect`
 import io.github.charlietap.chasm.reference.StructReference
 import kotlin.Int
 import kotlin.collections.List
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
-public suspend fun compiledStructStorage(imports: List<CodegenImport> = emptyList()): CompiledStructStorage {
+public suspend fun compiledStructStorage(imports: List<CodegenImport> = emptyList()): CompiledStructStorage = withContext(Dispatchers.Default) {
   val module = module(WasmModule.COMPILED).`expect`("Failed to load com.test.aot.WasmModule")
   val store = store(module)
   val allocatedImports = allocateImports(store, imports)
   val instance = instance(store, module, allocatedImports).`expect`("Failed to instantiate module")
-  return CompiledStructStorageImpl(store = store, instance = instance)
+  CompiledStructStorageImpl(store = store, instance = instance)
 }
 
 private class CompiledStructStorageImpl(

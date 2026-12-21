@@ -21,6 +21,8 @@ import kotlin.ByteArray
 import kotlin.Int
 import kotlin.String
 import kotlin.collections.List
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 public suspend fun sharedStringMemory(
   binary: ByteArray,
@@ -31,12 +33,12 @@ public suspend fun sharedStringMemory(
     Module,
     List<Import>,
   ) -> Instance)? = null,
-): SharedStringMemory {
+): SharedStringMemory = withContext(Dispatchers.Default) {
   val store = store()
   val module = moduleFactory?.invoke(binary) ?: module(binary).`expect`("Failed to decode binary")
   val allocatedImports = allocateImports(store, imports)
   val instance = instanceFactory?.invoke(store, module, allocatedImports) ?: instance(store, module, allocatedImports).`expect`("Failed to instantiate module")
-  return SharedStringMemoryImpl(store = store, instance = instance)
+  SharedStringMemoryImpl(store = store, instance = instance)
 }
 
 private class SharedStringMemoryImpl(

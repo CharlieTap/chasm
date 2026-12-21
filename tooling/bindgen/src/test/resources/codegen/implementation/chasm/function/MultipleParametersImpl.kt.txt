@@ -16,6 +16,8 @@ import kotlin.ByteArray
 import kotlin.Double
 import kotlin.Int
 import kotlin.collections.List
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 public suspend fun multipleParameters(
   binary: ByteArray,
@@ -26,12 +28,12 @@ public suspend fun multipleParameters(
     Module,
     List<Import>,
   ) -> Instance)? = null,
-): MultipleParameters {
+): MultipleParameters = withContext(Dispatchers.Default) {
   val store = store()
   val module = moduleFactory?.invoke(binary) ?: module(binary).`expect`("Failed to decode binary")
   val allocatedImports = allocateImports(store, imports)
   val instance = instanceFactory?.invoke(store, module, allocatedImports) ?: instance(store, module, allocatedImports).`expect`("Failed to instantiate module")
-  return MultipleParametersImpl(store = store, instance = instance)
+  MultipleParametersImpl(store = store, instance = instance)
 }
 
 private class MultipleParametersImpl(

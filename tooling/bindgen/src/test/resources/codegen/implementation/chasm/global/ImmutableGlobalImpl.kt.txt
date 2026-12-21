@@ -16,6 +16,8 @@ import io.github.charlietap.chasm.embedding.store
 import kotlin.ByteArray
 import kotlin.Int
 import kotlin.collections.List
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 public suspend fun immutableGlobal(
   binary: ByteArray,
@@ -26,12 +28,12 @@ public suspend fun immutableGlobal(
     Module,
     List<Import>,
   ) -> Instance)? = null,
-): ImmutableGlobal {
+): ImmutableGlobal = withContext(Dispatchers.Default) {
   val store = store()
   val module = moduleFactory?.invoke(binary) ?: module(binary).`expect`("Failed to decode binary")
   val allocatedImports = allocateImports(store, imports)
   val instance = instanceFactory?.invoke(store, module, allocatedImports) ?: instance(store, module, allocatedImports).`expect`("Failed to instantiate module")
-  return ImmutableGlobalImpl(store = store, instance = instance)
+  ImmutableGlobalImpl(store = store, instance = instance)
 }
 
 private class ImmutableGlobalImpl(

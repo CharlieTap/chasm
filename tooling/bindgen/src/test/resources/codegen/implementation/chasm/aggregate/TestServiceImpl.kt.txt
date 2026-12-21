@@ -29,6 +29,8 @@ import kotlin.Int
 import kotlin.Long
 import kotlin.String
 import kotlin.collections.List
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 public suspend fun testService(
   binary: ByteArray,
@@ -39,12 +41,12 @@ public suspend fun testService(
     Module,
     List<Import>,
   ) -> Instance)? = null,
-): TestService {
+): TestService = withContext(Dispatchers.Default) {
   val store = store()
   val module = moduleFactory?.invoke(binary) ?: module(binary).`expect`("Failed to decode binary")
   val allocatedImports = allocateImports(store, imports)
   val instance = instanceFactory?.invoke(store, module, allocatedImports) ?: instance(store, module, allocatedImports).`expect`("Failed to instantiate module")
-  return TestServiceImpl(store = store, instance = instance)
+  TestServiceImpl(store = store, instance = instance)
 }
 
 private class TestServiceImpl(

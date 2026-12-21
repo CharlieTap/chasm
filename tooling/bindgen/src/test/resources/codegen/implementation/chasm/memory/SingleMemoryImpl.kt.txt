@@ -17,6 +17,8 @@ import io.github.charlietap.chasm.embedding.store
 import kotlin.ByteArray
 import kotlin.Int
 import kotlin.collections.List
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 public suspend fun singleMemory(
   binary: ByteArray,
@@ -27,12 +29,12 @@ public suspend fun singleMemory(
     Module,
     List<Import>,
   ) -> Instance)? = null,
-): SingleMemory {
+): SingleMemory = withContext(Dispatchers.Default) {
   val store = store()
   val module = moduleFactory?.invoke(binary) ?: module(binary).`expect`("Failed to decode binary")
   val allocatedImports = allocateImports(store, imports)
   val instance = instanceFactory?.invoke(store, module, allocatedImports) ?: instance(store, module, allocatedImports).`expect`("Failed to instantiate module")
-  return SingleMemoryImpl(store = store, instance = instance)
+  SingleMemoryImpl(store = store, instance = instance)
 }
 
 private class SingleMemoryImpl(

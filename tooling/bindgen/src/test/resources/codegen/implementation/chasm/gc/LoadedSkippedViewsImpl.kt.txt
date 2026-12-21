@@ -12,12 +12,14 @@ import io.github.charlietap.chasm.embedding.shapes.UnboxedCall
 import io.github.charlietap.chasm.embedding.shapes.`expect`
 import kotlin.Long
 import kotlin.collections.List
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
-public suspend fun loadedSkippedViews(module: Module, imports: List<CodegenImport> = emptyList()): LoadedSkippedViews {
+public suspend fun loadedSkippedViews(module: Module, imports: List<CodegenImport> = emptyList()): LoadedSkippedViews = withContext(Dispatchers.Default) {
   val store = store(module)
   val allocatedImports = allocateImports(store, imports)
   val instance = instance(store, module, allocatedImports).`expect`("Failed to instantiate module")
-  return LoadedSkippedViewsImpl(store = store, instance = instance)
+  LoadedSkippedViewsImpl(store = store, instance = instance)
 }
 
 private class LoadedSkippedViewsImpl(

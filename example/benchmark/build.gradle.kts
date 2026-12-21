@@ -44,4 +44,5 @@ dependencies {
 
     androidTestImplementation(libs.androidx.benchmark)
     androidTestImplementation(libs.androidx.test.junit)
+    androidTestImplementation(libs.kotlinx.coroutines.core)
 }

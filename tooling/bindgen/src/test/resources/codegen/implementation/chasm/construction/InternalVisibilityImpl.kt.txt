@@ -12,6 +12,8 @@ import io.github.charlietap.chasm.embedding.shapes.`expect`
 import io.github.charlietap.chasm.embedding.store
 import kotlin.ByteArray
 import kotlin.collections.List
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 internal suspend fun internalVisibility(
   binary: ByteArray,
@@ -22,12 +24,12 @@ internal suspend fun internalVisibility(
     Module,
     List<Import>,
   ) -> Instance)? = null,
-): InternalVisibility {
+): InternalVisibility = withContext(Dispatchers.Default) {
   val store = store()
   val module = moduleFactory?.invoke(binary) ?: module(binary).`expect`("Failed to decode binary")
   val allocatedImports = allocateImports(store, imports)
   val instance = instanceFactory?.invoke(store, module, allocatedImports) ?: instance(store, module, allocatedImports).`expect`("Failed to instantiate module")
-  return InternalVisibilityImpl(store = store, instance = instance)
+  InternalVisibilityImpl(store = store, instance = instance)
 }
 
 internal class InternalVisibilityImpl(

@@ -17,12 +17,14 @@ import kotlin.Double
 import kotlin.Float
 import kotlin.Int
 import kotlin.collections.List
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
-public suspend fun loadedStructViews(module: Module, imports: List<CodegenImport> = emptyList()): LoadedStructViews {
+public suspend fun loadedStructViews(module: Module, imports: List<CodegenImport> = emptyList()): LoadedStructViews = withContext(Dispatchers.Default) {
   val store = store(module)
   val allocatedImports = allocateImports(store, imports)
   val instance = instance(store, module, allocatedImports).`expect`("Failed to instantiate module")
-  return LoadedStructViewsImpl(store = store, instance = instance)
+  LoadedStructViewsImpl(store = store, instance = instance)
 }
 
 private class LoadedStructViewsImpl(

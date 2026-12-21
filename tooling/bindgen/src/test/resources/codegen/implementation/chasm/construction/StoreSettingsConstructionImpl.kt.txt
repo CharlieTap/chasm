@@ -21,6 +21,8 @@ import kotlin.ByteArray
 import kotlin.Long
 import kotlin.Unit
 import kotlin.collections.List
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import io.github.charlietap.chasm.embedding.addFuel as chasmAddFuel
 import io.github.charlietap.chasm.embedding.interrupt as chasmInterrupt
 import io.github.charlietap.chasm.embedding.remainingFuel as chasmRemainingFuel
@@ -34,12 +36,12 @@ public suspend fun storeSettingsConstruction(
     Module,
     List<Import>,
   ) -> Instance)? = null,
-): StoreSettingsConstruction {
+): StoreSettingsConstruction = withContext(Dispatchers.Default) {
   val store = store(RuntimeConfig(interrupts = true, stacktraces = true, limits = Limits(cpu = CpuLimits.Metered(Fuel(1_000L)), memory = MemoryLimits(linearMemory = Bytes(1_048_576L), gcHeap = Bytes(1_048_576L)))))
   val module = moduleFactory?.invoke(binary) ?: module(binary).`expect`("Failed to decode binary")
   val allocatedImports = allocateImports(store, imports)
   val instance = instanceFactory?.invoke(store, module, allocatedImports) ?: instance(store, module, allocatedImports).`expect`("Failed to instantiate module")
-  return StoreSettingsConstructionImpl(store = store, instance = instance)
+  StoreSettingsConstructionImpl(store = store, instance = instance)
 }
 
 private class StoreSettingsConstructionImpl(

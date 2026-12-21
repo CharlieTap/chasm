@@ -36,6 +36,7 @@ buildConfig {
     buildConfigField("VM_DEPENDENCY", libs.vm.kmp.get().notation())
     buildConfigField("VM_JVM_DEPENDENCY", libs.vm.jvm.get().notation())
     buildConfigField("WASI_PREVIEW1_DEPENDENCY", wasiPreview1Dependency)
+    buildConfigField("COROUTINES_DEPENDENCY", libs.kotlinx.coroutines.core.get().notation())
     buildConfigField("KOTLIN_POET_DEPENDENCY", libs.kotlin.poet.get().notation())
 }
 

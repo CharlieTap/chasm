@@ -21,12 +21,14 @@ import kotlin.Int
 import kotlin.Long
 import kotlin.String
 import kotlin.collections.List
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
-public suspend fun loadedScalarAndStringParams(module: Module, imports: List<CodegenImport> = emptyList()): LoadedScalarAndStringParams {
+public suspend fun loadedScalarAndStringParams(module: Module, imports: List<CodegenImport> = emptyList()): LoadedScalarAndStringParams = withContext(Dispatchers.Default) {
   val store = store(module)
   val allocatedImports = allocateImports(store, imports)
   val instance = instance(store, module, allocatedImports).`expect`("Failed to instantiate module")
-  return LoadedScalarAndStringParamsImpl(store = store, instance = instance)
+  LoadedScalarAndStringParamsImpl(store = store, instance = instance)
 }
 
 private class LoadedScalarAndStringParamsImpl(

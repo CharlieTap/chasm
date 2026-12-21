@@ -18,13 +18,15 @@ import kotlin.Double
 import kotlin.Float
 import kotlin.Int
 import kotlin.collections.List
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
-public suspend fun compiledStructViews(imports: List<CodegenImport> = emptyList()): CompiledStructViews {
+public suspend fun compiledStructViews(imports: List<CodegenImport> = emptyList()): CompiledStructViews = withContext(Dispatchers.Default) {
   val module = module(WasmModule.COMPILED).`expect`("Failed to load com.test.aot.WasmModule")
   val store = store(module)
   val allocatedImports = allocateImports(store, imports)
   val instance = instance(store, module, allocatedImports).`expect`("Failed to instantiate module")
-  return CompiledStructViewsImpl(store = store, instance = instance)
+  CompiledStructViewsImpl(store = store, instance = instance)
 }
 
 private class CompiledStructViewsImpl(

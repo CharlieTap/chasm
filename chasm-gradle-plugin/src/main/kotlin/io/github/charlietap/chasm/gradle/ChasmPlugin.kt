@@ -148,6 +148,10 @@ class ChasmPlugin : Plugin<Project> {
         val wasiPreview1Notation = config.filter { value -> value.wasi == WasiLinking.AUTOMATIC }
             .map { resolveWasiPreview1RuntimeNotation() }
         addDependency(project, selection, apiConfigurationName, implementationConfigurationName, wasiPreview1Notation)
+
+        val coroutinesNotation = config.filter { value -> value.runtime == CodegenRuntime.CHASM }
+            .map { BuildConfig.COROUTINES_DEPENDENCY }
+        project.dependencies.addProvider(implementationConfigurationName, coroutinesNotation)
     }
 
     private fun addDependency(

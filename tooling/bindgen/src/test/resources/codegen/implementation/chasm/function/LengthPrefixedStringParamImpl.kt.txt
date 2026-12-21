@@ -20,6 +20,8 @@ import io.github.charlietap.chasm.embedding.store
 import kotlin.ByteArray
 import kotlin.String
 import kotlin.collections.List
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 public suspend fun lengthPrefixedStringParam(
   binary: ByteArray,
@@ -30,12 +32,12 @@ public suspend fun lengthPrefixedStringParam(
     Module,
     List<Import>,
   ) -> Instance)? = null,
-): LengthPrefixedStringParam {
+): LengthPrefixedStringParam = withContext(Dispatchers.Default) {
   val store = store()
   val module = moduleFactory?.invoke(binary) ?: module(binary).`expect`("Failed to decode binary")
   val allocatedImports = allocateImports(store, imports)
   val instance = instanceFactory?.invoke(store, module, allocatedImports) ?: instance(store, module, allocatedImports).`expect`("Failed to instantiate module")
-  return LengthPrefixedStringParamImpl(store = store, instance = instance)
+  LengthPrefixedStringParamImpl(store = store, instance = instance)
 }
 
 private class LengthPrefixedStringParamImpl(

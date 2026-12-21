@@ -9,12 +9,14 @@ import io.github.charlietap.chasm.embedding.shapes.Module
 import io.github.charlietap.chasm.embedding.shapes.Store
 import io.github.charlietap.chasm.embedding.shapes.`expect`
 import kotlin.collections.List
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
-public suspend fun loadedConstruction(module: Module, imports: List<CodegenImport> = emptyList()): LoadedConstruction {
+public suspend fun loadedConstruction(module: Module, imports: List<CodegenImport> = emptyList()): LoadedConstruction = withContext(Dispatchers.Default) {
   val store = store(module)
   val allocatedImports = allocateImports(store, imports)
   val instance = instance(store, module, allocatedImports).`expect`("Failed to instantiate module")
-  return LoadedConstructionImpl(store = store, instance = instance)
+  LoadedConstructionImpl(store = store, instance = instance)
 }
 
 private class LoadedConstructionImpl(

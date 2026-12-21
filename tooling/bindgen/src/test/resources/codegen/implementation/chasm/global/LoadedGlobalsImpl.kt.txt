@@ -17,12 +17,14 @@ import kotlin.Float
 import kotlin.Int
 import kotlin.Long
 import kotlin.collections.List
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
-public suspend fun loadedGlobals(module: Module, imports: List<CodegenImport> = emptyList()): LoadedGlobals {
+public suspend fun loadedGlobals(module: Module, imports: List<CodegenImport> = emptyList()): LoadedGlobals = withContext(Dispatchers.Default) {
   val store = store(module)
   val allocatedImports = allocateImports(store, imports)
   val instance = instance(store, module, allocatedImports).`expect`("Failed to instantiate module")
-  return LoadedGlobalsImpl(store = store, instance = instance)
+  LoadedGlobalsImpl(store = store, instance = instance)
 }
 
 private class LoadedGlobalsImpl(

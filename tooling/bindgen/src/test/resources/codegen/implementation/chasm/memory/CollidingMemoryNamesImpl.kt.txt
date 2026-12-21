@@ -17,6 +17,8 @@ import io.github.charlietap.chasm.embedding.store
 import kotlin.ByteArray
 import kotlin.Int
 import kotlin.collections.List
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 public suspend fun collidingMemoryNames(
   binary: ByteArray,
@@ -27,12 +29,12 @@ public suspend fun collidingMemoryNames(
     Module,
     List<Import>,
   ) -> Instance)? = null,
-): CollidingMemoryNames {
+): CollidingMemoryNames = withContext(Dispatchers.Default) {
   val store = store()
   val module = moduleFactory?.invoke(binary) ?: module(binary).`expect`("Failed to decode binary")
   val allocatedImports = allocateImports(store, imports)
   val instance = instanceFactory?.invoke(store, module, allocatedImports) ?: instance(store, module, allocatedImports).`expect`("Failed to instantiate module")
-  return CollidingMemoryNamesImpl(store = store, instance = instance)
+  CollidingMemoryNamesImpl(store = store, instance = instance)
 }
 
 private class CollidingMemoryNamesImpl(

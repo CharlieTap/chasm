@@ -44,7 +44,6 @@ kotlin {
                 api(projects.libs.parallel)
                 api(projects.runtime.type)
                 api(projects.stream)
-                api(libs.kotlinx.coroutines.core)
 
                 implementation(projects.embeddingRuntime)
                 implementation(projects.libs.parallelCoroutines)

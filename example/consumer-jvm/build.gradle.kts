@@ -15,6 +15,10 @@ kotlin {
     jvmToolchain(libs.versions.java.compiler.version.get().toInt())
 }
 
+dependencies {
+    implementation(libs.kotlinx.coroutines.core)
+}
+
 chasm {
     modules {
         create("TestService") {

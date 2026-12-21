@@ -9,13 +9,15 @@ import io.github.charlietap.chasm.embedding.shapes.Instance
 import io.github.charlietap.chasm.embedding.shapes.Store
 import io.github.charlietap.chasm.embedding.shapes.`expect`
 import kotlin.collections.List
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
-public suspend fun compiledBridgeConstruction(imports: List<CodegenImport> = emptyList()): CompiledBridgeConstruction {
+public suspend fun compiledBridgeConstruction(imports: List<CodegenImport> = emptyList()): CompiledBridgeConstruction = withContext(Dispatchers.Default) {
   val module = module(CompiledBridgeConstructionCompiledModule.COMPILED).`expect`("Failed to load com.test.CompiledBridgeConstructionCompiledModule")
   val store = store(module)
   val allocatedImports = allocateImports(store, imports)
   val instance = instance(store, module, allocatedImports).`expect`("Failed to instantiate module")
-  return CompiledBridgeConstructionImpl(store = store, instance = instance)
+  CompiledBridgeConstructionImpl(store = store, instance = instance)
 }
 
 private class CompiledBridgeConstructionImpl(
