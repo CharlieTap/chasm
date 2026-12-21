@@ -25,6 +25,10 @@ buildConfig {
 kotlin {
     jvm()
 
+    compilerOptions {
+        freeCompilerArgs.add("-Xreturn-value-checker=full")
+    }
+
     validatePublicAbi()
 
     sourceSets {

@@ -87,7 +87,6 @@ tasks.withType<KotlinCompilationTask<*>>().configureEach {
             "-Xwarning-level=REDUNDANT_VISIBILITY_MODIFIER:disabled",
             "-Xexpect-actual-classes",
             "-Xcollection-literals",
-            "-Xreturn-value-checker=check",
         )
         if (annotationsProject != null) {
             freeCompilerArgs.add("-opt-in=io.github.charlietap.chasm.InternalChasmApi")
@@ -101,7 +100,6 @@ tasks.withType<KotlinJvmCompile>().configureEach {
             "-Xno-call-assertions",
             "-Xno-param-assertions",
             "-Xno-receiver-assertions",
-            "-XIntrinsic-const-evaluation",
         )
     }
 }

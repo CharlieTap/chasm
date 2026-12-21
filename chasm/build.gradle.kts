@@ -30,6 +30,10 @@ kotlin {
         namespace = "io.github.charlietap.chasm"
     }
 
+    compilerOptions {
+        freeCompilerArgs.add("-Xreturn-value-checker=full")
+    }
+
     validatePublicAbi()
 
     sourceSets {

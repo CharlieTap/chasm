@@ -43,7 +43,7 @@ configure<WasmTestSuiteGenPluginExtension> {
                 ),
                 PhaseLimit(
                     patterns = setOf(
-                        "**/*64.wast",
+                        "**/*??64.wast",
                         "**/memory64*",
                         "table_copy_mixed.wast",
                     ),

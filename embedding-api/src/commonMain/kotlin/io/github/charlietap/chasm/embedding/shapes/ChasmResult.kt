@@ -51,6 +51,7 @@ fun <S, E> ChasmResult<S, E>.getOrElse(defaultValue: S): S {
     }
 }
 
+@IgnorableReturnValue
 fun <S, E> ChasmResult<S, E>.expect(message: String): S {
     return when (this) {
         is ChasmResult.Success -> this.result
@@ -69,6 +70,7 @@ private fun expectFailure(
     }
 }
 
+@IgnorableReturnValue
 fun <S, E> ChasmResult<S, E>.onSuccess(action: (S) -> Unit): ChasmResult<S, E> {
     if (this is ChasmResult.Success) {
         action(result)
@@ -76,6 +78,7 @@ fun <S, E> ChasmResult<S, E>.onSuccess(action: (S) -> Unit): ChasmResult<S, E> {
     return this
 }
 
+@IgnorableReturnValue
 fun <S, E> ChasmResult<S, E>.onError(action: (E) -> Unit): ChasmResult<S, E> {
     if (this is ChasmResult.Error) {
         action(error)

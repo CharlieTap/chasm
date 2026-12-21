@@ -55,6 +55,7 @@ fun guestHeapExhausted(): Nothing {
 }
 
 @InternalChasmApi
+@IgnorableReturnValue
 fun checkArrayLengthWithin(
     length: Int,
     maximum: Int,

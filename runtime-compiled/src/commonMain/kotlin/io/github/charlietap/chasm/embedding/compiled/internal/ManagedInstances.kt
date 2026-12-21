@@ -12,6 +12,7 @@ import io.github.charlietap.chasm.runtime.instance.ModuleInstance
 
 internal interface ManagedInstances {
 
+    @IgnorableReturnValue
     fun installed(
         module: ModuleInstance,
         config: RuntimeConfig,

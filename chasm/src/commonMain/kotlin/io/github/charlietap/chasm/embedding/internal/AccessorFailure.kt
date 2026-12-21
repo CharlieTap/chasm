@@ -18,6 +18,7 @@ internal fun throwAccessorFailure(error: ModuleTrapError): Nothing {
     }
 }
 
+@IgnorableReturnValue
 internal inline fun <T> withAccessorFailures(block: () -> T): T {
     return try {
         block()

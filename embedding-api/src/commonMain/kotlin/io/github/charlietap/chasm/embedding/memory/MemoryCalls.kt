@@ -65,6 +65,7 @@ fun readDouble(
     return memory.engine.readDouble(memory, pointer)
 }
 
+@IgnorableReturnValue
 fun readBytes(
     memory: Memory,
     buffer: ByteArray,

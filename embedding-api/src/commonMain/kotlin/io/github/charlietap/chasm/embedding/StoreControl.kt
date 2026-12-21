@@ -35,6 +35,7 @@ fun remainingFuel(store: Store): Long {
     return store.engine.remainingFuel()
 }
 
+@IgnorableReturnValue
 fun interrupt(store: Store): Boolean {
     return store.engine.interrupt()
 }

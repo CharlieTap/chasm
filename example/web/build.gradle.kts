@@ -1,6 +1,5 @@
 import org.gradle.api.attributes.LibraryElements
 import org.gradle.api.attributes.Usage
-import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
@@ -28,7 +27,6 @@ kotlin {
         binaries.executable()
     }
 
-    @OptIn(ExperimentalWasmDsl::class)
     wasmJs {
         browser()
         binaries.executable()

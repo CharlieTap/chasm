@@ -338,6 +338,7 @@ internal class InterpreterArrays(
         return heap.runtimeArrayFieldType(HostGcType(held.runtimeType))
     }
 
+    @IgnorableReturnValue
     private fun numeric(
         held: HeldArray,
         writable: Boolean,

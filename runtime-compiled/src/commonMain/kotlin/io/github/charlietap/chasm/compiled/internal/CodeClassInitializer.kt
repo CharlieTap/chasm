@@ -85,7 +85,7 @@ internal class ParallelCodeClassInitializer(
         classes: List<String>,
         resolver: ClassResolver,
     ) {
-        forEachInParallel(classes) { name -> resolver.resolve(name, loader) }
+        forEachInParallel(classes) { name -> val _ = resolver.resolve(name, loader) }
         forEachInParallel(classes) { name -> Class.forName(name, true, loader) }
     }
 

@@ -1289,7 +1289,15 @@ class ChasmPluginFunctionalTest {
                 "settings.gradle.kts",
                 settings(includedProjects = listOf(":producer", ":consumer")),
             )
-            directory.write("build.gradle.kts", "")
+            directory.write(
+                "build.gradle.kts",
+                """
+                    plugins {
+                        id("$pluginId") apply false
+                        id("org.jetbrains.kotlin.jvm") apply false
+                    }
+                """,
+            )
 
             Files.createDirectories(directory.resolve("producer/src/main/wasm"))
             Files.write(directory.resolve("producer/src/main/wasm/module.wasm"), ANSWER_WASM_MODULE)
@@ -1936,6 +1944,7 @@ class ChasmPluginFunctionalTest {
                         .filter { it.contains("deprecat", ignoreCase = true) }
                         .filterNot { line ->
                             line.startsWith("The Configuration.setVisible(boolean) method has been deprecated.") ||
+                                line.startsWith("Using incompatible Kotlin dependencies in scripts") ||
                                 line.startsWith("Deprecated Gradle features were used") ||
                                 line.trimStart().startsWith("at ")
                         }

@@ -172,7 +172,7 @@ internal class ManagedStoreEngine(
         return when (val result = instantiator.instantiate(module, imports)) {
             is ChasmResult.Success -> {
                 val instance = instanceOf(result.result.instance)
-                exports(instance)
+                val _ = exports(instance)
                 ChasmResult.Success(instance)
             }
             is ChasmResult.Error -> result

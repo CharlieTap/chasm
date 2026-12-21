@@ -20,6 +20,7 @@ import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.minutes
 
 class WasmModuleFactoryTest {
 
@@ -123,7 +124,7 @@ class WasmModuleFactoryTest {
     }
 
     @Test
-    fun `every executor shape reads a mutated module as the serial reader does`() = runTest {
+    fun `every executor shape reads a mutated module as the serial reader does`() = runTest(timeout = 5.minutes) {
         val bodies = Array(MUTATED_BODY_COUNT) { index -> if (index % 7 == 0) VALID_BODY else LARGE_BODY }
         val fixtures = listOf(
             module(

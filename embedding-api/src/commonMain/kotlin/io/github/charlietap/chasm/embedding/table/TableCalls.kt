@@ -30,6 +30,7 @@ fun writeTable(
     table.engine.writeTable(table, index, value)
 }
 
+@IgnorableReturnValue
 fun readTableElements(
     table: Table,
     buffer: Array<Any?>,

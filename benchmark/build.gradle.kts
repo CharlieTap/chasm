@@ -1,4 +1,3 @@
-import kotlinx.benchmark.gradle.NativeSourceGeneratorTask
 import org.gradle.kotlin.dsl.withType
 import org.jetbrains.kotlin.gradle.tasks.KotlinNativeCompile
 import org.jmailen.gradle.kotlinter.tasks.ConfigurableKtLintTask
@@ -120,7 +119,7 @@ tasks.withType<JavaExec>().configureEach {
 }
 
 tasks.withType<ConfigurableKtLintTask>().configureEach {
-    mustRunAfter(tasks.withType<NativeSourceGeneratorTask>())
+    mustRunAfter(tasks.named { taskName -> taskName.endsWith("BenchmarkGenerate") })
 }
 
 tasks.withType<KotlinNativeCompile>().configureEach {

@@ -10,6 +10,10 @@ kotlin {
         namespace = "io.github.charlietap.chasm.embedding.api"
     }
 
+    compilerOptions {
+        freeCompilerArgs.add("-Xreturn-value-checker=full")
+    }
+
     validatePublicAbi()
 
     sourceSets {

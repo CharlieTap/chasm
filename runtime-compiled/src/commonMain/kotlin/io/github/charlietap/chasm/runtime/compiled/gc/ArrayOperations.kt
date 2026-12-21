@@ -262,6 +262,7 @@ internal class ArrayOperations(
         return allocator.newArray(layout, storage)
     }
 
+    @IgnorableReturnValue
     private fun layout(array: Any?): ArrayLayout {
         return requireNotNull(array?.let(layouts::array)) { "not an array of this store" }
     }
