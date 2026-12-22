@@ -50,6 +50,50 @@ class ConstructionCodegenTest {
     )
 
     @Test
+    fun `generates WASI Preview 1 construction from a generated compiled module`() = assertConstruction(
+        scenario = "CompiledWasiConstruction",
+        config = codegenConfig(executionTier = ExecutionTier.Compiled(CompiledSource.Generated("com.test.aot.WasmModule"))),
+        linksWasiPreview1 = true,
+        runtimes = listOf(CodegenRuntime.CHASM),
+    )
+
+    @Test
+    fun `generates the exit code of a WASI Preview 1 module`() = assertGenerates(
+        category = "construction",
+        wasmInterface = wasmInterface(
+            interfaceName = "WasiExitCode",
+            packageName = "com.test",
+            linksWasiPreview1 = true,
+            exposesExitCode = true,
+        ),
+        runtimes = listOf(CodegenRuntime.CHASM),
+    )
+
+    @Test
+    fun `runs a WASI Preview 1 reactor initializer before the configured initializers`() = assertModuleGenerates(
+        category = "construction",
+        module = "wasi_reactor",
+        options = BindingOptions(
+            interfaceName = "WasiReactor",
+            packageName = "com.test",
+            config = codegenConfig(runtime = CodegenRuntime.CHASM, wasi = WasiLinking.Automatic()),
+            initializers = setOf("warm_up"),
+        ),
+    )
+
+    @Test
+    fun `leaves a WASI Preview 1 reactor initializer to the caller`() = assertModuleGenerates(
+        category = "construction",
+        module = "wasi_reactor",
+        options = BindingOptions(
+            interfaceName = "WasiReactorManual",
+            packageName = "com.test",
+            config = codegenConfig(runtime = CodegenRuntime.CHASM, wasi = WasiLinking.Automatic(initialize = false)),
+            initializers = setOf("warm_up"),
+        ),
+    )
+
+    @Test
     fun `generates construction from a loaded compiled module`() = assertConstruction(
         scenario = "LoadedConstruction",
         config = codegenConfig(executionTier = ExecutionTier.Compiled(CompiledSource.Loaded())),

@@ -17,6 +17,7 @@ public final class io/github/charlietap/chasm/embedding/StoreControlKt {
 	public static final fun instance (Lio/github/charlietap/chasm/embedding/shapes/Store;Lio/github/charlietap/chasm/embedding/shapes/Module;Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun instance$default (Lio/github/charlietap/chasm/embedding/shapes/Store;Lio/github/charlietap/chasm/embedding/shapes/Module;Ljava/util/List;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public static final fun interrupt (Lio/github/charlietap/chasm/embedding/shapes/Store;)Z
+	public static final fun interruptible (Lio/github/charlietap/chasm/embedding/shapes/Store;)Z
 	public static final fun memory (Lio/github/charlietap/chasm/embedding/shapes/Store;Lio/github/charlietap/chasm/type/MemoryType;)Lio/github/charlietap/chasm/embedding/shapes/Memory;
 	public static final fun remainingFuel (Lio/github/charlietap/chasm/embedding/shapes/Store;)J
 	public static final fun resetFuel (Lio/github/charlietap/chasm/embedding/shapes/Store;)V

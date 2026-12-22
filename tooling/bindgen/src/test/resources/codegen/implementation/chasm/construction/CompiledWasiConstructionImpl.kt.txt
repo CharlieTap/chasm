@@ -1,0 +1,40 @@
+package com.test
+
+import com.test.aot.WasmModule
+import io.github.charlietap.chasm.compiled.module
+import io.github.charlietap.chasm.compiled.store
+import io.github.charlietap.chasm.embedding.codegen.CodegenImport
+import io.github.charlietap.chasm.embedding.codegen.allocateImports
+import io.github.charlietap.chasm.embedding.instance
+import io.github.charlietap.chasm.embedding.shapes.Instance
+import io.github.charlietap.chasm.embedding.shapes.Store
+import io.github.charlietap.chasm.embedding.shapes.`expect`
+import io.github.charlietap.chasm.system1.WasiConfig
+import io.github.charlietap.chasm.system1.wasi
+import kotlin.Throwable
+import kotlin.collections.List
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.withContext
+
+public suspend fun compiledWasiConstruction(wasiConfig: WasiConfig = WasiConfig(), imports: List<CodegenImport> = emptyList()): CompiledWasiConstruction = withContext(Dispatchers.IO) {
+  val module = module(WasmModule.COMPILED).`expect`("Failed to load com.test.aot.WasmModule")
+  val store = store(module)
+  val explicitImports = allocateImports(store, imports)
+  val wasi = wasi(store, wasiConfig).`expect`("Failed to set up WASI")
+  try {
+    val provided = explicitImports.map { import -> import.moduleName to import.entityName }.toSet()
+    val wasiImports = wasi.imports(module).filter { import -> (import.moduleName to import.entityName) !in provided }
+    val allocatedImports = explicitImports + wasiImports
+    val instance = instance(store, module, allocatedImports).`expect`("Failed to instantiate module")
+    CompiledWasiConstructionImpl(store = store, instance = instance)
+  } catch (failure: Throwable) {
+    wasi.close()
+    throw failure
+  }
+}
+
+private class CompiledWasiConstructionImpl(
+  private val store: Store,
+  private val instance: Instance,
+) : CompiledWasiConstruction

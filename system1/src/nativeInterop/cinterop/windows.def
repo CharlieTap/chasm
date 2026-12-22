@@ -1,0 +1,748 @@
+package = io.github.charlietap.chasm.wasi.internal.host
+compilerOpts = -D_WIN32_WINNT=0x0A00 -DWINVER=0x0A00
+linkerOpts = -lntdll -lbcrypt
+excludedFunctions = s1_failure s1_status s1_refused s1_units s1_leaf s1_create s1_type s1_refusal s1_transfer s1_target s1_unsupported s1_delete s1_remove s1_place s1_time s1_handle s1_result s1_fill
+---
+#include <windows.h>
+#include <winternl.h>
+#include <ntstatus.h>
+#include <bcrypt.h>
+#include <limits.h>
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define S1_VECTORS 1024
+#define S1_DONT_REPARSE 0x1000
+#define S1_GET_REPARSE_POINT 0x900A8
+#define S1_SET_REPARSE_POINT 0x900A4
+#define S1_REPARSE_LIMIT 16384
+#define S1_DISPOSITION_EX ((FILE_INFORMATION_CLASS) 64)
+#define S1_RENAME_EX ((FILE_INFORMATION_CLASS) 65)
+#define S1_QUOTA_EXCEEDED 1295
+#define S1_REPARSE_ENCOUNTERED ((NTSTATUS) 0xC000050B)
+#define S1_EPOCH 116444736000000000LL
+#define S1_END (-1)
+#define S1_CURRENT (-2)
+
+struct s1_stat {
+    int64_t device;
+    int64_t inode;
+    int64_t type;
+    int64_t links;
+    int64_t size;
+    int64_t accessed;
+    int64_t modified;
+    int64_t changed;
+};
+
+struct s1_entry {
+    int64_t inode;
+    int64_t type;
+    int64_t length;
+    const char *name;
+};
+
+static inline int64_t s1_failure(DWORD host) {
+    switch (host) {
+        case ERROR_FILE_NOT_FOUND:
+        case ERROR_PATH_NOT_FOUND:
+        case ERROR_DELETE_PENDING: return -44;
+        case ERROR_TOO_MANY_OPEN_FILES: return -33;
+        case ERROR_ACCESS_DENIED:
+        case ERROR_CANT_ACCESS_FILE: return -2;
+        case ERROR_INVALID_HANDLE: return -8;
+        case ERROR_NOT_ENOUGH_MEMORY:
+        case ERROR_OUTOFMEMORY:
+        case ERROR_NO_SYSTEM_RESOURCES:
+        case ERROR_COMMITMENT_LIMIT: return -48;
+        case ERROR_NOT_SAME_DEVICE: return -75;
+        case ERROR_WRITE_PROTECT: return -69;
+        case ERROR_SHARING_VIOLATION:
+        case ERROR_LOCK_VIOLATION:
+        case ERROR_BUSY:
+        case ERROR_USER_MAPPED_FILE: return -10;
+        case ERROR_DISK_FULL:
+        case ERROR_HANDLE_DISK_FULL: return -51;
+        case S1_QUOTA_EXCEEDED: return -19;
+        case ERROR_INVALID_FUNCTION:
+        case ERROR_NOT_SUPPORTED:
+        case ERROR_CALL_NOT_IMPLEMENTED: return -58;
+        case ERROR_FILE_EXISTS:
+        case ERROR_ALREADY_EXISTS: return -20;
+        case ERROR_INVALID_PARAMETER:
+        case ERROR_INVALID_NAME:
+        case ERROR_BAD_PATHNAME:
+        case ERROR_NEGATIVE_SEEK:
+        case ERROR_NOT_A_REPARSE_POINT: return -28;
+        case ERROR_BROKEN_PIPE:
+        case ERROR_NO_DATA:
+        case ERROR_PIPE_NOT_CONNECTED: return -64;
+        case ERROR_FILENAME_EXCED_RANGE: return -37;
+        case ERROR_DIR_NOT_EMPTY: return -55;
+        case ERROR_FILE_TOO_LARGE: return -22;
+        case ERROR_DIRECTORY: return -54;
+        case ERROR_OPERATION_ABORTED: return -11;
+        case ERROR_NOACCESS: return -21;
+        case ERROR_NO_UNICODE_TRANSLATION: return -25;
+        case ERROR_TOO_MANY_LINKS: return -34;
+        case ERROR_PRIVILEGE_NOT_HELD: return -63;
+        case ERROR_CANT_RESOLVE_FILENAME: return -32;
+        default: return -29;
+    }
+}
+
+static inline int64_t s1_status(NTSTATUS status) {
+    switch (status) {
+        case S1_REPARSE_ENCOUNTERED: return -32;
+        case STATUS_FILE_IS_A_DIRECTORY: return -31;
+        case STATUS_DELETE_PENDING:
+        case STATUS_FILE_DELETED: return -44;
+        default: return NT_SUCCESS(status) ? 0 : s1_failure(RtlNtStatusToDosError(status));
+    }
+}
+
+static inline HANDLE s1_handle(int fd) {
+    return (HANDLE) (intptr_t) fd;
+}
+
+static inline int64_t s1_result(BOOL outcome) {
+    return outcome ? 0 : s1_failure(GetLastError());
+}
+
+static inline int s1_refused(const WCHAR *units, int count) {
+    static const WCHAR *const devices[] = {L"CON", L"PRN", L"AUX", L"NUL", L"CONIN$", L"CONOUT$", L"COM", L"LPT"};
+    if (count == 0 || units[count - 1] == L'.' || units[count - 1] == L' ') {
+        return 1;
+    }
+    int base = count;
+    for (int index = count - 1; index >= 0; index--) {
+        if (units[index] < 32 || wcschr(L"\"*/:<>?\\|", units[index])) {
+            return 1;
+        }
+        if (units[index] == L'.') {
+            base = index;
+        }
+    }
+    while (base > 0 && units[base - 1] == L' ') {
+        base--;
+    }
+    WCHAR last = base == 4 ? units[3] : 0;
+    int port = (last >= L'1' && last <= L'9') || last == 0xB9 || last == 0xB2 || last == 0xB3;
+    for (int device = 0; device < 8; device++) {
+        int length = (int) wcslen(devices[device]);
+        int match = device < 6 ? base == length : port;
+        for (int index = 0; match && index < length; index++) {
+            WCHAR unit = units[index];
+            match = (unit >= L'a' && unit <= L'z' ? unit - 32 : unit) == devices[device][index];
+        }
+        if (match) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static inline int s1_units(const char *name, WCHAR units[256]) {
+    int count = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, name, -1, units, 256) - 1;
+    if (count < 0) {
+        return GetLastError() == ERROR_INSUFFICIENT_BUFFER ? -37 : -25;
+    }
+    if (count == 1 && units[0] == L'.') {
+        return 0;
+    }
+    return s1_refused(units, count) ? -28 : count;
+}
+
+static inline int s1_leaf(const char *name, WCHAR units[256]) {
+    int count = s1_units(name, units);
+    return count == 0 ? -28 : count;
+}
+
+static inline NTSTATUS s1_create(HANDLE root, const WCHAR *units, int count, ACCESS_MASK access, ULONG attributes, ULONG disposition, ULONG options, HANDLE *handle) {
+    UNICODE_STRING name = {(USHORT) (count * 2), (USHORT) (count * 2 + 2), (PWSTR) units};
+    OBJECT_ATTRIBUTES object = {0};
+    IO_STATUS_BLOCK io;
+    object.Length = sizeof(object);
+    object.RootDirectory = root;
+    object.ObjectName = &name;
+    object.Attributes = attributes | OBJ_CASE_INSENSITIVE;
+    return NtCreateFile(handle, access | SYNCHRONIZE, &object, &io, 0, FILE_ATTRIBUTE_NORMAL, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, disposition, options | FILE_SYNCHRONOUS_IO_NONALERT, 0, 0);
+}
+
+static inline int64_t s1_type(HANDLE handle) {
+    IO_STATUS_BLOCK io;
+    FILE_BASIC_INFORMATION basic;
+    FILE_ATTRIBUTE_TAG_INFORMATION tag;
+    NTSTATUS status = NtQueryInformationFile(handle, &io, &basic, sizeof(basic), FileBasicInformation);
+    if (!NT_SUCCESS(status)) {
+        return s1_status(status);
+    }
+    if (basic.FileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) {
+        status = NtQueryInformationFile(handle, &io, &tag, sizeof(tag), FileAttributeTagInformation);
+        if (!NT_SUCCESS(status)) {
+            return s1_status(status);
+        }
+        if (tag.ReparseTag == IO_REPARSE_TAG_SYMLINK || tag.ReparseTag == IO_REPARSE_TAG_MOUNT_POINT) {
+            return 7;
+        }
+    }
+    return basic.FileAttributes & FILE_ATTRIBUTE_DIRECTORY ? 3 : 4;
+}
+
+static inline int64_t s1_refusal(HANDLE root, const WCHAR *units, int count, NTSTATUS status) {
+    HANDLE handle;
+    if ((status == STATUS_NOT_A_DIRECTORY || status == STATUS_FILE_IS_A_DIRECTORY) && NT_SUCCESS(s1_create(root, units, count, FILE_READ_ATTRIBUTES, 0, FILE_OPEN, FILE_OPEN_REPARSE_POINT, &handle))) {
+        int64_t type = s1_type(handle);
+        CloseHandle(handle);
+        if (type == 7) {
+            return -32;
+        }
+    }
+    return s1_status(status);
+}
+
+static inline int64_t s1_open_root(const char *path) {
+    WCHAR *units = malloc(32768 * sizeof(WCHAR));
+    if (!units) {
+        return -48;
+    }
+    if (!MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, path, -1, units, 32768)) {
+        int64_t failure = s1_failure(GetLastError());
+        free(units);
+        return failure;
+    }
+    HANDLE handle = CreateFileW(units, FILE_TRAVERSE | FILE_READ_ATTRIBUTES | SYNCHRONIZE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, 0, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, 0);
+    int64_t failure = handle == INVALID_HANDLE_VALUE ? s1_failure(GetLastError()) : 0;
+    free(units);
+    if (failure) {
+        return failure;
+    }
+    int64_t type = s1_type(handle);
+    if (type != 3) {
+        CloseHandle(handle);
+        return type < 0 ? type : -54;
+    }
+    return (intptr_t) handle;
+}
+
+static inline int64_t s1_enter(int directory, const char *name) {
+    WCHAR units[256];
+    HANDLE handle;
+    int count = s1_units(name, units);
+    if (count < 0) {
+        return count;
+    }
+    NTSTATUS status = s1_create(s1_handle(directory), units, count, FILE_TRAVERSE | FILE_READ_ATTRIBUTES, S1_DONT_REPARSE, FILE_OPEN, FILE_DIRECTORY_FILE, &handle);
+    return NT_SUCCESS(status) ? (intptr_t) handle : s1_refusal(s1_handle(directory), units, count, status);
+}
+
+static inline int64_t s1_open(int directory, const char *name, int32_t open, int32_t flags, int32_t access) {
+    WCHAR units[256];
+    HANDLE handle;
+    int count = s1_units(name, units);
+    if (count < 0) {
+        return count;
+    }
+    if ((open & 3) == 3) {
+        return -28;
+    }
+    int exclusive = (open & 5) == 5;
+    ACCESS_MASK host = FILE_READ_ATTRIBUTES | (access & 1 ? FILE_GENERIC_READ : 0);
+    host |= (access & 2 && !(open & 2) ? FILE_GENERIC_WRITE : 0) | (open & 8 ? FILE_WRITE_DATA : 0);
+    ULONG options = open & 2 ? FILE_DIRECTORY_FILE : open & 9 || access & 2 ? FILE_NON_DIRECTORY_FILE : 0;
+    options |= (exclusive ? FILE_OPEN_REPARSE_POINT : 0) | (flags & 26 ? FILE_WRITE_THROUGH : 0);
+    ULONG disposition = exclusive ? FILE_CREATE : open & 1 ? FILE_OPEN_IF : FILE_OPEN;
+    NTSTATUS status = s1_create(s1_handle(directory), units, count, host, exclusive ? 0 : S1_DONT_REPARSE, disposition, options, &handle);
+    if (exclusive && status == STATUS_FILE_IS_A_DIRECTORY) {
+        return -20;
+    }
+    if (!NT_SUCCESS(status)) {
+        return s1_refusal(s1_handle(directory), units, count, status);
+    }
+    int64_t type = s1_type(handle);
+    if (type == 3 && open & 8) {
+        type = -31;
+    }
+    if (type >= 0 && open & 8) {
+        IO_STATUS_BLOCK io;
+        FILE_END_OF_FILE_INFORMATION end = {{{0}}};
+        int64_t failure = s1_status(NtSetInformationFile(handle, &io, &end, sizeof(end), FileEndOfFileInformation));
+        type = failure ? failure : type;
+    }
+    if (type < 0) {
+        CloseHandle(handle);
+        return type;
+    }
+    return type << 32 | (uint32_t) (uintptr_t) handle;
+}
+
+static inline int64_t s1_transfer(int fd, int8_t *memory, uint32_t vectors, int32_t count, int64_t offset, int write) {
+    uint32_t pairs[S1_VECTORS][2];
+    if (count > S1_VECTORS) {
+        return -28;
+    }
+    memcpy(pairs, memory + vectors, (size_t) count * sizeof(pairs[0]));
+    int64_t done = 0;
+    for (int32_t index = 0; index < count && done < INT_MAX; index++) {
+        uint32_t *pair = pairs[index];
+        DWORD length = pair[1] < INT_MAX - done ? pair[1] : (DWORD) (INT_MAX - done);
+        if (length == 0) {
+            continue;
+        }
+        OVERLAPPED at = {0};
+        int64_t start = offset == S1_END ? S1_END : offset + done;
+        at.Offset = (DWORD) start;
+        at.OffsetHigh = (DWORD) (start >> 32);
+        OVERLAPPED *where = offset == S1_CURRENT ? 0 : &at;
+        DWORD moved = 0;
+        BOOL success = write ? WriteFile(s1_handle(fd), memory + pair[0], length, &moved, where) : ReadFile(s1_handle(fd), memory + pair[0], length, &moved, where);
+        if (!success) {
+            DWORD host = GetLastError();
+            int end = !write && (host == ERROR_HANDLE_EOF || host == ERROR_BROKEN_PIPE);
+            return done > 0 || end ? done : host == ERROR_ACCESS_DENIED ? -8 : s1_failure(host);
+        }
+        done += moved;
+        if (moved < length || (offset == S1_CURRENT && !write)) {
+            break;
+        }
+    }
+    return done;
+}
+
+static inline int64_t s1_preadv(int fd, int8_t *memory, uint32_t vectors, int32_t count, int64_t offset) {
+    return offset < 0 ? -28 : s1_transfer(fd, memory, vectors, count, offset, 0);
+}
+
+static inline int64_t s1_pwritev(int fd, int8_t *memory, uint32_t vectors, int32_t count, int64_t offset) {
+    return offset < 0 ? -28 : s1_transfer(fd, memory, vectors, count, offset, 1);
+}
+
+static inline int64_t s1_appendv(int fd, int8_t *memory, uint32_t vectors, int32_t count) {
+    return s1_transfer(fd, memory, vectors, count, S1_END, 1);
+}
+
+static inline int64_t s1_read_stream(int fd, int8_t *memory, uint32_t vectors, int32_t count) {
+    return s1_transfer(fd, memory, vectors, count, S1_CURRENT, 0);
+}
+
+static inline int64_t s1_write_stream(int fd, int8_t *memory, uint32_t vectors, int32_t count) {
+    return s1_transfer(fd, memory, vectors, count, S1_CURRENT, 1);
+}
+
+static inline int64_t s1_open_stream(int32_t number) {
+    HANDLE handle = GetStdHandle(number == 0 ? STD_INPUT_HANDLE : number == 1 ? STD_OUTPUT_HANDLE : STD_ERROR_HANDLE);
+    if (!handle || handle == INVALID_HANDLE_VALUE) {
+        return -8;
+    }
+    DWORD kind = GetFileType(handle);
+    int64_t type = kind == FILE_TYPE_DISK ? 4 : kind == FILE_TYPE_CHAR ? 2 : 0;
+    return type << 32 | (uint32_t) (uintptr_t) handle;
+}
+
+static inline int64_t s1_position(int fd) {
+    IO_STATUS_BLOCK io;
+    FILE_POSITION_INFORMATION position;
+    NTSTATUS status = NtQueryInformationFile(s1_handle(fd), &io, &position, sizeof(position), FilePositionInformation);
+    return NT_SUCCESS(status) ? position.CurrentByteOffset.QuadPart : s1_status(status);
+}
+
+static inline int64_t s1_close(int fd) {
+    return s1_result(CloseHandle(s1_handle(fd)));
+}
+
+static inline int64_t s1_sync(int fd) {
+    HANDLE handle;
+    int64_t result = s1_result(FlushFileBuffers(s1_handle(fd)));
+    if (result != -2) {
+        return result;
+    }
+    NTSTATUS status = s1_create(s1_handle(fd), L"", 0, FILE_APPEND_DATA, 0, FILE_OPEN, FILE_OPEN_REPARSE_POINT, &handle);
+    if (!NT_SUCCESS(status)) {
+        return status == STATUS_ACCESS_DENIED ? 0 : s1_status(status);
+    }
+    result = s1_result(FlushFileBuffers(handle));
+    CloseHandle(handle);
+    return result;
+}
+
+static inline int64_t s1_resize(int fd, int64_t size) {
+    IO_STATUS_BLOCK io;
+    FILE_END_OF_FILE_INFORMATION end;
+    end.EndOfFile.QuadPart = size;
+    return s1_status(NtSetInformationFile(s1_handle(fd), &io, &end, sizeof(end), FileEndOfFileInformation));
+}
+
+static __attribute__((noinline)) int64_t s1_target(HANDLE handle, char *buffer, int64_t size) {
+    IO_STATUS_BLOCK io;
+    union {
+        ULONG tag;
+        USHORT fields[S1_REPARSE_LIMIT / 2];
+        WCHAR units[S1_REPARSE_LIMIT / 2];
+    } data;
+    char text[S1_REPARSE_LIMIT * 2];
+    NTSTATUS status = NtFsControlFile(handle, 0, 0, 0, &io, S1_GET_REPARSE_POINT, 0, 0, &data, sizeof(data));
+    if (!NT_SUCCESS(status)) {
+        return s1_status(status);
+    }
+    if (data.tag != IO_REPARSE_TAG_SYMLINK && data.tag != (ULONG) IO_REPARSE_TAG_MOUNT_POINT) {
+        return -28;
+    }
+    int header = data.tag == IO_REPARSE_TAG_SYMLINK ? 10 : 8;
+    int start = header + data.fields[4] / 2;
+    int count = data.fields[5] / 2;
+    if (start + count > S1_REPARSE_LIMIT / 2) {
+        return -28;
+    }
+    WCHAR *units = data.units + start;
+    if (count >= 4 && wcsncmp(units, L"\\??\\", 4) == 0) {
+        units += 3;
+        count -= 3;
+    }
+    for (int index = 0; index < count; index++) {
+        units[index] = units[index] == L'\\' ? L'/' : units[index];
+    }
+    int length = count == 0 ? 0 : WideCharToMultiByte(CP_UTF8, 0, units, count, text, sizeof(text), 0, 0);
+    if (size > 0) {
+        memcpy(buffer, text, length < size ? length : size);
+    }
+    return length;
+}
+
+static inline int64_t s1_time(int64_t host) {
+    return host < S1_EPOCH ? 0 : (host - S1_EPOCH) * 100;
+}
+
+static inline int64_t s1_fill(HANDLE handle, struct s1_stat *result) {
+    IO_STATUS_BLOCK io;
+    FILE_ALL_INFORMATION all;
+    FILE_FS_VOLUME_INFORMATION volume;
+    NTSTATUS status = NtQueryInformationFile(handle, &io, &all, sizeof(all), FileAllInformation);
+    if (!NT_SUCCESS(status) && status != STATUS_BUFFER_OVERFLOW) {
+        return s1_status(status);
+    }
+    status = NtQueryVolumeInformationFile(handle, &io, &volume, sizeof(volume), FileFsVolumeInformation);
+    if (!NT_SUCCESS(status) && status != STATUS_BUFFER_OVERFLOW) {
+        return s1_status(status);
+    }
+    ULONG attributes = all.BasicInformation.FileAttributes;
+    int64_t type = attributes & FILE_ATTRIBUTE_REPARSE_POINT ? s1_type(handle) : attributes & FILE_ATTRIBUTE_DIRECTORY ? 3 : 4;
+    int64_t size = type == 7 ? s1_target(handle, 0, 0) : all.StandardInformation.EndOfFile.QuadPart;
+    if (type < 0 || size < 0) {
+        return type < 0 ? type : size;
+    }
+    result->device = volume.VolumeSerialNumber;
+    result->inode = all.InternalInformation.IndexNumber.QuadPart;
+    result->type = type;
+    result->links = all.StandardInformation.NumberOfLinks;
+    result->size = size;
+    result->accessed = s1_time(all.BasicInformation.LastAccessTime.QuadPart);
+    result->modified = s1_time(all.BasicInformation.LastWriteTime.QuadPart);
+    result->changed = s1_time(all.BasicInformation.ChangeTime.QuadPart);
+    return 0;
+}
+
+static inline int64_t s1_stat(int fd, struct s1_stat *result) {
+    return s1_fill(s1_handle(fd), result);
+}
+
+static inline int64_t s1_stat_at(int directory, const char *name, struct s1_stat *result) {
+    WCHAR units[256];
+    HANDLE handle;
+    int count = s1_units(name, units);
+    if (count < 0) {
+        return count;
+    }
+    NTSTATUS status = s1_create(s1_handle(directory), units, count, FILE_READ_ATTRIBUTES, 0, FILE_OPEN, FILE_OPEN_REPARSE_POINT, &handle);
+    if (!NT_SUCCESS(status)) {
+        return s1_status(status);
+    }
+    int64_t failure = s1_fill(handle, result);
+    CloseHandle(handle);
+    return failure;
+}
+
+static inline int64_t s1_set_times(int fd, int64_t accessed, int64_t modified, int32_t flags) {
+    IO_STATUS_BLOCK io;
+    HANDLE handle;
+    FILETIME clock;
+    FILE_BASIC_INFORMATION basic = {0};
+    GetSystemTimePreciseAsFileTime(&clock);
+    int64_t now = (int64_t) clock.dwHighDateTime << 32 | clock.dwLowDateTime;
+    basic.LastAccessTime.QuadPart = flags & 2 ? now : flags & 1 ? accessed / 100 + S1_EPOCH : 0;
+    basic.LastWriteTime.QuadPart = flags & 8 ? now : flags & 4 ? modified / 100 + S1_EPOCH : 0;
+    NTSTATUS status = NtSetInformationFile(s1_handle(fd), &io, &basic, sizeof(basic), FileBasicInformation);
+    if (status == STATUS_ACCESS_DENIED && NT_SUCCESS(s1_create(s1_handle(fd), L"", 0, FILE_WRITE_ATTRIBUTES, 0, FILE_OPEN, FILE_OPEN_REPARSE_POINT, &handle))) {
+        status = NtSetInformationFile(handle, &io, &basic, sizeof(basic), FileBasicInformation);
+        CloseHandle(handle);
+    }
+    return s1_status(status);
+}
+
+static inline int64_t s1_set_times_at(int directory, const char *name, int64_t accessed, int64_t modified, int32_t flags) {
+    WCHAR units[256];
+    HANDLE handle;
+    int count = s1_units(name, units);
+    if (count < 0) {
+        return count;
+    }
+    NTSTATUS status = s1_create(s1_handle(directory), units, count, FILE_WRITE_ATTRIBUTES, 0, FILE_OPEN, FILE_OPEN_REPARSE_POINT, &handle);
+    if (!NT_SUCCESS(status)) {
+        return s1_status(status);
+    }
+    int64_t failure = s1_set_times((int) (intptr_t) handle, accessed, modified, flags);
+    CloseHandle(handle);
+    return failure;
+}
+
+static inline int64_t s1_make_directory(int directory, const char *name) {
+    WCHAR units[256];
+    HANDLE handle;
+    int count = s1_units(name, units);
+    if (count <= 0) {
+        return count < 0 ? count : -20;
+    }
+    NTSTATUS status = s1_create(s1_handle(directory), units, count, FILE_READ_ATTRIBUTES, 0, FILE_CREATE, FILE_DIRECTORY_FILE | FILE_OPEN_REPARSE_POINT, &handle);
+    if (!NT_SUCCESS(status)) {
+        return s1_status(status);
+    }
+    CloseHandle(handle);
+    return 0;
+}
+
+static inline int s1_unsupported(NTSTATUS status) {
+    return status == STATUS_INVALID_INFO_CLASS || status == STATUS_INVALID_PARAMETER || status == STATUS_NOT_SUPPORTED || status == STATUS_INVALID_DEVICE_REQUEST || status == STATUS_NOT_IMPLEMENTED;
+}
+
+static inline NTSTATUS s1_delete(HANDLE handle) {
+    IO_STATUS_BLOCK io;
+    ULONG flags = 0x13;
+    NTSTATUS status = NtSetInformationFile(handle, &io, &flags, sizeof(flags), S1_DISPOSITION_EX);
+    if (s1_unsupported(status)) {
+        FILE_DISPOSITION_INFORMATION disposition = {TRUE};
+        status = NtSetInformationFile(handle, &io, &disposition, sizeof(disposition), FileDispositionInformation);
+    }
+    return status;
+}
+
+static inline int64_t s1_remove(int directory, const char *name, int wanted) {
+    WCHAR units[256];
+    HANDLE handle;
+    int count = s1_leaf(name, units);
+    if (count < 0) {
+        return count;
+    }
+    NTSTATUS status = s1_create(s1_handle(directory), units, count, DELETE | FILE_READ_ATTRIBUTES, 0, FILE_OPEN, FILE_OPEN_REPARSE_POINT, &handle);
+    if (!NT_SUCCESS(status)) {
+        return s1_status(status);
+    }
+    int64_t type = s1_type(handle);
+    int64_t result = type < 0 ? type : (type == 3) == wanted ? s1_status(s1_delete(handle)) : wanted ? -54 : -31;
+    CloseHandle(handle);
+    return result;
+}
+
+static inline int64_t s1_remove_directory(int directory, const char *name) {
+    return s1_remove(directory, name, 1);
+}
+
+static inline int64_t s1_unlink(int directory, const char *name) {
+    return s1_remove(directory, name, 0);
+}
+
+static inline int64_t s1_symlink(const char *target, int directory, const char *name) {
+    IO_STATUS_BLOCK io;
+    HANDLE handle;
+    WCHAR units[256];
+    union {
+        ULONG tag;
+        USHORT fields[4096 + 10];
+        WCHAR units[4096 + 10];
+    } data = {0};
+    WCHAR *text = data.units + 10;
+    int count = s1_leaf(name, units);
+    if (count < 0) {
+        return count;
+    }
+    int length = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, target, -1, text, 4096) - 1;
+    if (length < 0) {
+        return GetLastError() == ERROR_INSUFFICIENT_BUFFER ? -37 : -25;
+    }
+    if (length == 0 || text[0] == L'/') {
+        return length == 0 ? -44 : -63;
+    }
+    for (int start = 0, end = 0; end <= length; end++) {
+        if (end < length && text[end] != L'/') {
+            continue;
+        }
+        int size = end - start;
+        int dots = (size == 1 || size == 2) && text[start] == L'.' && text[end - 1] == L'.';
+        if (size > 0 && !dots && s1_refused(text + start, size)) {
+            return -28;
+        }
+        if (end < length) {
+            text[end] = L'\\';
+        }
+        start = end + 1;
+    }
+    data.tag = IO_REPARSE_TAG_SYMLINK;
+    data.fields[2] = (USHORT) (12 + length * 2);
+    data.fields[5] = (USHORT) (length * 2);
+    data.fields[7] = (USHORT) (length * 2);
+    data.fields[8] = SYMLINK_FLAG_RELATIVE;
+    NTSTATUS status = s1_create(s1_handle(directory), units, count, FILE_WRITE_ATTRIBUTES | DELETE, 0, FILE_CREATE, FILE_NON_DIRECTORY_FILE | FILE_OPEN_REPARSE_POINT, &handle);
+    if (!NT_SUCCESS(status)) {
+        return status == STATUS_FILE_IS_A_DIRECTORY ? -20 : s1_status(status);
+    }
+    status = NtFsControlFile(handle, 0, 0, 0, &io, S1_SET_REPARSE_POINT, &data, 20 + length * 2, 0, 0);
+    if (!NT_SUCCESS(status)) {
+        s1_delete(handle);
+    }
+    CloseHandle(handle);
+    return s1_status(status);
+}
+
+static inline int64_t s1_read_link(int directory, const char *name, char *buffer, int64_t size) {
+    WCHAR units[256];
+    HANDLE handle;
+    int count = s1_leaf(name, units);
+    if (count < 0) {
+        return count;
+    }
+    NTSTATUS status = s1_create(s1_handle(directory), units, count, FILE_READ_ATTRIBUTES, 0, FILE_OPEN, FILE_OPEN_REPARSE_POINT, &handle);
+    if (!NT_SUCCESS(status)) {
+        return s1_status(status);
+    }
+    int64_t length = s1_target(handle, buffer, size);
+    CloseHandle(handle);
+    return length < size ? length : size;
+}
+
+static inline NTSTATUS s1_place(HANDLE handle, int directory, const WCHAR *units, int count, ULONG flags, FILE_INFORMATION_CLASS class) {
+    IO_STATUS_BLOCK io;
+    struct {
+        ULONG flags;
+        HANDLE root;
+        ULONG length;
+        WCHAR units[256];
+    } place = {flags, s1_handle(directory), (ULONG) (count * 2)};
+    memcpy(place.units, units, count * 2);
+    return NtSetInformationFile(handle, &io, &place, sizeof(place), class);
+}
+
+static inline int64_t s1_link(int from, const char *source, int to, const char *target) {
+    WCHAR units[256];
+    HANDLE handle;
+    int count = s1_leaf(source, units);
+    if (count < 0) {
+        return count;
+    }
+    NTSTATUS status = s1_create(s1_handle(from), units, count, FILE_WRITE_ATTRIBUTES, 0, FILE_OPEN, FILE_OPEN_REPARSE_POINT, &handle);
+    if (!NT_SUCCESS(status)) {
+        return s1_status(status);
+    }
+    int64_t result = count = s1_leaf(target, units);
+    if (count > 0) {
+        status = s1_place(handle, to, units, count, 0, FileLinkInformation);
+        result = status == STATUS_FILE_IS_A_DIRECTORY ? -63 : s1_status(status);
+    }
+    CloseHandle(handle);
+    return result;
+}
+
+static inline int64_t s1_rename(int from, const char *source, int to, const char *target) {
+    WCHAR units[256];
+    HANDLE handle;
+    HANDLE existing;
+    int count = s1_leaf(source, units);
+    if (count < 0) {
+        return count;
+    }
+    NTSTATUS status = s1_create(s1_handle(from), units, count, DELETE | FILE_READ_ATTRIBUTES, 0, FILE_OPEN, FILE_OPEN_REPARSE_POINT, &handle);
+    if (!NT_SUCCESS(status)) {
+        return s1_status(status);
+    }
+    int64_t type = s1_type(handle);
+    int64_t result = type < 0 ? type : 0;
+    count = s1_leaf(target, units);
+    if (result == 0 && count < 0) {
+        result = count;
+    }
+    if (result == 0 && NT_SUCCESS(s1_create(s1_handle(to), units, count, FILE_READ_ATTRIBUTES, 0, FILE_OPEN, FILE_OPEN_REPARSE_POINT, &existing))) {
+        int64_t replaced = s1_type(existing);
+        CloseHandle(existing);
+        result = replaced < 0 || (type == 3) == (replaced == 3) ? 0 : type == 3 ? -54 : -31;
+    }
+    if (result == 0) {
+        status = s1_place(handle, to, units, count, 0x43, S1_RENAME_EX);
+        if (s1_unsupported(status)) {
+            status = s1_place(handle, to, units, count, 1, FileRenameInformation);
+        }
+        result = s1_status(status);
+    }
+    CloseHandle(handle);
+    return result;
+}
+
+struct s1_entries {
+    HANDLE handle;
+    DWORD next;
+    char name[768];
+    _Alignas(8) char data[65536];
+};
+
+static inline int64_t s1_open_entries(int directory) {
+    struct s1_entries *entries = malloc(sizeof(*entries));
+    if (!entries) {
+        return -48;
+    }
+    NTSTATUS status = s1_create(s1_handle(directory), L"", 0, FILE_LIST_DIRECTORY, 0, FILE_OPEN, FILE_DIRECTORY_FILE, &entries->handle);
+    if (!NT_SUCCESS(status)) {
+        free(entries);
+        return s1_status(status);
+    }
+    entries->next = sizeof(entries->data);
+    return (intptr_t) entries;
+}
+
+static inline int64_t s1_next_entry(int64_t entries, struct s1_entry *result) {
+    struct s1_entries *listing = (struct s1_entries *) (intptr_t) entries;
+    if (listing->next == sizeof(listing->data)) {
+        if (!GetFileInformationByHandleEx(listing->handle, FileIdBothDirectoryInfo, listing->data, sizeof(listing->data))) {
+            DWORD host = GetLastError();
+            return host == ERROR_NO_MORE_FILES ? 0 : s1_failure(host);
+        }
+        listing->next = 0;
+    }
+    FILE_ID_BOTH_DIR_INFO *entry = (FILE_ID_BOTH_DIR_INFO *) (listing->data + listing->next);
+    int link = entry->FileAttributes & FILE_ATTRIBUTE_REPARSE_POINT && (entry->EaSize == IO_REPARSE_TAG_SYMLINK || entry->EaSize == (DWORD) IO_REPARSE_TAG_MOUNT_POINT);
+    listing->next = entry->NextEntryOffset ? listing->next + entry->NextEntryOffset : sizeof(listing->data);
+    result->inode = entry->FileId.QuadPart;
+    result->type = link ? 7 : entry->FileAttributes & FILE_ATTRIBUTE_DIRECTORY ? 3 : 4;
+    result->length = WideCharToMultiByte(CP_UTF8, 0, entry->FileName, entry->FileNameLength / 2, listing->name, sizeof(listing->name), 0, 0);
+    result->name = listing->name;
+    return 1;
+}
+
+static inline void s1_close_entries(int64_t entries) {
+    struct s1_entries *listing = (struct s1_entries *) (intptr_t) entries;
+    CloseHandle(listing->handle);
+    free(listing);
+}
+
+static inline int64_t s1_random(int8_t *buffer, int64_t size) {
+    return s1_status(BCryptGenRandom(0, (PUCHAR) buffer, (ULONG) size, BCRYPT_USE_SYSTEM_PREFERRED_RNG));
+}
+
+static inline int64_t s1_clock(int32_t monotonic) {
+    if (monotonic) {
+        LARGE_INTEGER ticks;
+        LARGE_INTEGER rate;
+        QueryPerformanceCounter(&ticks);
+        QueryPerformanceFrequency(&rate);
+        return ticks.QuadPart / rate.QuadPart * 1000000000 + ticks.QuadPart % rate.QuadPart * 1000000000 / rate.QuadPart;
+    }
+    FILETIME clock;
+    GetSystemTimePreciseAsFileTime(&clock);
+    return s1_time((int64_t) clock.dwHighDateTime << 32 | clock.dwLowDateTime);
+}

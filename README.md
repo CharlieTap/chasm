@@ -309,7 +309,32 @@ WASI is an evolving spec (far more nascent than WASM) and we have the following 
 
 - WASI Preview 1
 
-Full support through the library [WASI Emscripten Host](https://github.com/CharlieTap/wasi-emscripten-host)
+Supported through the `system1` library:
+
+```kotlin
+dependencies {
+    implementation("io.github.charlietap.chasm:system1:3.0.0")
+}
+```
+
+```kotlin
+val store = store()
+val module = module(bytes).expect("Failed to decode module")
+
+val config = WasiConfig(
+    arguments = listOf("app", "--verbose"),
+    environment = mapOf("HOME" to "/"),
+    preopens = listOf(WasiPreopen(hostPath = "/data/app", guestPath = "/")),
+    stdout = WasiOutput.Inherited,
+)
+
+val exitCode = wasi(store, config).expect("Failed to set up WASI").use { wasi ->
+    val instance = instance(store, module, wasi.imports(module)).expect("Failed to instantiate module")
+    wasi.start(instance).expect("Failed to run module")
+}
+```
+
+A module only sees the directories you list in `preopens`. Sockets aren't supported.
 
 - WASI Preview 2/3
 

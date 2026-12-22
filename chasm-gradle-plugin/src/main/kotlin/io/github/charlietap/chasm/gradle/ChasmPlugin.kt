@@ -12,9 +12,6 @@ import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.plugin.KotlinCompilation.Companion.MAIN_COMPILATION_NAME
 import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
-import org.jetbrains.kotlin.gradle.plugin.KotlinTarget
-import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
-import org.jetbrains.kotlin.konan.target.KonanTarget
 import kotlin.jvm.java
 
 class ChasmPlugin : Plugin<Project> {
@@ -27,25 +24,16 @@ class ChasmPlugin : Plugin<Project> {
             val multiplatform = project.extensions.getByType(KotlinMultiplatformExtension::class.java)
             val commonMain = multiplatform.sourceSets.getByName(COMMON_MAIN_SOURCE_SET_NAME)
             val hasWebTarget = project.objects.property(Boolean::class.java).convention(false)
-            val unsupportedWasiTargets = project.objects.setProperty(String::class.java).convention(emptySet())
             hasWebTarget.disallowUnsafeRead()
-            unsupportedWasiTargets.disallowUnsafeRead()
 
             multiplatform.targets.configureEach { target ->
                 if (target.platformType == KotlinPlatformType.js || target.platformType == KotlinPlatformType.wasm) {
                     hasWebTarget.set(true)
                 }
-                if (!target.supportsWasiPreview1()) {
-                    unsupportedWasiTargets.add(target.name)
-                }
             }
 
             extension.modules.configureEach { module ->
-                val config = validatedCodegenConfig(
-                    module.codegenConfig,
-                    hasWebTarget,
-                    unsupportedWasiTargets,
-                )
+                val config = validatedCodegenConfig(module.codegenConfig, hasWebTarget)
                 addRuntime(
                     project = project,
                     config = config,
@@ -145,8 +133,8 @@ class ChasmPlugin : Plugin<Project> {
         }
         addDependency(project, selection, apiConfigurationName, implementationConfigurationName, runtimeNotation)
 
-        val wasiPreview1Notation = config.filter { value -> value.wasi == WasiLinking.AUTOMATIC }
-            .map { resolveWasiPreview1RuntimeNotation() }
+        val wasiPreview1Notation = config.filter { value -> value.wasi is WasiLinking.Automatic }
+            .map { resolveWasiPreview1RuntimeNotation(jvmArtifact) }
         addDependency(project, selection, apiConfigurationName, implementationConfigurationName, wasiPreview1Notation)
 
         val coroutinesNotation = config.filter { value -> value.runtime == CodegenRuntime.CHASM }
@@ -178,21 +166,9 @@ class ChasmPlugin : Plugin<Project> {
     private fun validatedCodegenConfig(
         config: Provider<CodegenConfig>,
         hasWebTarget: Provider<Boolean>,
-        unsupportedWasiTargets: Provider<Set<String>>,
-    ): Provider<CodegenConfig> = config.zip(
-        hasWebTarget.zip(unsupportedWasiTargets) { webTarget, unsupportedTargets ->
-            TargetCompatibility(webTarget, unsupportedTargets)
-        },
-    ) { configuredValue, compatibility ->
-        val value = validateWasiRuntime(configuredValue)
-        if (value.wasi == WasiLinking.AUTOMATIC && compatibility.unsupportedWasiTargets.isNotEmpty()) {
-            throw InvalidUserCodeException(
-                "The current Preview 1 provider for WasiLinking.AUTOMATIC does not support targets: " +
-                    compatibility.unsupportedWasiTargets.sorted().joinToString(", ") + ". " +
-                    "Use WasiLinking.DISABLED or move the generated module to a supported source set.",
-            )
-        }
-        if (value.runtime == CodegenRuntime.CHASM && compatibility.hasWebTarget) {
+    ): Provider<CodegenConfig> = config.zip(hasWebTarget) { configured, webTarget ->
+        val value = validateWasiRuntime(configured)
+        if (value.runtime == CodegenRuntime.CHASM && webTarget) {
             throw InvalidUserCodeException(
                 "CodegenRuntime.CHASM only supports Chasm's JVM, Android, and Kotlin/Native targets. " +
                     "Use CodegenRuntime.PORTABLE_VM for modules generated in a source set shared with JS or Wasm JS.",
@@ -202,9 +178,9 @@ class ChasmPlugin : Plugin<Project> {
     }
 
     private fun validateWasiRuntime(config: CodegenConfig): CodegenConfig {
-        if (config.wasi == WasiLinking.AUTOMATIC && config.runtime != CodegenRuntime.CHASM) {
+        if (config.wasi is WasiLinking.Automatic && config.runtime != CodegenRuntime.CHASM) {
             throw InvalidUserCodeException(
-                "WasiLinking.AUTOMATIC requires CodegenRuntime.CHASM because the WASI binding uses " +
+                "WasiLinking.Automatic requires CodegenRuntime.CHASM because the WASI binding uses " +
                     "Chasm's direct host-function API.",
             )
         }
@@ -219,16 +195,13 @@ class ChasmPlugin : Plugin<Project> {
         return if (jvmArtifact) BuildConfig.CHASM_JVM_DEPENDENCY else BuildConfig.CHASM_DEPENDENCY
     }
 
-    private fun resolveWasiPreview1RuntimeNotation(): String = BuildConfig.WASI_PREVIEW1_DEPENDENCY
+    private fun resolveWasiPreview1RuntimeNotation(jvmArtifact: Boolean = false): String {
+        return if (jvmArtifact) BuildConfig.WASI_PREVIEW1_JVM_DEPENDENCY else BuildConfig.WASI_PREVIEW1_DEPENDENCY
+    }
 
     private fun resolveKotlinPoetNotation(): String {
         return BuildConfig.KOTLIN_POET_DEPENDENCY
     }
-
-    private data class TargetCompatibility(
-        val hasWebTarget: Boolean,
-        val unsupportedWasiTargets: Set<String>,
-    )
 
     private companion object {
         private const val KOTLIN_MULTIPLATFORM_PLUGIN_ID = "org.jetbrains.kotlin.multiplatform"
@@ -241,22 +214,3 @@ class ChasmPlugin : Plugin<Project> {
         private const val WORKER_CLASSPATH_CONFIGURATION_NAME = "chasmCodegenWorkerClasspath"
     }
 }
-
-private fun KotlinTarget.supportsWasiPreview1(): Boolean = when (platformType) {
-    KotlinPlatformType.jvm,
-    KotlinPlatformType.androidJvm,
-    KotlinPlatformType.common,
-    -> true
-    KotlinPlatformType.native -> (this as KotlinNativeTarget).konanTarget in WASI_PREVIEW1_NATIVE_TARGETS
-    KotlinPlatformType.js,
-    KotlinPlatformType.wasm,
-    -> false
-}
-
-private val WASI_PREVIEW1_NATIVE_TARGETS = setOf(
-    KonanTarget.IOS_ARM64,
-    KonanTarget.IOS_SIMULATOR_ARM64,
-    KonanTarget.LINUX_ARM64,
-    KonanTarget.LINUX_X64,
-    KonanTarget.MACOS_ARM64,
-)

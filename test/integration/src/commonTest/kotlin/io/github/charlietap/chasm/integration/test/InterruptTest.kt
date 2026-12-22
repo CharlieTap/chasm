@@ -9,6 +9,7 @@ import io.github.charlietap.chasm.embedding.error.ExecutionError
 import io.github.charlietap.chasm.embedding.error.TrapReason
 import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.interrupt
+import io.github.charlietap.chasm.embedding.interruptible
 import io.github.charlietap.chasm.embedding.remainingFuel
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.chasm.embedding.shapes.Import
@@ -31,6 +32,15 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 
 class InterruptTest {
+
+    @Test
+    fun `a store reports whether it can be interrupted`() = integrationTest(INTERRUPT_FIXTURE) {
+        val (enabled, _) = interruptRunner(RuntimeConfig(interrupts = true))
+        val (disabled, _) = interruptRunner(RuntimeConfig())
+
+        assertEquals(true, interruptible(enabled), engine.name())
+        assertEquals(false, interruptible(disabled), engine.name())
+    }
 
     @Test
     fun `interrupting a store that is not interruptible throws`() = integrationTest(INTERRUPT_FIXTURE) {

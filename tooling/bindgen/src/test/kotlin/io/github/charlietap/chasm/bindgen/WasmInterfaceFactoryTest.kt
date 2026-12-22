@@ -42,7 +42,7 @@ class WasmInterfaceFactoryTest {
     @Test
     fun `detects enabled WASI Preview 1 imports`() {
         val actual = createInterface(
-            config = codegenConfig(wasi = WasiLinking.AUTOMATIC),
+            config = codegenConfig(wasi = WasiLinking.Automatic()),
             info = moduleInfo(
                 imports = listOf(
                     importDefinition(
@@ -77,7 +77,7 @@ class WasmInterfaceFactoryTest {
     @Test
     fun `does not link WASI when the namespace is absent`() {
         val actual = createInterface(
-            config = codegenConfig(wasi = WasiLinking.AUTOMATIC),
+            config = codegenConfig(wasi = WasiLinking.Automatic()),
             info = moduleInfo(
                 imports = listOf(
                     importDefinition(

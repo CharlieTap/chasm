@@ -17,6 +17,7 @@ val annotationsProject = rootProject.findProject(":annotations")?.takeIf { found
 conventions.jvmBytecodeVersion.convention(
     libs.versions.java.library.bytecode.version.map(String::toInt),
 )
+conventions.internalChasmApi.convention(true)
 
 fun JavaCompile.targetBytecodeVersion(version: Provider<Int>) {
     options.release.set(version)
@@ -89,7 +90,11 @@ tasks.withType<KotlinCompilationTask<*>>().configureEach {
             "-Xcollection-literals",
         )
         if (annotationsProject != null) {
-            freeCompilerArgs.add("-opt-in=io.github.charlietap.chasm.InternalChasmApi")
+            freeCompilerArgs.addAll(
+                conventions.internalChasmApi.map { allowed ->
+                    if (allowed) listOf("-opt-in=io.github.charlietap.chasm.InternalChasmApi") else emptyList()
+                },
+            )
         }
     }
 }

@@ -137,6 +137,10 @@ internal class ClassInterfaceGenerator(
             addProperty(memoryPropertyGenerator(packageName, interfaceName, memory))
         }
 
+        if (wasmInterface.exposesExitCode) {
+            addProperty(EXIT_CODE_PROPERTY_NAME, INT.copy(nullable = true))
+        }
+
         controls.forEach { control ->
             addFunction(control.signature().addModifiers(KModifier.ABSTRACT).build())
         }

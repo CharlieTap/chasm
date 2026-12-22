@@ -22,7 +22,7 @@ kotlin {
         }
     }
 
-    listOf(macosArm64(), linuxX64()).forEach { target ->
+    listOf(macosArm64(), linuxX64(), mingwX64()).forEach { target ->
         target.binaries {
             test(listOf(NativeBuildType.RELEASE))
         }
@@ -53,12 +53,12 @@ kotlin {
                 api(libs.corpus.lib)
 
                 implementation(projects.runtime.core)
+                implementation(projects.system1)
                 implementation(projects.typeSystem)
                 implementation(libs.kotlinx.coroutines.core)
                 implementation(libs.kotlinx.io.core)
                 implementation(libs.kotlinx.serialization)
                 implementation(libs.result)
-                implementation(libs.wasi.emscripten.host.chasm.wasip1.kmp)
             }
         }
 

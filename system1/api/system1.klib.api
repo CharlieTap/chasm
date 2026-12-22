@@ -1,0 +1,162 @@
+// Klib ABI Dump
+// Targets: [iosArm64, iosSimulatorArm64, linuxArm64, linuxX64, macosArm64, mingwX64]
+// Rendering settings:
+// - Signature version: 2
+// - Show manifest properties: true
+// - Show declarations: true
+
+// Library unique name: <io.github.charlietap.chasm:system1>
+abstract fun interface io.github.charlietap.chasm.wasi/WasiClock { // io.github.charlietap.chasm.wasi/WasiClock|null[0]
+    open val resolution // io.github.charlietap.chasm.wasi/WasiClock.resolution|{}resolution[0]
+        open fun <get-resolution>(): kotlin/Long // io.github.charlietap.chasm.wasi/WasiClock.resolution.<get-resolution>|<get-resolution>(){}[0]
+
+    abstract fun nanoseconds(): kotlin/Long // io.github.charlietap.chasm.wasi/WasiClock.nanoseconds|nanoseconds(){}[0]
+}
+
+sealed interface io.github.charlietap.chasm.wasi/WasiError { // io.github.charlietap.chasm.wasi/WasiError|null[0]
+    final class PreopenUnavailable : io.github.charlietap.chasm.wasi/WasiError { // io.github.charlietap.chasm.wasi/WasiError.PreopenUnavailable|null[0]
+        constructor <init>(io.github.charlietap.chasm.wasi/WasiPreopen, kotlin/String) // io.github.charlietap.chasm.wasi/WasiError.PreopenUnavailable.<init>|<init>(io.github.charlietap.chasm.wasi.WasiPreopen;kotlin.String){}[0]
+
+        final val message // io.github.charlietap.chasm.wasi/WasiError.PreopenUnavailable.message|{}message[0]
+            final fun <get-message>(): kotlin/String // io.github.charlietap.chasm.wasi/WasiError.PreopenUnavailable.message.<get-message>|<get-message>(){}[0]
+        final val preopen // io.github.charlietap.chasm.wasi/WasiError.PreopenUnavailable.preopen|{}preopen[0]
+            final fun <get-preopen>(): io.github.charlietap.chasm.wasi/WasiPreopen // io.github.charlietap.chasm.wasi/WasiError.PreopenUnavailable.preopen.<get-preopen>|<get-preopen>(){}[0]
+
+        final fun component1(): io.github.charlietap.chasm.wasi/WasiPreopen // io.github.charlietap.chasm.wasi/WasiError.PreopenUnavailable.component1|component1(){}[0]
+        final fun component2(): kotlin/String // io.github.charlietap.chasm.wasi/WasiError.PreopenUnavailable.component2|component2(){}[0]
+        final fun copy(io.github.charlietap.chasm.wasi/WasiPreopen = ..., kotlin/String = ...): io.github.charlietap.chasm.wasi/WasiError.PreopenUnavailable // io.github.charlietap.chasm.wasi/WasiError.PreopenUnavailable.copy|copy(io.github.charlietap.chasm.wasi.WasiPreopen;kotlin.String){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // io.github.charlietap.chasm.wasi/WasiError.PreopenUnavailable.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // io.github.charlietap.chasm.wasi/WasiError.PreopenUnavailable.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // io.github.charlietap.chasm.wasi/WasiError.PreopenUnavailable.toString|toString(){}[0]
+    }
+}
+
+sealed interface io.github.charlietap.chasm.wasi/WasiInput { // io.github.charlietap.chasm.wasi/WasiInput|null[0]
+    final class Pipe : io.github.charlietap.chasm.wasi/WasiInput { // io.github.charlietap.chasm.wasi/WasiInput.Pipe|null[0]
+        constructor <init>(io.github.charlietap.chasm.wasi/WasiPipe) // io.github.charlietap.chasm.wasi/WasiInput.Pipe.<init>|<init>(io.github.charlietap.chasm.wasi.WasiPipe){}[0]
+
+        final val pipe // io.github.charlietap.chasm.wasi/WasiInput.Pipe.pipe|{}pipe[0]
+            final fun <get-pipe>(): io.github.charlietap.chasm.wasi/WasiPipe // io.github.charlietap.chasm.wasi/WasiInput.Pipe.pipe.<get-pipe>|<get-pipe>(){}[0]
+
+        final fun component1(): io.github.charlietap.chasm.wasi/WasiPipe // io.github.charlietap.chasm.wasi/WasiInput.Pipe.component1|component1(){}[0]
+        final fun copy(io.github.charlietap.chasm.wasi/WasiPipe = ...): io.github.charlietap.chasm.wasi/WasiInput.Pipe // io.github.charlietap.chasm.wasi/WasiInput.Pipe.copy|copy(io.github.charlietap.chasm.wasi.WasiPipe){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // io.github.charlietap.chasm.wasi/WasiInput.Pipe.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // io.github.charlietap.chasm.wasi/WasiInput.Pipe.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // io.github.charlietap.chasm.wasi/WasiInput.Pipe.toString|toString(){}[0]
+    }
+
+    final object Closed : io.github.charlietap.chasm.wasi/WasiInput { // io.github.charlietap.chasm.wasi/WasiInput.Closed|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // io.github.charlietap.chasm.wasi/WasiInput.Closed.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // io.github.charlietap.chasm.wasi/WasiInput.Closed.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // io.github.charlietap.chasm.wasi/WasiInput.Closed.toString|toString(){}[0]
+    }
+
+    final object Inherited : io.github.charlietap.chasm.wasi/WasiInput { // io.github.charlietap.chasm.wasi/WasiInput.Inherited|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // io.github.charlietap.chasm.wasi/WasiInput.Inherited.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // io.github.charlietap.chasm.wasi/WasiInput.Inherited.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // io.github.charlietap.chasm.wasi/WasiInput.Inherited.toString|toString(){}[0]
+    }
+}
+
+sealed interface io.github.charlietap.chasm.wasi/WasiOutput { // io.github.charlietap.chasm.wasi/WasiOutput|null[0]
+    final class Pipe : io.github.charlietap.chasm.wasi/WasiOutput { // io.github.charlietap.chasm.wasi/WasiOutput.Pipe|null[0]
+        constructor <init>(io.github.charlietap.chasm.wasi/WasiPipe) // io.github.charlietap.chasm.wasi/WasiOutput.Pipe.<init>|<init>(io.github.charlietap.chasm.wasi.WasiPipe){}[0]
+
+        final val pipe // io.github.charlietap.chasm.wasi/WasiOutput.Pipe.pipe|{}pipe[0]
+            final fun <get-pipe>(): io.github.charlietap.chasm.wasi/WasiPipe // io.github.charlietap.chasm.wasi/WasiOutput.Pipe.pipe.<get-pipe>|<get-pipe>(){}[0]
+
+        final fun component1(): io.github.charlietap.chasm.wasi/WasiPipe // io.github.charlietap.chasm.wasi/WasiOutput.Pipe.component1|component1(){}[0]
+        final fun copy(io.github.charlietap.chasm.wasi/WasiPipe = ...): io.github.charlietap.chasm.wasi/WasiOutput.Pipe // io.github.charlietap.chasm.wasi/WasiOutput.Pipe.copy|copy(io.github.charlietap.chasm.wasi.WasiPipe){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // io.github.charlietap.chasm.wasi/WasiOutput.Pipe.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // io.github.charlietap.chasm.wasi/WasiOutput.Pipe.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // io.github.charlietap.chasm.wasi/WasiOutput.Pipe.toString|toString(){}[0]
+    }
+
+    final object Discard : io.github.charlietap.chasm.wasi/WasiOutput { // io.github.charlietap.chasm.wasi/WasiOutput.Discard|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // io.github.charlietap.chasm.wasi/WasiOutput.Discard.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // io.github.charlietap.chasm.wasi/WasiOutput.Discard.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // io.github.charlietap.chasm.wasi/WasiOutput.Discard.toString|toString(){}[0]
+    }
+
+    final object Inherited : io.github.charlietap.chasm.wasi/WasiOutput { // io.github.charlietap.chasm.wasi/WasiOutput.Inherited|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // io.github.charlietap.chasm.wasi/WasiOutput.Inherited.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // io.github.charlietap.chasm.wasi/WasiOutput.Inherited.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // io.github.charlietap.chasm.wasi/WasiOutput.Inherited.toString|toString(){}[0]
+    }
+}
+
+final class io.github.charlietap.chasm.system1/Wasi : kotlin/AutoCloseable { // io.github.charlietap.chasm.system1/Wasi|null[0]
+    final val exitCode // io.github.charlietap.chasm.system1/Wasi.exitCode|{}exitCode[0]
+        final fun <get-exitCode>(): kotlin/Int? // io.github.charlietap.chasm.system1/Wasi.exitCode.<get-exitCode>|<get-exitCode>(){}[0]
+
+    final fun close() // io.github.charlietap.chasm.system1/Wasi.close|close(){}[0]
+    final fun imports(io.github.charlietap.chasm.embedding.shapes/Module): kotlin.collections/List<io.github.charlietap.chasm.embedding.shapes/Import> // io.github.charlietap.chasm.system1/Wasi.imports|imports(io.github.charlietap.chasm.embedding.shapes.Module){}[0]
+    final suspend fun start(io.github.charlietap.chasm.embedding.shapes/Instance, kotlin.coroutines/CoroutineContext = ...): io.github.charlietap.chasm.embedding.shapes/ChasmResult<kotlin/Int, io.github.charlietap.chasm.embedding.error/InvocationError> // io.github.charlietap.chasm.system1/Wasi.start|start(io.github.charlietap.chasm.embedding.shapes.Instance;kotlin.coroutines.CoroutineContext){}[0]
+}
+
+final class io.github.charlietap.chasm.system1/WasiConfig { // io.github.charlietap.chasm.system1/WasiConfig|null[0]
+    constructor <init>(kotlin.collections/List<kotlin/String> = ..., kotlin.collections/Map<kotlin/String, kotlin/String> = ..., kotlin.collections/List<io.github.charlietap.chasm.wasi/WasiPreopen> = ..., io.github.charlietap.chasm.wasi/WasiInput = ..., io.github.charlietap.chasm.wasi/WasiOutput = ..., io.github.charlietap.chasm.wasi/WasiOutput = ..., io.github.charlietap.chasm.wasi/WasiClock = ..., io.github.charlietap.chasm.wasi/WasiClock = ..., kotlin.random/Random = ...) // io.github.charlietap.chasm.system1/WasiConfig.<init>|<init>(kotlin.collections.List<kotlin.String>;kotlin.collections.Map<kotlin.String,kotlin.String>;kotlin.collections.List<io.github.charlietap.chasm.wasi.WasiPreopen>;io.github.charlietap.chasm.wasi.WasiInput;io.github.charlietap.chasm.wasi.WasiOutput;io.github.charlietap.chasm.wasi.WasiOutput;io.github.charlietap.chasm.wasi.WasiClock;io.github.charlietap.chasm.wasi.WasiClock;kotlin.random.Random){}[0]
+
+    final val arguments // io.github.charlietap.chasm.system1/WasiConfig.arguments|{}arguments[0]
+        final fun <get-arguments>(): kotlin.collections/List<kotlin/String> // io.github.charlietap.chasm.system1/WasiConfig.arguments.<get-arguments>|<get-arguments>(){}[0]
+    final val environment // io.github.charlietap.chasm.system1/WasiConfig.environment|{}environment[0]
+        final fun <get-environment>(): kotlin.collections/Map<kotlin/String, kotlin/String> // io.github.charlietap.chasm.system1/WasiConfig.environment.<get-environment>|<get-environment>(){}[0]
+    final val monotonic // io.github.charlietap.chasm.system1/WasiConfig.monotonic|{}monotonic[0]
+        final fun <get-monotonic>(): io.github.charlietap.chasm.wasi/WasiClock // io.github.charlietap.chasm.system1/WasiConfig.monotonic.<get-monotonic>|<get-monotonic>(){}[0]
+    final val preopens // io.github.charlietap.chasm.system1/WasiConfig.preopens|{}preopens[0]
+        final fun <get-preopens>(): kotlin.collections/List<io.github.charlietap.chasm.wasi/WasiPreopen> // io.github.charlietap.chasm.system1/WasiConfig.preopens.<get-preopens>|<get-preopens>(){}[0]
+    final val random // io.github.charlietap.chasm.system1/WasiConfig.random|{}random[0]
+        final fun <get-random>(): kotlin.random/Random // io.github.charlietap.chasm.system1/WasiConfig.random.<get-random>|<get-random>(){}[0]
+    final val realtime // io.github.charlietap.chasm.system1/WasiConfig.realtime|{}realtime[0]
+        final fun <get-realtime>(): io.github.charlietap.chasm.wasi/WasiClock // io.github.charlietap.chasm.system1/WasiConfig.realtime.<get-realtime>|<get-realtime>(){}[0]
+    final val stderr // io.github.charlietap.chasm.system1/WasiConfig.stderr|{}stderr[0]
+        final fun <get-stderr>(): io.github.charlietap.chasm.wasi/WasiOutput // io.github.charlietap.chasm.system1/WasiConfig.stderr.<get-stderr>|<get-stderr>(){}[0]
+    final val stdin // io.github.charlietap.chasm.system1/WasiConfig.stdin|{}stdin[0]
+        final fun <get-stdin>(): io.github.charlietap.chasm.wasi/WasiInput // io.github.charlietap.chasm.system1/WasiConfig.stdin.<get-stdin>|<get-stdin>(){}[0]
+    final val stdout // io.github.charlietap.chasm.system1/WasiConfig.stdout|{}stdout[0]
+        final fun <get-stdout>(): io.github.charlietap.chasm.wasi/WasiOutput // io.github.charlietap.chasm.system1/WasiConfig.stdout.<get-stdout>|<get-stdout>(){}[0]
+
+    final fun component1(): kotlin.collections/List<kotlin/String> // io.github.charlietap.chasm.system1/WasiConfig.component1|component1(){}[0]
+    final fun component2(): kotlin.collections/Map<kotlin/String, kotlin/String> // io.github.charlietap.chasm.system1/WasiConfig.component2|component2(){}[0]
+    final fun component3(): kotlin.collections/List<io.github.charlietap.chasm.wasi/WasiPreopen> // io.github.charlietap.chasm.system1/WasiConfig.component3|component3(){}[0]
+    final fun component4(): io.github.charlietap.chasm.wasi/WasiInput // io.github.charlietap.chasm.system1/WasiConfig.component4|component4(){}[0]
+    final fun component5(): io.github.charlietap.chasm.wasi/WasiOutput // io.github.charlietap.chasm.system1/WasiConfig.component5|component5(){}[0]
+    final fun component6(): io.github.charlietap.chasm.wasi/WasiOutput // io.github.charlietap.chasm.system1/WasiConfig.component6|component6(){}[0]
+    final fun component7(): io.github.charlietap.chasm.wasi/WasiClock // io.github.charlietap.chasm.system1/WasiConfig.component7|component7(){}[0]
+    final fun component8(): io.github.charlietap.chasm.wasi/WasiClock // io.github.charlietap.chasm.system1/WasiConfig.component8|component8(){}[0]
+    final fun component9(): kotlin.random/Random // io.github.charlietap.chasm.system1/WasiConfig.component9|component9(){}[0]
+    final fun copy(kotlin.collections/List<kotlin/String> = ..., kotlin.collections/Map<kotlin/String, kotlin/String> = ..., kotlin.collections/List<io.github.charlietap.chasm.wasi/WasiPreopen> = ..., io.github.charlietap.chasm.wasi/WasiInput = ..., io.github.charlietap.chasm.wasi/WasiOutput = ..., io.github.charlietap.chasm.wasi/WasiOutput = ..., io.github.charlietap.chasm.wasi/WasiClock = ..., io.github.charlietap.chasm.wasi/WasiClock = ..., kotlin.random/Random = ...): io.github.charlietap.chasm.system1/WasiConfig // io.github.charlietap.chasm.system1/WasiConfig.copy|copy(kotlin.collections.List<kotlin.String>;kotlin.collections.Map<kotlin.String,kotlin.String>;kotlin.collections.List<io.github.charlietap.chasm.wasi.WasiPreopen>;io.github.charlietap.chasm.wasi.WasiInput;io.github.charlietap.chasm.wasi.WasiOutput;io.github.charlietap.chasm.wasi.WasiOutput;io.github.charlietap.chasm.wasi.WasiClock;io.github.charlietap.chasm.wasi.WasiClock;kotlin.random.Random){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // io.github.charlietap.chasm.system1/WasiConfig.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // io.github.charlietap.chasm.system1/WasiConfig.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // io.github.charlietap.chasm.system1/WasiConfig.toString|toString(){}[0]
+}
+
+final class io.github.charlietap.chasm.wasi/WasiPipe { // io.github.charlietap.chasm.wasi/WasiPipe|null[0]
+    constructor <init>(kotlin/Int = ...) // io.github.charlietap.chasm.wasi/WasiPipe.<init>|<init>(kotlin.Int){}[0]
+
+    final fun close() // io.github.charlietap.chasm.wasi/WasiPipe.close|close(){}[0]
+    final fun tryRead(kotlin/ByteArray, kotlin/Int = ..., kotlin/Int = ...): kotlin/Int // io.github.charlietap.chasm.wasi/WasiPipe.tryRead|tryRead(kotlin.ByteArray;kotlin.Int;kotlin.Int){}[0]
+    final suspend fun read(kotlin/ByteArray, kotlin/Int = ..., kotlin/Int = ...): kotlin/Int // io.github.charlietap.chasm.wasi/WasiPipe.read|read(kotlin.ByteArray;kotlin.Int;kotlin.Int){}[0]
+    final suspend fun write(kotlin/ByteArray, kotlin/Int = ..., kotlin/Int = ...): kotlin/Int // io.github.charlietap.chasm.wasi/WasiPipe.write|write(kotlin.ByteArray;kotlin.Int;kotlin.Int){}[0]
+}
+
+final class io.github.charlietap.chasm.wasi/WasiPreopen { // io.github.charlietap.chasm.wasi/WasiPreopen|null[0]
+    constructor <init>(kotlin/String, kotlin/String, kotlin/Boolean = ...) // io.github.charlietap.chasm.wasi/WasiPreopen.<init>|<init>(kotlin.String;kotlin.String;kotlin.Boolean){}[0]
+
+    final val guestPath // io.github.charlietap.chasm.wasi/WasiPreopen.guestPath|{}guestPath[0]
+        final fun <get-guestPath>(): kotlin/String // io.github.charlietap.chasm.wasi/WasiPreopen.guestPath.<get-guestPath>|<get-guestPath>(){}[0]
+    final val hostPath // io.github.charlietap.chasm.wasi/WasiPreopen.hostPath|{}hostPath[0]
+        final fun <get-hostPath>(): kotlin/String // io.github.charlietap.chasm.wasi/WasiPreopen.hostPath.<get-hostPath>|<get-hostPath>(){}[0]
+    final val readOnly // io.github.charlietap.chasm.wasi/WasiPreopen.readOnly|{}readOnly[0]
+        final fun <get-readOnly>(): kotlin/Boolean // io.github.charlietap.chasm.wasi/WasiPreopen.readOnly.<get-readOnly>|<get-readOnly>(){}[0]
+
+    final fun component1(): kotlin/String // io.github.charlietap.chasm.wasi/WasiPreopen.component1|component1(){}[0]
+    final fun component2(): kotlin/String // io.github.charlietap.chasm.wasi/WasiPreopen.component2|component2(){}[0]
+    final fun component3(): kotlin/Boolean // io.github.charlietap.chasm.wasi/WasiPreopen.component3|component3(){}[0]
+    final fun copy(kotlin/String = ..., kotlin/String = ..., kotlin/Boolean = ...): io.github.charlietap.chasm.wasi/WasiPreopen // io.github.charlietap.chasm.wasi/WasiPreopen.copy|copy(kotlin.String;kotlin.String;kotlin.Boolean){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // io.github.charlietap.chasm.wasi/WasiPreopen.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // io.github.charlietap.chasm.wasi/WasiPreopen.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // io.github.charlietap.chasm.wasi/WasiPreopen.toString|toString(){}[0]
+}
+
+final fun io.github.charlietap.chasm.system1/wasi(io.github.charlietap.chasm.embedding.shapes/Store, io.github.charlietap.chasm.system1/WasiConfig = ...): io.github.charlietap.chasm.embedding.shapes/ChasmResult<io.github.charlietap.chasm.system1/Wasi, io.github.charlietap.chasm.wasi/WasiError> // io.github.charlietap.chasm.system1/wasi|wasi(io.github.charlietap.chasm.embedding.shapes.Store;io.github.charlietap.chasm.system1.WasiConfig){}[0]

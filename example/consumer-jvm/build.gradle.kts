@@ -28,7 +28,7 @@ chasm {
                 generateTypesafeGlobalProperties = true,
                 generateTypesafeMemoryProperties = true,
                 runtime = CodegenRuntime.CHASM,
-                wasi = WasiLinking.AUTOMATIC,
+                wasi = WasiLinking.Automatic(),
             )
             function("pal_string_function") {
                 stringReturnType(StringEncodingStrategy.POINTER_AND_LENGTH)

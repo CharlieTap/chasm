@@ -1,6 +1,5 @@
 package io.github.charlietap.chasm.corpus.instance
 
-import at.released.weh.host.EmbedderHost
 import io.github.charlietap.chasm.corpus.imports.ImportResolution
 import io.github.charlietap.chasm.embedding.shapes.Exports
 import io.github.charlietap.chasm.embedding.shapes.Global
@@ -43,6 +42,6 @@ internal class RuntimeSetup(
     }
 
     fun close() {
-        imports.hosts.forEach(EmbedderHost::close)
+        imports.wasi?.close()
     }
 }

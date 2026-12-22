@@ -141,6 +141,8 @@ internal data class MemoryBinding(
     val backingName: String = "_$name",
 )
 
+internal const val EXIT_CODE_PROPERTY_NAME = "exitCode"
+internal const val WASI_PROPERTY_NAME = "wasi"
 internal const val DEFAULT_MEMORY_EXPORT_NAME = "memory"
 internal const val DEFAULT_MEMORY_BACKING_NAME = "_$DEFAULT_MEMORY_EXPORT_NAME"
 
@@ -154,5 +156,6 @@ internal data class WasmInterface(
     val properties: List<Property>,
     val memories: List<MemoryBinding> = emptyList(),
     val linksWasiPreview1: Boolean = false,
+    val exposesExitCode: Boolean = false,
     val structViews: List<StructView> = emptyList(),
 )

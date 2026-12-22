@@ -89,6 +89,7 @@ abstract class ResolveCorpusFixturesTask : DefaultTask() {
     ): List<JsonObject> {
         val stdout = ByteArrayOutputStream()
         val args = buildList {
+            add("node")
             add(corpusScript)
             add("--version")
             add(version)

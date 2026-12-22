@@ -19,11 +19,13 @@ internal fun HostEffectsVerifier(
     val imports = context.setup.imports
 
     hostEffects["stdout"]?.let { expected ->
-        verifyOutput(context, "stdout mismatch", decodeBytes(expected), imports.stdout.toByteArray())?.let { failure -> return failure }
+        val actual = imports.wasi?.stdout?.toByteArray() ?: ByteArray(0)
+        verifyOutput(context, "stdout mismatch", decodeBytes(expected), actual)?.let { failure -> return failure }
     }
 
     hostEffects["stderr"]?.let { expected ->
-        verifyOutput(context, "stderr mismatch", decodeBytes(expected), imports.stderr.toByteArray())?.let { failure -> return failure }
+        val actual = imports.wasi?.stderr?.toByteArray() ?: ByteArray(0)
+        verifyOutput(context, "stderr mismatch", decodeBytes(expected), actual)?.let { failure -> return failure }
     }
 
     hostEffects["import_captures"]?.jsonArray?.forEach { element ->

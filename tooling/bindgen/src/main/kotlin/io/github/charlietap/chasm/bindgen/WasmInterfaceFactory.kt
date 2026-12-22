@@ -4,6 +4,7 @@ import com.squareup.kotlinpoet.ClassName
 import com.squareup.kotlinpoet.NameAllocator
 import io.github.charlietap.chasm.bindgen.ext.asType
 import io.github.charlietap.chasm.bindgen.ext.asValue
+import io.github.charlietap.chasm.embedding.shapes.ExportDefinition
 import io.github.charlietap.chasm.embedding.shapes.FunctionNameData
 import io.github.charlietap.chasm.embedding.shapes.ModuleInfo
 import io.github.charlietap.chasm.runtime.type.ExternalType
@@ -474,6 +475,17 @@ internal class WasmInterfaceFactory(
                 null
             },
         )
+        val wasi = config.wasi
+        val linksWasiPreview1 = wasi is WasiLinking.Automatic &&
+            info.imports.any { definition -> definition.moduleName == WASI_SNAPSHOT_PREVIEW1_MODULE_NAME }
+        val exposesExitCode = linksWasiPreview1 && wasi.generateExitCode
+        val runsReactorInitializer = linksWasiPreview1 && wasi.initialize && info.exports.any(::isReactorInitializer)
+        val orderedInitializers = if (runsReactorInitializer) {
+            setOf(REACTOR_INITIALIZER_EXPORT_NAME) + initializers
+        } else {
+            initializers
+        }
+
         val functions = mutableListOf<Function>()
         val properties = mutableListOf<Property>()
         val memoryExports = mutableListOf<MemoryExport>()
@@ -488,7 +500,7 @@ internal class WasmInterfaceFactory(
             when (val type = export.type) {
                 is ExternalType.Function -> {
                     try {
-                        if (initializers.contains(export.name)) return@forEach
+                        if (orderedInitializers.contains(export.name)) return@forEach
                         val function = gcTypes.transaction {
                             functionFactory(
                                 name = export.name,
@@ -541,7 +553,9 @@ internal class WasmInterfaceFactory(
             CodegenRuntime.PORTABLE_VM -> functions.map(::preparedFunctionPropertyName) + portableVmBufferNames(functions)
             CodegenRuntime.CHASM -> functions.map(::unboxedCallPropertyName) + callConvention.reservedNames(functions)
         }
+        val wasiPropertyNames = if (exposesExitCode) setOf(WASI_PROPERTY_NAME, EXIT_CODE_PROPERTY_NAME) else emptySet()
         val reservedNames = IMPLEMENTATION_PROPERTY_NAMES +
+            wasiPropertyNames +
             properties.map { property -> property.name } +
             runtimePropertyNames
         val memories = memoryBindingFactory(memoryExports, reservedNames)
@@ -552,16 +566,25 @@ internal class WasmInterfaceFactory(
             interfaceName = interfaceName,
             packageName = packageName,
             allocator = allocator,
-            initializers = initializers,
+            initializers = orderedInitializers,
             functions = functions,
             properties = properties,
             memories = memories,
             types = types,
-            linksWasiPreview1 = config.wasi == WasiLinking.AUTOMATIC && info.imports.any { definition ->
-                definition.moduleName == WASI_SNAPSHOT_PREVIEW1_MODULE_NAME
-            },
+            linksWasiPreview1 = linksWasiPreview1,
+            exposesExitCode = exposesExitCode,
             structViews = gcTypes.structViews,
         )
+    }
+
+    private fun isReactorInitializer(export: ExportDefinition): Boolean {
+
+        val functionType = (export.type as? ExternalType.Function)?.functionType
+
+        return export.name == REACTOR_INITIALIZER_EXPORT_NAME &&
+            functionType != null &&
+            functionType.params.types.isEmpty() &&
+            functionType.results.types.isEmpty()
     }
 
     private fun portableVmBufferNames(functions: List<Function>): List<String> {
@@ -573,5 +596,6 @@ internal class WasmInterfaceFactory(
 
     private companion object {
         private const val WASI_SNAPSHOT_PREVIEW1_MODULE_NAME = "wasi_snapshot_preview1"
+        private const val REACTOR_INITIALIZER_EXPORT_NAME = "_initialize"
     }
 }

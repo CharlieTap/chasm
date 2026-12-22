@@ -5,7 +5,9 @@
 
 package io.github.charlietap.chasm.memory
 
+import io.github.charlietap.chasm.host.UnsafeHostApi
 import io.github.charlietap.chasm.runtime.host.HostMemory
+import io.github.charlietap.chasm.runtime.host.PointerHostMemory
 import io.github.charlietap.chasm.runtime.memory.LinearMemory
 import kotlinx.cinterop.ByteVar
 import kotlinx.cinterop.CPointer
@@ -31,7 +33,8 @@ internal const val MAX_NATIVE_MEMORY_BYTES = MAX_NATIVE_MEMORY_PAGES * LinearMem
 @PublishedApi
 internal class NativeMappedLinearMemory private constructor(
     state: NativeMappedLinearMemoryState,
-) : LinearMemory {
+) : LinearMemory,
+    PointerHostMemory {
 
     @PublishedApi
     internal val base: CPointer<ByteVar> = state.base
@@ -53,6 +56,11 @@ internal class NativeMappedLinearMemory private constructor(
 
     internal val baseAddress: Long
         get() = nativeBase.toLong()
+
+    @UnsafeHostApi
+    override fun unsafeBorrowPointer(): CPointer<ByteVar> {
+        return base
+    }
 
     override fun grow(pagesToAdd: Int): LinearMemory {
         require(pagesToAdd >= 0) { "Linear memory cannot shrink" }

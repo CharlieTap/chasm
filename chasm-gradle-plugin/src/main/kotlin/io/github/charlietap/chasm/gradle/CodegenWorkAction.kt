@@ -87,8 +87,15 @@ private fun CodegenConfig.toBindgen() = BindgenCodegenConfig(
     generateTypesafeMemoryProperties = generateTypesafeMemoryProperties,
     generateSuspendingFactories = generateSuspendingFactories,
     runtime = BindgenCodegenRuntime.valueOf(runtime.name),
-    wasi = BindgenWasiLinking.valueOf(wasi.name),
+    wasi = wasi.toBindgen(),
 )
+
+private fun WasiLinking.toBindgen(): BindgenWasiLinking {
+    return when (this) {
+        is WasiLinking.Disabled -> BindgenWasiLinking.Disabled
+        is WasiLinking.Automatic -> BindgenWasiLinking.Automatic(initialize, generateExitCode)
+    }
+}
 
 private fun WasmFunction.toBindgen() = BindgenWasmFunction(
     name = name,

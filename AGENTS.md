@@ -15,12 +15,12 @@
   |---|---|---|
   | `./gradlew corpus` | JVM (part of `test`) | `test/corpus/build/reports/corpus/jvm.json` |
   | `./gradlew corpusAndroidHost` | Android class files on the host JVM (part of `testAndroidHostTest`) | `.../corpus/androidHost.json` |
-  | `./gradlew corpusMacosArm64`, `corpusLinuxX64` | native interpreter (part of `macosArm64Test`, `linuxX64Test`) | `.../corpus/<target>.json` |
+  | `./gradlew corpusMacosArm64`, `corpusLinuxX64`, `corpusMingwX64` | native interpreter (part of `macosArm64Test`, `linuxX64Test`, `mingwX64Test`) | `.../corpus/<target>.json` |
   | `./gradlew corpusAndroidDevice` | a phone, attached, unlocked and on power | `.../corpus/androidDevice.json` |
 
   With more than one phone attached add `-PwasmCorpus.device=<model or
-  serial>`, for example `SM-S721B`. The corpus does not run on mingwX64 (the
-  WASI binding has no Windows build), linuxArm64 or iOS.
+  serial>`, for example `SM-S721B`. The corpus does not run on
+  linuxArm64 or iOS.
 - **Corpus timings:** every run measures one cold pass per fixture.
   `-PwasmCorpus.warmups=<n> -PwasmCorpus.rounds=<n>` optionally reruns each
   fixture for warm medians. On the JVM and native, a run with rounds collects

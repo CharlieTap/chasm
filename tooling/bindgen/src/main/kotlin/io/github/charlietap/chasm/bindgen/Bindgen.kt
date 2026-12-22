@@ -45,8 +45,8 @@ private class KotlinPoetBindingGenerator(
     override fun generate(info: ModuleInfo, options: BindingOptions): List<FileSpec> {
         val config = options.config
         val tier = config.executionTier
-        require(config.wasi != WasiLinking.AUTOMATIC || config.runtime == CodegenRuntime.CHASM) {
-            "WasiLinking.AUTOMATIC requires CodegenRuntime.CHASM because the WASI binding uses " +
+        require(config.wasi !is WasiLinking.Automatic || config.runtime == CodegenRuntime.CHASM) {
+            "WasiLinking.Automatic requires CodegenRuntime.CHASM because the WASI binding uses " +
                 "Chasm's direct host-function API."
         }
         require(config.runtime == CodegenRuntime.CHASM || tier is ExecutionTier.Interpreter) {
@@ -96,15 +96,20 @@ private class KotlinPoetBindingGenerator(
             ignoredExports = options.ignoredExports,
             logger = logger,
         )
-        require(tier !is ExecutionTier.Compiled || !wasmInterface.linksWasiPreview1) {
-            "WasiLinking.AUTOMATIC is not supported for ExecutionTier.Compiled yet. Use WasiLinking.DISABLED and " +
-                "pass the module's WASI imports."
-        }
         val controls = config.storeControls.map { control -> control.name }
-        val clashes = wasmInterface.functions.map { function -> function.name }.filter { name -> name in controls }
+        val functionNames = wasmInterface.functions.map { function -> function.name }
+        val clashes = functionNames.filter { name -> name in controls }
         require(clashes.isEmpty()) {
             "The module exports ${clashes.distinct().joinToString()}, which the generated store controls also " +
                 "name. Leave the export out with ignoredExports."
+        }
+        val memberNames = functionNames + wasmInterface.properties.map { property -> property.name }
+        require(!wasmInterface.exposesExitCode || EXIT_CODE_PROPERTY_NAME !in memberNames) {
+            "The module exports $EXIT_CODE_PROPERTY_NAME, which generateExitCode also names. Leave the export out with ignoredExports."
+        }
+        require(!wasmInterface.exposesExitCode || wasmInterface.properties.none { property -> property.name == WASI_PROPERTY_NAME }) {
+            "The module exports a global named $WASI_PROPERTY_NAME, which generateExitCode also needs. " +
+                "Leave the export out with ignoredExports."
         }
         return WasmInterfaceGenerator()(
             interfaceVisibility = options.interfaceVisibility,

@@ -65,6 +65,10 @@ class StoreRuntime(
         return meteredFuel().remaining
     }
 
+    fun interruptible(): Boolean {
+        return store.interrupt.enabled
+    }
+
     fun interrupt(): Boolean {
 
         val interrupt = store.interrupt

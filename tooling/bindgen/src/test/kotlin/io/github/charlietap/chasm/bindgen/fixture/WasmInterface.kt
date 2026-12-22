@@ -146,6 +146,7 @@ internal fun wasmInterface(
     memories: List<MemoryBinding> = [],
     allocator: ExportedAllocator? = null,
     linksWasiPreview1: Boolean = false,
+    exposesExitCode: Boolean = false,
 ) = WasmInterface(
     interfaceName = interfaceName,
     packageName = packageName,
@@ -156,4 +157,5 @@ internal fun wasmInterface(
     properties = properties,
     memories = memories,
     linksWasiPreview1 = linksWasiPreview1,
+    exposesExitCode = exposesExitCode,
 )

@@ -1,0 +1,9 @@
+package com.test
+
+import kotlin.Int
+
+public interface WasiReactorManual {
+  public fun initialize()
+
+  public fun work(): Int
+}

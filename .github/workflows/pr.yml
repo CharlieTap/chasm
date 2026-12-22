@@ -57,6 +57,7 @@ jobs:
             artifact: linuxX64
           - os: windows-latest
             task: mingwX64Test
+            artifact: mingwX64
     uses: ./.github/workflows/task-runner.yml
     with:
       runner: ${{ matrix.os }}

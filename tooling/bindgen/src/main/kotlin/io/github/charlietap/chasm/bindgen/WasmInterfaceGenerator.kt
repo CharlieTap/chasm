@@ -111,6 +111,7 @@ internal class WasmInterfaceGenerator(
                         interfaceName = wasmInterface.interfaceName,
                         visibility = factoryVisibility,
                         linksWasiPreview1 = wasmInterface.linksWasiPreview1,
+                        exposesExitCode = wasmInterface.exposesExitCode,
                         config = config,
                     )
                 },

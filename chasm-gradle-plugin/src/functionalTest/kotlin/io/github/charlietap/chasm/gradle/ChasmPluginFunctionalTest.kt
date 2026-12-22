@@ -237,7 +237,7 @@ class ChasmPluginFunctionalTest {
     fun `JVM WASI dependency follows automatic linking`() {
         RuntimeDependencyConfiguration.entries.forEach { selection ->
             val configurationName = selection.name.lowercase()
-            listOf("DISABLED", "AUTOMATIC").forEach { wasi ->
+            listOf("Disabled" to false, "Automatic()" to true).forEach { (wasi, linked) ->
                 val project = project(
                     build = """
                         import io.github.charlietap.chasm.gradle.CodegenConfig
@@ -267,10 +267,10 @@ class ChasmPluginFunctionalTest {
 
                 val result = project.build("dependencies", "--configuration=$configurationName")
                 assertEquals(
-                    wasi == "AUTOMATIC",
-                    result.output.contains(wasiPreview1Dependency),
+                    linked,
+                    result.output.contains(wasiPreview1JvmDependency),
                 )
-                assertFalse(result.output.contains("bindings-chasm-wasip1-jvm"))
+                assertFalse(result.output.contains(wasiPreview1Dependency))
             }
         }
     }
@@ -290,7 +290,7 @@ class ChasmPluginFunctionalTest {
                 chasm {
                     modules.create("WasiService") {
                         packageName.set("test.chasm")
-                        codegenConfig.set(CodegenConfig(wasi = WasiLinking.AUTOMATIC))
+                        codegenConfig.set(CodegenConfig(wasi = WasiLinking.Automatic()))
                     }
                 }
             """,
@@ -300,7 +300,7 @@ class ChasmPluginFunctionalTest {
 
         assertContains(
             result.output,
-            "WasiLinking.AUTOMATIC requires CodegenRuntime.CHASM",
+            "WasiLinking.Automatic requires CodegenRuntime.CHASM",
         )
     }
 
@@ -325,6 +325,7 @@ class ChasmPluginFunctionalTest {
                     macosArm64()
                     iosArm64()
                     iosSimulatorArm64()
+                    mingwX64()
                 }
 
                 chasm {
@@ -333,7 +334,7 @@ class ChasmPluginFunctionalTest {
                         codegenConfig.set(
                             CodegenConfig(
                                 runtime = CodegenRuntime.CHASM,
-                                wasi = WasiLinking.AUTOMATIC,
+                                wasi = WasiLinking.Automatic(),
                             ),
                         )
                     }
@@ -351,53 +352,7 @@ class ChasmPluginFunctionalTest {
             result.output,
             wasiPreview1Dependency,
         )
-        assertFalse(result.output.contains("bindings-chasm-wasip1-jvm"))
-    }
-
-    @Test
-    fun `WASI Preview 1 linking rejects unsupported multiplatform targets`() {
-        listOf("js()" to "js", "mingwX64()" to "mingwX64").forEach { (target, targetName) ->
-            val project = project(
-                gradleProperties = "kotlin.native.ignoreDisabledTargets=true",
-                build = """
-                    import io.github.charlietap.chasm.gradle.CodegenConfig
-                    import io.github.charlietap.chasm.gradle.CodegenRuntime
-                    import io.github.charlietap.chasm.gradle.WasiLinking
-
-                    plugins {
-                        id("$pluginId")
-                        id("org.jetbrains.kotlin.multiplatform")
-                    }
-
-                    kotlin {
-                        jvm()
-                        $target
-                    }
-
-                    chasm {
-                        modules.create("WasiService") {
-                            packageName.set("test.chasm")
-                            codegenConfig.set(
-                                CodegenConfig(
-                                    runtime = CodegenRuntime.CHASM,
-                                    wasi = WasiLinking.AUTOMATIC,
-                                ),
-                            )
-                        }
-                    }
-                """,
-            )
-
-            val result = project.buildAndFail(
-                "codegenModuleCommonMainWasiService",
-                gradleVersion = "9.7.1",
-            )
-
-            assertContains(
-                result.output,
-                "The current Preview 1 provider for WasiLinking.AUTOMATIC does not support targets: $targetName",
-            )
-        }
+        assertFalse(result.output.contains("system1-jvm"))
     }
 
     @Test
@@ -518,7 +473,7 @@ class ChasmPluginFunctionalTest {
                         codegenConfig.set(
                             CodegenConfig(
                                 runtime = CodegenRuntime.CHASM,
-                                wasi = WasiLinking.AUTOMATIC,
+                                wasi = WasiLinking.Automatic(),
                             ),
                         )
                     }
@@ -529,8 +484,7 @@ class ChasmPluginFunctionalTest {
         project.build("codegenModuleMainWasiService")
 
         val generated = project.readGenerated("main", "WasiService", "WasiServiceImpl.kt")
-        assertFalse(generated.contains("EmbedderHost"))
-        assertFalse(generated.contains("ChasmWasiPreview1Builder"))
+        assertFalse(generated.contains("WasiConfig"))
     }
 
     @Test
@@ -644,7 +598,7 @@ class ChasmPluginFunctionalTest {
                         codegenConfig.set(
                             CodegenConfig(
                                 runtime = CodegenRuntime.CHASM,
-                                wasi = WasiLinking.AUTOMATIC,
+                                wasi = WasiLinking.Automatic(generateExitCode = true),
                             ),
                         )
                     }
@@ -658,48 +612,29 @@ class ChasmPluginFunctionalTest {
             """
                 package test.consumer
 
-                import at.released.weh.filesystem.stdio.StdioSink
-                import at.released.weh.host.EmbedderHost
-                import kotlinx.io.Buffer
+                import io.github.charlietap.chasm.embedding.error.WasmTrapException
+                import io.github.charlietap.chasm.system1.WasiConfig
+                import io.github.charlietap.chasm.wasi.WasiOutput
+                import io.github.charlietap.chasm.wasi.WasiPipe
                 import kotlinx.coroutines.runBlocking
-                import kotlinx.io.readString
                 import test.generated.wasiService
 
                 object Main {
                     @JvmStatic
                     fun main(args: Array<String>) = runBlocking {
                         val binary = requireNotNull(Main::class.java.getResourceAsStream("/module.wasm")).readBytes()
-                        val stdout = RecordingSinkProvider()
-                        EmbedderHost { this.stdout = stdout }.use { host ->
-                            val service = wasiService(binary, wasiHost = host)
-                            check(service.write() == 0)
-                            check(stdout.readContent() == "hello")
+                        val output = WasiPipe()
+                        val service = wasiService(binary, wasiConfig = WasiConfig(stdout = WasiOutput.Pipe(output)))
 
-                            val failure = runCatching { service.terminate() }.exceptionOrNull()
-                            check(failure is IllegalStateException)
-                            check(failure.message?.contains("HostFunctionError(error=7)") == true)
-                        }
+                        check(service.write() == 0)
+                        val bytes = ByteArray(16)
+                        val count = output.tryRead(bytes)
+                        check(bytes.decodeToString(0, count) == "hello")
+
+                        val failure = runCatching { service.terminate() }.exceptionOrNull()
+                        check(failure is WasmTrapException)
+                        check(service.exitCode == 7)
                         println("WASI_PREVIEW1_AUTOLINK_OK")
-                    }
-                }
-
-                private class RecordingSinkProvider : StdioSink.Provider {
-                    private val sink = RecordingSink()
-
-                    override fun open(): StdioSink = sink
-
-                    fun readContent(): String = sink.buffer.readString()
-
-                    private class RecordingSink : StdioSink {
-                        val buffer = Buffer()
-
-                        override fun close(): Unit = Unit
-
-                        override fun flush(): Unit = Unit
-
-                        override fun write(source: Buffer, byteCount: Long) {
-                            buffer.write(source, byteCount)
-                        }
                     }
                 }
             """,
@@ -1511,14 +1446,14 @@ class ChasmPluginFunctionalTest {
             moduleName = "AndroidWasiService",
             compileSdk = currentCompileSdk,
             runtime = "CHASM",
-            wasi = "AUTOMATIC",
+            wasi = "Automatic()",
         )
         val result = project.build("dependencies", "--configuration=implementation")
         assertContains(
             result.output,
             wasiPreview1Dependency,
         )
-        assertFalse(result.output.contains("bindings-chasm-wasip1-jvm"))
+        assertFalse(result.output.contains("system1-jvm"))
     }
 
     @Test
@@ -1750,7 +1685,7 @@ class ChasmPluginFunctionalTest {
                         codegenConfig.set(
                             CodegenConfig(
                                 runtime = CodegenRuntime.CHASM,
-                                wasi = WasiLinking.AUTOMATIC,
+                                wasi = WasiLinking.Automatic(),
                             ),
                         )
                     }
@@ -1771,7 +1706,7 @@ class ChasmPluginFunctionalTest {
         compileSdk: Int,
         minimumAgp: Boolean = false,
         runtime: String = "PORTABLE_VM",
-        wasi: String = "DISABLED",
+        wasi: String = "Disabled",
     ): FunctionalProject {
         return project(
             build = """
@@ -2299,6 +2234,7 @@ class ChasmPluginFunctionalTest {
         val pluginId = requiredSystemProperty("chasm.functionalTest.pluginId")
         val pluginVersion = requiredSystemProperty("chasm.functionalTest.pluginVersion")
         val wasiPreview1Dependency = requiredSystemProperty("chasm.functionalTest.wasiPreview1Dependency")
+        val wasiPreview1JvmDependency = requiredSystemProperty("chasm.functionalTest.wasiPreview1JvmDependency")
         val kotlinPluginVersion = requiredSystemProperty("chasm.functionalTest.kotlinPluginVersion")
         val coroutinesVersion = requiredSystemProperty("chasm.functionalTest.coroutinesVersion")
         val androidPluginVersion = requiredSystemProperty("chasm.functionalTest.androidPluginVersion")

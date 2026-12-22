@@ -9,6 +9,7 @@ import com.squareup.kotlinpoet.LambdaTypeName
 import com.squareup.kotlinpoet.MemberName
 import com.squareup.kotlinpoet.ParameterSpec
 import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
+import com.squareup.kotlinpoet.THROWABLE
 import com.squareup.kotlinpoet.asClassName
 import com.squareup.kotlinpoet.joinToCode
 import io.github.charlietap.chasm.config.Bytes
@@ -21,6 +22,7 @@ internal class ChasmFactoryFunctionGenerator {
         interfaceName: String,
         visibility: FactoryVisibility,
         linksWasiPreview1: Boolean,
+        exposesExitCode: Boolean,
         config: CodegenConfig,
     ): FunSpec {
 
@@ -35,7 +37,11 @@ internal class ChasmFactoryFunctionGenerator {
             addModifiers(visibilityModifier, KModifier.SUSPEND)
             addParameters(source.inputs)
             if (linksWasiPreview1) {
-                addParameter("wasiHost", WASI_EMBEDDER_HOST_CLASS_NAME)
+                addParameter(
+                    ParameterSpec.builder("wasiConfig", WASI_CONFIG_CLASS_NAME)
+                        .defaultValue("%T()", WASI_CONFIG_CLASS_NAME)
+                        .build(),
+                )
             }
             addParameter(
                 ParameterSpec.builder("imports", List::class.asClassName().parameterizedBy(CHASM_CODEGEN_IMPORT_CLASS_NAME))
@@ -45,14 +51,21 @@ internal class ChasmFactoryFunctionGenerator {
             addParameters(source.factories)
             returns(ClassName(packageName, interfaceName))
 
-            beginControlFlow("return %M(%T.Default)", WITH_CONTEXT_FUNCTION, DISPATCHERS_CLASS_NAME)
+            val dispatcher = if (linksWasiPreview1) {
+                CodeBlock.of("%T.%M", DISPATCHERS_CLASS_NAME, IO_DISPATCHER)
+            } else {
+                CodeBlock.of("%T.Default", DISPATCHERS_CLASS_NAME)
+            }
+            beginControlFlow("return %M(%L)", WITH_CONTEXT_FUNCTION, dispatcher)
             addCode(source.loadModule())
             if (linksWasiPreview1) {
                 addStatement("val explicitImports = %M(store, imports)", CHASM_ALLOCATE_IMPORTS_FUNCTION)
+                addStatement("val $WASI_PROPERTY_NAME = %M(store, wasiConfig).%M(%S)", WASI_FUNCTION, CHASM_EXPECT, "Failed to set up WASI")
+                beginControlFlow("try")
+                addStatement("val provided = explicitImports.map { import -> import.moduleName to import.entityName }.toSet()")
                 addStatement(
-                    "val wasiImports = %T(store, module) { host = wasiHost }" +
-                        ".buildRequired(providedImports = explicitImports)",
-                    WASI_PREVIEW1_BUILDER_CLASS_NAME,
+                    "val wasiImports = $WASI_PROPERTY_NAME.imports(module)" +
+                        ".filter { import -> (import.moduleName to import.entityName) !in provided }",
                 )
                 addStatement("val allocatedImports = explicitImports + wasiImports")
             } else {
@@ -60,9 +73,19 @@ internal class ChasmFactoryFunctionGenerator {
             }
             addCode(source.instantiate())
             addStatement(
-                "%T(store = store, instance = instance)",
+                if (exposesExitCode) {
+                    "%T(store = store, instance = instance, $WASI_PROPERTY_NAME = $WASI_PROPERTY_NAME)"
+                } else {
+                    "%T(store = store, instance = instance)"
+                },
                 ClassName(packageName, interfaceName + "Impl"),
             )
+            if (linksWasiPreview1) {
+                nextControlFlow("catch (failure: %T)", THROWABLE)
+                addStatement("$WASI_PROPERTY_NAME.close()")
+                addStatement("throw failure")
+                endControlFlow()
+            }
             endControlFlow()
         }.build()
     }
@@ -250,11 +273,12 @@ internal val CHASM_INTERNAL_API_CLASS_NAME = ClassName("io.github.charlietap.cha
 internal val OPT_IN_CLASS_NAME = ClassName("kotlin", "OptIn")
 internal val DISPATCHERS_CLASS_NAME = ClassName("kotlinx.coroutines", "Dispatchers")
 internal val UNSAFE_HOST_API_CLASS_NAME = ClassName("io.github.charlietap.chasm.host", "UnsafeHostApi")
-internal val WASI_EMBEDDER_HOST_CLASS_NAME = ClassName("at.released.weh.host", "EmbedderHost")
-internal val WASI_PREVIEW1_BUILDER_CLASS_NAME =
-    ClassName("at.released.weh.bindings.chasm.wasip1", "ChasmWasiPreview1Builder")
+internal val WASI_CLASS_NAME = ClassName("io.github.charlietap.chasm.system1", "Wasi")
+internal val WASI_CONFIG_CLASS_NAME = ClassName("io.github.charlietap.chasm.system1", "WasiConfig")
 
 internal val CHASM_EXPECT = MemberName("io.github.charlietap.chasm.embedding.shapes", "expect")
+internal val WASI_FUNCTION = MemberName("io.github.charlietap.chasm.system1", "wasi")
+internal val IO_DISPATCHER = MemberName("kotlinx.coroutines", "IO")
 internal val WITH_CONTEXT_FUNCTION = MemberName("kotlinx.coroutines", "withContext")
 
 private val MODULE_FACTORY_OVERRIDE_TYPE = LambdaTypeName.get(null, BYTE_ARRAY, returnType = CHASM_MODULE_CLASS_NAME)

@@ -1,6 +1,5 @@
 package io.github.charlietap.chasm.corpus.instance
 
-import at.released.weh.host.EmbedderHost
 import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.Result
@@ -54,7 +53,7 @@ private fun ModuleInstantiator(
             Ok(RuntimeSetup(instance, exports, imports))
         },
         { error ->
-            imports.hosts.forEach(EmbedderHost::close)
+            imports.wasi?.close()
             Err(context.fixture.failure("instantiate", "failed to instantiate wasm", error.toString()))
         },
     )

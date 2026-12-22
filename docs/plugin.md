@@ -201,7 +201,7 @@ chasm {
             codegenConfig = CodegenConfig(
                 generateTypesafeGlobalProperties = true,
                 runtime = CodegenRuntime.CHASM,
-                wasi = WasiLinking.AUTOMATIC,
+                wasi = WasiLinking.Automatic(),
             )
         }
     }
@@ -219,26 +219,38 @@ Kotlin/Native targets, but not Kotlin/JS or Kotlin/Wasm JS.
 
 ### `wasi: WasiLinking`
 
-default = `WasiLinking.DISABLED`
+default = `WasiLinking.Disabled`
 
-Controls automatic WASI host linking. `AUTOMATIC` detects supported WASI
+Controls automatic WASI host linking. `Automatic` detects supported WASI
 imports required by the configured binary. Currently, it detects imports from
-`wasi_snapshot_preview1`, adds the direct Chasm WASI binding dependency, and
-generates a required `EmbedderHost` factory parameter only when the binary
-contains matching imports:
+`wasi_snapshot_preview1`, adds the `system1` dependency, and generates a
+`WasiConfig` factory parameter only when the binary contains matching imports:
 
 ```kotlin
-val host = EmbedderHost()
-val service = fooService(binary, wasiHost = host)
+val service = fooService(
+    binary,
+    wasiConfig = WasiConfig(
+        preopens = listOf(WasiPreopen(hostPath = filesDir.path, guestPath = "/data")),
+    ),
+)
 ```
 
-The application owns the host and must close it at the appropriate lifecycle
-boundary. Explicit `CodegenImport` values take precedence over matching
+The parameter defaults to `WasiConfig()`, which gives the module no files, no
+arguments and no environment, and discards what it prints.
+
+`Automatic` has two options:
+
+- `initialize`, on by default. When the module exports `_initialize`, the
+  factory calls it once before any other initializer and leaves it out of the
+  interface. Turn it off to get it as an ordinary function you call yourself.
+- `generateExitCode`, off by default. Adds `val exitCode: Int?` to the
+  interface, which is `null` until the module calls `proc_exit`.
+
+Explicit `CodegenImport` values take precedence over matching
 automatic imports, allowing individual WASI functions to be overridden.
 
-Preview 1 linking requires `CodegenRuntime.CHASM`. It supports JVM, Android,
-Linux x64 and ARM64, macOS ARM64, iOS ARM64, and iOS Simulator ARM64. It does
-not support JS, Wasm JS, Windows, macOS x64, or iOS x64. Merely enabling the
+Preview 1 linking requires `CodegenRuntime.CHASM` and supports the same
+targets. Merely enabling the
 option for a module without Preview 1 imports does not alter its generated
 factory API.
 

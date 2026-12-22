@@ -11,7 +11,7 @@ internal fun codegenConfig(
     generateTypesafeMemoryProperties: Boolean = false,
     generateSuspendingFactories: Boolean = false,
     runtime: CodegenRuntime = CodegenRuntime.PORTABLE_VM,
-    wasi: WasiLinking = WasiLinking.DISABLED,
+    wasi: WasiLinking = WasiLinking.Disabled,
     executionTier: ExecutionTier = ExecutionTier.Interpreter(),
     runtimeConfig: RuntimeConfig = RuntimeConfig(),
 ) = CodegenConfig(

@@ -1,16 +1,16 @@
 package io.github.charlietap.chasm.corpus.imports
 
-import at.released.weh.bindings.chasm.wasip1.ChasmWasiPreview1Builder
-import at.released.weh.host.EmbedderHost
 import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.Result
 import io.github.charlietap.chasm.corpus.CorpusTimingRecorder
+import io.github.charlietap.chasm.corpus.failure
 import io.github.charlietap.chasm.corpus.value.defaultValue
 import io.github.charlietap.chasm.corpus.value.parseFixtureValue
-import io.github.charlietap.chasm.corpus.wasi.WasiHostFactory
+import io.github.charlietap.chasm.corpus.wasi.CorpusWasiFactory
 import io.github.charlietap.chasm.embedding.global
 import io.github.charlietap.chasm.embedding.memory
+import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.chasm.embedding.shapes.Global
 import io.github.charlietap.chasm.embedding.shapes.Import
 import io.github.charlietap.chasm.embedding.shapes.ImportDefinition
@@ -38,7 +38,7 @@ internal fun ImportResolver(
         module = module,
         test = test,
         timings = timings,
-        wasiHostFactory = ::WasiHostFactory,
+        wasiFactory = ::CorpusWasiFactory,
         stubFunctionFactory = ::StubFunctionFactory,
     )
 }
@@ -49,35 +49,34 @@ private fun ImportResolver(
     module: Module,
     test: FixtureTest?,
     timings: CorpusTimingRecorder,
-    wasiHostFactory: WasiHostFactory,
+    wasiFactory: CorpusWasiFactory,
     stubFunctionFactory: StubFunctionFactory,
 ): Result<ImportResolution, CorpusResult> {
     val imports = mutableListOf<Import>()
     val memories = mutableMapOf<String, Memory>()
     val globals = mutableMapOf<String, Global>()
-    val hosts = mutableListOf<EmbedderHost>()
-    val stdout = mutableListOf<Byte>()
-    val stderr = mutableListOf<Byte>()
     val captures = mutableMapOf<String, ImportCapture>()
-    val hasWasiImports = module.imports.any { definition -> definition.moduleName in WASI_MODULES }
+    val hasWasiImports = module.imports.any { definition -> definition.moduleName == WASI_MODULE }
 
     val wasiHost = test?.host?.wasiPreview1
     if (wasiHost == null && hasWasiImports) {
         return Err(CorpusResult.Skipped(fixture.name, "WASI Preview 1 imports require fixture host config"))
     }
 
-    if (wasiHost != null && hasWasiImports) {
-        val host = wasiHostFactory(wasiHost, stdout, stderr)
-        hosts += host
-        imports += ChasmWasiPreview1Builder(store, module) {
-            this.host = host
-        }.build()
+    val wasi = if (wasiHost != null && hasWasiImports) {
+        when (val created = wasiFactory(store, wasiHost)) {
+            is ChasmResult.Success -> created.result
+            is ChasmResult.Error -> return Err(fixture.failure("instantiate", "failed to create WASI", created.error.toString()))
+        }
+    } else {
+        null
     }
+    imports += wasi?.imports(module).orEmpty()
 
     val provided = imports.map { import -> import.moduleName to import.entityName }.toMutableSet()
 
     module.imports.forEach { definition ->
-        if (definition.moduleName in WASI_MODULES) {
+        if (definition.moduleName == WASI_MODULE) {
             return@forEach
         }
         if ((definition.moduleName to definition.entityName) in provided) {
@@ -101,17 +100,19 @@ private fun ImportResolver(
                 memories[definition.key()] = imported
                 imports += Import(definition.moduleName, definition.entityName, imported)
             }
-            is ExternalType.Table -> return Err(
-                CorpusResult.Skipped(fixture.name, "table imports are not supported yet: ${definition.key()}"),
-            )
-            is ExternalType.Tag -> return Err(
-                CorpusResult.Skipped(fixture.name, "tag imports are not supported yet: ${definition.key()}"),
-            )
+            is ExternalType.Table -> {
+                wasi?.close()
+                return Err(CorpusResult.Skipped(fixture.name, "table imports are not supported yet: ${definition.key()}"))
+            }
+            is ExternalType.Tag -> {
+                wasi?.close()
+                return Err(CorpusResult.Skipped(fixture.name, "tag imports are not supported yet: ${definition.key()}"))
+            }
         }
         provided += definition.moduleName to definition.entityName
     }
 
-    return Ok(ImportResolution(imports, memories, globals, hosts, stdout, stderr, captures))
+    return Ok(ImportResolution(imports, memories, globals, wasi, captures))
 }
 
 private fun Fixture.findImport(
@@ -126,4 +127,4 @@ private fun ImportDefinition.key(): String {
     return "$moduleName.$entityName"
 }
 
-private val WASI_MODULES = setOf("wasi_snapshot_preview1", "wasi_unstable")
+private const val WASI_MODULE = "wasi_snapshot_preview1"

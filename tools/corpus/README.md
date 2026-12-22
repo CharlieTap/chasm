@@ -28,15 +28,15 @@ and the fixture runner, so the corpus always tests the local source tree.
 |---|---|---|
 | `corpus` | the JVM: the interpreter and class files through `chasm-class-compiler` | `test/corpus/build/reports/corpus/jvm.json` |
 | `corpusAndroidHost` | the host JVM: the interpreter and ART-target class files | `.../corpus/androidHost.json` |
-| `corpusMacosArm64`, `corpusLinuxX64` | the native interpreter, as a release test binary | `.../corpus/<target>.json` |
+| `corpusMacosArm64`, `corpusLinuxX64`, `corpusMingwX64` | the native interpreter, as a release test binary | `.../corpus/<target>.json` |
 | `corpusAndroidDevice` | an attached phone: the interpreter and DEX through `chasm-dex-compiler` | `.../corpus/androidDevice.json` |
 
-`./gradlew test`, `testAndroidHostTest`, `macosArm64Test` and `linuxX64Test`
-include the JVM, Android host and native runs, because the corpus test is an
-ordinary test of `test:corpus`. A native target runs only on its own host:
-macOS runs `corpusMacosArm64` and Linux x64 runs `corpusLinuxX64`. The corpus
-does not run on mingwX64 (the WASI binding has no Windows build), linuxArm64
-(Kotlin gives it no test runs) or iOS.
+`./gradlew test`, `testAndroidHostTest`, `macosArm64Test`, `linuxX64Test` and
+`mingwX64Test` include the JVM, Android host and native runs, because the
+corpus test is an ordinary test of `test:corpus`. A native target runs only on its own host:
+macOS runs `corpusMacosArm64`, Linux x64 runs `corpusLinuxX64` and Windows runs
+`corpusMingwX64`. The corpus does not run on linuxArm64 (Kotlin gives it no
+test runs) or iOS.
 
 The native test task executes the release test binary, so the timings come
 from optimised code; linking it takes longer than the debug binary. The

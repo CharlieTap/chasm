@@ -6,7 +6,6 @@ import io.github.charlietap.chasm.corpus.value.describe
 import io.github.charlietap.chasm.corpus.value.matches
 import io.github.charlietap.chasm.corpus.value.parseValue
 import io.github.charlietap.chasm.embedding.error.ExecutionError
-import io.github.charlietap.chasm.embedding.error.TrapReason
 import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.chasm.embedding.value.ExecutionValue
@@ -87,7 +86,7 @@ private fun exitFailure(
     expectedExitCode: Int?,
     hostEffectsVerifier: HostEffectsVerifier,
 ): CorpusResult? {
-    val actualExitCode = hostFunctionExitCodeOrNull(error)
+    val actualExitCode = context.setup.imports.wasi?.exitCode
     if (hostEffects == null || expectedExitCode == null || actualExitCode == null) {
         return context.failure("function invocation failed", error.toString())
     }
@@ -133,25 +132,10 @@ private fun matchResults(
 private fun capturedOutput(
     context: StepContext,
 ): String {
-    val imports = context.setup.imports
-    val stdout = imports.stdout.toByteArray().decodeToString().take(MAX_FAILURE_OUTPUT)
-    val stderr = imports.stderr.toByteArray().decodeToString().take(MAX_FAILURE_OUTPUT)
+    val wasi = context.setup.imports.wasi
+    val stdout = wasi?.stdout?.toByteArray()?.decodeToString().orEmpty().take(MAX_FAILURE_OUTPUT)
+    val stderr = wasi?.stderr?.toByteArray()?.decodeToString().orEmpty().take(MAX_FAILURE_OUTPUT)
     return "stdout=$stdout stderr=$stderr"
 }
 
-private fun hostFunctionExitCodeOrNull(error: ExecutionError): Int? {
-
-    val trap = (error as? ExecutionError.Trapped)?.trap ?: return null
-    if (trap.reason != TrapReason.HOST_FUNCTION_FAILURE) {
-        return null
-    }
-
-    val message = trap.message
-    val start = message.indexOf(HOST_FUNCTION_ERROR_PREFIX).takeIf { index -> index >= 0 } ?: return null
-    val valueStart = start + HOST_FUNCTION_ERROR_PREFIX.length
-    val valueEnd = message.indexOf(")", valueStart).takeIf { index -> index >= 0 } ?: return null
-    return message.substring(valueStart, valueEnd).toIntOrNull()
-}
-
-private const val HOST_FUNCTION_ERROR_PREFIX = "HostFunctionError(error="
 private const val MAX_FAILURE_OUTPUT = 2048

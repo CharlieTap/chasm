@@ -1,7 +1,5 @@
 package com.test
 
-import at.released.weh.bindings.chasm.wasip1.ChasmWasiPreview1Builder
-import at.released.weh.host.EmbedderHost
 import io.github.charlietap.chasm.embedding.codegen.CodegenImport
 import io.github.charlietap.chasm.embedding.codegen.allocateImports
 import io.github.charlietap.chasm.embedding.instance
@@ -12,14 +10,18 @@ import io.github.charlietap.chasm.embedding.shapes.Module
 import io.github.charlietap.chasm.embedding.shapes.Store
 import io.github.charlietap.chasm.embedding.shapes.`expect`
 import io.github.charlietap.chasm.embedding.store
+import io.github.charlietap.chasm.system1.WasiConfig
+import io.github.charlietap.chasm.system1.wasi
 import kotlin.ByteArray
+import kotlin.Throwable
 import kotlin.collections.List
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
 
 public suspend fun wasiPreview1Construction(
   binary: ByteArray,
-  wasiHost: EmbedderHost,
+  wasiConfig: WasiConfig = WasiConfig(),
   imports: List<CodegenImport> = emptyList(),
   moduleFactory: (suspend (ByteArray) -> Module)? = null,
   instanceFactory: (suspend (
@@ -27,14 +29,21 @@ public suspend fun wasiPreview1Construction(
     Module,
     List<Import>,
   ) -> Instance)? = null,
-): WasiPreview1Construction = withContext(Dispatchers.Default) {
+): WasiPreview1Construction = withContext(Dispatchers.IO) {
   val store = store()
   val module = moduleFactory?.invoke(binary) ?: module(binary).`expect`("Failed to decode binary")
   val explicitImports = allocateImports(store, imports)
-  val wasiImports = ChasmWasiPreview1Builder(store, module) { host = wasiHost }.buildRequired(providedImports = explicitImports)
-  val allocatedImports = explicitImports + wasiImports
-  val instance = instanceFactory?.invoke(store, module, allocatedImports) ?: instance(store, module, allocatedImports).`expect`("Failed to instantiate module")
-  WasiPreview1ConstructionImpl(store = store, instance = instance)
+  val wasi = wasi(store, wasiConfig).`expect`("Failed to set up WASI")
+  try {
+    val provided = explicitImports.map { import -> import.moduleName to import.entityName }.toSet()
+    val wasiImports = wasi.imports(module).filter { import -> (import.moduleName to import.entityName) !in provided }
+    val allocatedImports = explicitImports + wasiImports
+    val instance = instanceFactory?.invoke(store, module, allocatedImports) ?: instance(store, module, allocatedImports).`expect`("Failed to instantiate module")
+    WasiPreview1ConstructionImpl(store = store, instance = instance)
+  } catch (failure: Throwable) {
+    wasi.close()
+    throw failure
+  }
 }
 
 private class WasiPreview1ConstructionImpl(

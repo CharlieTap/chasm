@@ -27,12 +27,12 @@ enum class CodegenRuntime {
 }
 
 /** Controls automatic linking of WASI host functions. */
-enum class WasiLinking {
+sealed interface WasiLinking : Serializable {
     /**
      *
      * Wasi Link is disabled the caller remains responsible for providing every module import.
      */
-    DISABLED,
+    data object Disabled : WasiLinking
 
     /**
      * Automatically links supported WASI imports required by the module.
@@ -40,11 +40,12 @@ enum class WasiLinking {
      * Currently, this links required `wasi_snapshot_preview1` imports through
      * the direct Chasm host-function API.
      *
-     * This requires [CodegenRuntime.CHASM]. It supports JVM, Android, Linux
-     * x64 and ARM64, macOS ARM64, iOS ARM64, and iOS Simulator ARM64. It does
-     * not support web, Windows, or Intel Apple targets.
+     * This requires [CodegenRuntime.CHASM] and supports the same targets.
      */
-    AUTOMATIC,
+    data class Automatic(
+        val initialize: Boolean = true,
+        val generateExitCode: Boolean = false,
+    ) : WasiLinking
 }
 
 @OptIn(ExperimentalVersionOverloading::class)
@@ -57,5 +58,5 @@ data class CodegenConfig(
     @IntroducedAt("3.1.0")
     val runtime: CodegenRuntime = CodegenRuntime.PORTABLE_VM,
     @IntroducedAt("3.1.0")
-    val wasi: WasiLinking = WasiLinking.DISABLED,
+    val wasi: WasiLinking = WasiLinking.Disabled,
 ) : Serializable

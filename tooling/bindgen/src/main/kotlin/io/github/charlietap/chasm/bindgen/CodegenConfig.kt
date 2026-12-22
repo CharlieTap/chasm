@@ -1,6 +1,7 @@
 package io.github.charlietap.chasm.bindgen
 
 import io.github.charlietap.chasm.config.RuntimeConfig
+import java.io.Serializable
 
 /** The runtime targeted by generated module bindings. */
 enum class CodegenRuntime {
@@ -25,12 +26,12 @@ enum class CodegenRuntime {
 }
 
 /** Controls automatic linking of WASI host functions. */
-enum class WasiLinking {
+sealed interface WasiLinking : Serializable {
     /**
      *
      * Wasi Link is disabled the caller remains responsible for providing every module import.
      */
-    DISABLED,
+    data object Disabled : WasiLinking
 
     /**
      * Automatically links supported WASI imports required by the module.
@@ -38,11 +39,12 @@ enum class WasiLinking {
      * Currently, this links required `wasi_snapshot_preview1` imports through
      * the direct Chasm host-function API.
      *
-     * This requires [CodegenRuntime.CHASM]. It supports JVM, Android, Linux
-     * x64 and ARM64, macOS ARM64, iOS ARM64, and iOS Simulator ARM64. It does
-     * not support web, Windows, or Intel Apple targets.
+     * This requires [CodegenRuntime.CHASM] and supports the same targets.
      */
-    AUTOMATIC,
+    data class Automatic(
+        val initialize: Boolean = true,
+        val generateExitCode: Boolean = false,
+    ) : WasiLinking
 }
 
 sealed interface ExecutionTier {
@@ -74,7 +76,7 @@ data class CodegenConfig(
     val generateTypesafeMemoryProperties: Boolean = false,
     val generateSuspendingFactories: Boolean = false,
     val runtime: CodegenRuntime = CodegenRuntime.PORTABLE_VM,
-    val wasi: WasiLinking = WasiLinking.DISABLED,
+    val wasi: WasiLinking = WasiLinking.Disabled,
     val executionTier: ExecutionTier = ExecutionTier.Interpreter(),
     val runtimeConfig: RuntimeConfig = RuntimeConfig(),
 )

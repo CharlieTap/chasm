@@ -30,10 +30,13 @@ internal class ChasmClassImplementationGenerator(
 
             addModifiers(visibility.modifier())
             addSuperinterface(ClassName(packageName, interfaceName))
-            addConstructor()
+            addConstructor(wasmInterface.exposesExitCode)
             addFunctionProperties(wasmInterface)
             addProperties(callConvention.properties(wasmInterface.functions))
             addBindings(packageName, interfaceName, wasmInterface)
+            if (wasmInterface.exposesExitCode) {
+                addProperty(exitCodeProperty())
+            }
 
             if (wasmInterface.initializers.isNotEmpty()) {
                 addInitializerBlock(initializerBlock(wasmInterface.initializers))
@@ -57,25 +60,37 @@ internal class ChasmClassImplementationGenerator(
             .build()
     }
 
-    private fun TypeSpec.Builder.addConstructor() {
-        primaryConstructor(
-            FunSpec.constructorBuilder()
-                .addParameter("store", CHASM_STORE_CLASS_NAME)
-                .addParameter("instance", CHASM_INSTANCE_CLASS_NAME)
-                .build(),
-        )
-        addProperty(
-            PropertySpec.builder("store", CHASM_STORE_CLASS_NAME)
-                .addModifiers(KModifier.PRIVATE)
-                .initializer("store")
-                .build(),
-        )
-        addProperty(
-            PropertySpec.builder("instance", CHASM_INSTANCE_CLASS_NAME)
-                .addModifiers(KModifier.PRIVATE)
-                .initializer("instance")
-                .build(),
-        )
+    private fun TypeSpec.Builder.addConstructor(exposesExitCode: Boolean) {
+
+        val dependencies = buildMap {
+            put("store", CHASM_STORE_CLASS_NAME)
+            put("instance", CHASM_INSTANCE_CLASS_NAME)
+            if (exposesExitCode) {
+                put(WASI_PROPERTY_NAME, WASI_CLASS_NAME)
+            }
+        }
+        val constructor = FunSpec.constructorBuilder()
+
+        dependencies.forEach { (name, type) ->
+            constructor.addParameter(name, type)
+            addProperty(
+                PropertySpec.builder(name, type)
+                    .addModifiers(KModifier.PRIVATE)
+                    .initializer(name)
+                    .build(),
+            )
+        }
+        primaryConstructor(constructor.build())
+    }
+
+    private fun exitCodeProperty(): PropertySpec {
+        return PropertySpec.builder(EXIT_CODE_PROPERTY_NAME, INT.copy(nullable = true))
+            .addModifiers(KModifier.OVERRIDE)
+            .getter(
+                FunSpec.getterBuilder()
+                    .addStatement("return $WASI_PROPERTY_NAME.$EXIT_CODE_PROPERTY_NAME")
+                    .build(),
+            ).build()
     }
 
     private fun TypeSpec.Builder.addFunctionProperties(wasmInterface: WasmInterface) {

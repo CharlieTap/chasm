@@ -1,0 +1,466 @@
+package = io.github.charlietap.chasm.wasi.internal.host
+compilerOpts.linux = -D_GNU_SOURCE
+excludedFunctions = s1_failure s1_failure_at s1_type s1_vectors s1_nanoseconds s1_fill s1_time
+---
+#include <dirent.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <limits.h>
+#include <pthread.h>
+#include <signal.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <sys/uio.h>
+#include <time.h>
+#include <unistd.h>
+#ifdef __linux__
+#include <sys/syscall.h>
+#define S1_SEARCH (O_PATH | O_DIRECTORY)
+#define S1_LIMIT SSIZE_MAX
+#define S1_TIME(status, which) (status).st_##which##tim
+#else
+#define S1_SEARCH O_SEARCH
+#define S1_LIMIT INT_MAX
+#define S1_TIME(status, which) (status).st_##which##timespec
+#endif
+
+#define S1_RETRY(call) ({ __typeof__(call) outcome; do { outcome = (call); } while (outcome < 0 && errno == EINTR); outcome; })
+#define S1_RESULT(call) ({ int64_t value = S1_RETRY(call); value < 0 ? s1_failure(errno) : value; })
+
+struct s1_stat {
+    int64_t device;
+    int64_t inode;
+    int64_t type;
+    int64_t links;
+    int64_t size;
+    int64_t accessed;
+    int64_t modified;
+    int64_t changed;
+};
+
+struct s1_entry {
+    int64_t inode;
+    int64_t type;
+    int64_t length;
+    const char *name;
+};
+
+static inline int64_t s1_failure(int host) {
+    switch (host) {
+        case E2BIG: return -1;
+        case EACCES: return -2;
+        case EAGAIN: return -6;
+        case EBADF: return -8;
+        case EBUSY: return -10;
+        case ECANCELED: return -11;
+        case EDEADLK: return -16;
+        case EDQUOT: return -19;
+        case EEXIST: return -20;
+        case EFAULT: return -21;
+        case EFBIG: return -22;
+        case EILSEQ: return -25;
+        case EINTR: return -27;
+        case EINVAL: return -28;
+        case EIO: return -29;
+        case EISDIR: return -31;
+        case ELOOP: return -32;
+        case EMFILE: return -33;
+        case EMLINK: return -34;
+        case ENAMETOOLONG: return -37;
+        case ENFILE: return -41;
+        case ENODEV: return -43;
+        case ENOENT: return -44;
+        case ENOLCK: return -46;
+        case ENOMEM: return -48;
+        case ENOSPC: return -51;
+        case ENOSYS: return -52;
+        case ENOTDIR: return -54;
+        case ENOTEMPTY: return -55;
+        case ENOTSUP: return -58;
+#if EOPNOTSUPP != ENOTSUP
+        case EOPNOTSUPP: return -58;
+#endif
+        case ENOTTY: return -59;
+        case ENXIO: return -60;
+        case EOVERFLOW: return -61;
+        case EPERM: return -63;
+        case EPIPE: return -64;
+        case ERANGE: return -68;
+        case EROFS: return -69;
+        case ESPIPE: return -70;
+        case ESTALE: return -72;
+        case ETIMEDOUT: return -73;
+        case ETXTBSY: return -74;
+        case EXDEV: return -75;
+        default: return -29;
+    }
+}
+
+static inline int s1_type(uint32_t mode) {
+    switch (mode & S_IFMT) {
+        case S_IFBLK: return 1;
+        case S_IFCHR: return 2;
+        case S_IFDIR: return 3;
+        case S_IFREG: return 4;
+        case S_IFSOCK: return 6;
+        case S_IFLNK: return 7;
+        default: return 0;
+    }
+}
+
+static inline int64_t s1_failure_at(int directory, const char *name, int host) {
+    struct stat status;
+    int known = (host == ENOTDIR || host == ENXIO) && fstatat(directory, name, &status, AT_SYMLINK_NOFOLLOW) == 0;
+    if (known && host == ENOTDIR && S_ISLNK(status.st_mode)) {
+        return -32;
+    }
+    return known && host == ENXIO && S_ISFIFO(status.st_mode) ? -58 : s1_failure(host);
+}
+
+static inline int64_t s1_open_root(const char *path) {
+    return S1_RESULT(open(path, O_RDONLY | O_DIRECTORY | O_CLOEXEC));
+}
+
+static inline int64_t s1_enter(int directory, const char *name) {
+    int fd = S1_RETRY(openat(directory, name, S1_SEARCH | O_NOFOLLOW | O_CLOEXEC));
+    return fd >= 0 ? fd : s1_failure_at(directory, name, errno);
+}
+
+static inline int64_t s1_open(int directory, const char *name, int32_t open, int32_t flags, int32_t access) {
+    int host = O_NOFOLLOW | O_CLOEXEC | O_NOCTTY | O_NONBLOCK;
+    host |= open & 2 ? O_RDONLY : access == 3 ? O_RDWR : access == 2 ? O_WRONLY : O_RDONLY;
+    host |= (open & 1 ? O_CREAT : 0) | (open & 2 ? O_DIRECTORY : 0) | (open & 4 ? O_EXCL : 0) | (open & 8 ? O_TRUNC : 0);
+    host |= (flags & 1 ? O_APPEND : 0) | (flags & 2 ? O_DSYNC : 0) | (flags & 24 ? O_SYNC : 0);
+    int fd = S1_RETRY(openat(directory, name, host, 0666));
+    if (fd < 0) {
+        return s1_failure_at(directory, name, errno);
+    }
+    struct stat status;
+    int failure = 0;
+    if (fstat(fd, &status) < 0) {
+        failure = errno;
+    } else if (S_ISDIR(status.st_mode) && open & 9) {
+        failure = EISDIR;
+    } else if (S_ISREG(status.st_mode) || S_ISCHR(status.st_mode)) {
+        int set = flags & 4 ? 0 : fcntl(fd, F_SETFL, host & (O_APPEND | O_DSYNC | O_SYNC));
+        failure = set == 0 || S_ISCHR(status.st_mode) ? 0 : errno;
+    } else if (!S_ISDIR(status.st_mode)) {
+        failure = ENOTSUP;
+    }
+    if (failure) {
+        close(fd);
+        return s1_failure(failure);
+    }
+    return (int64_t) s1_type(status.st_mode) << 32 | fd;
+}
+
+_Static_assert(IOV_MAX >= 1024, "IOV_MAX");
+
+static inline int s1_vectors(int8_t *memory, uint32_t vectors, int32_t count, struct iovec *host) {
+    uint64_t room = S1_LIMIT;
+    int32_t index = 0;
+    for (; index < count && room > 0; index++) {
+        uint32_t pair[2];
+        memcpy(pair, memory + vectors + (uint64_t) index * 8, 8);
+        host[index].iov_base = memory + pair[0];
+        host[index].iov_len = pair[1] < room ? pair[1] : room;
+        room -= host[index].iov_len;
+    }
+    return index;
+}
+
+static inline int64_t s1_readv(int fd, int8_t *memory, uint32_t vectors, int32_t count) {
+    struct iovec host[IOV_MAX];
+    int used = s1_vectors(memory, vectors, count, host);
+    return used == 0 ? 0 : S1_RESULT(readv(fd, host, used));
+}
+
+static inline int64_t s1_writev(int fd, int8_t *memory, uint32_t vectors, int32_t count) {
+    struct iovec host[IOV_MAX];
+    int used = s1_vectors(memory, vectors, count, host);
+    return used == 0 ? 0 : S1_RESULT(writev(fd, host, used));
+}
+
+static inline int64_t s1_preadv(int fd, int8_t *memory, uint32_t vectors, int32_t count, int64_t offset) {
+    struct iovec host[IOV_MAX];
+    int used = s1_vectors(memory, vectors, count, host);
+    return used == 0 ? 0 : S1_RESULT(preadv(fd, host, used, offset));
+}
+
+static inline int64_t s1_pwritev(int fd, int8_t *memory, uint32_t vectors, int32_t count, int64_t offset) {
+    struct iovec host[IOV_MAX];
+    int used = s1_vectors(memory, vectors, count, host);
+    return used == 0 ? 0 : S1_RESULT(pwritev(fd, host, used, offset));
+}
+
+#ifdef __APPLE__
+static pthread_mutex_t s1_quiet_lock = PTHREAD_MUTEX_INITIALIZER;
+static int s1_quiet_writers = 0;
+static int s1_quiet_count = 0;
+static int s1_quiet_fds[3];
+static int s1_quiet_before[3];
+
+static inline void s1_quiet_begin(int fd) {
+    pthread_mutex_lock(&s1_quiet_lock);
+    int known = 0;
+    for (int index = 0; index < s1_quiet_count; index++) {
+        known |= s1_quiet_fds[index] == fd;
+    }
+    if (!known) {
+        s1_quiet_fds[s1_quiet_count] = fd;
+        s1_quiet_before[s1_quiet_count] = fcntl(fd, F_GETNOSIGPIPE);
+        s1_quiet_count++;
+        fcntl(fd, F_SETNOSIGPIPE, 1);
+    }
+    s1_quiet_writers++;
+    pthread_mutex_unlock(&s1_quiet_lock);
+}
+
+static inline void s1_quiet_end(void) {
+    pthread_mutex_lock(&s1_quiet_lock);
+    s1_quiet_writers--;
+    while (s1_quiet_writers == 0 && s1_quiet_count > 0) {
+        s1_quiet_count--;
+        fcntl(s1_quiet_fds[s1_quiet_count], F_SETNOSIGPIPE, s1_quiet_before[s1_quiet_count] > 0);
+    }
+    pthread_mutex_unlock(&s1_quiet_lock);
+}
+#endif
+
+static inline int64_t s1_write_stream(int fd, int8_t *memory, uint32_t vectors, int32_t count) {
+#ifdef __APPLE__
+    s1_quiet_begin(fd);
+    int64_t result = s1_writev(fd, memory, vectors, count);
+    s1_quiet_end();
+#else
+    sigset_t pipe, previous, pending;
+    sigemptyset(&pipe);
+    sigaddset(&pipe, SIGPIPE);
+    sigpending(&pending);
+    int raised = sigismember(&pending, SIGPIPE);
+    pthread_sigmask(SIG_BLOCK, &pipe, &previous);
+    int64_t result = s1_writev(fd, memory, vectors, count);
+    if (!raised) {
+        sigpending(&pending);
+        if (sigismember(&pending, SIGPIPE)) {
+            struct timespec none = {0, 0};
+            S1_RETRY(sigtimedwait(&pipe, 0, &none));
+        }
+    }
+    pthread_sigmask(SIG_SETMASK, &previous, 0);
+#endif
+    return result;
+}
+
+static inline int64_t s1_seek(int fd, int64_t offset, int32_t whence) {
+    return S1_RESULT(lseek(fd, offset, whence == 0 ? SEEK_SET : whence == 1 ? SEEK_CUR : SEEK_END));
+}
+
+static inline int64_t s1_close(int fd) {
+    return close(fd) < 0 && errno != EINTR ? s1_failure(errno) : 0;
+}
+
+static inline int64_t s1_sync(int fd) {
+    return S1_RESULT(fsync(fd));
+}
+
+static inline int64_t s1_datasync(int fd) {
+#ifdef __APPLE__
+    return s1_sync(fd);
+#else
+    return S1_RESULT(fdatasync(fd));
+#endif
+}
+
+static inline int64_t s1_advise(int fd, int64_t offset, int64_t length, int32_t advice) {
+#ifdef __APPLE__
+    return 0;
+#else
+    static const int host[] = {POSIX_FADV_NORMAL, POSIX_FADV_SEQUENTIAL, POSIX_FADV_RANDOM, POSIX_FADV_WILLNEED, POSIX_FADV_DONTNEED, POSIX_FADV_NOREUSE};
+    int failure = posix_fadvise(fd, offset, length, host[advice]);
+    return failure ? s1_failure(failure) : 0;
+#endif
+}
+
+static inline int64_t s1_resize(int fd, int64_t size) {
+    return S1_RESULT(ftruncate(fd, size));
+}
+
+static inline int64_t s1_set_flags(int fd, int32_t flags) {
+    if (flags & ~5) {
+        return -58;
+    }
+    int host = S1_RETRY(fcntl(fd, F_GETFL));
+    if (host < 0) {
+        return s1_failure(errno);
+    }
+    host = (host & ~(O_APPEND | O_NONBLOCK)) | (flags & 1 ? O_APPEND : 0) | (flags & 4 ? O_NONBLOCK : 0);
+    return S1_RESULT(fcntl(fd, F_SETFL, host));
+}
+
+static inline int64_t s1_nanoseconds(struct timespec time) {
+    return (int64_t) time.tv_sec * 1000000000 + time.tv_nsec;
+}
+
+static inline int64_t s1_fill(int outcome, const struct stat *status, struct s1_stat *result) {
+    if (outcome < 0) {
+        return s1_failure(errno);
+    }
+    result->device = status->st_dev;
+    result->inode = status->st_ino;
+    result->type = s1_type(status->st_mode);
+    result->links = status->st_nlink;
+    result->size = status->st_size;
+    result->accessed = s1_nanoseconds(S1_TIME(*status, a));
+    result->modified = s1_nanoseconds(S1_TIME(*status, m));
+    result->changed = s1_nanoseconds(S1_TIME(*status, c));
+    return 0;
+}
+
+static inline int64_t s1_stat(int fd, struct s1_stat *result) {
+    struct stat status;
+    int outcome = S1_RETRY(fstat(fd, &status));
+    return s1_fill(outcome, &status, result);
+}
+
+static inline int64_t s1_stat_at(int directory, const char *name, struct s1_stat *result) {
+    struct stat status;
+    int outcome = S1_RETRY(fstatat(directory, name, &status, AT_SYMLINK_NOFOLLOW));
+    return s1_fill(outcome, &status, result);
+}
+
+static inline struct timespec s1_time(int64_t nanoseconds, int32_t set, int32_t now) {
+    struct timespec time = {nanoseconds / 1000000000, nanoseconds % 1000000000};
+    if (now) {
+        time.tv_nsec = UTIME_NOW;
+    } else if (!set) {
+        time.tv_nsec = UTIME_OMIT;
+    }
+    return time;
+}
+
+static inline int64_t s1_set_times(int fd, int64_t accessed, int64_t modified, int32_t flags) {
+    struct timespec times[2] = {s1_time(accessed, flags & 1, flags & 2), s1_time(modified, flags & 4, flags & 8)};
+    return S1_RESULT(futimens(fd, times));
+}
+
+static inline int64_t s1_set_times_at(int directory, const char *name, int64_t accessed, int64_t modified, int32_t flags) {
+    struct timespec times[2] = {s1_time(accessed, flags & 1, flags & 2), s1_time(modified, flags & 4, flags & 8)};
+    return S1_RESULT(utimensat(directory, name, times, AT_SYMLINK_NOFOLLOW));
+}
+
+static inline int64_t s1_make_directory(int directory, const char *name) {
+    return S1_RESULT(mkdirat(directory, name, 0777));
+}
+
+static inline int64_t s1_remove_directory(int directory, const char *name) {
+    return S1_RESULT(unlinkat(directory, name, AT_REMOVEDIR));
+}
+
+static inline int64_t s1_unlink(int directory, const char *name) {
+    int64_t result = S1_RESULT(unlinkat(directory, name, 0));
+#ifdef __APPLE__
+    struct stat status;
+    if (result == -63 && fstatat(directory, name, &status, AT_SYMLINK_NOFOLLOW) == 0 && S_ISDIR(status.st_mode)) {
+        return -31;
+    }
+#endif
+    return result;
+}
+
+static inline int64_t s1_symlink(const char *target, int directory, const char *name) {
+    return S1_RESULT(symlinkat(target, directory, name));
+}
+
+static inline int64_t s1_read_link(int directory, const char *name, char *buffer, int64_t size) {
+    return S1_RESULT(readlinkat(directory, name, buffer, size));
+}
+
+static inline int64_t s1_link(int from, const char *source, int to, const char *target) {
+    return S1_RESULT(linkat(from, source, to, target, 0));
+}
+
+static inline int64_t s1_rename(int from, const char *source, int to, const char *target) {
+    return S1_RESULT(renameat(from, source, to, target));
+}
+
+static inline int64_t s1_open_entries(int directory) {
+    int fd = S1_RETRY(openat(directory, ".", O_RDONLY | O_DIRECTORY | O_CLOEXEC));
+    if (fd < 0) {
+        return s1_failure(errno);
+    }
+    DIR *entries = fdopendir(fd);
+    if (!entries) {
+        int host = errno;
+        close(fd);
+        return s1_failure(host);
+    }
+    return (int64_t) entries;
+}
+
+static inline int64_t s1_next_entry(int64_t entries, struct s1_entry *result) {
+    errno = 0;
+    struct dirent *entry = readdir((DIR *) entries);
+    if (!entry) {
+        return errno ? s1_failure(errno) : 0;
+    }
+    struct stat status;
+    int unknown = entry->d_type == DT_UNKNOWN && fstatat(dirfd((DIR *) entries), entry->d_name, &status, AT_SYMLINK_NOFOLLOW) == 0;
+    result->inode = entry->d_ino;
+    result->type = s1_type(unknown ? status.st_mode : (uint32_t) entry->d_type << 12);
+    result->length = strlen(entry->d_name);
+    result->name = entry->d_name;
+    return 1;
+}
+
+static inline void s1_close_entries(int64_t entries) {
+    closedir((DIR *) entries);
+}
+
+static inline int64_t s1_random(int8_t *buffer, int64_t size) {
+#ifdef __APPLE__
+    arc4random_buf(buffer, size);
+    return 0;
+#else
+    int64_t done = 0;
+    while (done < size) {
+        int64_t count = S1_RETRY(syscall(SYS_getrandom, buffer + done, size - done, 0));
+        if (count < 0) {
+            break;
+        }
+        done += count;
+    }
+    if (done == size) {
+        return 0;
+    }
+    int fd = S1_RETRY(open("/dev/urandom", O_RDONLY | O_CLOEXEC));
+    while (fd >= 0 && done < size) {
+        int64_t count = S1_RETRY(read(fd, buffer + done, size - done));
+        if (count <= 0) {
+            break;
+        }
+        done += count;
+    }
+    if (fd >= 0) {
+        close(fd);
+    }
+    return done == size ? 0 : -29;
+#endif
+}
+
+static inline int64_t s1_clock(int32_t monotonic) {
+    struct timespec time;
+    clock_gettime(monotonic ? CLOCK_MONOTONIC : CLOCK_REALTIME, &time);
+    return s1_nanoseconds(time);
+}
+
+static inline int64_t s1_open_stream(int32_t number) {
+    return fcntl(number, F_GETFD) < 0 ? s1_failure(errno) : number;
+}
+
+static inline int64_t s1_read_stream(int fd, int8_t *memory, uint32_t vectors, int32_t count) {
+    return s1_readv(fd, memory, vectors, count);
+}

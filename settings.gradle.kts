@@ -104,6 +104,8 @@ include(":runtime:value")
 
 include(":stream")
 
+include(":system1")
+
 include(":test:compiled")
 include(":test:corpus")
 

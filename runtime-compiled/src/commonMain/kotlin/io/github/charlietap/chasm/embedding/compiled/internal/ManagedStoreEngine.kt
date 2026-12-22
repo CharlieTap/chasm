@@ -102,6 +102,10 @@ internal class ManagedStoreEngine(
         return storeRuntime.remainingFuel()
     }
 
+    override fun interruptible(): Boolean {
+        return storeRuntime.interruptible()
+    }
+
     override fun interrupt(): Boolean {
         return storeRuntime.interrupt()
     }

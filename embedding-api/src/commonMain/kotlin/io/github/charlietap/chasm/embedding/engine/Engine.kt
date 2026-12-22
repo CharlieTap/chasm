@@ -36,6 +36,8 @@ interface Engine {
 
     fun remainingFuel(): Long
 
+    fun interruptible(): Boolean
+
     fun interrupt(): Boolean
 
     fun collect()

@@ -61,7 +61,6 @@ kotlinx-test-resources = "0.17.0"
 metro = "1.6.1"
 
 result = "2.2.0"
-wasi-emscripten-host-chasm-wasip1 = "0.10.0"
 wasm-corpus-ref = "13f6c9049f35df5430516691f9ee0a69ad5d573a"
 
 [plugins]
@@ -122,6 +121,8 @@ androidx-compose-viewmodel = { module = "androidx.lifecycle:lifecycle-viewmodel-
 
 chasm-jvm = { module = "io.github.charlietap.chasm:chasm-jvm", version.ref = "version-name"}
 chasm-kmp = { module = "io.github.charlietap.chasm:chasm", version.ref = "version-name"}
+system1-jvm = { module = "io.github.charlietap.chasm:system1-jvm", version.ref = "version-name"}
+system1-kmp = { module = "io.github.charlietap.chasm:system1", version.ref = "version-name"}
 vm-jvm = { module = "io.github.charlietap.chasm:vm-jvm", version.ref = "version-name"}
 vm-kmp = { module = "io.github.charlietap.chasm:vm", version.ref = "version-name"}
 tooling-bindgen = { module = "io.github.charlietap.chasm:tooling-bindgen", version.ref = "version-name"}
@@ -164,8 +165,6 @@ smali-baksmali = { module = "com.android.tools.smali:smali-baksmali", version = 
 
 sweet-lib = { module = "io.github.charlietap.sweet:lib" }
 corpus-lib = { module = "io.github.charlietap.corpus:lib" }
-wasi-emscripten-host-chasm-wasip1-kmp = { module = "io.github.charlietap.wasi.emscripten.host:bindings-chasm-wasip1", version.ref = "wasi-emscripten-host-chasm-wasip1" }
-wasi-emscripten-host-chasm-wasip1-jvm = { module = "io.github.charlietap.wasi.emscripten.host:bindings-chasm-wasip1-jvm", version.ref = "wasi-emscripten-host-chasm-wasip1" }
 
 androidx-test-junit = { module = "androidx.test.ext:junit", version.ref = "androidx-junit" }
 androidx-test-runner = { module = "androidx.test:runner", version = "1.7.0" }

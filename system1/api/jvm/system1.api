@@ -1,0 +1,152 @@
+public final class io/github/charlietap/chasm/system1/Wasi : java/lang/AutoCloseable {
+	public fun close ()V
+	public final fun getExitCode ()Ljava/lang/Integer;
+	public final fun imports (Lio/github/charlietap/chasm/embedding/shapes/Module;)Ljava/util/List;
+	public final fun start (Lio/github/charlietap/chasm/embedding/shapes/Instance;Lkotlin/coroutines/CoroutineContext;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun start$default (Lio/github/charlietap/chasm/system1/Wasi;Lio/github/charlietap/chasm/embedding/shapes/Instance;Lkotlin/coroutines/CoroutineContext;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+
+public final class io/github/charlietap/chasm/system1/WasiConfig {
+	public fun <init> ()V
+	public fun <init> (Ljava/util/List;Ljava/util/Map;Ljava/util/List;Lio/github/charlietap/chasm/wasi/WasiInput;Lio/github/charlietap/chasm/wasi/WasiOutput;Lio/github/charlietap/chasm/wasi/WasiOutput;Lio/github/charlietap/chasm/wasi/WasiClock;Lio/github/charlietap/chasm/wasi/WasiClock;Lkotlin/random/Random;)V
+	public synthetic fun <init> (Ljava/util/List;Ljava/util/Map;Ljava/util/List;Lio/github/charlietap/chasm/wasi/WasiInput;Lio/github/charlietap/chasm/wasi/WasiOutput;Lio/github/charlietap/chasm/wasi/WasiOutput;Lio/github/charlietap/chasm/wasi/WasiClock;Lio/github/charlietap/chasm/wasi/WasiClock;Lkotlin/random/Random;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/util/List;
+	public final fun component2 ()Ljava/util/Map;
+	public final fun component3 ()Ljava/util/List;
+	public final fun component4 ()Lio/github/charlietap/chasm/wasi/WasiInput;
+	public final fun component5 ()Lio/github/charlietap/chasm/wasi/WasiOutput;
+	public final fun component6 ()Lio/github/charlietap/chasm/wasi/WasiOutput;
+	public final fun component7 ()Lio/github/charlietap/chasm/wasi/WasiClock;
+	public final fun component8 ()Lio/github/charlietap/chasm/wasi/WasiClock;
+	public final fun component9 ()Lkotlin/random/Random;
+	public final fun copy (Ljava/util/List;Ljava/util/Map;Ljava/util/List;Lio/github/charlietap/chasm/wasi/WasiInput;Lio/github/charlietap/chasm/wasi/WasiOutput;Lio/github/charlietap/chasm/wasi/WasiOutput;Lio/github/charlietap/chasm/wasi/WasiClock;Lio/github/charlietap/chasm/wasi/WasiClock;Lkotlin/random/Random;)Lio/github/charlietap/chasm/system1/WasiConfig;
+	public static synthetic fun copy$default (Lio/github/charlietap/chasm/system1/WasiConfig;Ljava/util/List;Ljava/util/Map;Ljava/util/List;Lio/github/charlietap/chasm/wasi/WasiInput;Lio/github/charlietap/chasm/wasi/WasiOutput;Lio/github/charlietap/chasm/wasi/WasiOutput;Lio/github/charlietap/chasm/wasi/WasiClock;Lio/github/charlietap/chasm/wasi/WasiClock;Lkotlin/random/Random;ILjava/lang/Object;)Lio/github/charlietap/chasm/system1/WasiConfig;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getArguments ()Ljava/util/List;
+	public final fun getEnvironment ()Ljava/util/Map;
+	public final fun getMonotonic ()Lio/github/charlietap/chasm/wasi/WasiClock;
+	public final fun getPreopens ()Ljava/util/List;
+	public final fun getRandom ()Lkotlin/random/Random;
+	public final fun getRealtime ()Lio/github/charlietap/chasm/wasi/WasiClock;
+	public final fun getStderr ()Lio/github/charlietap/chasm/wasi/WasiOutput;
+	public final fun getStdin ()Lio/github/charlietap/chasm/wasi/WasiInput;
+	public final fun getStdout ()Lio/github/charlietap/chasm/wasi/WasiOutput;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/charlietap/chasm/system1/WasiKt {
+	public static final fun wasi (Lio/github/charlietap/chasm/embedding/shapes/Store;Lio/github/charlietap/chasm/system1/WasiConfig;)Lio/github/charlietap/chasm/embedding/shapes/ChasmResult;
+	public static synthetic fun wasi$default (Lio/github/charlietap/chasm/embedding/shapes/Store;Lio/github/charlietap/chasm/system1/WasiConfig;ILjava/lang/Object;)Lio/github/charlietap/chasm/embedding/shapes/ChasmResult;
+}
+
+public abstract interface class io/github/charlietap/chasm/wasi/WasiClock {
+	public fun getResolution ()J
+	public abstract fun nanoseconds ()J
+}
+
+public final class io/github/charlietap/chasm/wasi/WasiClock$DefaultImpls {
+	public static fun getResolution (Lio/github/charlietap/chasm/wasi/WasiClock;)J
+}
+
+public abstract interface class io/github/charlietap/chasm/wasi/WasiError {
+}
+
+public final class io/github/charlietap/chasm/wasi/WasiError$PreopenUnavailable : io/github/charlietap/chasm/wasi/WasiError {
+	public fun <init> (Lio/github/charlietap/chasm/wasi/WasiPreopen;Ljava/lang/String;)V
+	public final fun component1 ()Lio/github/charlietap/chasm/wasi/WasiPreopen;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Lio/github/charlietap/chasm/wasi/WasiPreopen;Ljava/lang/String;)Lio/github/charlietap/chasm/wasi/WasiError$PreopenUnavailable;
+	public static synthetic fun copy$default (Lio/github/charlietap/chasm/wasi/WasiError$PreopenUnavailable;Lio/github/charlietap/chasm/wasi/WasiPreopen;Ljava/lang/String;ILjava/lang/Object;)Lio/github/charlietap/chasm/wasi/WasiError$PreopenUnavailable;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMessage ()Ljava/lang/String;
+	public final fun getPreopen ()Lio/github/charlietap/chasm/wasi/WasiPreopen;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class io/github/charlietap/chasm/wasi/WasiInput {
+}
+
+public final class io/github/charlietap/chasm/wasi/WasiInput$Closed : io/github/charlietap/chasm/wasi/WasiInput {
+	public static final field INSTANCE Lio/github/charlietap/chasm/wasi/WasiInput$Closed;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/charlietap/chasm/wasi/WasiInput$Inherited : io/github/charlietap/chasm/wasi/WasiInput {
+	public static final field INSTANCE Lio/github/charlietap/chasm/wasi/WasiInput$Inherited;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/charlietap/chasm/wasi/WasiInput$Pipe : io/github/charlietap/chasm/wasi/WasiInput {
+	public fun <init> (Lio/github/charlietap/chasm/wasi/WasiPipe;)V
+	public final fun component1 ()Lio/github/charlietap/chasm/wasi/WasiPipe;
+	public final fun copy (Lio/github/charlietap/chasm/wasi/WasiPipe;)Lio/github/charlietap/chasm/wasi/WasiInput$Pipe;
+	public static synthetic fun copy$default (Lio/github/charlietap/chasm/wasi/WasiInput$Pipe;Lio/github/charlietap/chasm/wasi/WasiPipe;ILjava/lang/Object;)Lio/github/charlietap/chasm/wasi/WasiInput$Pipe;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getPipe ()Lio/github/charlietap/chasm/wasi/WasiPipe;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class io/github/charlietap/chasm/wasi/WasiOutput {
+}
+
+public final class io/github/charlietap/chasm/wasi/WasiOutput$Discard : io/github/charlietap/chasm/wasi/WasiOutput {
+	public static final field INSTANCE Lio/github/charlietap/chasm/wasi/WasiOutput$Discard;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/charlietap/chasm/wasi/WasiOutput$Inherited : io/github/charlietap/chasm/wasi/WasiOutput {
+	public static final field INSTANCE Lio/github/charlietap/chasm/wasi/WasiOutput$Inherited;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/charlietap/chasm/wasi/WasiOutput$Pipe : io/github/charlietap/chasm/wasi/WasiOutput {
+	public fun <init> (Lio/github/charlietap/chasm/wasi/WasiPipe;)V
+	public final fun component1 ()Lio/github/charlietap/chasm/wasi/WasiPipe;
+	public final fun copy (Lio/github/charlietap/chasm/wasi/WasiPipe;)Lio/github/charlietap/chasm/wasi/WasiOutput$Pipe;
+	public static synthetic fun copy$default (Lio/github/charlietap/chasm/wasi/WasiOutput$Pipe;Lio/github/charlietap/chasm/wasi/WasiPipe;ILjava/lang/Object;)Lio/github/charlietap/chasm/wasi/WasiOutput$Pipe;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getPipe ()Lio/github/charlietap/chasm/wasi/WasiPipe;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/charlietap/chasm/wasi/WasiPipe {
+	public fun <init> ()V
+	public fun <init> (I)V
+	public synthetic fun <init> (IILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun close ()V
+	public final fun read ([BIILkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun read$default (Lio/github/charlietap/chasm/wasi/WasiPipe;[BIILkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun tryRead ([BII)I
+	public static synthetic fun tryRead$default (Lio/github/charlietap/chasm/wasi/WasiPipe;[BIIILjava/lang/Object;)I
+	public final fun write ([BIILkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun write$default (Lio/github/charlietap/chasm/wasi/WasiPipe;[BIILkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+
+public final class io/github/charlietap/chasm/wasi/WasiPreopen {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Z)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Z
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Z)Lio/github/charlietap/chasm/wasi/WasiPreopen;
+	public static synthetic fun copy$default (Lio/github/charlietap/chasm/wasi/WasiPreopen;Ljava/lang/String;Ljava/lang/String;ZILjava/lang/Object;)Lio/github/charlietap/chasm/wasi/WasiPreopen;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getGuestPath ()Ljava/lang/String;
+	public final fun getHostPath ()Ljava/lang/String;
+	public final fun getReadOnly ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+

@@ -10,6 +10,7 @@ import io.github.charlietap.chasm.fixture.chasm.embedding.exportDefinition
 import io.github.charlietap.chasm.fixture.chasm.embedding.importDefinition
 import io.github.charlietap.chasm.fixture.chasm.embedding.moduleInfo
 import io.github.charlietap.chasm.fixture.runtime.type.functionExternalType
+import io.github.charlietap.chasm.fixture.runtime.type.globalExternalType
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -48,25 +49,10 @@ class BindingGeneratorTest {
     }
 
     @Test
-    fun `compiled sources cannot link WASI imports automatically yet`() {
-
-        val info = moduleInfo(imports = listOf(importDefinition(moduleName = "wasi_snapshot_preview1", entityName = "fd_write")))
-
-        COMPILED_SOURCES.forEach { source ->
-
-            val config = CodegenConfig(runtime = CodegenRuntime.CHASM, wasi = WasiLinking.AUTOMATIC, executionTier = ExecutionTier.Compiled(source))
-
-            assertFailsWith<IllegalArgumentException>(source::class.simpleName) {
-                BindingGenerator().generate(info, BindingOptions(interfaceName = "Service", packageName = "com.example", config = config))
-            }
-        }
-    }
-
-    @Test
     fun `compiled sources generate with automatic WASI linking when the module imports no WASI`() {
         COMPILED_SOURCES.forEach { source ->
 
-            val config = CodegenConfig(runtime = CodegenRuntime.CHASM, wasi = WasiLinking.AUTOMATIC, executionTier = ExecutionTier.Compiled(source))
+            val config = CodegenConfig(runtime = CodegenRuntime.CHASM, wasi = WasiLinking.Automatic(), executionTier = ExecutionTier.Compiled(source))
 
             val files = BindingGenerator().generate(
                 moduleInfo(),
@@ -98,12 +84,53 @@ class BindingGeneratorTest {
         val options = BindingOptions(
             interfaceName = "Service",
             packageName = "com.example",
-            config = CodegenConfig(runtime = CodegenRuntime.PORTABLE_VM, wasi = WasiLinking.AUTOMATIC),
+            config = CodegenConfig(runtime = CodegenRuntime.PORTABLE_VM, wasi = WasiLinking.Automatic()),
         )
 
         assertFailsWith<IllegalArgumentException> {
             BindingGenerator().generate(moduleInfo(), options)
         }
+    }
+
+    @Test
+    fun `an export that clashes with the exit code fails generation`() {
+
+        val info = moduleInfo(
+            imports = listOf(importDefinition(moduleName = "wasi_snapshot_preview1", entityName = "proc_exit")),
+            exports = listOf(exportDefinition(name = "exit_code", type = functionExternalType())),
+        )
+        val wasi = WasiLinking.Automatic(generateExitCode = true)
+        val options = BindingOptions(
+            interfaceName = "Service",
+            packageName = "com.example",
+            config = CodegenConfig(runtime = CodegenRuntime.CHASM, wasi = wasi),
+        )
+
+        val failure = assertFailsWith<IllegalArgumentException> {
+            BindingGenerator().generate(info, options)
+        }
+
+        assertTrue("generateExitCode" in failure.message.orEmpty(), failure.message)
+    }
+
+    @Test
+    fun `a global that clashes with the held WASI fails generation`() {
+
+        val info = moduleInfo(
+            imports = listOf(importDefinition(moduleName = "wasi_snapshot_preview1", entityName = "proc_exit")),
+            exports = listOf(exportDefinition(name = "wasi", type = globalExternalType())),
+        )
+        val config = CodegenConfig(
+            runtime = CodegenRuntime.CHASM,
+            generateTypesafeGlobalProperties = true,
+            wasi = WasiLinking.Automatic(generateExitCode = true),
+        )
+
+        val failure = assertFailsWith<IllegalArgumentException> {
+            BindingGenerator().generate(info, BindingOptions(interfaceName = "Service", packageName = "com.example", config = config))
+        }
+
+        assertTrue("a global named wasi" in failure.message.orEmpty(), failure.message)
     }
 
     @Test
