@@ -245,18 +245,20 @@ class DexFunctionEmitterTest {
         val planner = planner(lowering, DataflowSlotKindAnalyzer(), livenessLimit = 0L)
         val function = handlersCode.functions.first { candidate -> candidate.exceptions != null }
         val chunks = ArrayList<SplitChunk>()
+        var frameSlots = 0
 
         lower(lowering, function) { builder ->
             val chunkEmitter = DexChunkEmitter(lowering, builder, lowering.profile.limits, lowering.codeClass(function.index), lowering.constants)
             val recording = ChunkEmitter { analysis, homes, planned, continuations ->
                 assertNull(analysis.facts.plan.liveness())
+                frameSlots = analysis.facts.plan.frame.frameSlots
                 chunkEmitter.emit(analysis, homes, planned, continuations)?.also { chunk -> chunks += chunk }
             }
             assertIs<FunctionOutcome.Emitted>(shaper(lowering, builder, planner = planner, chunkEmitter = recording).shape(function))
         }
 
         assertTrue(chunks.size > 1)
-        assertTrue(chunks.all { chunk -> chunk.chunk.reloads != null })
+        assertTrue(chunks.any { chunk -> chunk.chunk.paths.loads.any { slots -> slots.size < frameSlots } })
     }
 
     @Test

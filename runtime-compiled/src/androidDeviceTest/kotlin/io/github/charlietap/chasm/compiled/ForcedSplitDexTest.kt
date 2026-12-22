@@ -55,6 +55,11 @@ class ForcedSplitDexTest {
     }
 
     @Test
+    fun every_loop_over_a_switch_split_after_one_and_three_instructions_returns_what_the_interpreter_returns() {
+        assertSplitsMatchInterpreter(SWITCH_LOOPS, SWITCH_LOOP_CALLS)
+    }
+
+    @Test
     fun a_chunk_cut_again_after_its_siblings_were_emitted_runs_every_branch_and_traps_at_each_site_like_the_interpreter() {
 
         val bytes = resourceBytes("modules/$LATE_OVERFLOW.wasm")
@@ -193,6 +198,7 @@ class ForcedSplitDexTest {
         const val SLOT_KIND_JOINS = "slot_kind_joins"
         const val SELF_TAIL_CALLS = "self_tail_calls"
         const val LOCAL_CATCHES = "local_catches"
+        const val SWITCH_LOOPS = "switch_loops"
         const val CHUNK_MARKER = "\$c1"
         const val LATE_OVERFLOW = "late_overflow"
         const val LATE_FUNCTION = "late"
@@ -255,6 +261,13 @@ class ForcedSplitDexTest {
             "by_catch_all" to listOf(I32(5)),
             "by_catch_ref" to listOf(I32(5)),
             "outer_by_tag" to listOf(I32(5)),
+            "unraised" to listOf(I32(5)),
+        )
+
+        val SWITCH_LOOP_CALLS = listOf(
+            "run" to listOf(I32(0), I32(3)),
+            "run" to listOf(I32(0), I32(4)),
+            "run" to listOf(I32(7), I32(1)),
         )
     }
 }

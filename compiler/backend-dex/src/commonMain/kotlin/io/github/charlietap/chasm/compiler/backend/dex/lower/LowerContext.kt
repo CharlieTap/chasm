@@ -11,6 +11,7 @@ import io.github.charlietap.chasm.compiler.backend.dex.analysis.FunctionAnalysis
 import io.github.charlietap.chasm.compiler.backend.dex.analysis.FunctionFacts
 import io.github.charlietap.chasm.compiler.backend.dex.binding.BatchConstants
 import io.github.charlietap.chasm.compiler.backend.function.SiteRecorder
+import io.github.charlietap.chasm.compiler.backend.shape.SlotSet
 import io.github.charlietap.chasm.type.FunctionType
 import io.github.charlietap.dexter.Label
 import io.github.charlietap.dexter.Labels
@@ -99,9 +100,7 @@ internal class LowerContext(
 
     val outOfLine = ArrayList<() -> Unit>()
 
-    val spillLabel = emit.freshLabel()
-
-    val chunkEndLabel = emit.freshLabel()
+    val saveLabels = LinkedHashMap<SlotSet, Label>()
 
     val propagationLabel = emit.freshLabel()
 
@@ -130,6 +129,10 @@ internal class LowerContext(
         }
 
         return labels[position - firstPosition]
+    }
+
+    fun saveLabel(slots: SlotSet): Label {
+        return saveLabels.getOrPut(slots) { emit.freshLabel() }
     }
 
     fun exitLabel(position: Int): Label {

@@ -43,6 +43,7 @@ import io.github.charlietap.chasm.compiler.backend.shape.ChunkFramePlanner
 import io.github.charlietap.chasm.compiler.backend.shape.ChunkGroup
 import io.github.charlietap.chasm.compiler.backend.shape.ChunkHelpers
 import io.github.charlietap.chasm.compiler.backend.shape.ChunkNames
+import io.github.charlietap.chasm.compiler.backend.shape.ChunkPaths
 import io.github.charlietap.chasm.compiler.backend.shape.ChunkPlan
 import io.github.charlietap.chasm.compiler.backend.shape.ChunkPlanner
 import io.github.charlietap.chasm.compiler.backend.shape.ChunkResult
@@ -566,23 +567,32 @@ internal class FunctionEmission(
         }
     }
 
-    private fun memoryMode(
-        positions: IntRange,
-    ): MemoryMode {
-
-        val reads = table.accesses.usesMemory(positions.first, positions.last + 1, 0)
-
-        return if (reads) functionMemory else MemoryMode.Helper
-    }
-
     private fun chunk(
         planned: PlannedChunk,
         continuations: ContinuationIds,
         constants: FunctionConstants,
     ): ChunkAttempt {
+
+        var refused = ChunkAttempt(null, 0)
+        for (paths in planned.frame.paths) {
+            val attempt = chunk(planned, paths, continuations, constants)
+            if (attempt.chunk != null) {
+                return attempt
+            }
+            refused = attempt
+        }
+
+        return refused
+    }
+
+    private fun chunk(
+        planned: PlannedChunk,
+        paths: ChunkPaths,
+        continuations: ContinuationIds,
+        constants: FunctionConstants,
+    ): ChunkAttempt {
         val chunkFrame = planned.frame
-        val range = planned.start until planned.end
-        val memoryMode = memoryMode(range)
+        val memoryMode = if (chunkFrame.usesMemory) functionMemory else MemoryMode.Helper
         val slots = chunkFrame.held.indices.filter { slot -> chunkFrame.held[slot].toInt() != 0 }.toIntArray()
         val locals = localAssigner.assign(CHUNK_ARGUMENTS, slots, memoryMode, facts.lanes.valueWords)
         val members = worker.beginChunksFragment()
@@ -590,7 +600,7 @@ internal class FunctionEmission(
             val code = members.beginStaticMethod(symbols.method(planned.method), maxCodeBytes = UNLIMITED_CODE_BYTES)
             val siteRecorder = if (module.options.stacktraces) SiteRecorder() else null
             val emit = Emitter(code, symbols, code.locals(), worker.storeCandidates, siteRecorder)
-            val chunk = Chunk(planned.start, planned.end, planned.entries, continuations, resetsSlots, emit, chunkFrame.reloads, chunkFrame.spills, chunkFrame.protects)
+            val chunk = Chunk(planned.start, planned.end, planned.entries, continuations, resetsSlots, emit, paths, chunkFrame.protects)
             val context = LowerContext(facts, slotKinds, locals, emit, planned.method.owner, constants, chunk)
             val scratchMark = context.lowerChunkBody()
             if (locals.size > limits.homes) {

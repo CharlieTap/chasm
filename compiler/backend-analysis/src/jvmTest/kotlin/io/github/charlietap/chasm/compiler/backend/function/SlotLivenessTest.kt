@@ -114,7 +114,7 @@ class SlotLivenessTest {
         val plan = planner().plan(code.functions[TWO_RAISES])
         val whole = checkNotNull(plan.liveness())
         val size = plan.function.instructions.size
-        val within = plan.liveWithin(0, size, LongArray(whole.words))
+        val within = plan.liveWithin(0, size, UniformExits(LongArray(whole.words)))
 
         (0 until size).forEach { position ->
             val expected = LongArray(whole.words).also { bits -> whole.addLiveIn(position, bits) }
@@ -129,7 +129,7 @@ class SlotLivenessTest {
         val limited = planner(NO_LIVENESS).plan(code.functions[TWO_RAISES])
         val size = limited.function.instructions.size
         val words = (limited.frame.frameSlots + Long.SIZE_BITS - 1) / Long.SIZE_BITS
-        val within = limited.liveWithin(0, size, LongArray(words))
+        val within = limited.liveWithin(0, size, UniformExits(LongArray(words)))
         val expected = (0 until size).map { position -> LongArray(words).also { bits -> within.addLiveIn(position, bits) }.toList() }
 
         val solved = planner().plan(code.functions[TWO_RAISES])
@@ -143,7 +143,7 @@ class SlotLivenessTest {
     fun `an instruction whose reads are unknown keeps every slot live`() {
 
         val graph = graph(raising = booleanArrayOf(false, false, false), handlers = emptyArray())
-        val liveness = BlockLiveness(graph, 0, 3, LongArray(graph.words))
+        val liveness = BlockLiveness(graph, 0, 3, UniformExits(LongArray(graph.words)))
 
         assertEquals(listOf(listOf(0, 1, 3), listOf(0, 1, 2, 3), emptyList()), (0 until 3).map { position -> liveness.liveAt(position) })
         assertEquals(listOf(3, 4, 0), (0 until 3).map(liveness::liveCount))

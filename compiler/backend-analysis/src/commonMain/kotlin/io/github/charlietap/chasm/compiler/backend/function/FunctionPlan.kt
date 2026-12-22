@@ -66,12 +66,12 @@ class FunctionPlan internal constructor(
         return solvedLiveness
     }
 
-    fun liveWithin(
+    internal fun liveWithin(
         start: Int,
         end: Int,
-        exit: LongArray,
+        exits: ExitSlots,
     ): SlotLiveness {
-        return liveWithin(livenessGraph, start, end, exit)
+        return liveWithin(livenessGraph, start, end, exits)
     }
 
     fun kinds(entry: FrameEntry): SlotKindFlow {

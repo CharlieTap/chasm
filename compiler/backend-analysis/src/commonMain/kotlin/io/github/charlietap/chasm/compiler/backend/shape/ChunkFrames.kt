@@ -3,8 +3,6 @@ package io.github.charlietap.chasm.compiler.backend.shape
 import io.github.charlietap.chasm.InternalChasmApi
 import io.github.charlietap.chasm.cir.AdminInstruction
 import io.github.charlietap.chasm.compiler.backend.analysis.FunctionSummarizer
-import io.github.charlietap.chasm.compiler.backend.analysis.hasBit
-import io.github.charlietap.chasm.compiler.backend.analysis.setBit
 import io.github.charlietap.chasm.compiler.backend.function.FrameEntry
 import io.github.charlietap.chasm.compiler.backend.function.FunctionPlan
 import io.github.charlietap.chasm.compiler.backend.function.MemoryMode
@@ -13,11 +11,8 @@ import io.github.charlietap.chasm.type.ValueType
 
 @InternalChasmApi
 class ChunkFrame(
-    val exits: IntArray,
-    val leavesAnywhere: Boolean,
     val held: ByteArray,
-    val reloads: BooleanArray,
-    val spills: BooleanArray,
+    val paths: Sequence<ChunkPaths>,
     val resources: IntArray,
     val usesMemory: Boolean,
     val protects: Boolean,
@@ -37,15 +32,10 @@ class ChunkFramePlanner(
     ): ChunkFrame {
 
         val function = plan.function
-        val size = function.instructions.size
         val frameSlots = plan.frame.frameSlots
-        val jumps = plan.table.jumps
         val kinds = plan.kinds(FrameEntry.Restored)
 
-        val exits = LinkedHashSet<Int>()
-        var leavesAnywhere = false
         val held = ByteArray(frameSlots)
-        val written = BooleanArray(frameSlots)
         val state = kinds.workingKinds(frameSlots)
         val sequence = ByteArray(frameSlots)
         val reads = plan.table.reads
@@ -53,19 +43,7 @@ class ChunkFramePlanner(
 
         for (position in start until end) {
 
-            var outside = 0
-            for (edge in jumps.start[position] until jumps.end(position)) {
-                val target = jumps.targets[edge]
-                if (target < start || target >= end) {
-                    exits += target
-                    outside++
-                }
-            }
             val instruction = function.instructions[position]
-            if (instruction is AdminInstruction.JumpTableS && (instruction.targets.size - 1 > LARGE_JUMP_TABLE || outside > limits.chunkTableExits)) {
-                leavesAnywhere = true
-            }
-
             if (position == start || kinds.leader(position)) {
                 kinds.before(position, state)
             }
@@ -76,7 +54,6 @@ class ChunkFramePlanner(
                     if (source != destination) {
                         val kind = sequence[source]
                         held[source] = (held[source].toInt() or readHomes(plan, kinds, source, kind)).toByte()
-                        written[destination] = true
                         held[destination] = (held[destination].toInt() or kinds.homes(destination, kind)).toByte()
                         sequence[destination] = kind
                     }
@@ -91,22 +68,13 @@ class ChunkFramePlanner(
                 }
                 for (index in writes.start[position] until writes.end(position)) {
                     val slot = writes.slots[index]
-                    written[slot] = true
                     held[slot] = (held[slot].toInt() or kinds.homes(slot, kinds.kindOfWrite(index))).toByte()
                 }
             }
             kinds.advance(position, state)
 
-            if (plan.edges.raises(position)) {
-                plan.edges.forEachHandler(position) { handler ->
-                    if (handler.target < start || handler.target >= end) {
-                        exits += handler.target
-                    }
-                }
-            }
             if (plan.table.restartsFunction(position)) {
                 plan.signature.params.types.forEachIndexed { slot, type ->
-                    written[slot] = true
                     held[slot] = (held[slot].toInt() or kinds.homes(slot, SlotKindFlow.kindOf(type))).toByte()
                 }
             }
@@ -117,29 +85,17 @@ class ChunkFramePlanner(
                 continue
             }
             handler.payloadSlots.forEachIndexed { field, slot ->
-                written[slot] = true
                 held[slot] = (held[slot].toInt() or kinds.homes(slot, handler.payloadKinds[field])).toByte()
             }
             if (handler.carriesException) {
-                written[handler.referenceSlot] = true
                 held[handler.referenceSlot] = (held[handler.referenceSlot].toInt() or SlotKindFlow.homeBit(SlotKindFlow.OBJECT)).toByte()
             }
         }
-        if (end < size && jumps.fallsThrough[end - 1]) {
-            exits += end
-        }
-
-        val spills = spills(plan, exits, written, leavesAnywhere)
-        val reloads = reloads(plan, start, end, entries, held, spills)
-        val census = summarizer.resources(function, start, end)
 
         return ChunkFrame(
-            exits = exits.toIntArray().also { sorted -> sorted.sort() },
-            leavesAnywhere = leavesAnywhere,
             held = held,
-            reloads = reloads,
-            spills = spills,
-            resources = census.keys,
+            paths = paths(plan, start, end, entries, held),
+            resources = summarizer.resources(function, start, end).keys,
             usesMemory = plan.memory != MemoryMode.Helper && plan.table.accesses.usesMemory(start, end, INLINE_MEMORY),
             protects = function.exceptions?.regions.orEmpty().any { region -> region.start.index < end && region.end.index > start },
         )
@@ -188,53 +144,24 @@ class ChunkFramePlanner(
         return plan.frame.localTypes[slot]
     }
 
-    private fun spills(
-        plan: FunctionPlan,
-        exits: Set<Int>,
-        written: BooleanArray,
-        leavesAnywhere: Boolean,
-    ): BooleanArray {
-
-        val liveness = plan.liveness()
-        if (liveness == null || leavesAnywhere) {
-            return written
-        }
-
-        val size = plan.function.instructions.size
-        val needed = LongArray(liveness.words)
-        for (exit in exits) {
-            if (exit < size) {
-                liveness.addLiveIn(exit, needed)
-            }
-        }
-
-        return BooleanArray(written.size) { slot -> written[slot] && needed.hasBit(slot) }
-    }
-
-    private fun reloads(
+    private fun paths(
         plan: FunctionPlan,
         start: Int,
         end: Int,
         entries: IntArray,
         held: ByteArray,
-        spills: BooleanArray,
-    ): BooleanArray {
+    ): Sequence<ChunkPaths> {
 
-        val exit = LongArray((held.size + Long.SIZE_BITS - 1) / Long.SIZE_BITS)
-        for (slot in held.indices) {
-            if (spills[slot] && held[slot].toInt() != 0) {
-                exit.setBit(slot)
-            }
+        val slots = SlotSet.of(held.size) { slot -> held[slot].toInt() != 0 }
+
+        return sequence {
+            val planner = ChunkPathPlanner(plan, limits, start, end, entries, slots)
+            yield(planner.separate())
+            yield(planner.shared())
         }
-        val within = plan.liveWithin(start, end, exit)
-        val live = LongArray(within.words)
-        for (entry in entries) within.addLiveIn(entry, live)
-
-        return BooleanArray(held.size) { slot -> held[slot].toInt() != 0 && live.hasBit(slot) }
     }
 
     private companion object {
-        const val LARGE_JUMP_TABLE = 1_024
         const val INLINE_MEMORY = 0
     }
 }

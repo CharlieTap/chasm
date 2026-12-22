@@ -10,6 +10,7 @@ import io.github.charlietap.chasm.compiler.backend.analysis.form.Operand
 import io.github.charlietap.chasm.compiler.backend.analysis.form.immediate
 import io.github.charlietap.chasm.compiler.backend.analysis.form.operands
 import io.github.charlietap.chasm.compiler.backend.analysis.form.slot
+import io.github.charlietap.chasm.compiler.backend.shape.LARGE_JUMP_TABLE
 import io.github.charlietap.klaas.Condition
 import io.github.charlietap.klaas.Instruction
 import io.github.charlietap.klaas.LocalKind
@@ -87,8 +88,14 @@ private fun LowerContext.jumpTable(
     if (targets.size == 1) return emit.goto(default)
     val cases = targets.size - 1
     val chunk = chunk
-    val outside = if (chunk == null) 0 else targets.count { it !in chunk }
-    if (cases > LARGE_JUMP_TABLE || outside > module.profile.limits.chunkTableExits) return largeJumpTable(operandSlot, targets)
+    val large = if (chunk == null) {
+        cases > LARGE_JUMP_TABLE
+    } else {
+        module.profile.limits.leavesByTable(targets, chunk.positions)
+    }
+    if (large) {
+        return largeJumpTable(operandSlot, targets)
+    }
     pushInt(Operand.Slot(operandSlot))
     emit.tableSwitch(0, default, labelTable(cases) { index -> label(targets[index]) })
 }
@@ -146,13 +153,10 @@ private fun LowerContext.largeJumpTable(
     emit.insn(Instruction.LongToInt)
     emit.insn(Instruction.SubInt)
     emit.store(LocalKind.Int, locals.exitPosition)
-    emit.goto(chunk.spill)
+    emit.goto(chunk.saveLabel(chunk.paths.tableSaves))
 
-    chunk.leavesAnywhere = true
     chunk.dynamicExits += targetsOutsideChunk
 }
-
-private const val LARGE_JUMP_TABLE = 1_024
 
 private const val TARGET_POSITION_SHIFT = 32
 

@@ -20,7 +20,21 @@ class MethodLimits(
     val homes: Int,
     val frame: Int,
     val guard: Int,
-)
+) {
+
+    fun leavesByTable(
+        targets: IntArray,
+        inside: IntRange,
+    ): Boolean {
+
+        val cases = targets.size - 1
+
+        return cases > LARGE_JUMP_TABLE || (0 until cases).count { index -> targets[index] !in inside } > chunkTableExits
+    }
+}
+
+@InternalChasmApi
+const val LARGE_JUMP_TABLE = 1_024
 
 @InternalChasmApi
 class BatchLimits(

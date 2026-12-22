@@ -269,11 +269,11 @@ internal class ChunkEntries(
     init {
         val jumps = plan.table.jumps
         function.instructions.forEachIndexed { position, instruction ->
-            val dispatched = instruction is AdminInstruction.JumpTableS
+            val enteredAnywhere = instruction is AdminInstruction.JumpTableS && instruction.targets.size - 1 > LARGE_JUMP_TABLE
             for (edge in jumps.start[position] until jumps.end(position)) {
                 val target = jumps.targets[edge]
                 jumpTargets[target] = true
-                firstSource[target] = if (dispatched) -1 else minOf(firstSource[target], position)
+                firstSource[target] = if (enteredAnywhere) -1 else minOf(firstSource[target], position)
                 lastSource[target] = maxOf(lastSource[target], position)
             }
         }

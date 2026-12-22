@@ -4,7 +4,7 @@ import io.github.charlietap.chasm.compiler.backend.abi.UNREACHABLE
 import io.github.charlietap.chasm.compiler.backend.function.SiteRecorder
 
 internal fun LowerContext.lowerUnreached() {
-    if (kinds.atLeader()) {
+    if (kinds.atLeader() || position == chunk?.start) {
         trap(UNREACHABLE)
     }
 }

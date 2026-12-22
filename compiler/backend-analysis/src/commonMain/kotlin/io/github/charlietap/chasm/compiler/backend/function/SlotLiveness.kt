@@ -39,7 +39,27 @@ class LivenessSolver(
     }
 
     internal fun solve(graph: LivenessGraph): SlotLiveness {
-        return SlotLiveness(graph, BlockLiveness(graph, 0, graph.blocks.blockAt.size, LongArray(graph.words)))
+        return SlotLiveness(graph, BlockLiveness(graph, 0, graph.blocks.blockAt.size, UniformExits(LongArray(graph.words))))
+    }
+}
+
+internal interface ExitSlots {
+
+    fun liveAt(target: Int): LongArray
+
+    fun liveAtTable(position: Int): LongArray
+}
+
+internal class UniformExits(
+    private val slots: LongArray,
+) : ExitSlots {
+
+    override fun liveAt(target: Int): LongArray {
+        return slots
+    }
+
+    override fun liveAtTable(position: Int): LongArray {
+        return slots
     }
 }
 
@@ -67,7 +87,7 @@ class SlotLiveness internal constructor(
         end: Int,
         exit: LongArray,
     ): SlotLiveness {
-        return liveWithin(graph, start, end, exit)
+        return liveWithin(graph, start, end, UniformExits(exit))
     }
 }
 
@@ -75,9 +95,9 @@ internal fun liveWithin(
     graph: LivenessGraph,
     start: Int,
     end: Int,
-    exit: LongArray,
+    exits: ExitSlots,
 ): SlotLiveness {
-    return SlotLiveness(graph, BlockLiveness(graph, start, maxOf(start, end), exit))
+    return SlotLiveness(graph, BlockLiveness(graph, start, maxOf(start, end), exits))
 }
 
 internal class LivenessGraph(
@@ -181,7 +201,7 @@ internal class BlockLiveness(
     private val graph: LivenessGraph,
     private val start: Int,
     private val end: Int,
-    private val exit: LongArray,
+    private val exits: ExitSlots,
 ) {
     private val blocks = graph.blocks
     private val words = graph.words
@@ -285,14 +305,14 @@ internal class BlockLiveness(
         into.fill(0L)
         for (index in firstHandler until endHandler) {
 
+            val handler = graph.handlers[index]
             val target = graph.handlerBlocks[index]
             if (target == EXIT || target < first || target > last || blocks.leaders[target] < start) {
-                exit.copyInto(delivered)
+                exits.liveAt(handler.target).copyInto(delivered)
             } else {
                 liveIn.copyInto(delivered, 0, (target - first) * words, (target - first + 1) * words)
             }
 
-            val handler = graph.handlers[index]
             for (slot in handler.payloadSlots) {
                 delivered.clearBit(slot)
             }
@@ -315,17 +335,17 @@ internal class BlockLiveness(
     ) {
 
         if (end < blocks.end(block)) {
-            exit.copyInto(into)
+            exits.liveAt(end).copyInto(into)
             return
         }
 
         into.fill(0L)
         for (edge in graph.successorStart[block] until graph.successorStart[block + 1]) {
             val successor = graph.successors[edge]
-            if (successor < first || successor > last || blocks.leaders[successor] < start) {
-                exit.orInto(into, words)
-            } else {
-                liveIn.orInto(into, words, (successor - first) * words)
+            when {
+                successor == EXIT -> exits.liveAtTable(blocks.end(block) - 1).orInto(into, words)
+                successor < first || successor > last || blocks.leaders[successor] < start -> exits.liveAt(blocks.leaders[successor]).orInto(into, words)
+                else -> liveIn.orInto(into, words, (successor - first) * words)
             }
         }
     }

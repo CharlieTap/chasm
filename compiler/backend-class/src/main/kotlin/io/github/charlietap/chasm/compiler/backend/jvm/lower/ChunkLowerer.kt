@@ -8,6 +8,7 @@ import io.github.charlietap.chasm.compiler.backend.abi.LONG_BITS_TO_DOUBLE
 import io.github.charlietap.chasm.compiler.backend.abi.UNREACHABLE
 import io.github.charlietap.chasm.compiler.backend.function.SiteRecorder
 import io.github.charlietap.chasm.compiler.backend.function.SlotKindFlow
+import io.github.charlietap.chasm.compiler.backend.shape.SlotSet
 import io.github.charlietap.klaas.CodeMark
 import io.github.charlietap.klaas.Instruction
 import io.github.charlietap.klaas.LocalKind
@@ -24,8 +25,8 @@ internal fun LowerContext.lowerChunkBody(): CodeMark {
     emit.store(LocalKind.Int, locals.frameBase)
     emit.load(LocalKind.Reference, locals.argumentLocals[2])
     emit.store(LocalKind.Reference, locals.objectFrame)
-    val reloaded = reloadedSlots(chunk)
-    if (reloaded.any { slot -> locals.holdsNumber(slot) }) {
+    val loads = chunk.paths.allLoads
+    if (loads.toList().any { slot -> locals.holdsNumber(slot) }) {
         pushContext()
         emit.invokeStatic(FRAME)
     } else {
@@ -44,7 +45,7 @@ internal fun LowerContext.lowerChunkBody(): CodeMark {
         emit.insn(Instruction.OrLong)
         emit.store(LocalKind.Long, locals.stackSaved)
     }
-    loadSlots(chunk, reloaded)
+    loadSlots(loads)
     val entries = chunk.entries
     val unknown = emit.label()
     emit.load(LocalKind.Int, locals.argumentLocals[1])
@@ -55,11 +56,11 @@ internal fun LowerContext.lowerChunkBody(): CodeMark {
     lowerPositions(chunk.start until chunk.end)
     emit.enterSiteScope(SiteRecorder.NO_POSITION)
     emit.place(chunk.endMarker)
-    if (chunk.end < function.instructions.size) {
-        emit.goto(label(chunk.end))
-    } else {
+    if (chunk.end == function.instructions.size) {
         emit.place(bodyEnd)
         trap(UNREACHABLE)
+    } else if (facts.plan.table.jumps.fallsThrough[chunk.end - 1]) {
+        emit.goto(label(chunk.end))
     }
     emit.enterSiteScope(SiteRecorder.NO_POSITION)
     lowerExceptionHandling()
@@ -70,21 +71,15 @@ internal fun LowerContext.lowerChunkBody(): CodeMark {
     return scratchMark
 }
 
-private fun LowerContext.reloadedSlots(chunk: Chunk): List<Int> {
+private fun LowerContext.loadSlots(slots: SlotSet) {
 
-    val reloads = chunk.reloads
-    return locals.heldSlots.filter { slot -> reloads == null || reloads[slot] }
-}
+    locals.heldSlots.forEach { slot ->
+        if (slot !in slots) {
+            initialize(slot, frame.initialValues[slot])
+        }
+    }
 
-private fun LowerContext.loadSlots(
-    chunk: Chunk,
-    reloaded: List<Int>,
-) {
-
-    val reloads = chunk.reloads
-    locals.heldSlots.forEach { slot -> if (reloads != null && !reloads[slot]) initialize(slot, frame.initialValues[slot]) }
-
-    for (slot in reloaded) {
+    for (slot in slots.toList()) {
         if (locals.holdsObject(slot)) {
             emit.load(LocalKind.Reference, locals.objectFrame)
             emit.int(slot)
@@ -124,18 +119,26 @@ private fun LowerContext.lowerExits() {
         emit.place(label)
         emit.int(chunk.continuation(target))
         emit.store(LocalKind.Int, locals.exitPosition)
-        emit.goto(chunk.spill)
+        emit.goto(chunk.saveLabel(chunk.paths.saves.getValue(target)))
     }
-    if (chunk.exits.isEmpty() && !chunk.leavesAnywhere) return
-    emit.place(chunk.spill)
-    val spills = chunk.spills
-    val spilled = locals.heldSlots.filter { slot -> spills == null || spills[slot] }
-    if (spilled.any { slot -> locals.holdsNumber(slot) }) {
+
+    chunk.saveLabels.forEach { (saves, label) ->
+        emit.place(label)
+        saveSlots(saves.toList())
+        emit.load(LocalKind.Int, locals.exitPosition)
+        emit.returnValue(LocalKind.Int)
+    }
+}
+
+private fun LowerContext.saveSlots(slots: List<Int>) {
+
+    if (slots.any { slot -> locals.holdsNumber(slot) }) {
         pushContext()
         emit.invokeStatic(FRAME)
         emit.store(LocalKind.Reference, locals.scratchValues)
     }
-    for (slot in spilled) {
+
+    for (slot in slots) {
         if (locals.holdsObject(slot)) {
             emit.load(LocalKind.Reference, locals.objectFrame)
             emit.int(slot)
@@ -166,8 +169,6 @@ private fun LowerContext.lowerExits() {
         }
         emit.insn(Instruction.ArrayStoreLong)
     }
-    emit.load(LocalKind.Int, locals.exitPosition)
-    emit.returnValue(LocalKind.Int)
 }
 
 private fun LowerContext.frameIndex(

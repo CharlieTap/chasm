@@ -44,6 +44,11 @@ class ForcedSplitExecutionTest {
     }
 
     @Test
+    fun `every loop over a switch split after one and three instructions returns what the interpreter returns`() {
+        assertSplitsMatchInterpreter(SWITCH_LOOPS, SWITCH_LOOP_CALLS)
+    }
+
+    @Test
     fun `a chunk cut again after its siblings were emitted runs every branch and traps at each site like the interpreter`() {
 
         val bytes = fixture(LATE_OVERFLOW)
@@ -150,6 +155,7 @@ class ForcedSplitExecutionTest {
         const val SLOT_KIND_JOINS = "slot_kind_joins"
         const val SELF_TAIL_CALLS = "self_tail_calls"
         const val LOCAL_CATCHES = "local_catches"
+        const val SWITCH_LOOPS = "switch_loops"
         const val CHUNK_MARKER = "\$c1"
         const val LATE_OVERFLOW = "late_overflow"
         const val LATE_FUNCTION = "late"
@@ -227,6 +233,13 @@ class ForcedSplitExecutionTest {
             "by_catch_all" to listOf(I32(5)),
             "by_catch_ref" to listOf(I32(5)),
             "outer_by_tag" to listOf(I32(5)),
+            "unraised" to listOf(I32(5)),
+        )
+
+        val SWITCH_LOOP_CALLS = listOf(
+            "run" to listOf(I32(0), I32(3)),
+            "run" to listOf(I32(0), I32(4)),
+            "run" to listOf(I32(7), I32(1)),
         )
     }
 }

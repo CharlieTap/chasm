@@ -1,18 +1,21 @@
 package io.github.charlietap.chasm.compiler.backend.dex.lower
 
+import io.github.charlietap.chasm.compiler.backend.shape.ChunkPaths
 import io.github.charlietap.chasm.compiler.backend.shape.ContinuationIds
+import io.github.charlietap.chasm.compiler.backend.shape.SlotSet
 
 internal class Chunk(
     val start: Int,
     val end: Int,
     val entries: IntArray,
     private val continuations: ContinuationIds,
-    val spills: BooleanArray? = null,
-    val constants: BooleanArray? = null,
-    val usesMemory: Boolean = true,
-    val reloads: BooleanArray? = null,
-    val mixed: IntArray = NO_SLOTS,
+    val paths: ChunkPaths,
+    val mixed: SlotSet,
+    val constants: BooleanArray,
+    val usesMemory: Boolean,
 ) {
+    val positions: IntRange = start until end
+
     val exits = LinkedHashSet<Int>()
 
     val dynamicExits = LinkedHashSet<Int>()
@@ -25,17 +28,13 @@ internal class Chunk(
         return id
     }
 
-    var leavesAnywhere = false
-
-    operator fun contains(
-        position: Int,
-    ): Boolean = position in start until end
+    operator fun contains(position: Int): Boolean {
+        return position in positions
+    }
 
     companion object {
         const val RETURN = -1
 
         const val LEAVE_WITHOUT_RESULT = -2
-
-        private val NO_SLOTS = IntArray(0)
     }
 }

@@ -1,6 +1,7 @@
 (module
   (tag $local (param i32))
   (tag $other (param i32))
+  (global $marker (mut i32) (i32.const 0))
 
   (func (export "by_tag") (param $x i32) (result i32)
     (block $caught (result i32)
@@ -36,4 +37,13 @@
         (unreachable))
       (drop)
       (return (i32.const -1)))
-    (i32.add (i32.const 20))))
+    (i32.add (i32.const 20)))
+
+  (func (export "unraised") (param $x i32) (result i32)
+    (block $done
+      (block $caught
+        (try_table (catch_all $caught)
+          (br $done)))
+      (global.set $marker (i32.const 1))
+      (unreachable))
+    (local.get $x)))

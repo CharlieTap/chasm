@@ -93,7 +93,7 @@ class ClassFunctionEmitterTest {
     @Test
     fun `a chunk refused for its size leaves the worker able to lower the next`() {
 
-        val setup = Setup(fixture(LATE_OVERFLOW), JvmOptions(splitInstructions = LATE_SPLIT, sizeCounter = FirstOversized(BytecodeSizeCounter())))
+        val setup = Setup(fixture(LATE_OVERFLOW), JvmOptions(splitInstructions = LATE_SPLIT, sizeCounter = FirstOversized(BytecodeSizeCounter(), attempts = 2)))
         val worker = ClassWorkerState(setup.lowering)
         val emitter = ClassFunctionEmitter(worker, worker.beginMethodsClass(setup.method.owner), setup.method, setup.limits, DetachedGroupClasses.WrittenWithOwner)
         val plan = setup.plan()
@@ -105,6 +105,23 @@ class ClassFunctionEmitterTest {
         assertEquals(listOf(group.chunks.first().ordinal), result.cuts.map { cut -> cut.chunk.ordinal })
         assertEquals(setup.limits.chunk + 1, result.cuts.single().measured)
         assertEquals(group.chunks.drop(1).map(PlannedChunk::ordinal), result.completed.map(CompletedChunk::ordinal))
+        worker.beginChunksFragment().abort()
+    }
+
+    @Test
+    fun `a chunk too large with separate paths is lowered with shared ones instead of being cut`() {
+
+        val setup = Setup(fixture(LATE_OVERFLOW), JvmOptions(splitInstructions = LATE_SPLIT, sizeCounter = FirstOversized(BytecodeSizeCounter(), attempts = 1)))
+        val worker = ClassWorkerState(setup.lowering)
+        val emitter = ClassFunctionEmitter(worker, worker.beginMethodsClass(setup.method.owner), setup.method, setup.limits, DetachedGroupClasses.WrittenWithOwner)
+        val plan = setup.plan()
+        val chunks = setup.chunkPlanner(LATE_SPLIT).plan(plan, MethodSizes(0, IntArray(setup.function.instructions.size + 1), inlineAccess = 0))
+        val group = chunks.pending.single()
+
+        val result = assertIs<ChunkResult.Emitted<Nothing>>(emitter.chunks(plan, chunks, group))
+
+        assertEquals(emptyList(), result.cuts)
+        assertEquals(group.chunks.map(PlannedChunk::ordinal), result.completed.map(CompletedChunk::ordinal))
         worker.beginChunksFragment().abort()
     }
 
@@ -207,18 +224,19 @@ class ClassFunctionEmitterTest {
 
     private class FirstOversized(
         private val delegate: SizeCounter,
+        private val attempts: Int,
     ) : SizeCounter by delegate {
 
-        private var measured = false
+        private var measured = 0
 
         override fun total(
             bytes: Int,
             dexUnits: Int,
         ): Int {
-            if (measured) {
+            if (measured == attempts) {
                 return delegate.total(bytes, dexUnits)
             }
-            measured = true
+            measured++
             return delegate.limit + 1
         }
     }

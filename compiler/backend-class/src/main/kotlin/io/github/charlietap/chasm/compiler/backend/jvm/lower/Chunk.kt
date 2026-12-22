@@ -1,6 +1,8 @@
 package io.github.charlietap.chasm.compiler.backend.jvm.lower
 
+import io.github.charlietap.chasm.compiler.backend.shape.ChunkPaths
 import io.github.charlietap.chasm.compiler.backend.shape.ContinuationIds
+import io.github.charlietap.chasm.compiler.backend.shape.SlotSet
 import io.github.charlietap.klaas.Label
 
 internal class Chunk(
@@ -10,27 +12,30 @@ internal class Chunk(
     private val continuations: ContinuationIds,
     val resetsSlots: Boolean,
     private val emit: Emitter,
-    val reloads: BooleanArray? = null,
-    val spills: BooleanArray? = null,
-    val protects: Boolean = false,
+    val paths: ChunkPaths,
+    val protects: Boolean,
 ) {
+    val positions: IntRange = start until end
+
     val exits = LinkedHashMap<Int, Label>()
 
     val dynamicExits = LinkedHashSet<Int>()
 
-    val spill = emit.label()
+    val saveLabels = LinkedHashMap<SlotSet, Label>()
 
     val endMarker = emit.label()
 
-    var leavesAnywhere = false
-
-    operator fun contains(
-        position: Int,
-    ): Boolean = position in start until end
+    operator fun contains(position: Int): Boolean {
+        return position in positions
+    }
 
     fun exit(
         position: Int,
     ): Label = exits.getOrPut(position) { emit.label() }
+
+    fun saveLabel(slots: SlotSet): Label {
+        return saveLabels.getOrPut(slots) { emit.label() }
+    }
 
     fun continuation(
         position: Int,

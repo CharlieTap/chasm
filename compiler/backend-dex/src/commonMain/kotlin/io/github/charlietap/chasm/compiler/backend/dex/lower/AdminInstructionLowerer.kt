@@ -10,6 +10,7 @@ import io.github.charlietap.chasm.compiler.backend.analysis.form.Operand
 import io.github.charlietap.chasm.compiler.backend.analysis.form.immediate
 import io.github.charlietap.chasm.compiler.backend.analysis.form.operands
 import io.github.charlietap.chasm.compiler.backend.analysis.form.slot
+import io.github.charlietap.chasm.compiler.backend.shape.LARGE_JUMP_TABLE
 import io.github.charlietap.dexter.ArrayKind
 import io.github.charlietap.dexter.BinaryOp
 import io.github.charlietap.dexter.Cond
@@ -83,8 +84,7 @@ private fun LowerContext.jumpTable(
     loadInt(Registers.I0, Registers.W0, Operand.Slot(operandSlot))
     val chunk = chunk
     val cases = targets.copyOf(targets.size - 1)
-    val direct = chunk == null || (cases.size <= LARGE_JUMP_TABLE && cases.count { target -> target !in chunk } <= worker.profile.limits.chunkTableExits)
-    if (direct) {
+    if (chunk == null || !worker.profile.limits.leavesByTable(targets, chunk.positions)) {
         if (cases.isNotEmpty()) emit.packedSwitch(Registers.I0, 0, cases.map(::label))
         return emit.gotoLabel(label(targets.last()))
     }
@@ -104,17 +104,14 @@ private fun LowerContext.jumpTable(
     val originFusedPart = fusedPart
     outOfLine += {
         emit.place(elsewhere)
-        at(origin, originFusedPart) { spillMixed(chunk) }
+        at(origin, originFusedPart) { saveMixed(chunk, chunk.paths.tableSaves) }
         loadLongs(Registers.OBJECT, LongArray(cases.size) { index -> chunk.continuation(cases[index]).toLong() })
         emit.arrayGet(ArrayKind.Wide, Registers.W0, Registers.OBJECT, Registers.I0)
         emit.convert(Conversion.LongToInt, Registers.I0, Registers.W0)
-        chunk.leavesAnywhere = true
         cases.filterTo(chunk.dynamicExits) { target -> large || target !in chunk }
-        emit.gotoLabel(spillLabel)
+        emit.gotoLabel(saveLabel(chunk.paths.tableSaves - chunk.mixed))
     }
 }
-
-private const val LARGE_JUMP_TABLE = 1_024
 
 private fun LowerContext.nullBranch(
     reference: Operand,

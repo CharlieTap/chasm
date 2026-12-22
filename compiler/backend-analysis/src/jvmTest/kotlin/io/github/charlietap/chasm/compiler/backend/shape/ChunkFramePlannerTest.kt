@@ -22,9 +22,10 @@ class ChunkFramePlannerTest {
         val loopEdge = backEdge(plan)
         val frame = shaper.frames(methodLimits()).frame(plan, loopEdge.second + 1, loopEdge.first + 1, intArrayOf(loopEdge.second + 1))
 
-        assertTrue(loopEdge.second in frame.exits, frame.exits.toList().toString())
-        assertTrue(loopEdge.first + 1 in frame.exits, frame.exits.toList().toString())
-        assertFalse(frame.leavesAnywhere)
+        val exits = frame.paths.first().saves.keys
+
+        assertTrue(loopEdge.second in exits, exits.toString())
+        assertTrue(loopEdge.first + 1 in exits, exits.toString())
         assertFalse(frame.protects)
         assertFalse(frame.usesMemory)
     }
@@ -37,9 +38,10 @@ class ChunkFramePlannerTest {
         val start = loopEdge.second + 1
         val frame = shaper.frames(methodLimits()).frame(plan, start, loopEdge.first + 1, intArrayOf(start))
 
-        assertTrue(frame.spills.any { spilled -> spilled })
-        frame.reloads.forEachIndexed { slot, reloaded -> assertTrue(!reloaded || frame.held[slot].toInt() != 0, "slot $slot") }
-        frame.spills.forEachIndexed { slot, spilled -> assertTrue(!spilled || frame.held[slot].toInt() != 0, "slot $slot") }
+        frame.paths.forEach { paths ->
+            assertTrue(paths.saves.values.any { slots -> !slots.isEmpty() })
+            (paths.loads + paths.saves.values).flatMap(SlotSet::toList).forEach { slot -> assertTrue(frame.held[slot].toInt() != 0, "slot $slot") }
+        }
     }
 
     @Test
@@ -49,7 +51,9 @@ class ChunkFramePlannerTest {
         val handler = plan.edges.handlers.first { edge -> edge.payloadSlots.isNotEmpty() }
         val frame = handlers.frames(methodLimits()).frame(plan, 0, handler.target, intArrayOf(0))
 
-        assertTrue(handler.target in frame.exits)
+        val saves = frame.paths.first().saves
+
+        assertTrue(handler.target in saves)
         assertTrue(frame.protects)
         handler.payloadSlots.forEachIndexed { field, slot ->
             val kinds = plan.kinds(FrameEntry.Restored)
@@ -58,7 +62,7 @@ class ChunkFramePlannerTest {
         if (handler.carriesException) {
             assertEquals(SlotKindFlow.homeBit(SlotKindFlow.OBJECT), frame.held[handler.referenceSlot].toInt() and SlotKindFlow.homeBit(SlotKindFlow.OBJECT))
         }
-        assertTrue(handler.payloadSlots.any { slot -> frame.spills[slot] })
+        assertTrue(handler.payloadSlots.any { slot -> slot in saves.getValue(handler.target) })
     }
 
     @Test

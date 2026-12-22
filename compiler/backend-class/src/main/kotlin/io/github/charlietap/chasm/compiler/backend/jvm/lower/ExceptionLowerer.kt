@@ -99,7 +99,9 @@ internal fun LowerContext.lowerExceptionHandling() {
         val region = regions[index]
         val start = maxOf(region.start.index, chunk?.start ?: 0)
         val end = minOf(region.end.index, chunk?.end ?: function.instructions.size)
-        if (start >= end) continue
+        if ((start until end).none(facts.plan.edges::raises)) {
+            continue
+        }
         val pad = emit.label()
         val endLabel = if (chunk != null && end == chunk.end) chunk.endMarker else placement(end)
         emit.tryCatch(placement(start), endLabel, pad, THROWABLE)
