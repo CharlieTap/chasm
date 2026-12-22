@@ -7,11 +7,9 @@ import org.gradle.api.artifacts.VersionCatalogsExtension
 import org.gradle.kotlin.dsl.configure
 import org.gradle.kotlin.dsl.create
 import org.gradle.kotlin.dsl.getByType
-import org.jetbrains.dokka.gradle.DokkaPlugin
 
 class PublishingConventionsPlugin : Plugin<Project> {
     override fun apply(project: Project) {
-        project.pluginManager.apply(DokkaPlugin::class.java)
         project.pluginManager.apply(MavenPublishPlugin::class.java)
 
         val extension = project.extensions.create<PublishingConventionsExtension>(

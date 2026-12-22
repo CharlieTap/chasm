@@ -34,7 +34,6 @@ compose-viewmodel = "2.11.0"
 
 asm = "9.11.1"
 burst = "2.15.0"
-dokka="2.2.0"
 
 gradle-maven-publish-plugin = "0.37.0"
 
@@ -73,7 +72,6 @@ build-config = { id = "com.github.gmazzo.buildconfig", version.ref = "build-conf
 burst = { id = "app.cash.burst", version.ref = "burst" }
 chasm = { id = "io.github.charlietap.chasm.gradle", version.ref = "plugin-version-name" }
 compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
-dokka = { id = "org.jetbrains.dokka", version.ref="dokka" }
 hilt = { id = "com.google.dagger.hilt.android", version.ref = "dagger" }
 gradle-maven-publish = { id = "com.vanniktech.maven.publish", version.ref = "gradle-maven-publish-plugin" }
 kotlin-allopen = { id = "org.jetbrains.kotlin.plugin.allopen", version.ref = "kotlin" }
@@ -170,7 +168,6 @@ androidx-test-junit = { module = "androidx.test.ext:junit", version.ref = "andro
 androidx-test-runner = { module = "androidx.test:runner", version = "1.7.0" }
 
 android-gradle-plugin = { module = "com.android.tools.build:gradle", version.ref = "android-build-tools-plugin" }
-dokka-gradle-plugin = { module = "org.jetbrains.dokka:dokka-gradle-plugin", version.ref = "dokka" }
 gradle-maven-publish-plugin = { module = "com.vanniktech:gradle-maven-publish-plugin", version.ref = "gradle-maven-publish-plugin" }
 gradle-versions-plugin = { module = "io.github.ben-manes:gradle-versions-plugin", version.ref = "versions-plugin" }
 idea-ext-gradle-plugin = { module = "org.jetbrains.gradle.plugin.idea-ext:org.jetbrains.gradle.plugin.idea-ext.gradle.plugin", version.ref = "idea-ext-plugin"}
