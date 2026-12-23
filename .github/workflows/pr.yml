@@ -49,7 +49,7 @@ jobs:
             artifact: macosArm64
           - os: macos-latest
             task: iosSimulatorArm64Test
-          - os: macos-latest
+          - os: ubuntu-24.04
             task: testAndroidHostTest lintAndroidMain
             artifact: androidHost
           - os: ubuntu-latest
@@ -89,5 +89,5 @@ jobs:
   compile-example:
     uses: ./.github/workflows/task-runner.yml
     with:
-      runner: macos-latest
+      runner: ubuntu-24.04
       task: -p example :android:assembleDebug :android:assembleRelease
