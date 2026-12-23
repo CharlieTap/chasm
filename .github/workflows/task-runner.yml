@@ -82,9 +82,10 @@ jobs:
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
+        env:
+          GRADLE_BUILD_ACTION_CACHE_KEY_JOB: ${{ steps.cache.outputs.task }}
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
-          gradle-home-cache-strict-match: true
 
       - name: Cache Kotlin/Native
         if: ${{ inputs.konan }}
