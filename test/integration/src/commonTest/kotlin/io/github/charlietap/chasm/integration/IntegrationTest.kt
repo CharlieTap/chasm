@@ -2,6 +2,7 @@ package io.github.charlietap.chasm.integration
 
 import kotlinx.coroutines.test.TestResult
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 
 fun integrationTest(
     script: String,
@@ -9,10 +10,12 @@ fun integrationTest(
     block: suspend TestScope.() -> Unit,
 ): TestResult {
     return runTest {
-        engines
-            .filterNot { engine -> script in exclusions[engine.name()].orEmpty() }
-            .forEach { engine ->
-                block(IntegrationTestScope(engine, script))
-            }
+        withContext(engineContext) {
+            engines
+                .filterNot { engine -> script in exclusions[engine.name()].orEmpty() }
+                .forEach { engine ->
+                    block(IntegrationTestScope(engine, script))
+                }
+        }
     }
 }
