@@ -14,8 +14,6 @@ kotlin {
         commonMain {
             dependencies {
                 api(projects.runtime.core)
-
-                implementation(projects.libs.sse2)
             }
         }
 

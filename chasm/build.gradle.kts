@@ -1,4 +1,5 @@
 import io.github.charlietap.sweet.lib.SemanticPhase
+import org.jetbrains.kotlin.gradle.plugin.mpp.TestExecutable
 
 plugins {
     alias(libs.plugins.conventions.kmp)
@@ -28,6 +29,14 @@ sweet {
 kotlin {
     android {
         namespace = "io.github.charlietap.chasm"
+    }
+
+    mingwX64 {
+        // Unoptimized Windows binaries round f64.sqrt incorrectly, which fails the test suite.
+        binaries.withType<TestExecutable>().configureEach {
+            optimized = true
+            debuggable = false
+        }
     }
 
     compilerOptions {

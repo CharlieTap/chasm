@@ -1,8 +1,8 @@
 package io.github.charlietap.chasm.runtime.operations.ext
 
 import io.github.charlietap.chasm.InternalChasmApi
-import io.github.charlietap.chasm.sse2.ext.fsqrt
 import kotlin.math.round
+import kotlin.math.sqrt
 import kotlin.math.truncate
 import kotlin.math.withSign
 
@@ -61,7 +61,7 @@ inline fun Double.min(
 ): Double = kotlin.math.min(this, other)
 
 @InternalChasmApi
-inline fun Double.sqrt(): Double = fsqrt()
+inline fun Double.sqrt(): Double = sqrt(this)
 
 @InternalChasmApi
 inline fun Double.trunc(): Double = truncate(this)
