@@ -23,6 +23,11 @@ on:
         description: 'A path-safe name for uploaded corpus reports; empty uploads nothing'
         default: ''
         required: false
+      konan:
+        type: boolean
+        description: 'If the task compiles Kotlin/Native and should cache its toolchain'
+        default: false
+        required: false
     outputs:
       result:
         description: "The result from the task execution"
@@ -44,6 +49,11 @@ on:
         description: 'If the workflow has an output result'
         default: false
         required: false
+      konan:
+        type: boolean
+        description: 'If the task compiles Kotlin/Native and should cache its toolchain'
+        default: false
+        required: false
 
 jobs:
   task:
@@ -61,11 +71,29 @@ jobs:
           distribution: 'temurin'
           java-version: '25'
 
+      - name: Read cache keys
+        id: cache
+        shell: bash
+        env:
+          TASK: ${{ inputs.task }}
+        run: |
+          echo "task=$(git hash-object --stdin <<< "$TASK")" >> "$GITHUB_OUTPUT"
+          echo "kotlin=$(sed -n 's/^kotlin = "\(.*\)"$/\1/p' gradle/libs.versions.toml)" >> "$GITHUB_OUTPUT"
+
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
           gradle-home-cache-strict-match: true
+
+      - name: Cache Kotlin/Native
+        if: ${{ inputs.konan }}
+        uses: actions/cache@v6
+        with:
+          path: ~/.konan
+          key: ${{ runner.os }}-${{ runner.arch }}-konan-${{ steps.cache.outputs.kotlin }}-${{ steps.cache.outputs.task }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-konan-${{ steps.cache.outputs.kotlin }}-
 
       - name: Execute Gradle task
         if: ${{ !inputs.result }}

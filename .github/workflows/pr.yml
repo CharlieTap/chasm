@@ -47,6 +47,7 @@ jobs:
           - os: macos-latest
             task: macosArm64Test
             artifact: macosArm64
+            konan: true
           - os: macos-latest
             task: iosSimulatorArm64Test
           - os: ubuntu-24.04
@@ -55,14 +56,17 @@ jobs:
           - os: ubuntu-latest
             task: linuxX64Test
             artifact: linuxX64
+            konan: true
           - os: windows-latest
             task: mingwX64Test
             artifact: mingwX64
+            konan: true
     uses: ./.github/workflows/task-runner.yml
     with:
       runner: ${{ matrix.os }}
       task: ${{ matrix.task }}
       artifact: ${{ matrix.artifact }}
+      konan: ${{ matrix.konan == true }}
 
   device:
     strategy:
