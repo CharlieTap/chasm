@@ -1,8 +1,6 @@
 plugins {
     alias(libs.plugins.conventions.kmp)
     alias(libs.plugins.conventions.linting)
-    alias(libs.plugins.conventions.publishing)
-    alias(libs.plugins.conventions.jvm.functional.test)
 }
 
 kotlin {
@@ -17,11 +15,6 @@ kotlin {
             }
         }
     }
-}
-
-configure<PublishingConventionsExtension> {
-    name = "benchmark"
-    description = "benchmark placement controls and validation"
 }
 
 tasks.withType<Test>().configureEach {

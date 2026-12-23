@@ -45,6 +45,6 @@ kotlin {
 }
 
 configure<PublishingConventionsExtension> {
-    name = "wasm-parser"
+    name = "decoder"
     description = "A wasm binary decoder for Kotlin Multiplatform"
 }

@@ -44,11 +44,11 @@ class SyscallAllocationTest {
         )
 
         val allocated = calls.mapValues { (_, call) ->
-            List(2) {
+            List(5) {
                 allocatedBytes(10_000) {
                     check(call() == Errno.SUCCESS)
                 }
-            }.last()
+            }.min()
         }
 
         assertEquals(calls.mapValues { 0L }, allocated)

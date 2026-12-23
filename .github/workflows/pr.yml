@@ -13,7 +13,7 @@ jobs:
     uses: ./.github/workflows/task-runner.yml
     with:
       runner: ubuntu-24.04
-      task: checkLegacyAbi
+      task: checkKotlinAbi
 
   lint:
     uses: ./.github/workflows/task-runner.yml

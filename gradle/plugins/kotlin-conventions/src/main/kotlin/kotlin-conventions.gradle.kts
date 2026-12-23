@@ -12,7 +12,7 @@ import org.jetbrains.kotlin.gradle.targets.jvm.KotlinJvmTarget
 
 val libs = the<LibrariesForLibs>()
 val conventions = extensions.create<KotlinConventionsExtension>("kotlinConventions")
-val annotationsProject = rootProject.findProject(":annotations")?.takeIf { found -> found != project }
+val annotationsProjectPath = rootProject.findProject(":annotations")?.takeIf { found -> found != project }?.path
 
 conventions.jvmBytecodeVersion.convention(
     libs.versions.java.library.bytecode.version.map(String::toInt),
@@ -49,8 +49,8 @@ plugins.withId("org.jetbrains.kotlin.jvm") {
         targetBytecodeVersion(conventions.jvmBytecodeVersion)
     }
     dependencies.add(JavaPlugin.TEST_IMPLEMENTATION_CONFIGURATION_NAME, libs.kotlin.test)
-    if (annotationsProject != null) {
-        dependencies.add(JavaPlugin.COMPILE_ONLY_CONFIGURATION_NAME, annotationsProject)
+    if (annotationsProjectPath != null) {
+        dependencies.add(JavaPlugin.COMPILE_ONLY_CONFIGURATION_NAME, dependencies.project(annotationsProjectPath))
     }
 }
 
@@ -67,10 +67,10 @@ plugins.withId("org.jetbrains.kotlin.multiplatform") {
                 implementation(libs.kotlin.test)
             }
         }
-        if (annotationsProject != null) {
+        if (annotationsProjectPath != null) {
             sourceSets.named(KotlinSourceSet.COMMON_MAIN_SOURCE_SET_NAME) {
                 dependencies {
-                    api(annotationsProject)
+                    api(project(annotationsProjectPath))
                 }
             }
         }
@@ -89,7 +89,7 @@ tasks.withType<KotlinCompilationTask<*>>().configureEach {
             "-Xexpect-actual-classes",
             "-Xcollection-literals",
         )
-        if (annotationsProject != null) {
+        if (annotationsProjectPath != null) {
             freeCompilerArgs.addAll(
                 conventions.internalChasmApi.map { allowed ->
                     if (allowed) listOf("-opt-in=io.github.charlietap.chasm.InternalChasmApi") else emptyList()

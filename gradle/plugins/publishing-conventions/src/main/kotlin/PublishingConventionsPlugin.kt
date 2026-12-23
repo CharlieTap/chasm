@@ -1,3 +1,4 @@
+import com.vanniktech.maven.publish.JavadocJar
 import com.vanniktech.maven.publish.MavenPublishBaseExtension
 import com.vanniktech.maven.publish.MavenPublishPlugin
 import org.gradle.api.Plugin
@@ -30,6 +31,10 @@ class PublishingConventionsPlugin : Plugin<Project> {
         project.configure<MavenPublishBaseExtension> {
 
             publishToMavenCentral()
+
+            if (project.version.toString().endsWith("-SNAPSHOT")) {
+                configureBasedOnAppliedPlugins(javadocJar = JavadocJar.None())
+            }
 
             pom {
                 name.set(extension.name)

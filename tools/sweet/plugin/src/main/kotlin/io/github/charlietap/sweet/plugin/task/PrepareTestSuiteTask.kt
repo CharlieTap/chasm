@@ -17,7 +17,6 @@ import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
 import org.gradle.work.ChangeType
-import org.gradle.work.FileChange
 import org.gradle.work.Incremental
 import org.gradle.work.InputChanges
 import org.gradle.workers.WorkerExecutor
@@ -61,19 +60,20 @@ abstract class PrepareTestSuiteTask : DefaultTask() {
                 ChangeType.REMOVED -> generatedDirectory.get().asFile.deleteRecursively()
                 ChangeType.MODIFIED -> {
                     generatedDirectory.get().asFile.deleteRecursively()
-                    queueWasmTools(change, generatedDirectory)
+                    queueWasmTools(sourceRelativePath, generatedDirectory)
                 }
-                ChangeType.ADDED -> queueWasmTools(change, generatedDirectory)
+                ChangeType.ADDED -> queueWasmTools(sourceRelativePath, generatedDirectory)
             }
         }
     }
 
     private fun queueWasmTools(
-        change: FileChange,
+        sourceRelativePath: String,
         generatedDirectory: Provider<Directory>,
     ) {
         workerExecutor.noIsolation().submit(WasmToolsAction::class.java) {
-            inputFile.set(change.file)
+            suiteDirectory.set(sourceDirectory)
+            suiteRelativePath.set(sourceRelativePath)
             outputDirectory.set(generatedDirectory)
             wasmToolsFile.set(wast2Json)
         }

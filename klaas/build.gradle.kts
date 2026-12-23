@@ -12,6 +12,7 @@ kotlin {
 
     android {
         namespace = "io.github.charlietap.klaas"
+        withHostTest {}
     }
 
     @OptIn(ExperimentalAbiValidation::class)

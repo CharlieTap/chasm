@@ -45,6 +45,6 @@ tasks.withType<KotlinNativeCompile>().configureEach {
 }
 
 configure<PublishingConventionsExtension> {
-    name = "numeric"
+    name = "sse2"
     description = "numeric operations for chasms runtime execution"
 }

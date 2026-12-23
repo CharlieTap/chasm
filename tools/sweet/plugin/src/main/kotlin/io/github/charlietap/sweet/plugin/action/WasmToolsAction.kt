@@ -2,6 +2,7 @@ package io.github.charlietap.sweet.plugin.action
 
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFileProperty
+import org.gradle.api.provider.Property
 import org.gradle.process.ExecOperations
 import org.gradle.workers.WorkAction
 import org.gradle.workers.WorkParameters
@@ -10,7 +11,8 @@ import javax.inject.Inject
 
 interface WasmToolsParams : WorkParameters {
     val wasmToolsFile: RegularFileProperty
-    val inputFile: RegularFileProperty
+    val suiteDirectory: DirectoryProperty
+    val suiteRelativePath: Property<String>
     val outputDirectory: DirectoryProperty
 }
 
@@ -27,7 +29,7 @@ abstract class WasmToolsAction : WorkAction<WasmToolsParams> {
         }
 
         cli.exec {
-            workingDir = outputDir
+            workingDir = parameters.suiteDirectory.get().asFile
             executable = parameters.wasmToolsFile.get().asFile.absolutePath
             args = listOf(
                 CLI_ARG_J2W,
@@ -35,7 +37,7 @@ abstract class WasmToolsAction : WorkAction<WasmToolsParams> {
                 outputDir.absolutePath,
                 CLI_OPTION_OUTPUT,
                 outputDir.absolutePath + File.separator + outputDir.nameWithoutExtension + ".json",
-                parameters.inputFile.get().asFile.absolutePath,
+                parameters.suiteRelativePath.get(),
             )
         }
     }

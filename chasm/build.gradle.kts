@@ -41,11 +41,11 @@ kotlin {
             dependencies {
                 api(projects.config)
                 api(projects.embeddingApi)
-                api(projects.libs.parallel)
                 api(projects.runtime.type)
                 api(projects.stream)
 
                 implementation(projects.embeddingRuntime)
+                implementation(projects.libs.parallel)
                 implementation(projects.libs.parallelCoroutines)
                 implementation(projects.runtime.value)
 

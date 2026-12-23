@@ -19,6 +19,7 @@ kotlinConventions {
 
 val testsuiteRevision = "de056c60895ff589996da758c91200cda41feebe"
 val testsuiteDirectory = layout.buildDirectory.dir("wasi-testsuite/$testsuiteRevision")
+val testsuitePrograms = testsuiteDirectory.map { directory -> directory.dir("tests") }
 
 val fetchWasiTestsuite = tasks.register<Exec>("fetchWasiTestsuite") {
     val directory = testsuiteDirectory.get().asFile
@@ -110,11 +111,13 @@ tasks.withType<KotlinNativeCompile>().configureEach {
 
 tasks.withType<Test>().configureEach {
     dependsOn(fetchWasiTestsuite)
+    inputs.dir(testsuitePrograms).withPathSensitivity(PathSensitivity.RELATIVE)
     environment("WASI_TESTSUITE", testsuiteDirectory.get().asFile.absolutePath)
 }
 
 tasks.withType<KotlinNativeTest>().configureEach {
     dependsOn(fetchWasiTestsuite)
+    inputs.dir(testsuitePrograms).withPathSensitivity(PathSensitivity.RELATIVE)
     environment("WASI_TESTSUITE", testsuiteDirectory.get().asFile.absolutePath)
     environment("SIMCTL_CHILD_WASI_TESTSUITE", testsuiteDirectory.get().asFile.absolutePath)
 }
