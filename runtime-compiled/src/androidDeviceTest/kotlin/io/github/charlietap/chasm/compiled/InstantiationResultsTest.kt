@@ -7,7 +7,6 @@ import io.github.charlietap.chasm.config.bytes
 import io.github.charlietap.chasm.config.pages
 import io.github.charlietap.chasm.dex.CompileConfig
 import io.github.charlietap.chasm.dex.CompileError
-import io.github.charlietap.chasm.dex.CompileError.Stage
 import io.github.charlietap.chasm.dex.DexOutput
 import io.github.charlietap.chasm.dex.compile
 import io.github.charlietap.chasm.embedding.dsl.FunctionTypeBuilder
@@ -76,7 +75,7 @@ class InstantiationResultsTest {
 
         val result = compileFixture("instantiation_table_limit", config)
 
-        assertEquals(CompileError("table 0 starts at 64 elements, above the limit of 128 bytes", Stage.CONFIGURATION), result.error)
+        assertEquals("table 0 starts at 64 elements, above the limit of 128 bytes", assertIs<CompileError.LimitExceeded>(result.error).message)
     }
 
     @Test
@@ -86,7 +85,7 @@ class InstantiationResultsTest {
 
         val result = compileFixture("instantiation_memory_limit", config)
 
-        assertEquals(CompileError("memory 0 starts at 64 pages, above the limit of 1 MB", Stage.CONFIGURATION), result.error)
+        assertEquals("memory 0 starts at 64 pages, above the limit of 1 MB", assertIs<CompileError.LimitExceeded>(result.error).message)
     }
 
     private fun compileFixture(

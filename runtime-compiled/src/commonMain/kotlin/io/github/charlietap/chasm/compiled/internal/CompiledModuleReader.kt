@@ -1,7 +1,7 @@
 package io.github.charlietap.chasm.compiled.internal
 
-import com.github.michaelbull.result.getOrElse
 import io.github.charlietap.chasm.compiled.CompiledModule
+import io.github.charlietap.chasm.compiled.CompiledModuleError
 import io.github.charlietap.chasm.compiled.format.ArtifactTarget
 import io.github.charlietap.chasm.compiled.format.COMPILED_RUNTIME_ABI
 import io.github.charlietap.chasm.compiled.format.HeapTypeDecoder
@@ -9,7 +9,6 @@ import io.github.charlietap.chasm.compiled.format.ModuleTableReader
 import io.github.charlietap.chasm.compiled.format.TrapSitesOpener
 import io.github.charlietap.chasm.compiled.format.TrapSitesStamper
 import io.github.charlietap.chasm.compiled.format.UNPINNED_OFFSET
-import io.github.charlietap.chasm.embedding.error.ModuleError
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.chasm.embedding.shapes.Module
 import io.github.charlietap.chasm.embedding.shapes._module
@@ -52,20 +51,20 @@ internal class CompiledModuleReader(
         compiled: CompiledModule,
         resources: ModuleResources,
         artifact: ClassLoader?,
-    ): ChasmResult<Module, ModuleError> {
+    ): ChasmResult<Module, CompiledModuleError> {
 
         val compiledAbi = try {
             compiled.runtimeAbi()
         } catch (_: LinkageError) {
-            return malformed("the module was compiled for an older runtime")
+            return incompatible("the module was compiled for an older runtime")
         }
         if (compiledAbi != abi) {
-            return malformed("the module was compiled for runtime ABI $compiledAbi but this runtime supports $abi")
+            return incompatible("the module was compiled for runtime ABI $compiledAbi but this runtime supports $abi")
         }
 
         val compiledTarget = compiled.target()
         if (compiledTarget != target.code) {
-            return malformed("the module was compiled for ${name(compiledTarget)} but this runtime runs on ${name(target.code)}")
+            return incompatible("the module was compiled for ${name(compiledTarget)} but this runtime runs on ${name(target.code)}")
         }
 
         val eagerly = compiled.initializesEagerly()
@@ -83,7 +82,7 @@ internal class CompiledModuleReader(
         if (pinned != UNPINNED_OFFSET) {
             val vmOffset = byteArrayLayout.baseOffset()
             if (pinned != vmOffset) {
-                return malformed("the module reads byte arrays at offset $pinned but this VM keeps them at $vmOffset")
+                return incompatible("the module reads byte arrays at offset $pinned but this VM keeps them at $vmOffset")
             }
         }
 
@@ -91,11 +90,14 @@ internal class CompiledModuleReader(
         val root = compiled.resourceRoot()
 
         val opened = when (val opening = tables.open(resources, root, compiled.moduleKey())) {
-            is TableOpening.Rejected -> return malformed(opening.reason)
-            is TableOpening.Opened -> opening
+            is ChasmResult.Success -> opening.result
+            is ChasmResult.Error -> return opening
         }
 
-        val sites = trapSites.read(resources, root, compiled, config.stacktraces).getOrElse { reason -> return malformed(reason) }
+        val sites = when (val loaded = trapSites.read(resources, root, compiled, config.stacktraces)) {
+            is ChasmResult.Success -> loaded.result
+            is ChasmResult.Error -> return loaded
+        }
 
         val declared = opened.declared
         val resolver = if (artifact != null) ownedClasses else loaderClasses

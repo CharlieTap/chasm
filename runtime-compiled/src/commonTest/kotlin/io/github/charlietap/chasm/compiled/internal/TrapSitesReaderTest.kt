@@ -1,12 +1,13 @@
 package io.github.charlietap.chasm.compiled.internal
 
-import com.github.michaelbull.result.Err
-import com.github.michaelbull.result.Ok
+import io.github.charlietap.chasm.compiled.CompiledModuleError
+import io.github.charlietap.chasm.compiled.assertRejected
 import io.github.charlietap.chasm.compiled.format.TrapSitesEncoder
 import io.github.charlietap.chasm.compiled.format.TrapSitesOpener
 import io.github.charlietap.chasm.compiled.format.TrapSitesStamper
 import io.github.charlietap.chasm.compiled.format.trapSitesResource
 import io.github.charlietap.chasm.declarations.DataSource
+import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.chasm.runtime.diagnostic.FunctionTrapSites
 import io.github.charlietap.chasm.runtime.diagnostic.SiteAccess
 import java.io.IOException
@@ -14,9 +15,9 @@ import java.io.InputStream
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertSame
-import kotlin.test.assertTrue
 
 class TrapSitesReaderTest {
 
@@ -31,7 +32,7 @@ class TrapSitesReaderTest {
 
         val result = reader.read(empty, ROOT, FakeCompiledModule(), stacktraces = true)
 
-        assertEquals(Err("resource $sites is missing"), result)
+        assertRejected<CompiledModuleError.Malformed>("resource $sites is missing", result)
     }
 
     @Test
@@ -42,7 +43,7 @@ class TrapSitesReaderTest {
 
         val result = reader.read(resources, ROOT, FakeCompiledModule(trapSitesStamp = TrapSitesStamper().stamp(bytes)), stacktraces = true)
 
-        assertTrue(result.isOk, result.toString())
+        assertIs<ChasmResult.Success<*>>(result)
     }
 
     @Test
@@ -53,7 +54,7 @@ class TrapSitesReaderTest {
 
         val result = reader.read(resources, ROOT, FakeCompiledModule(trapSitesStamp = TrapSitesStamper().stamp(bytes) + 1), stacktraces = true)
 
-        assertEquals(Err("resource $sites is not this module's trap site table"), result)
+        assertRejected<CompiledModuleError.Malformed>("resource $sites is not this module's trap site table", result)
     }
 
     @Test
@@ -64,7 +65,7 @@ class TrapSitesReaderTest {
 
         val result = reader.read(resources, ROOT, FakeCompiledModule(trapSitesStamp = TrapSitesStamper().stamp(bytes)), stacktraces = true)
 
-        assertEquals(Err("resource $sites is not a trap site table"), result)
+        assertRejected<CompiledModuleError.Malformed>("resource $sites is not a trap site table", result)
     }
 
     @Test
@@ -72,23 +73,23 @@ class TrapSitesReaderTest {
 
         val result = reader.read(empty, ROOT, FakeCompiledModule(), stacktraces = false)
 
-        assertEquals(Ok(null), result)
+        assertEquals(ChasmResult.Success(null), result)
     }
 
     @Test
-    fun `a sites resource that cannot be opened is malformed`() {
+    fun `a sites resource that cannot be opened is unreadable`() {
 
         val result = reader.read(UnopenableResources(), ROOT, FakeCompiledModule(), stacktraces = true)
 
-        assertEquals(Err("resource $sites cannot be read"), result)
+        assertRejected<CompiledModuleError.Unreadable>("resource $sites cannot be read", result)
     }
 
     @Test
-    fun `a sites resource whose stream fails is malformed`() {
+    fun `a sites resource whose stream fails is unreadable`() {
 
         val result = reader.read(UnreadableResources(), ROOT, FakeCompiledModule(), stacktraces = true)
 
-        assertEquals(Err("resource $sites cannot be read"), result)
+        assertRejected<CompiledModuleError.Unreadable>("resource $sites cannot be read", result)
     }
 
     @Test

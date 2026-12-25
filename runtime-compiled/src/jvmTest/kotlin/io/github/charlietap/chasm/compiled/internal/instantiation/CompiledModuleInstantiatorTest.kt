@@ -22,10 +22,11 @@ import io.github.charlietap.chasm.compiled.internal.InstantiationPlanReader
 import io.github.charlietap.chasm.compiled.internal.LoaderClassResolver
 import io.github.charlietap.chasm.compiled.internal.MemoryResources
 import io.github.charlietap.chasm.compiled.internal.ModuleTableOpener
+import io.github.charlietap.chasm.compiled.internal.OpenedTable
 import io.github.charlietap.chasm.compiled.internal.ProgramDecoder
 import io.github.charlietap.chasm.compiled.internal.SharedCodeClassInitializer
-import io.github.charlietap.chasm.compiled.internal.TableOpening
 import io.github.charlietap.chasm.config.RuntimeConfig
+import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.chasm.fixture.runtime.store
 import io.github.charlietap.chasm.fixture.type.i32AddressType
 import io.github.charlietap.chasm.fixture.type.limits
@@ -63,9 +64,9 @@ class CompiledModuleInstantiatorTest {
             byteArrayOf(),
         )
         val resources = MemoryResources(mapOf(moduleResource(FakeCompiledModule.RESOURCE_ROOT) to resource.bytes))
-        val opened = assertIs<TableOpening.Opened>(
+        val opened = assertIs<ChasmResult.Success<OpenedTable>>(
             ModuleTableOpener(ModuleTableReader(HeapTypeDecoder())).open(resources, FakeCompiledModule.RESOURCE_ROOT, resource.key),
-        )
+        ).result
         val payload = CompiledModulePayload(
             compiled = FakeCompiledModule(moduleKey = resource.key),
             config = RuntimeConfig(),
@@ -112,9 +113,9 @@ class CompiledModuleInstantiatorTest {
             byteArrayOf(1, 2, 3, 4),
         )
         val resources = MemoryResources(mapOf(moduleResource(FakeCompiledModule.RESOURCE_ROOT) to resource.bytes))
-        val opened = assertIs<TableOpening.Opened>(
+        val opened = assertIs<ChasmResult.Success<OpenedTable>>(
             ModuleTableOpener(ModuleTableReader(HeapTypeDecoder())).open(resources, FakeCompiledModule.RESOURCE_ROOT, resource.key),
-        )
+        ).result
         val payload = CompiledModulePayload(
             compiled = FakeCompiledModule(moduleKey = resource.key),
             config = RuntimeConfig(),
@@ -161,9 +162,9 @@ class CompiledModuleInstantiatorTest {
             byteArrayOf(1, 2, 3, 4),
         )
         val resources = MemoryResources(mapOf(moduleResource(FakeCompiledModule.RESOURCE_ROOT) to resource.bytes))
-        val opened = assertIs<TableOpening.Opened>(
+        val opened = assertIs<ChasmResult.Success<OpenedTable>>(
             ModuleTableOpener(ModuleTableReader(HeapTypeDecoder())).open(resources, FakeCompiledModule.RESOURCE_ROOT, resource.key),
-        )
+        ).result
         val payload = CompiledModulePayload(
             compiled = FakeCompiledModule(moduleKey = resource.key),
             config = RuntimeConfig(),
@@ -210,9 +211,9 @@ class CompiledModuleInstantiatorTest {
             byteArrayOf(1, 2, 3, 4),
         )
         val resources = MemoryResources(mapOf(moduleResource(FakeCompiledModule.RESOURCE_ROOT) to resource.bytes))
-        val opened = assertIs<TableOpening.Opened>(
+        val opened = assertIs<ChasmResult.Success<OpenedTable>>(
             ModuleTableOpener(ModuleTableReader(HeapTypeDecoder())).open(resources, FakeCompiledModule.RESOURCE_ROOT, resource.key),
-        )
+        ).result
         val payload = CompiledModulePayload(
             compiled = FakeCompiledModule(moduleKey = resource.key),
             config = RuntimeConfig(),
@@ -259,9 +260,9 @@ class CompiledModuleInstantiatorTest {
             byteArrayOf(1, 2, 3, 4),
         )
         val resources = MemoryResources(mapOf(moduleResource(FakeCompiledModule.RESOURCE_ROOT) to resource.bytes))
-        val opened = assertIs<TableOpening.Opened>(
+        val opened = assertIs<ChasmResult.Success<OpenedTable>>(
             ModuleTableOpener(ModuleTableReader(HeapTypeDecoder())).open(resources, FakeCompiledModule.RESOURCE_ROOT, resource.key),
-        )
+        ).result
         val payload = CompiledModulePayload(
             compiled = FakeCompiledModule(moduleKey = resource.key),
             config = RuntimeConfig(),
@@ -308,9 +309,9 @@ class CompiledModuleInstantiatorTest {
             byteArrayOf(1, 2, 3, 4),
         )
         val resources = MemoryResources(mapOf(moduleResource(FakeCompiledModule.RESOURCE_ROOT) to resource.bytes))
-        val opened = assertIs<TableOpening.Opened>(
+        val opened = assertIs<ChasmResult.Success<OpenedTable>>(
             ModuleTableOpener(ModuleTableReader(HeapTypeDecoder())).open(resources, FakeCompiledModule.RESOURCE_ROOT, resource.key),
-        )
+        ).result
         val payload = CompiledModulePayload(
             compiled = FakeCompiledModule(moduleKey = resource.key),
             config = RuntimeConfig(),

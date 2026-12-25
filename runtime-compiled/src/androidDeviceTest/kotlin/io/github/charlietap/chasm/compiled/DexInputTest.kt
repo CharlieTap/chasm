@@ -24,7 +24,6 @@ import io.github.charlietap.chasm.dex.DexCompression
 import io.github.charlietap.chasm.dex.DexOutput
 import io.github.charlietap.chasm.dex.compile
 import io.github.charlietap.chasm.embedding.error.ExecutionError
-import io.github.charlietap.chasm.embedding.error.ModuleError
 import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.instance
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
@@ -75,7 +74,7 @@ class DexInputTest {
         Files.write(compiled.resolve("classes3.dex"), dexOutput(resourceBytes(ADD), outsider).dexFiles.single())
 
         assertEquals(LOADED, load(module(DexInput.directory(compiled), className).expect("loads the run")))
-        assertMalformed("class $outsider was not found", module(DexInput.directory(compiled), outsider))
+        assertRejected<CompiledModuleError.Malformed>("class $outsider was not found", module(DexInput.directory(compiled), outsider))
     }
 
     @Test
@@ -86,7 +85,7 @@ class DexInputTest {
 
         val result = module(DexInput.memory(output.dexFiles, output.resources), className)
 
-        assertMalformed("$className is already defined by the runtime's class loader", result)
+        assertRejected<CompiledModuleError.Malformed>("$className is already defined by the runtime's class loader", result)
         assertNull(System.getProperty("io.github.charlietap.chasm.compiled.ShadowedEntry.initialised"))
     }
 
@@ -157,7 +156,7 @@ class DexInputTest {
 
         val result = module(DexInput.memory(output.dexFiles), className)
 
-        assertMalformed("resource ${moduleResource(className.replace('.', '/'))} is missing", result)
+        assertRejected<CompiledModuleError.Malformed>("resource ${moduleResource(className.replace('.', '/'))} is missing", result)
     }
 
     @Test
@@ -247,7 +246,7 @@ class DexInputTest {
         }
         swapped.toFile().setReadOnly()
 
-        assertMalformed("resource ${moduleResource(className.replace('.', '/'))} belongs to another build of the module", module(DexInput.jar(swapped), className))
+        assertRejected<CompiledModuleError.Malformed>("resource ${moduleResource(className.replace('.', '/'))} belongs to another build of the module", module(DexInput.jar(swapped), className))
     }
 
     @Test
@@ -265,7 +264,7 @@ class DexInputTest {
     }
 
     @Test
-    fun a_jar_replaced_while_it_is_opened_is_malformed() {
+    fun a_jar_replaced_while_it_is_opened_is_unreadable() {
 
         val jar = directory.resolve("module.jar")
         val replacement = directory.resolve("replacement.jar")
@@ -277,12 +276,11 @@ class DexInputTest {
 
         val result = opener.open(DexInput.jar(jar))
 
-        val error = assertIs<ModuleError.Malformed>(assertIs<ChasmResult.Error<ModuleError>>(result).error)
-        assertTrue(error.toString().contains("the jar at $jar was replaced while it was opened"), error.toString())
+        assertRejected<CompiledModuleError.Unreadable>("the jar at $jar was replaced while it was opened", result)
     }
 
     @Test
-    fun a_jar_without_a_file_identity_is_malformed() {
+    fun a_jar_without_a_file_identity_is_unreadable() {
 
         val jar = directory.resolve("module.jar")
         val className = dexClassName()
@@ -292,12 +290,11 @@ class DexInputTest {
 
         val result = opener.open(DexInput.jar(jar))
 
-        val error = assertIs<ModuleError.Malformed>(assertIs<ChasmResult.Error<ModuleError>>(result).error)
-        assertTrue(error.toString().contains("the jar at $jar has no file identity to detect its replacement"), error.toString())
+        assertRejected<CompiledModuleError.Unreadable>("the jar at $jar has no file identity to detect its replacement", result)
     }
 
     @Test
-    fun aWritableDexFileIsMalformedOnApi34() {
+    fun a_writable_dex_file_is_unreadable_on_api_34() {
 
         assumeTrue(Build.VERSION.SDK_INT >= READ_ONLY_DEX_SDK)
         val compiled = directory.resolve("module")
@@ -306,7 +303,17 @@ class DexInputTest {
         val dexFile = compiled.resolve("classes.dex").toFile()
         assertTrue(dexFile.setWritable(true))
 
-        assertMalformed("$dexFile is writable", module(DexInput.directory(compiled), className))
+        assertRejected<CompiledModuleError.Unreadable>("$dexFile is writable", module(DexInput.directory(compiled), className))
+    }
+
+    @Test
+    fun a_missing_directory_is_unreadable() {
+
+        val missing = directory.resolve("missing")
+
+        val result = module(DexInput.directory(missing), dexClassName())
+
+        assertRejected<CompiledModuleError.Unreadable>("$missing cannot be read", result)
     }
 
     @Test
@@ -314,18 +321,18 @@ class DexInputTest {
 
         val empty = Files.createDirectory(directory.resolve("empty"))
 
-        assertMalformed("$empty holds no classes.dex", module(DexInput.directory(empty), dexClassName()))
+        assertRejected<CompiledModuleError.Malformed>("$empty holds no classes.dex", module(DexInput.directory(empty), dexClassName()))
     }
 
     @Test
-    fun anotherByteArrayOffsetIsMalformed() {
+    fun another_byte_array_offset_is_incompatible() {
 
         val className = dexClassName()
         val dexFiles = lowerWithOffset(resourceBytes(DATA), className, OTHER_BYTE_ARRAY_BASE)
 
         val result = module(DexInput.memory(dexFiles.dex, dexFiles.resources), className)
 
-        assertMalformed("the module reads byte arrays at offset $OTHER_BYTE_ARRAY_BASE but this VM keeps them at", result)
+        assertRejected<CompiledModuleError.Incompatible>("the module reads byte arrays at offset $OTHER_BYTE_ARRAY_BASE but this VM keeps them at", result)
     }
 
     @Test
@@ -380,7 +387,7 @@ class DexInputTest {
         val buffers = Array(output.dexFiles.size) { index -> ByteBuffer.wrap(output.dexFiles[index]) }
         val loader = InMemoryDexClassLoader(buffers, CompiledModule::class.java.classLoader)
 
-        assertMalformed("resource ${moduleResource(className.replace('.', '/'))} is missing", module(loader, className))
+        assertRejected<CompiledModuleError.Malformed>("resource ${moduleResource(className.replace('.', '/'))} is missing", module(loader, className))
     }
 
     private fun compileInto(
@@ -400,14 +407,14 @@ class DexInputTest {
         return (function(instance, "load")().expect("load").single() as I32).value
     }
 
-    private fun assertMalformed(
+    private inline fun <reified E : CompiledModuleError> assertRejected(
         reason: String,
-        result: ChasmResult<Module, ModuleError>,
+        result: ChasmResult<*, CompiledModuleError>,
     ) {
 
-        val error = assertIs<ModuleError.Malformed>(assertIs<ChasmResult.Error<ModuleError>>(result).error)
+        val error = assertIs<E>(assertIs<ChasmResult.Error<CompiledModuleError>>(result).error)
 
-        assertTrue(error.toString().contains(reason), error.toString())
+        assertTrue(error.message.contains(reason), error.message)
     }
 
     private fun lowerWithOffset(

@@ -1,7 +1,7 @@
 package io.github.charlietap.chasm.corpus.engine
 
+import io.github.charlietap.chasm.compiled.CompiledModuleError
 import io.github.charlietap.chasm.config.RuntimeConfig
-import io.github.charlietap.chasm.embedding.error.ModuleError
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.chasm.embedding.shapes.Module
 import io.github.charlietap.chasm.embedding.shapes.Store
@@ -52,4 +52,4 @@ internal expect fun loadClassFiles(
     output: MemoryClassOutput,
     className: String,
     stages: EngineStages,
-): ChasmResult<Module, ModuleError>
+): ChasmResult<Module, CompiledModuleError>

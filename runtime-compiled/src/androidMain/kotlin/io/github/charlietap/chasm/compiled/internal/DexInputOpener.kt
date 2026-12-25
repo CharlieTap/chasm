@@ -2,12 +2,12 @@ package io.github.charlietap.chasm.compiled.internal
 
 import dalvik.system.InMemoryDexClassLoader
 import dalvik.system.PathClassLoader
+import io.github.charlietap.chasm.compiled.CompiledModuleError
 import io.github.charlietap.chasm.compiled.DexInput
 import io.github.charlietap.chasm.compiled.DirectoryDexInput
 import io.github.charlietap.chasm.compiled.JarDexInput
 import io.github.charlietap.chasm.compiled.MemoryDexInput
 import io.github.charlietap.chasm.compiled.format.dexFileName
-import io.github.charlietap.chasm.embedding.error.ModuleError
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import java.io.File
 import java.nio.ByteBuffer
@@ -19,7 +19,7 @@ internal class DexInputOpener(
     private val jars: JarInputOpener,
 ) {
 
-    fun open(input: DexInput): ChasmResult<OpenedInput, ModuleError> {
+    fun open(input: DexInput): ChasmResult<OpenedInput, CompiledModuleError> {
         return when (input) {
             is MemoryDexInput -> ChasmResult.Success(memory(input))
             is DirectoryDexInput -> directory(input.path)
@@ -34,15 +34,25 @@ internal class DexInputOpener(
         return OpenedInput(InMemoryDexClassLoader(buffers, parent), MemoryResources(input.resources))
     }
 
-    private fun directory(path: Path): ChasmResult<OpenedInput, ModuleError> {
+    private fun directory(path: Path): ChasmResult<OpenedInput, CompiledModuleError> {
 
-        val files = dexFiles(path.toFile())
+        val directory = path.toFile()
+        if (!directory.isDirectory || !directory.canRead()) {
+            return unreadable("$path cannot be read")
+        }
+
+        val files = dexFiles(directory)
         if (files.isEmpty()) {
             return malformed("$path holds no ${dexFileName(0)}")
         }
+        val unreadable = files.firstOrNull { file -> !file.canRead() }
+        if (unreadable != null) {
+            return unreadable("$unreadable cannot be read")
+        }
+
         val writable = writable(files)
         if (writable != null) {
-            return malformed(writableMessage(writable))
+            return unreadable(writableMessage(writable))
         }
 
         val loader = PathClassLoader(files.joinToString(File.pathSeparator) { file -> file.path }, parent)
@@ -63,15 +73,15 @@ internal class DexInputOpener(
         }
     }
 
-    private fun jar(path: Path): ChasmResult<OpenedInput, ModuleError> {
+    private fun jar(path: Path): ChasmResult<OpenedInput, CompiledModuleError> {
 
         val file = path.toFile()
         if (!file.canRead()) {
-            return unreadable(path)
+            return unreadable("$path cannot be read")
         }
         val writable = writable(listOf(file))
         if (writable != null) {
-            return malformed(writableMessage(writable))
+            return unreadable(writableMessage(writable))
         }
 
         return jars.open(path) { _ -> PathClassLoader(file.path, parent) }
@@ -87,10 +97,6 @@ internal class DexInputOpener(
 
     private fun writableMessage(file: File): String {
         return "$file is writable; Android 14 and later load DEX only from read-only files"
-    }
-
-    private fun unreadable(path: Path): ChasmResult.Error<ModuleError.Malformed> {
-        return malformed("$path cannot be read")
     }
 
     private companion object {

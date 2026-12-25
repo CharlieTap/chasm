@@ -1,5 +1,7 @@
 package io.github.charlietap.chasm.compiled.internal
 
+import io.github.charlietap.chasm.compiled.CompiledModuleError
+import io.github.charlietap.chasm.compiled.assertRejected
 import io.github.charlietap.chasm.compiled.format.ExportRow
 import io.github.charlietap.chasm.compiled.format.FunctionSection
 import io.github.charlietap.chasm.compiled.format.GlobalSection
@@ -13,6 +15,7 @@ import io.github.charlietap.chasm.compiled.format.ModuleTableWriter
 import io.github.charlietap.chasm.compiled.format.NameSection
 import io.github.charlietap.chasm.compiled.format.TypeSection
 import io.github.charlietap.chasm.compiled.format.moduleResource
+import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.chasm.fixture.type.constMutability
 import io.github.charlietap.chasm.fixture.type.globalType
 import io.github.charlietap.chasm.fixture.type.i32AddressType
@@ -52,7 +55,7 @@ class ModuleTableOpenerTest {
 
         val opening = ModuleTableOpener(ModuleTableReader(HeapTypeDecoder())).open(resources, "chasm/compiled/Opened", resource.key)
 
-        val opened = assertIs<TableOpening.Opened>(opening)
+        val opened = assertIs<ChasmResult.Success<OpenedTable>>(opening).result
         assertEquals(content.imports, opened.declared.imports)
         assertEquals(content.exports, opened.declared.exports)
     }
@@ -62,7 +65,7 @@ class ModuleTableOpenerTest {
 
         val opening = ModuleTableOpener(ModuleTableReader(HeapTypeDecoder())).open(MemoryResources(emptyMap()), "chasm/compiled/Missing", 0L)
 
-        assertEquals("resource ${moduleResource("chasm/compiled/Missing")} is missing", assertIs<TableOpening.Rejected>(opening).reason)
+        assertRejected<CompiledModuleError.Malformed>("resource ${moduleResource("chasm/compiled/Missing")} is missing", opening)
     }
 
     @Test
@@ -92,10 +95,7 @@ class ModuleTableOpenerTest {
 
         val opening = ModuleTableOpener(ModuleTableReader(HeapTypeDecoder())).open(resources, "chasm/compiled/Other", resource.key + 1)
 
-        assertEquals(
-            "resource ${moduleResource("chasm/compiled/Other")} belongs to another build of the module",
-            assertIs<TableOpening.Rejected>(opening).reason,
-        )
+        assertRejected<CompiledModuleError.Malformed>("resource ${moduleResource("chasm/compiled/Other")} belongs to another build of the module", opening)
     }
 
     @Test
@@ -126,10 +126,7 @@ class ModuleTableOpenerTest {
 
         val opening = ModuleTableOpener(ModuleTableReader(HeapTypeDecoder())).open(resources, "chasm/compiled/Short", resource.key)
 
-        assertEquals(
-            "resource ${moduleResource("chasm/compiled/Short")} holds ${truncated.size} bytes but was written with ${resource.bytes.size}",
-            assertIs<TableOpening.Rejected>(opening).reason,
-        )
+        assertRejected<CompiledModuleError.Malformed>("resource ${moduleResource("chasm/compiled/Short")} holds ${truncated.size} bytes but was written with ${resource.bytes.size}", opening)
     }
 
     @Test
@@ -160,10 +157,7 @@ class ModuleTableOpenerTest {
 
         val opening = ModuleTableOpener(ModuleTableReader(HeapTypeDecoder())).open(resources, "chasm/compiled/Magic", resource.key)
 
-        assertEquals(
-            "resource ${moduleResource("chasm/compiled/Magic")} is malformed: the resource is not a module table",
-            assertIs<TableOpening.Rejected>(opening).reason,
-        )
+        assertRejected<CompiledModuleError.Malformed>("resource ${moduleResource("chasm/compiled/Magic")} is malformed: the resource is not a module table", opening)
     }
 
     @Test
@@ -196,10 +190,7 @@ class ModuleTableOpenerTest {
 
         val opening = ModuleTableOpener(ModuleTableReader(HeapTypeDecoder())).open(resources, "chasm/compiled/Imports", resource.key)
 
-        assertEquals(
-            "resource ${moduleResource("chasm/compiled/Imports")} is malformed: unknown import kind 5",
-            assertIs<TableOpening.Rejected>(opening).reason,
-        )
+        assertRejected<CompiledModuleError.Malformed>("resource ${moduleResource("chasm/compiled/Imports")} is malformed: unknown import kind 5", opening)
     }
 
     @Test
@@ -232,10 +223,7 @@ class ModuleTableOpenerTest {
 
         val opening = ModuleTableOpener(ModuleTableReader(HeapTypeDecoder())).open(resources, "chasm/compiled/Negative", resource.key)
 
-        assertEquals(
-            "resource ${moduleResource("chasm/compiled/Negative")} is malformed: a count of -2 does not fit its section",
-            assertIs<TableOpening.Rejected>(opening).reason,
-        )
+        assertRejected<CompiledModuleError.Malformed>("resource ${moduleResource("chasm/compiled/Negative")} is malformed: a count of -2 does not fit its section", opening)
     }
 
     @Test
@@ -268,10 +256,7 @@ class ModuleTableOpenerTest {
 
         val opening = ModuleTableOpener(ModuleTableReader(HeapTypeDecoder())).open(resources, "chasm/compiled/Oversized", resource.key)
 
-        assertEquals(
-            "resource ${moduleResource("chasm/compiled/Oversized")} is malformed: a count of 2 does not fit its section",
-            assertIs<TableOpening.Rejected>(opening).reason,
-        )
+        assertRejected<CompiledModuleError.Malformed>("resource ${moduleResource("chasm/compiled/Oversized")} is malformed: a count of 2 does not fit its section", opening)
     }
 
     @Test
@@ -304,10 +289,7 @@ class ModuleTableOpenerTest {
 
         val opening = ModuleTableOpener(ModuleTableReader(HeapTypeDecoder())).open(resources, "chasm/compiled/NegativeNames", resource.key)
 
-        assertEquals(
-            "resource ${moduleResource("chasm/compiled/NegativeNames")} is malformed: a count of -2 does not fit its section",
-            assertIs<TableOpening.Rejected>(opening).reason,
-        )
+        assertRejected<CompiledModuleError.Malformed>("resource ${moduleResource("chasm/compiled/NegativeNames")} is malformed: a count of -2 does not fit its section", opening)
     }
 
     @Test
@@ -340,9 +322,6 @@ class ModuleTableOpenerTest {
 
         val opening = ModuleTableOpener(ModuleTableReader(HeapTypeDecoder())).open(resources, "chasm/compiled/OversizedNames", resource.key)
 
-        assertEquals(
-            "resource ${moduleResource("chasm/compiled/OversizedNames")} is malformed: a count of 2 does not fit its section",
-            assertIs<TableOpening.Rejected>(opening).reason,
-        )
+        assertRejected<CompiledModuleError.Malformed>("resource ${moduleResource("chasm/compiled/OversizedNames")} is malformed: a count of 2 does not fit its section", opening)
     }
 }

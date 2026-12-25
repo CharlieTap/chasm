@@ -8,14 +8,13 @@ import io.github.charlietap.chasm.compiled.internal.ParentClasses
 import io.github.charlietap.chasm.compiled.internal.RuntimeLoadedCode
 import io.github.charlietap.chasm.compiled.internal.StoredEntryMapper
 import io.github.charlietap.chasm.compiled.internal.compiledModuleReader
-import io.github.charlietap.chasm.embedding.error.ModuleError
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.chasm.embedding.shapes.Module
 
 fun module(
     input: ClassInput,
     className: String,
-): ChasmResult<Module, ModuleError> {
+): ChasmResult<Module, CompiledModuleError> {
 
     val parent = CompiledModule::class.java.classLoader
     val modules = LoadedModules(ParentClasses(parent), RuntimeLoadedCode(), compiledModuleReader())

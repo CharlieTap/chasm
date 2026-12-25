@@ -1,5 +1,7 @@
 package io.github.charlietap.chasm.compiled.internal
 
+import io.github.charlietap.chasm.compiled.CompiledModuleError
+import io.github.charlietap.chasm.compiled.assertRejected
 import io.github.charlietap.klaas.ClassAccess
 import io.github.charlietap.klaas.ClassType
 import io.github.charlietap.klaas.Instruction
@@ -8,7 +10,6 @@ import io.github.charlietap.klaas.JvmMethod
 import io.github.charlietap.klaas.JvmType
 import io.github.charlietap.klaas.Klaas
 import kotlin.test.Test
-import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class LoadedModulesTest {
@@ -22,7 +23,7 @@ class LoadedModulesTest {
 
         val result = modules.module(OpenedInput(ChildLoader(parent), MemoryResources(emptyMap())), className)
 
-        assertEquals(malformed("$className is already defined by the runtime's class loader"), result)
+        assertRejected<CompiledModuleError.Malformed>("$className is already defined by the runtime's class loader", result)
         assertNull(System.getProperty("$className.initialised"))
     }
 
@@ -49,7 +50,7 @@ class LoadedModulesTest {
 
         val result = modules.module(OpenedInput(input, MemoryResources(emptyMap())), className)
 
-        assertEquals(malformed("class $className is not a compiled module"), result)
+        assertRejected<CompiledModuleError.Malformed>("class $className is not a compiled module", result)
         assertNull(System.getProperty(property))
     }
 

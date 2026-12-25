@@ -16,7 +16,7 @@ data class CompileConfig(
  * choice suits one VM and works poorly or not at all on the other.
  *
  * A compiled module runs only on the target it was compiled for. `module()` refuses a module compiled for the
- * other target with `ModuleError.Malformed`, so compile once per target when you ship to both.
+ * other target with `CompiledModuleError.Incompatible`, so compile once per target when you ship to both.
  */
 enum class CompileTarget {
 

@@ -1,5 +1,6 @@
 package io.github.charlietap.chasm.compiled.internal
 
+import io.github.charlietap.chasm.compiled.CompiledModuleError
 import io.github.charlietap.chasm.compiled.format.MODULE_TABLE_HEADER_BYTES
 import io.github.charlietap.chasm.compiled.format.MalformedModuleTableException
 import io.github.charlietap.chasm.compiled.format.ModuleTable
@@ -7,21 +8,15 @@ import io.github.charlietap.chasm.compiled.format.ModuleTableReader
 import io.github.charlietap.chasm.compiled.format.moduleResource
 import io.github.charlietap.chasm.declarations.DataReader
 import io.github.charlietap.chasm.declarations.DataSource
+import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import java.io.IOException
 
-internal sealed interface TableOpening {
-
-    class Opened(
-        val table: ModuleTable,
-        val declared: ModuleInterface,
-        val data: DataSource,
-        val payloadLength: Long,
-    ) : TableOpening
-
-    class Rejected(
-        val reason: String,
-    ) : TableOpening
-}
+internal class OpenedTable(
+    val table: ModuleTable,
+    val declared: ModuleInterface,
+    val data: DataSource,
+    val payloadLength: Long,
+)
 
 internal class ModuleTableOpener(
     private val reader: ModuleTableReader,
@@ -31,17 +26,17 @@ internal class ModuleTableOpener(
         resources: ModuleResources,
         root: String,
         key: Long,
-    ): TableOpening {
+    ): ChasmResult<OpenedTable, CompiledModuleError> {
 
         val path = moduleResource(root)
 
         return try {
-            val source = resources.data(path) ?: return TableOpening.Rejected("resource $path is missing")
+            val source = resources.data(path) ?: return malformed("resource $path is missing")
             source.open().use { opened -> readTable(path, source, opened, key) }
         } catch (_: IOException) {
-            TableOpening.Rejected("resource $path cannot be read")
+            unreadable("resource $path cannot be read")
         } catch (failure: MalformedModuleTableException) {
-            TableOpening.Rejected("resource $path is malformed: ${failure.reason}")
+            malformed("resource $path is malformed: ${failure.reason}")
         }
     }
 
@@ -50,19 +45,19 @@ internal class ModuleTableOpener(
         source: DataSource,
         opened: DataReader,
         key: Long,
-    ): TableOpening {
+    ): ChasmResult<OpenedTable, CompiledModuleError> {
 
-        val length = opened.length ?: return TableOpening.Rejected("resource $path has no known length")
+        val length = opened.length ?: return malformed("resource $path has no known length")
         if (length < MODULE_TABLE_HEADER_BYTES) {
-            return TableOpening.Rejected("resource $path is malformed: the header is cut short")
+            return malformed("resource $path is malformed: the header is cut short")
         }
 
         val header = reader.header(opened.read(0, MODULE_TABLE_HEADER_BYTES))
         if (header.key != key) {
-            return TableOpening.Rejected("resource $path belongs to another build of the module")
+            return malformed("resource $path belongs to another build of the module")
         }
         if (header.resourceLength != length) {
-            return TableOpening.Rejected("resource $path holds $length bytes but was written with ${header.resourceLength}")
+            return malformed("resource $path holds $length bytes but was written with ${header.resourceLength}")
         }
 
         val table = reader.table(opened.read(0, header.tableLength))
@@ -70,6 +65,6 @@ internal class ModuleTableOpener(
         val declared = ModuleInterface(types, table.imports(types.definedTypes), table.exports(types.definedTypes))
         table.checkNames()
 
-        return TableOpening.Opened(table, declared, source, header.resourceLength - header.tableLength)
+        return ChasmResult.Success(OpenedTable(table, declared, source, header.resourceLength - header.tableLength))
     }
 }

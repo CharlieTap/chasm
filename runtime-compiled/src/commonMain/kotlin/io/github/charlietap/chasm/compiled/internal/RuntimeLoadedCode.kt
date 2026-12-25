@@ -1,8 +1,9 @@
 package io.github.charlietap.chasm.compiled.internal
 
 import io.github.charlietap.chasm.compiled.CompiledModule
-import io.github.charlietap.chasm.embedding.error.ModuleError
+import io.github.charlietap.chasm.compiled.CompiledModuleError
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
+import java.io.IOException
 import java.lang.reflect.Modifier
 
 internal class RuntimeLoadedCode {
@@ -10,17 +11,25 @@ internal class RuntimeLoadedCode {
     fun entry(
         loader: ClassLoader,
         className: String,
-    ): ChasmResult<Class<*>, ModuleError> {
+    ): ChasmResult<Class<*>, CompiledModuleError> {
         return try {
             ChasmResult.Success(loader.loadClass(className))
-        } catch (_: ClassNotFoundException) {
-            malformed("class $className was not found")
+        } catch (failure: ClassNotFoundException) {
+            if (failure.cause is IOException) {
+                unreadable("class $className cannot be read")
+            } else {
+                malformed("class $className was not found")
+            }
+        } catch (failure: UnsupportedClassVersionError) {
+            incompatible("class $className does not link against this runtime: $failure")
+        } catch (failure: ClassFormatError) {
+            malformed("class $className is not a class file: $failure")
         } catch (failure: LinkageError) {
-            malformed("class $className does not link against this runtime: $failure")
+            incompatible("class $className does not link against this runtime: $failure")
         }
     }
 
-    fun compiled(entry: Class<*>): ChasmResult<CompiledModule, ModuleError> {
+    fun compiled(entry: Class<*>): ChasmResult<CompiledModule, CompiledModuleError> {
 
         val className = entry.name
         val compiled = try {
@@ -33,7 +42,7 @@ internal class RuntimeLoadedCode {
         } catch (_: ReflectiveOperationException) {
             null
         } catch (failure: LinkageError) {
-            return malformed("class $className does not link against this runtime: $failure")
+            return incompatible("class $className does not link against this runtime: $failure")
         }
 
         return if (compiled == null) {

@@ -3,7 +3,6 @@ package io.github.charlietap.chasm.compiled
 import com.sun.management.UnixOperatingSystemMXBean
 import io.github.charlietap.chasm.compiled.code.fixture
 import io.github.charlietap.chasm.compiled.internal.CompiledModulePayload
-import io.github.charlietap.chasm.embedding.error.ModuleError
 import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.instance
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
@@ -78,7 +77,7 @@ class ClassInputTest {
 
         val result = module(ClassInput.jar(jar), ENTRY_CLASS)
 
-        assertEquals(malformed("resource $MODULE_PATH belongs to another build of the module"), result)
+        assertRejected<CompiledModuleError.Malformed>("resource $MODULE_PATH belongs to another build of the module", result)
     }
 
     @Test
@@ -103,12 +102,23 @@ class ClassInputTest {
     }
 
     @Test
-    fun `a missing path is malformed`() {
+    fun `a missing path is unreadable`() {
 
         val missing = directory.resolve("missing")
 
-        assertEquals(malformed("$missing cannot be read"), module(ClassInput.jar(missing), ENTRY_CLASS))
-        assertEquals(malformed("$missing cannot be read"), module(ClassInput.directory(missing), ENTRY_CLASS))
+        assertRejected<CompiledModuleError.Unreadable>("$missing cannot be read", module(ClassInput.jar(missing), ENTRY_CLASS))
+        assertRejected<CompiledModuleError.Unreadable>("$missing cannot be read", module(ClassInput.directory(missing), ENTRY_CLASS))
+    }
+
+    @Test
+    fun `a file that is not a jar is malformed`() {
+
+        val jar = directory.resolve("garbage.jar")
+        Files.write(jar, byteArrayOf(1, 2, 3))
+
+        val result = module(ClassInput.jar(jar), ENTRY_CLASS)
+
+        assertRejected<CompiledModuleError.Malformed>("$jar is not a jar", result)
     }
 
     @Test
@@ -118,7 +128,32 @@ class ClassInputTest {
 
         val result = module(ClassInput.memory(classFiles), PLAIN_CLASS)
 
-        assertEquals(malformed("class $PLAIN_CLASS is not a compiled module"), result)
+        assertRejected<CompiledModuleError.Malformed>("class $PLAIN_CLASS is not a compiled module", result)
+    }
+
+    @Test
+    fun `a file that is not a class file is malformed`() {
+
+        val classFiles = mapOf(ENTRY_CLASS to byteArrayOf(1, 2, 3))
+
+        val result = module(ClassInput.memory(classFiles), ENTRY_CLASS)
+
+        val error = assertIs<ChasmResult.Error<CompiledModuleError>>(result).error
+        assertIs<CompiledModuleError.Malformed>(error)
+    }
+
+    @Test
+    fun `a class file that cannot be read is unreadable`() {
+
+        val classes = directory.resolve("unreadable")
+        val classFile = classes.resolve("${ENTRY_CLASS.replace('.', '/')}.class")
+        Files.createDirectories(classFile.parent)
+        Files.write(classFile, plainClass(ENTRY_CLASS))
+        assertTrue(classFile.toFile().setReadable(false))
+
+        val result = module(ClassInput.directory(classes), ENTRY_CLASS)
+
+        assertRejected<CompiledModuleError.Unreadable>("class $ENTRY_CLASS cannot be read", result)
     }
 
     @Test
@@ -126,7 +161,7 @@ class ClassInputTest {
 
         val result = module(ClassInput.memory(emptyMap()), ENTRY_CLASS)
 
-        assertEquals(malformed("class $ENTRY_CLASS was not found"), result)
+        assertRejected<CompiledModuleError.Malformed>("class $ENTRY_CLASS was not found", result)
     }
 
     @Test
@@ -137,7 +172,7 @@ class ClassInputTest {
 
         val result = module(ClassInput.memory(output.classFiles, output.resources), shadowing)
 
-        assertEquals(malformed("$shadowing is already defined by the runtime's class loader"), result)
+        assertRejected<CompiledModuleError.Malformed>("$shadowing is already defined by the runtime's class loader", result)
     }
 
     @Test
@@ -168,7 +203,7 @@ class ClassInputTest {
         val result = module(ClassInput.jar(jar), ENTRY_CLASS)
 
         val reason = "class $dropped of the module is missing from the input, does not link, or is defined by another class loader"
-        assertEquals(malformed(reason), result)
+        assertRejected<CompiledModuleError.Malformed>(reason, result)
     }
 
     @Test
@@ -225,7 +260,7 @@ class ClassInputTest {
         val before = system.openFileDescriptorCount
 
         repeat(REJECTIONS) {
-            assertIs<ChasmResult.Error<ModuleError>>(module(ClassInput.jar(jar), PLAIN_CLASS))
+            assertIs<ChasmResult.Error<CompiledModuleError>>(module(ClassInput.jar(jar), PLAIN_CLASS))
         }
 
         assertTrue(system.openFileDescriptorCount - before < REJECTIONS, "rejected jars were left open")
@@ -326,10 +361,6 @@ class ClassInputTest {
         val klaas = Klaas { classFileVersion = CLASS_FILE_VERSION }
 
         return klaas.beginClass(ClassType("L${name.replace('.', '/')};"), access = ClassAccess.Public).finish()
-    }
-
-    private fun malformed(reason: String): ChasmResult.Error<ModuleError.Malformed> {
-        return ChasmResult.Error(ModuleError.Malformed("Compiled module rejected: $reason"))
     }
 
     private companion object {

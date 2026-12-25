@@ -23,7 +23,7 @@ interface DexOutput {
          * was compiled with stack traces, `com/example/Guest.sites`). Load it on the device with
          * `module(DexInput.directory(path), className)`.
          *
-         * The directory must be missing or empty, otherwise the compile fails at [CompileError.Stage.OUTPUT]. Android
+         * The directory must be missing or empty, otherwise the compile fails with [CompileError.OutputFailed]. Android
          * only loads DEX files named `classes.dex`, `classes2.dex`, ..., so the file names cannot say which module they
          * belong to. In a directory that already held a compile, a newer module with two DEX files would be loaded
          * together with the older module's `classes3.dex`, and clearing the directory first could delete files that a

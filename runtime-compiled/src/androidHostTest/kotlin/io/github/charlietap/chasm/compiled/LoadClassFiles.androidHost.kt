@@ -1,6 +1,5 @@
 package io.github.charlietap.chasm.compiled
 
-import io.github.charlietap.chasm.embedding.error.ModuleError
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.chasm.embedding.shapes.Module
 import java.io.ByteArrayInputStream
@@ -10,7 +9,7 @@ internal actual fun loadClassFiles(
     classFiles: Map<String, ByteArray>,
     resources: Map<String, ByteArray>,
     className: String,
-): ChasmResult<Module, ModuleError> {
+): ChasmResult<Module, CompiledModuleError> {
     return module(MemoryClassLoader(classFiles, resources), className)
 }
 

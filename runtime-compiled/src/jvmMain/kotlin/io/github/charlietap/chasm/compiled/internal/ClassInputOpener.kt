@@ -1,10 +1,10 @@
 package io.github.charlietap.chasm.compiled.internal
 
 import io.github.charlietap.chasm.compiled.ClassInput
+import io.github.charlietap.chasm.compiled.CompiledModuleError
 import io.github.charlietap.chasm.compiled.DirectoryClassInput
 import io.github.charlietap.chasm.compiled.JarClassInput
 import io.github.charlietap.chasm.compiled.MemoryClassInput
-import io.github.charlietap.chasm.embedding.error.ModuleError
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import java.nio.file.Files
 import java.nio.file.Path
@@ -17,7 +17,7 @@ internal class ClassInputOpener(
     fun open(
         input: ClassInput,
         className: String,
-    ): ChasmResult<OpenedInput, ModuleError> {
+    ): ChasmResult<OpenedInput, CompiledModuleError> {
         return when (input) {
             is MemoryClassInput -> opened(className, MemoryClassSource(input.classFiles), MemoryResources(input.resources))
             is DirectoryClassInput -> directory(input.path, className)
@@ -28,10 +28,10 @@ internal class ClassInputOpener(
     private fun directory(
         path: Path,
         className: String,
-    ): ChasmResult<OpenedInput, ModuleError> {
+    ): ChasmResult<OpenedInput, CompiledModuleError> {
 
         if (!Files.isDirectory(path) || !Files.isReadable(path)) {
-            return unreadable(path)
+            return unreadable("$path cannot be read")
         }
 
         return opened(className, DirectoryClassSource(path), DirectoryResources(path))
@@ -40,7 +40,7 @@ internal class ClassInputOpener(
     private fun jar(
         path: Path,
         className: String,
-    ): ChasmResult<OpenedInput, ModuleError> {
+    ): ChasmResult<OpenedInput, CompiledModuleError> {
         return jars.open(path) { jar -> ArtifactClassLoader(className, JarClasses(jar), parent) }
     }
 
@@ -48,11 +48,7 @@ internal class ClassInputOpener(
         className: String,
         classes: ClassSource,
         resources: ModuleResources,
-    ): ChasmResult<OpenedInput, ModuleError> {
+    ): ChasmResult<OpenedInput, CompiledModuleError> {
         return ChasmResult.Success(OpenedInput(ArtifactClassLoader(className, classes, parent), resources))
-    }
-
-    private fun unreadable(path: Path): ChasmResult.Error<ModuleError.Malformed> {
-        return malformed("$path cannot be read")
     }
 }

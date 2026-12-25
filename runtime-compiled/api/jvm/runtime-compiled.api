@@ -12,6 +12,20 @@ public final class io/github/charlietap/chasm/compiled/ClassInput$Companion {
 public abstract interface class io/github/charlietap/chasm/compiled/CompiledModule {
 }
 
+public abstract class io/github/charlietap/chasm/compiled/CompiledModuleError {
+	public final fun getMessage ()Ljava/lang/String;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/charlietap/chasm/compiled/CompiledModuleError$Incompatible : io/github/charlietap/chasm/compiled/CompiledModuleError {
+}
+
+public final class io/github/charlietap/chasm/compiled/CompiledModuleError$Malformed : io/github/charlietap/chasm/compiled/CompiledModuleError {
+}
+
+public final class io/github/charlietap/chasm/compiled/CompiledModuleError$Unreadable : io/github/charlietap/chasm/compiled/CompiledModuleError {
+}
+
 public final class io/github/charlietap/chasm/compiled/ModuleKt {
 	public static final fun module (Lio/github/charlietap/chasm/compiled/CompiledModule;)Lio/github/charlietap/chasm/embedding/shapes/ChasmResult;
 	public static final fun module (Ljava/lang/ClassLoader;Ljava/lang/String;)Lio/github/charlietap/chasm/embedding/shapes/ChasmResult;

@@ -20,7 +20,7 @@ import io.github.charlietap.chasm.compiler.driver.ClassNames
 import io.github.charlietap.chasm.compiler.driver.CompileFailure
 import io.github.charlietap.chasm.compiler.driver.CompileFailureMessages
 import io.github.charlietap.chasm.compiler.driver.CompileSchedule
-import io.github.charlietap.chasm.compiler.driver.FailureStage
+import io.github.charlietap.chasm.compiler.driver.FailureKind
 import io.github.charlietap.chasm.compiler.driver.ModuleCompilation
 import io.github.charlietap.chasm.compiler.driver.ModuleInput
 import io.github.charlietap.chasm.compiler.driver.ModulePreparation
@@ -33,7 +33,6 @@ import io.github.charlietap.chasm.compiler.frontend.diagnostic.TrapSourceLocator
 import io.github.charlietap.chasm.declarations.moduleInfo
 import io.github.charlietap.chasm.decoder.ParallelWasmModuleDecoder
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
-import io.github.charlietap.chasm.jvm.CompileError.Stage
 import io.github.charlietap.chasm.parallel.ParallelTaskExecutor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -97,13 +96,13 @@ internal class ClassCompilation(
     ): ChasmResult<CompiledModuleInfo, CompileError> {
 
         if (!classNames.valid(config.className)) {
-            return error(Stage.CONFIGURATION, "\"${config.className}\" is not a Java class name")
+            return ChasmResult.Error(CompileError.InvalidConfiguration("\"${config.className}\" is not a Java class name"))
         }
 
         return try {
             write(input, output, config)
         } catch (limit: JarEntryLimitExceeded) {
-            error(Stage.OUTPUT, "the module needs more than 65,534 jar entries, which one jar cannot hold: write it with ClassOutput.directory(...)")
+            ChasmResult.Error(CompileError.OutputFailed("the module needs more than 65,534 jar entries, which one jar cannot hold: write it with ClassOutput.directory(...)"))
         }
     }
 
@@ -123,7 +122,9 @@ internal class ClassCompilation(
         val classes = staged.fileNames
         val resources = staged.resourcePaths
         currentCoroutineContext().ensureActive()
-        staged.commit(ClassArtifactDestination(output)).getOrElse { failure -> return error(Stage.OUTPUT, "cannot write the compiled module: ${failure.message}") }
+        staged.commit(ClassArtifactDestination(output)).getOrElse { failure ->
+            return ChasmResult.Error(CompileError.OutputFailed("cannot write the compiled module: ${failure.message}"))
+        }
 
         val info = moduleInfo(artifact.declarations)
         val resourceRoot = config.className.replace('.', '/')
@@ -149,16 +150,18 @@ internal class ClassCompilation(
 
     private fun error(failure: CompileFailure): ChasmResult.Error<CompileError> {
 
-        val text = CompileFailureMessages().of(failure)
-        val stage = when (text.stage) {
-            FailureStage.INPUT -> Stage.INPUT
-            FailureStage.DECODE -> Stage.DECODE
-            FailureStage.VALIDATION -> Stage.VALIDATION
-            FailureStage.CONFIGURATION -> Stage.CONFIGURATION
-            FailureStage.GENERATION -> Stage.GENERATION
-        }
+        val description = CompileFailureMessages().of(failure)
 
-        return error(stage, text.message, text.functions)
+        return ChasmResult.Error(
+            when (description.kind) {
+                FailureKind.UNREADABLE -> CompileError.Unreadable(description.message)
+                FailureKind.MALFORMED -> CompileError.Malformed(description.message)
+                FailureKind.INVALID -> CompileError.Invalid(description.message)
+                FailureKind.LIMIT_EXCEEDED -> CompileError.LimitExceeded(description.message)
+                FailureKind.UNSUPPORTED -> CompileError.Unsupported(description.message, description.functionIndices)
+                FailureKind.GENERATION_FAILED -> CompileError.GenerationFailed(description.message, description.functionIndices)
+            },
+        )
     }
 }
 
@@ -197,12 +200,4 @@ internal class ClassArtifactDestination(
     override fun discard() {
         (output as? StagedClassOutput)?.discard()
     }
-}
-
-private fun error(
-    stage: Stage,
-    message: String,
-    functions: List<Int> = emptyList(),
-): ChasmResult.Error<CompileError> {
-    return ChasmResult.Error(CompileError(message, stage, functions))
 }

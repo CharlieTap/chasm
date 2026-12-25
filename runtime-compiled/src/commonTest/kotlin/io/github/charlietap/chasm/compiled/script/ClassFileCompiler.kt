@@ -86,7 +86,7 @@ internal object ClassFileCompiler {
 
         return when (val loaded = loadClassFiles(classFiles, resources, lowered.moduleClass)) {
             is ChasmResult.Success -> loaded
-            is ChasmResult.Error -> ChasmResult.Error(ScriptFailure.Module(loaded.error))
+            is ChasmResult.Error -> ChasmResult.Error(ScriptFailure.Load(loaded.error.message))
         }
     }
 }

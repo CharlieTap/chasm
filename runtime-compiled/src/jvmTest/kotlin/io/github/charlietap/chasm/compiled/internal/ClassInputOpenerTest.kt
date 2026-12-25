@@ -1,9 +1,10 @@
 package io.github.charlietap.chasm.compiled.internal
 
 import io.github.charlietap.chasm.compiled.ClassInput
+import io.github.charlietap.chasm.compiled.CompiledModuleError
+import io.github.charlietap.chasm.compiled.assertRejected
 import io.github.charlietap.chasm.compiled.code.fixture
 import io.github.charlietap.chasm.compiled.format.moduleResource
-import io.github.charlietap.chasm.embedding.error.ModuleError
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.chasm.embedding.shapes.expect
 import io.github.charlietap.chasm.jvm.ClassOutput
@@ -17,7 +18,6 @@ import java.util.jar.JarFile
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
-import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertSame
@@ -32,7 +32,7 @@ class ClassInputOpenerTest {
     }
 
     @Test
-    fun `a jar replaced while it is opened is malformed`() = runTest {
+    fun `a jar replaced while it is opened is unreadable`() = runTest {
 
         val jar = directory.resolve("module.jar")
         val replacement = directory.resolve("replacement.jar")
@@ -42,12 +42,11 @@ class ClassInputOpenerTest {
 
         val result = opener.open(ClassInput.jar(jar), "chasm.compiled.opener.WasmModule")
 
-        val expected = ModuleError.Malformed("Compiled module rejected: the jar at $jar was replaced while it was opened")
-        assertEquals(ChasmResult.Error(expected), result)
+        assertRejected<CompiledModuleError.Unreadable>("the jar at $jar was replaced while it was opened", result)
     }
 
     @Test
-    fun `a jar without a file identity is malformed`() = runTest {
+    fun `a jar without a file identity is unreadable`() = runTest {
 
         val jar = directory.resolve("module.jar")
         compile(fixture("declarations"), ClassOutput.jar(jar), CompileConfig("chasm.compiled.opener.WasmModule")).expect("compiles")
@@ -55,8 +54,7 @@ class ClassInputOpenerTest {
 
         val result = opener.open(ClassInput.jar(jar), "chasm.compiled.opener.WasmModule")
 
-        val expected = ModuleError.Malformed("Compiled module rejected: the jar at $jar has no file identity to detect its replacement")
-        assertEquals(ChasmResult.Error(expected), result)
+        assertRejected<CompiledModuleError.Unreadable>("the jar at $jar has no file identity to detect its replacement", result)
     }
 
     @Test

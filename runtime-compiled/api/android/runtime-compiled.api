@@ -1,6 +1,20 @@
 public abstract interface class io/github/charlietap/chasm/compiled/CompiledModule {
 }
 
+public abstract class io/github/charlietap/chasm/compiled/CompiledModuleError {
+	public final fun getMessage ()Ljava/lang/String;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/charlietap/chasm/compiled/CompiledModuleError$Incompatible : io/github/charlietap/chasm/compiled/CompiledModuleError {
+}
+
+public final class io/github/charlietap/chasm/compiled/CompiledModuleError$Malformed : io/github/charlietap/chasm/compiled/CompiledModuleError {
+}
+
+public final class io/github/charlietap/chasm/compiled/CompiledModuleError$Unreadable : io/github/charlietap/chasm/compiled/CompiledModuleError {
+}
+
 public abstract interface class io/github/charlietap/chasm/compiled/DexInput {
 	public static final field Companion Lio/github/charlietap/chasm/compiled/DexInput$Companion;
 }

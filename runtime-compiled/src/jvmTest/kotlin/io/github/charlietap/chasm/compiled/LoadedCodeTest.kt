@@ -3,10 +3,8 @@ package io.github.charlietap.chasm.compiled
 import io.github.charlietap.chasm.compiled.code.fixture
 import io.github.charlietap.chasm.compiled.internal.CompiledModulePayload
 import io.github.charlietap.chasm.config.RuntimeConfig
-import io.github.charlietap.chasm.embedding.error.ModuleError
 import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.instance
-import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.chasm.embedding.shapes._payload
 import io.github.charlietap.chasm.embedding.shapes.expect
 import io.github.charlietap.chasm.embedding.value.NumberValue.I32
@@ -69,7 +67,7 @@ class LoadedCodeTest {
 
         val result = module(ClassesOnly(output), ENTRY_CLASS)
 
-        assertEquals(ChasmResult.Error(ModuleError.Malformed("Compiled module rejected: resource $MODULE_PATH is missing")), result)
+        assertRejected<CompiledModuleError.Malformed>("resource $MODULE_PATH is missing", result)
     }
 
     @Test
@@ -103,7 +101,7 @@ class LoadedCodeTest {
 
         val result = module(UnreadableResources(output), ENTRY_CLASS)
 
-        assertEquals(ChasmResult.Error(ModuleError.Malformed("Compiled module rejected: resource $MODULE_PATH cannot be read")), result)
+        assertRejected<CompiledModuleError.Unreadable>("resource $MODULE_PATH cannot be read", result)
     }
 
     private class ClassesOnly(

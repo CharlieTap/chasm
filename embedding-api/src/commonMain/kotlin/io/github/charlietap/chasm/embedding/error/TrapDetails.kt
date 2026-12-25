@@ -67,8 +67,21 @@ class MemoryAccess
         val memorySize: Long,
     ) {
 
-        /** More kinds may be added in future, so `when` expressions should include an `else` branch. */
-        enum class Kind { READ, WRITE, COPY, FILL, INIT }
+        @JvmInline
+        value class Kind private constructor(val description: String) {
+
+            override fun toString(): String {
+                return description
+            }
+
+            companion object {
+                val READ = Kind("read")
+                val WRITE = Kind("write")
+                val COPY = Kind("copy")
+                val FILL = Kind("fill")
+                val INIT = Kind("init")
+            }
+        }
 
         override fun equals(other: Any?): Boolean = other is MemoryAccess &&
             other.kind == kind &&
@@ -90,7 +103,7 @@ class MemoryAccess
             append("memory ")
             append(memoryIndex)
             append(", ")
-            append(kind.name.lowercase())
+            append(kind.description)
             append(' ')
             append(width)
             append(if (width == 1L) " byte at 0x" else " bytes at 0x")

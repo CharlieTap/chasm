@@ -27,7 +27,6 @@ import io.github.charlietap.chasm.compiler.driver.ModuleInput
 import io.github.charlietap.chasm.compiler.driver.StagedArtifact
 import io.github.charlietap.chasm.compiler.driver.StagedFile
 import io.github.charlietap.chasm.config.RuntimeConfig
-import io.github.charlietap.chasm.dex.CompileError.Stage
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.chasm.embedding.shapes.expect
 import io.github.charlietap.chasm.parallel.ParallelTaskExecutor
@@ -120,52 +119,52 @@ class CompileTest {
 
         val result = compile(EMPTY_MODULE, output, CompileConfig("test.1invalid.Module"))
 
-        assertEquals(Stage.CONFIGURATION, assertIs<ChasmResult.Error<CompileError>>(result).error.stage)
+        assertIs<CompileError.InvalidConfiguration>(assertIs<ChasmResult.Error<CompileError>>(result).error)
         assertTrue(output.dexFiles.isEmpty())
     }
 
     @Test
-    fun `each unreadable, malformed or invalid input reports its stage`() = runTest {
+    fun `each unreadable, malformed or invalid input has its own error`() = runTest {
 
         val missing = compile(directory.resolve("missing.wasm"), DexOutput.memory(), CompileConfig("test.missing.Module"))
         val malformed = compile(byteArrayOf(1, 2, 3), DexOutput.memory(), CompileConfig("test.malformed.Module"))
         val invalid = compile(module("invalid"), DexOutput.memory(), CompileConfig("test.invalid.Module"))
 
-        assertEquals(Stage.INPUT, assertIs<ChasmResult.Error<CompileError>>(missing).error.stage)
-        assertEquals(Stage.DECODE, assertIs<ChasmResult.Error<CompileError>>(malformed).error.stage)
-        assertEquals(Stage.VALIDATION, assertIs<ChasmResult.Error<CompileError>>(invalid).error.stage)
+        assertIs<CompileError.Unreadable>(assertIs<ChasmResult.Error<CompileError>>(missing).error)
+        assertIs<CompileError.Malformed>(assertIs<ChasmResult.Error<CompileError>>(malformed).error)
+        assertIs<CompileError.Invalid>(assertIs<ChasmResult.Error<CompileError>>(invalid).error)
     }
 
     @Test
-    fun `an unsupported function is a generation error naming it`() = runTest {
+    fun `an unsupported function is reported by its index`() = runTest {
 
         val result = compile(module("simd"), DexOutput.memory(), CompileConfig("test.simd.Module"))
 
-        val error = assertIs<ChasmResult.Error<CompileError>>(result).error
-        assertEquals(Stage.GENERATION, error.stage)
-        assertEquals(listOf(2), error.functions)
+        val error = assertIs<CompileError.Unsupported>(assertIs<ChasmResult.Error<CompileError>>(result).error)
+        assertEquals(setOf(2), error.functionIndices)
         assertTrue("2 (" in error.message, error.message)
     }
 
     @Test
-    fun `a module with a 64-bit memory is a generation error`() = runTest {
+    fun `a module with a 64-bit memory is unsupported`() = runTest {
 
         val output = DexOutput.memory()
 
         val result = compile(module("memory64"), output, CompileConfig("test.memory64.Module"))
 
-        val expected = CompileError("memory64 is unsupported", Stage.GENERATION)
-        assertEquals(expected, assertIs<ChasmResult.Error<CompileError>>(result).error)
+        val error = assertIs<CompileError.Unsupported>(assertIs<ChasmResult.Error<CompileError>>(result).error)
+        assertEquals("memory64 is unsupported", error.message)
+        assertEquals(emptySet(), error.functionIndices)
         assertTrue(output.dexFiles.isEmpty())
     }
 
     @Test
-    fun `a generation error lists ten functions and counts the rest`() = runTest {
+    fun `an unsupported error lists ten functions and counts the rest`() = runTest {
 
         val result = compile(module("many_simd"), DexOutput.memory(), CompileConfig("test.many.Module"))
 
-        val error = assertIs<ChasmResult.Error<CompileError>>(result).error
-        assertEquals((0 until 12).toList(), error.functions)
+        val error = assertIs<CompileError.Unsupported>(assertIs<ChasmResult.Error<CompileError>>(result).error)
+        assertEquals((0 until 12).toSet(), error.functionIndices)
         assertTrue(error.message.endsWith(" and 2 more"), error.message)
         assertFalse("10 (" in error.message, error.message)
     }
@@ -377,8 +376,7 @@ class CompileTest {
 
         val result = compile(EMPTY_MODULE, DexOutput.directory(classes), CompileConfig("test.stale.Module"))
 
-        val error = assertIs<ChasmResult.Error<CompileError>>(result).error
-        assertEquals(Stage.OUTPUT, error.stage)
+        val error = assertIs<CompileError.OutputFailed>(assertIs<ChasmResult.Error<CompileError>>(result).error)
         assertTrue("is not empty" in error.message && "DexOutput.directory" in error.message, error.message)
         assertFalse(Files.exists(classes.resolve("classes.dex")))
         assertContentEquals(byteArrayOf(1), Files.readAllBytes(stale))

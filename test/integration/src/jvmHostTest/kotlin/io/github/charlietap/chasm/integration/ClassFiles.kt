@@ -1,7 +1,7 @@
 package io.github.charlietap.chasm.integration
 
+import io.github.charlietap.chasm.compiled.CompiledModuleError
 import io.github.charlietap.chasm.config.RuntimeConfig
-import io.github.charlietap.chasm.embedding.error.ModuleError
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.chasm.embedding.shapes.Module
 import io.github.charlietap.chasm.embedding.shapes.Store
@@ -51,4 +51,4 @@ internal expect val compileTarget: CompileTarget
 internal expect fun loadClassFiles(
     output: MemoryClassOutput,
     className: String,
-): ChasmResult<Module, ModuleError>
+): ChasmResult<Module, CompiledModuleError>

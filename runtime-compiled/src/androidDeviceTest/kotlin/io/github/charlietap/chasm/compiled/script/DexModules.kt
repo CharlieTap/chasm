@@ -34,6 +34,6 @@ internal fun compileDexModule(
 
     return when (val loaded = module(DexInput.memory(output.dexFiles, output.resources), className)) {
         is ChasmResult.Success -> loaded
-        is ChasmResult.Error -> ChasmResult.Error(ScriptFailure.Module(loaded.error))
+        is ChasmResult.Error -> ChasmResult.Error(ScriptFailure.Load(loaded.error.message))
     }
 }

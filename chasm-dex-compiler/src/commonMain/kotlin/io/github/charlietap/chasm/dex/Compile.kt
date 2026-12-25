@@ -17,7 +17,7 @@ import io.github.charlietap.chasm.compiler.driver.ClassNames
 import io.github.charlietap.chasm.compiler.driver.CompileFailure
 import io.github.charlietap.chasm.compiler.driver.CompileFailureMessages
 import io.github.charlietap.chasm.compiler.driver.CompileSchedule
-import io.github.charlietap.chasm.compiler.driver.FailureStage
+import io.github.charlietap.chasm.compiler.driver.FailureKind
 import io.github.charlietap.chasm.compiler.driver.ModuleCompilation
 import io.github.charlietap.chasm.compiler.driver.ModuleInput
 import io.github.charlietap.chasm.compiler.driver.ModulePreparation
@@ -29,7 +29,6 @@ import io.github.charlietap.chasm.compiler.driver.compileExecutor
 import io.github.charlietap.chasm.compiler.frontend.diagnostic.TrapSourceLocator
 import io.github.charlietap.chasm.declarations.moduleInfo
 import io.github.charlietap.chasm.decoder.ParallelWasmModuleDecoder
-import io.github.charlietap.chasm.dex.CompileError.Stage
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -92,7 +91,7 @@ internal class DexCompilation(
     ): ChasmResult<CompiledModuleInfo, CompileError> {
 
         if (!classNames.valid(config.className)) {
-            return error(Stage.CONFIGURATION, "\"${config.className}\" is not a Java class name")
+            return ChasmResult.Error(CompileError.InvalidConfiguration("\"${config.className}\" is not a Java class name"))
         }
 
         val runtime = config.runtime
@@ -108,7 +107,9 @@ internal class DexCompilation(
         val staged = StagedArtifact(sealed.dexFiles.mapIndexed { index, bytes -> StagedFile(dexFileName(index), bytes) }, sealed.resources)
         val files = staged.fileNames
         val resources = staged.resourcePaths
-        staged.commit(DexArtifactDestination(output)).getOrElse { failure -> return error(Stage.OUTPUT, "cannot write the compiled module: ${failure.message}") }
+        staged.commit(DexArtifactDestination(output)).getOrElse { failure ->
+            return ChasmResult.Error(CompileError.OutputFailed("cannot write the compiled module: ${failure.message}"))
+        }
 
         val info = moduleInfo(artifact.declarations)
 
@@ -134,24 +135,18 @@ internal class DexCompilation(
 
     private fun error(failure: CompileFailure): ChasmResult.Error<CompileError> {
 
-        val text = CompileFailureMessages().of(failure)
-        val stage = when (text.stage) {
-            FailureStage.INPUT -> Stage.INPUT
-            FailureStage.DECODE -> Stage.DECODE
-            FailureStage.VALIDATION -> Stage.VALIDATION
-            FailureStage.CONFIGURATION -> Stage.CONFIGURATION
-            FailureStage.GENERATION -> Stage.GENERATION
-        }
+        val description = CompileFailureMessages().of(failure)
 
-        return error(stage, text.message, text.functions)
-    }
-
-    private fun error(
-        stage: Stage,
-        message: String,
-        functions: List<Int> = emptyList(),
-    ): ChasmResult.Error<CompileError> {
-        return ChasmResult.Error(CompileError(message, stage, functions))
+        return ChasmResult.Error(
+            when (description.kind) {
+                FailureKind.UNREADABLE -> CompileError.Unreadable(description.message)
+                FailureKind.MALFORMED -> CompileError.Malformed(description.message)
+                FailureKind.INVALID -> CompileError.Invalid(description.message)
+                FailureKind.LIMIT_EXCEEDED -> CompileError.LimitExceeded(description.message)
+                FailureKind.UNSUPPORTED -> CompileError.Unsupported(description.message, description.functionIndices)
+                FailureKind.GENERATION_FAILED -> CompileError.GenerationFailed(description.message, description.functionIndices)
+            },
+        )
     }
 }
 

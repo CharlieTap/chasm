@@ -580,18 +580,26 @@ final class io.github.charlietap.chasm.embedding.error/MemoryAccess { // io.gith
     final fun hashCode(): kotlin/Int // io.github.charlietap.chasm.embedding.error/MemoryAccess.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // io.github.charlietap.chasm.embedding.error/MemoryAccess.toString|toString(){}[0]
 
-    final enum class Kind : kotlin/Enum<io.github.charlietap.chasm.embedding.error/MemoryAccess.Kind> { // io.github.charlietap.chasm.embedding.error/MemoryAccess.Kind|null[0]
-        enum entry COPY // io.github.charlietap.chasm.embedding.error/MemoryAccess.Kind.COPY|null[0]
-        enum entry FILL // io.github.charlietap.chasm.embedding.error/MemoryAccess.Kind.FILL|null[0]
-        enum entry INIT // io.github.charlietap.chasm.embedding.error/MemoryAccess.Kind.INIT|null[0]
-        enum entry READ // io.github.charlietap.chasm.embedding.error/MemoryAccess.Kind.READ|null[0]
-        enum entry WRITE // io.github.charlietap.chasm.embedding.error/MemoryAccess.Kind.WRITE|null[0]
+    final value class Kind { // io.github.charlietap.chasm.embedding.error/MemoryAccess.Kind|null[0]
+        final val description // io.github.charlietap.chasm.embedding.error/MemoryAccess.Kind.description|{}description[0]
+            final fun <get-description>(): kotlin/String // io.github.charlietap.chasm.embedding.error/MemoryAccess.Kind.description.<get-description>|<get-description>(){}[0]
 
-        final val entries // io.github.charlietap.chasm.embedding.error/MemoryAccess.Kind.entries|#static{}entries[0]
-            final fun <get-entries>(): kotlin.enums/EnumEntries<io.github.charlietap.chasm.embedding.error/MemoryAccess.Kind> // io.github.charlietap.chasm.embedding.error/MemoryAccess.Kind.entries.<get-entries>|<get-entries>#static(){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // io.github.charlietap.chasm.embedding.error/MemoryAccess.Kind.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // io.github.charlietap.chasm.embedding.error/MemoryAccess.Kind.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // io.github.charlietap.chasm.embedding.error/MemoryAccess.Kind.toString|toString(){}[0]
 
-        final fun valueOf(kotlin/String): io.github.charlietap.chasm.embedding.error/MemoryAccess.Kind // io.github.charlietap.chasm.embedding.error/MemoryAccess.Kind.valueOf|valueOf#static(kotlin.String){}[0]
-        final fun values(): kotlin/Array<io.github.charlietap.chasm.embedding.error/MemoryAccess.Kind> // io.github.charlietap.chasm.embedding.error/MemoryAccess.Kind.values|values#static(){}[0]
+        final object Companion { // io.github.charlietap.chasm.embedding.error/MemoryAccess.Kind.Companion|null[0]
+            final val COPY // io.github.charlietap.chasm.embedding.error/MemoryAccess.Kind.Companion.COPY|{}COPY[0]
+                final fun <get-COPY>(): io.github.charlietap.chasm.embedding.error/MemoryAccess.Kind // io.github.charlietap.chasm.embedding.error/MemoryAccess.Kind.Companion.COPY.<get-COPY>|<get-COPY>(){}[0]
+            final val FILL // io.github.charlietap.chasm.embedding.error/MemoryAccess.Kind.Companion.FILL|{}FILL[0]
+                final fun <get-FILL>(): io.github.charlietap.chasm.embedding.error/MemoryAccess.Kind // io.github.charlietap.chasm.embedding.error/MemoryAccess.Kind.Companion.FILL.<get-FILL>|<get-FILL>(){}[0]
+            final val INIT // io.github.charlietap.chasm.embedding.error/MemoryAccess.Kind.Companion.INIT|{}INIT[0]
+                final fun <get-INIT>(): io.github.charlietap.chasm.embedding.error/MemoryAccess.Kind // io.github.charlietap.chasm.embedding.error/MemoryAccess.Kind.Companion.INIT.<get-INIT>|<get-INIT>(){}[0]
+            final val READ // io.github.charlietap.chasm.embedding.error/MemoryAccess.Kind.Companion.READ|{}READ[0]
+                final fun <get-READ>(): io.github.charlietap.chasm.embedding.error/MemoryAccess.Kind // io.github.charlietap.chasm.embedding.error/MemoryAccess.Kind.Companion.READ.<get-READ>|<get-READ>(){}[0]
+            final val WRITE // io.github.charlietap.chasm.embedding.error/MemoryAccess.Kind.Companion.WRITE|{}WRITE[0]
+                final fun <get-WRITE>(): io.github.charlietap.chasm.embedding.error/MemoryAccess.Kind // io.github.charlietap.chasm.embedding.error/MemoryAccess.Kind.Companion.WRITE.<get-WRITE>|<get-WRITE>(){}[0]
+        }
     }
 }
 

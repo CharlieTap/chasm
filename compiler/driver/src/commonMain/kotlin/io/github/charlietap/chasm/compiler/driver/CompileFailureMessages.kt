@@ -3,44 +3,45 @@ package io.github.charlietap.chasm.compiler.driver
 import io.github.charlietap.chasm.InternalChasmApi
 
 @InternalChasmApi
-enum class FailureStage {
-    INPUT,
-    DECODE,
-    VALIDATION,
-    CONFIGURATION,
-    GENERATION,
+enum class FailureKind {
+    UNREADABLE,
+    MALFORMED,
+    INVALID,
+    LIMIT_EXCEEDED,
+    UNSUPPORTED,
+    GENERATION_FAILED,
 }
 
 @InternalChasmApi
-class CompileFailureText(
-    val stage: FailureStage,
+class CompileFailureDescription(
+    val kind: FailureKind,
     val message: String,
-    val functions: List<Int>,
+    val functionIndices: Set<Int>,
 )
 
 @InternalChasmApi
 class CompileFailureMessages {
 
-    fun of(failure: CompileFailure): CompileFailureText {
+    fun of(failure: CompileFailure): CompileFailureDescription {
         return when (failure) {
-            is CompileFailure.Source -> CompileFailureText(stage(failure.failure), failure.failure.message, emptyList())
+            is CompileFailure.Source -> CompileFailureDescription(kind(failure.failure), failure.failure.message, emptySet())
             is CompileFailure.Frontend -> {
                 val reasons = failure.functions.mapValues { (_, reason) -> reason.toString() }
-                CompileFailureText(FailureStage.GENERATION, "cannot compile functions: ${functionList(reasons)}", reasons.keys.toList())
+                CompileFailureDescription(FailureKind.UNSUPPORTED, "cannot compile functions: ${functionList(reasons)}", reasons.keys)
             }
-            is CompileFailure.Functions -> CompileFailureText(FailureStage.GENERATION, "cannot generate functions: ${functionList(failure.reasons)}", failure.reasons.keys.toList())
-            is CompileFailure.Unsupported -> CompileFailureText(FailureStage.GENERATION, failure.message, emptyList())
-            is CompileFailure.OutputTooLarge -> CompileFailureText(FailureStage.GENERATION, failure.message, emptyList())
+            is CompileFailure.Functions -> CompileFailureDescription(FailureKind.GENERATION_FAILED, "cannot generate functions: ${functionList(failure.reasons)}", failure.reasons.keys)
+            is CompileFailure.Unsupported -> CompileFailureDescription(FailureKind.UNSUPPORTED, failure.message, emptySet())
+            is CompileFailure.OutputTooLarge -> CompileFailureDescription(FailureKind.GENERATION_FAILED, failure.message, emptySet())
         }
     }
 
-    private fun stage(failure: SourceFailure): FailureStage {
+    private fun kind(failure: SourceFailure): FailureKind {
         return when (failure) {
-            is SourceFailure.Unreadable -> FailureStage.INPUT
-            is SourceFailure.Undecodable -> FailureStage.DECODE
-            is SourceFailure.Invalid -> FailureStage.VALIDATION
-            is SourceFailure.OverLimit -> FailureStage.CONFIGURATION
-            is SourceFailure.Unsupported -> FailureStage.GENERATION
+            is SourceFailure.Unreadable -> FailureKind.UNREADABLE
+            is SourceFailure.Undecodable -> FailureKind.MALFORMED
+            is SourceFailure.Invalid -> FailureKind.INVALID
+            is SourceFailure.OverLimit -> FailureKind.LIMIT_EXCEEDED
+            is SourceFailure.Unsupported -> FailureKind.UNSUPPORTED
         }
     }
 

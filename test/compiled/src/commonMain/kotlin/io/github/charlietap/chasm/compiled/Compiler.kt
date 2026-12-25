@@ -21,6 +21,14 @@ sealed interface ScriptFailure {
     }
 
     @JvmInline
+    value class Load(val message: String) : ScriptFailure {
+
+        override fun toString(): String {
+            return message
+        }
+    }
+
+    @JvmInline
     value class Execution(val error: InstantiationError) : ScriptFailure {
 
         override fun toString(): String {

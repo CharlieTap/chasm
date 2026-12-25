@@ -16,7 +16,6 @@ import io.github.charlietap.chasm.config.Limits
 import io.github.charlietap.chasm.config.MemoryLimits
 import io.github.charlietap.chasm.config.RuntimeConfig
 import io.github.charlietap.chasm.embedding.error.ExecutionError
-import io.github.charlietap.chasm.embedding.error.ModuleError
 import io.github.charlietap.chasm.embedding.error.TrapReason
 import io.github.charlietap.chasm.embedding.function
 import io.github.charlietap.chasm.embedding.instance
@@ -70,10 +69,7 @@ class InstanceTest {
 
         val result = module(compiled)
 
-        assertEquals(
-            malformed("the module was compiled for runtime ABI ${COMPILED_RUNTIME_ABI + 1} but this runtime supports $COMPILED_RUNTIME_ABI"),
-            result,
-        )
+        assertRejected<CompiledModuleError.Incompatible>("the module was compiled for runtime ABI ${COMPILED_RUNTIME_ABI + 1} but this runtime supports $COMPILED_RUNTIME_ABI", result)
         assertFalse(compiled.keyRead, "a rejected module opened its module table")
     }
 
@@ -84,7 +80,7 @@ class InstanceTest {
 
         val result = module(compiled)
 
-        assertEquals(malformed("the module was compiled for an older runtime"), result)
+        assertRejected<CompiledModuleError.Incompatible>("the module was compiled for an older runtime", result)
         assertFalse(compiled.keyRead, "a rejected module opened its module table")
     }
 
@@ -100,7 +96,7 @@ class InstanceTest {
         )
 
         modules.forEach { compiled ->
-            assertEquals(malformed("the module's settings are invalid"), module(compiled))
+            assertRejected<CompiledModuleError.Malformed>("the module's settings are invalid", module(compiled))
             assertFalse(compiled.keyRead, "a rejected module opened its module table")
         }
     }
@@ -125,10 +121,6 @@ class InstanceTest {
         val resources = MemoryResources(mapOf(moduleResource("chasm/aot/FakeModule") to EMPTY_MODULE.bytes))
 
         return compiledModuleReader().read(compiled, resources, artifact = null).expect("loads")
-    }
-
-    private fun malformed(reason: String): ChasmResult.Error<ModuleError.Malformed> {
-        return ChasmResult.Error(ModuleError.Malformed("Compiled module rejected: $reason"))
     }
 
     private inner class FakeCompiledModule(

@@ -42,7 +42,6 @@ import io.github.charlietap.chasm.config.fuel
 import io.github.charlietap.chasm.config.pages
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.chasm.embedding.shapes.expect
-import io.github.charlietap.chasm.jvm.CompileError.Stage
 import io.github.charlietap.chasm.parallel.ParallelTaskExecutor
 import io.github.charlietap.chasm.parallel.coroutines.CallerParticipatingParallelTaskExecutor
 import kotlinx.coroutines.CompletableDeferred
@@ -159,43 +158,50 @@ class CompileTest {
             val result = refusedDispatcher(ClassOutput.memory(), CompileConfig("test.dispatcher.Module", target))
 
             assertIs<ChasmResult.Error<CompileError>>(result)
-            assertEquals(Stage.GENERATION, result.error.stage, "$target")
-            assertEquals(listOf(0), result.error.functions, "$target")
+            val error = assertIs<CompileError.GenerationFailed>(result.error, "$target")
+            assertEquals(setOf(0), error.functionIndices, "$target")
             assertTrue(Regex("cannot generate functions: 0 \\(function needs \\d+ chunks, more than one dispatcher of $limit holds\\)").matches(result.error.message), result.error.message)
         }
     }
 
     @Test
-    fun `failures say where compilation failed`() = runTest {
+    fun `each kind of failure has its own error`() = runTest {
         val missing = Files.createTempDirectory("compile").resolve("missing.wasm")
         val blocked = Files.createTempFile("compile", ".blocked")
         val cases = listOf(
-            compile(module("declarations"), ClassOutput.memory(), CompileConfig("test.class.Module")) to Stage.CONFIGURATION,
-            compile(module("declarations"), ClassOutput.memory(), CompileConfig("1test.Module")) to Stage.CONFIGURATION,
-            compile(missing, ClassOutput.memory(), CompileConfig("test.missing.Module")) to Stage.INPUT,
-            compile(byteArrayOf(1, 2, 3), ClassOutput.memory(), CompileConfig("test.garbage.Module")) to Stage.DECODE,
-            compile(module("invalid"), ClassOutput.memory(), CompileConfig("test.invalid.Module")) to Stage.VALIDATION,
-            compile(module("simd"), ClassOutput.memory(), CompileConfig("test.simd.Module")) to Stage.GENERATION,
-            compile(module("declarations"), ClassOutput.directory(blocked.resolve("classes")), CompileConfig("test.failing.Module")) to Stage.OUTPUT,
+            compile(module("declarations"), ClassOutput.memory(), CompileConfig("test.class.Module")) to CompileError.InvalidConfiguration::class,
+            compile(module("declarations"), ClassOutput.memory(), CompileConfig("1test.Module")) to CompileError.InvalidConfiguration::class,
+            compile(missing, ClassOutput.memory(), CompileConfig("test.missing.Module")) to CompileError.Unreadable::class,
+            compile(byteArrayOf(1, 2, 3), ClassOutput.memory(), CompileConfig("test.garbage.Module")) to CompileError.Malformed::class,
+            compile(module("invalid"), ClassOutput.memory(), CompileConfig("test.invalid.Module")) to CompileError.Invalid::class,
+            compile(module("simd"), ClassOutput.memory(), CompileConfig("test.simd.Module")) to CompileError.Unsupported::class,
+            compile(module("declarations"), ClassOutput.directory(blocked.resolve("classes")), CompileConfig("test.failing.Module")) to CompileError.OutputFailed::class,
         )
         Files.delete(blocked)
 
-        cases.forEach { (result, stage) ->
+        cases.forEach { (result, expected) ->
             assertIs<ChasmResult.Error<CompileError>>(result)
-            assertEquals(stage, result.error.stage, result.error.toString())
+            assertEquals(expected, result.error::class, result.error.message)
         }
-        val simd = assertIs<ChasmResult.Error<CompileError>>(cases.single { (_, stage) -> stage == Stage.GENERATION }.first)
-        assertEquals(listOf(2), simd.error.functions, simd.error.toString())
-        assertTrue("Simd" in simd.error.message, simd.error.toString())
     }
 
     @Test
-    fun `a generation error lists ten functions and counts the rest`() = runTest {
+    fun `an unsupported function is reported by its index`() = runTest {
+
+        val result = compile(module("simd"), ClassOutput.memory(), CompileConfig("test.simd.Module"))
+
+        val error = assertIs<CompileError.Unsupported>(assertIs<ChasmResult.Error<CompileError>>(result).error)
+        assertEquals(setOf(2), error.functionIndices)
+        assertTrue("Simd" in error.message, error.message)
+    }
+
+    @Test
+    fun `an unsupported error lists ten functions and counts the rest`() = runTest {
 
         val result = compile(module("many_simd"), ClassOutput.memory(), CompileConfig("test.many.Module"))
 
-        val error = assertIs<ChasmResult.Error<CompileError>>(result).error
-        assertEquals((0 until 12).toList(), error.functions)
+        val error = assertIs<CompileError.Unsupported>(assertIs<ChasmResult.Error<CompileError>>(result).error)
+        assertEquals((0 until 12).toSet(), error.functionIndices)
         assertTrue(error.message.endsWith(" and 2 more"), error.message)
         assertFalse("10 (" in error.message, error.message)
     }
@@ -207,7 +213,7 @@ class CompileTest {
             val result = compile(module("declarations"), ClassOutput.memory(), CompileConfig(name))
 
             assertIs<ChasmResult.Error<CompileError>>(result)
-            assertEquals(CompileError("\"$name\" is not a Java class name", Stage.CONFIGURATION), result.error)
+            assertEquals("\"$name\" is not a Java class name", assertIs<CompileError.InvalidConfiguration>(result.error).message)
         }
     }
 
@@ -334,21 +340,22 @@ class CompileTest {
         val tableResult = compile(module("declarations"), ClassOutput.memory(), table)
 
         assertIs<ChasmResult.Error<CompileError>>(memoryResult)
-        assertEquals(CompileError("memory 0 starts at 1 pages, above the limit of 65535 bytes", Stage.CONFIGURATION), memoryResult.error)
+        assertEquals("memory 0 starts at 1 pages, above the limit of 65535 bytes", assertIs<CompileError.LimitExceeded>(memoryResult.error).message)
         assertIs<ChasmResult.Error<CompileError>>(tableResult)
-        assertEquals(CompileError("table 0 starts at 2 elements, above the limit of 15 bytes", Stage.CONFIGURATION), tableResult.error)
+        assertEquals("table 0 starts at 2 elements, above the limit of 15 bytes", assertIs<CompileError.LimitExceeded>(tableResult.error).message)
         assertIs<ChasmResult.Success<CompiledModuleInfo>>(compile(module("declarations"), ClassOutput.memory(), fits))
     }
 
     @Test
-    fun `a module with a 64-bit memory is a generation error`() = runTest {
+    fun `a module with a 64-bit memory is unsupported`() = runTest {
 
         val output = ClassOutput.memory()
 
         val result = compile(module("memory64"), output, CompileConfig("test.memory64.Module"))
 
-        val expected = CompileError("memory64 is unsupported", Stage.GENERATION)
-        assertEquals(expected, assertIs<ChasmResult.Error<CompileError>>(result).error)
+        val error = assertIs<CompileError.Unsupported>(assertIs<ChasmResult.Error<CompileError>>(result).error)
+        assertEquals("memory64 is unsupported", error.message)
+        assertEquals(emptySet(), error.functionIndices)
         assertTrue(output.classFiles.isEmpty())
     }
 
@@ -426,7 +433,7 @@ class CompileTest {
         val result = refusedDispatcher(output, CompileConfig("test.own.failed.Module", runtime = TRACED))
 
         assertIs<ChasmResult.Error<CompileError>>(result)
-        assertEquals(Stage.GENERATION, result.error.stage)
+        assertIs<CompileError.GenerationFailed>(result.error)
         assertTrue(output.classFiles.isEmpty())
         assertTrue(output.resources.isEmpty())
     }
@@ -480,11 +487,8 @@ class CompileTest {
 
         assertIs<ChasmResult.Error<CompileError>>(result)
         assertEquals(
-            CompileError(
-                "the module needs more than 65,534 jar entries, which one jar cannot hold: write it with ClassOutput.directory(...)",
-                Stage.OUTPUT,
-            ),
-            result.error,
+            "the module needs more than 65,534 jar entries, which one jar cannot hold: write it with ClassOutput.directory(...)",
+            assertIs<CompileError.OutputFailed>(result.error).message,
         )
         assertEquals(emptyList(), Files.list(directory).use { files -> files.toList() })
     }

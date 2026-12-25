@@ -1,6 +1,6 @@
 package io.github.charlietap.chasm.compiled.internal
 
-import io.github.charlietap.chasm.embedding.error.ModuleError
+import io.github.charlietap.chasm.compiled.CompiledModuleError
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.chasm.embedding.shapes.Module
 import java.nio.channels.FileChannel
@@ -19,7 +19,7 @@ internal class LoadedModules(
     private val reader: CompiledModuleReader,
 ) {
 
-    fun shadowed(className: String): ChasmResult.Error<ModuleError.Malformed>? {
+    fun shadowed(className: String): ChasmResult.Error<CompiledModuleError.Malformed>? {
 
         if (!parent.defines(className)) {
             return null
@@ -31,7 +31,7 @@ internal class LoadedModules(
     fun module(
         opened: OpenedInput,
         className: String,
-    ): ChasmResult<Module, ModuleError> {
+    ): ChasmResult<Module, CompiledModuleError> {
 
         val result = load(opened, className)
         if (result is ChasmResult.Error) {
@@ -45,7 +45,7 @@ internal class LoadedModules(
     private fun load(
         opened: OpenedInput,
         className: String,
-    ): ChasmResult<Module, ModuleError> {
+    ): ChasmResult<Module, CompiledModuleError> {
 
         val entry = when (val resolved = code.entry(opened.loader, className)) {
             is ChasmResult.Success -> resolved.result

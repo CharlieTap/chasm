@@ -172,7 +172,7 @@ the names cannot say which module they belong to. One directory or jar
 therefore holds exactly one module from one compile:
 
 - `DexOutput.directory(path)` writes only into a missing or empty
-  directory and fails at stage `OUTPUT` otherwise. A directory that kept an
+  directory and fails with `OutputFailed` otherwise. A directory that kept an
   older compile could hand its `classes3.dex` to a newer module, and
   clearing it first could delete files a loaded module still uses.
 - `DexOutput.jar(path)` writes a temporary jar and renames it over `path`
@@ -197,8 +197,8 @@ val module = module(DexInput.directory(directory), config.className).expect("loa
 
 DEX compiled somewhere else, such as on a server, loads the same way once it
 is on the device. On Android 14 and later `DexInput.directory` and
-`DexInput.jar` refuse a writable DEX file with `ModuleError.Malformed`, so
-make each downloaded or copied file read-only (`File.setReadOnly()`) before
+`DexInput.jar` refuse a writable DEX file with `CompiledModuleError.Unreadable`,
+so make each downloaded or copied file read-only (`File.setReadOnly()`) before
 loading it, and download into a new directory or a temporary jar that is
 renamed into place rather than over files a loaded module still uses.
 `DexInput.directory` loads `classes.dex`, `classes2.dex` and so on up to the

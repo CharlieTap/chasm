@@ -314,7 +314,7 @@ public abstract interface class io/github/charlietap/chasm/embedding/error/Invoc
 public final class io/github/charlietap/chasm/embedding/error/MemoryAccess {
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAddress ()J
-	public final fun getKind ()Lio/github/charlietap/chasm/embedding/error/MemoryAccess$Kind;
+	public final fun getKind-yoDzcXE ()Ljava/lang/String;
 	public final fun getMemoryIndex ()I
 	public final fun getMemorySize ()J
 	public final fun getWidth ()J
@@ -322,15 +322,26 @@ public final class io/github/charlietap/chasm/embedding/error/MemoryAccess {
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class io/github/charlietap/chasm/embedding/error/MemoryAccess$Kind : java/lang/Enum {
-	public static final field COPY Lio/github/charlietap/chasm/embedding/error/MemoryAccess$Kind;
-	public static final field FILL Lio/github/charlietap/chasm/embedding/error/MemoryAccess$Kind;
-	public static final field INIT Lio/github/charlietap/chasm/embedding/error/MemoryAccess$Kind;
-	public static final field READ Lio/github/charlietap/chasm/embedding/error/MemoryAccess$Kind;
-	public static final field WRITE Lio/github/charlietap/chasm/embedding/error/MemoryAccess$Kind;
-	public static fun getEntries ()Lkotlin/enums/EnumEntries;
-	public static fun valueOf (Ljava/lang/String;)Lio/github/charlietap/chasm/embedding/error/MemoryAccess$Kind;
-	public static fun values ()[Lio/github/charlietap/chasm/embedding/error/MemoryAccess$Kind;
+public final class io/github/charlietap/chasm/embedding/error/MemoryAccess$Kind {
+	public static final field Companion Lio/github/charlietap/chasm/embedding/error/MemoryAccess$Kind$Companion;
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lio/github/charlietap/chasm/embedding/error/MemoryAccess$Kind;
+	public fun equals (Ljava/lang/Object;)Z
+	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
+	public static final fun equals-impl0 (Ljava/lang/String;Ljava/lang/String;)Z
+	public final fun getDescription ()Ljava/lang/String;
+	public fun hashCode ()I
+	public static fun hashCode-impl (Ljava/lang/String;)I
+	public fun toString ()Ljava/lang/String;
+	public static fun toString-impl (Ljava/lang/String;)Ljava/lang/String;
+	public final synthetic fun unbox-impl ()Ljava/lang/String;
+}
+
+public final class io/github/charlietap/chasm/embedding/error/MemoryAccess$Kind$Companion {
+	public final fun getCOPY-yoDzcXE ()Ljava/lang/String;
+	public final fun getFILL-yoDzcXE ()Ljava/lang/String;
+	public final fun getINIT-yoDzcXE ()Ljava/lang/String;
+	public final fun getREAD-yoDzcXE ()Ljava/lang/String;
+	public final fun getWRITE-yoDzcXE ()Ljava/lang/String;
 }
 
 public abstract interface class io/github/charlietap/chasm/embedding/error/ModuleError {

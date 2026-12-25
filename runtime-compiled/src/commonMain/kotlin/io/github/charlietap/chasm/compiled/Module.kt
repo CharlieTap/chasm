@@ -4,11 +4,10 @@ import io.github.charlietap.chasm.compiled.internal.ClassLoaderResources
 import io.github.charlietap.chasm.compiled.internal.RuntimeLoadedCode
 import io.github.charlietap.chasm.compiled.internal.StoredEntryMapper
 import io.github.charlietap.chasm.compiled.internal.compiledModuleReader
-import io.github.charlietap.chasm.embedding.error.ModuleError
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.chasm.embedding.shapes.Module
 
-fun module(compiled: CompiledModule): ChasmResult<Module, ModuleError> {
+fun module(compiled: CompiledModule): ChasmResult<Module, CompiledModuleError> {
 
     val resources = ClassLoaderResources(compiled.javaClass.classLoader, StoredEntryMapper())
 
@@ -18,7 +17,7 @@ fun module(compiled: CompiledModule): ChasmResult<Module, ModuleError> {
 fun module(
     loader: ClassLoader,
     className: String,
-): ChasmResult<Module, ModuleError> {
+): ChasmResult<Module, CompiledModuleError> {
 
     val code = RuntimeLoadedCode()
     val entry = when (val resolved = code.entry(loader, className)) {

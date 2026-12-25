@@ -53,9 +53,23 @@ what was compiled: the config, the module's imports and exports, the runtime
 ABI and compiler version, a SHA-256 hash of the input, every class and
 resource written, the shrinker rules and, with stack traces, where the trap
 diagnostics live. It exists only as the return value; nothing in the output
-repeats it. On failure, the `CompileError` names the stage that failed
-(`CONFIGURATION`, `INPUT`, `DECODE`, `VALIDATION`, `GENERATION` or `OUTPUT`)
-and, where it can, the functions that caused it.
+repeats it. On failure, the `CompileError` says what went wrong:
+
+| Error | Meaning |
+|---|---|
+| `InvalidConfiguration` | The class name is not a Java class name |
+| `Unreadable` | The input can't be read |
+| `Malformed` | The input isn't a WebAssembly module |
+| `Invalid` | The module fails validation |
+| `LimitExceeded` | A memory or table starts above its limit |
+| `Unsupported` | The module uses a feature Chasm can't compile |
+| `GenerationFailed` | Code can't be generated for the module |
+| `OutputFailed` | The compiled module can't be written |
+
+`functionIndices` on `Unsupported` and `GenerationFailed` lists the functions
+that caused the error. It is empty when no single function did.
+
+More errors may be added, so give a `when` an `else` branch.
 
 ## Running a compiled module
 
@@ -76,9 +90,9 @@ store with the settings the module was compiled with, so a metered module's
 store already holds the fuel it was compiled with. There is no way to change
 them when the module is loaded.
 
-A module whose memory or table starts above its limits fails to compile with a
-`CONFIGURATION` error, rather than failing to instantiate later. A module with
-a 64-bit memory or table fails to compile with a `GENERATION` error.
+A module whose memory or table starts above its limits fails to compile with
+`LimitExceeded`, rather than failing to instantiate later. A module with a
+64 bit memory or table fails to compile with `Unsupported`.
 
 A store can instantiate other compiled modules, for example to link them, only
 when their fuel, interrupts and every limit match the store's. Otherwise
@@ -109,8 +123,8 @@ reused for further compilations: a directory or memory output adds to what it
 holds, while a jar output replaces the jar.
 
 A jar holds at most 65,534 entries, so that it never needs the Zip64 format,
-which Android's build cannot read. A module that needs more fails with an
-`OUTPUT` error; write it with `ClassOutput.directory(...)` instead.
+which Android's build cannot read. A module that needs more fails with
+`OutputFailed`; write it with `ClassOutput.directory(...)` instead.
 
 A build tool can pass its own destination by implementing `ClassOutput`.
 `classFile` receives each class by its binary name, such as
@@ -152,7 +166,7 @@ compiles after D8 or R8.
 A function too large for one method is split into pieces, called through a
 dispatcher method. On `ART` the dispatcher is held to the same limit as
 every other method, and a function whose dispatcher would pass it fails to
-compile with a `GENERATION` error. On `HOTSPOT` the dispatcher only has to stay
+compile with `GenerationFailed`. On `HOTSPOT` the dispatcher only has to stay
 under 32,767 bytes.
 
 ## Stack traces after shrinking
@@ -189,10 +203,18 @@ for them, and `module()` checks what it loaded:
 - The module was compiled for this runtime and this VM, and every resource it
   needs is present.
 
-Any of these failing is a `ModuleError.Malformed` naming the class, path or
-resource. Data segments are memory-mapped from a directory input and read as
-a stream from a jar input. `ClassInput.memory` copies its maps
-and arrays, so later changes to them do not reach the module.
+When loading fails, the `CompiledModuleError` says what went wrong. Its message
+names the class, path or resource when there is one:
+
+| Error | Meaning |
+|---|---|
+| `Unreadable` | A file can't be read, or was replaced while it was opened |
+| `Malformed` | It isn't a compiled module, or part of it is missing |
+| `Incompatible` | It was compiled for another runtime or VM, so compile it again |
+
+Data segments are memory-mapped from a directory input and read as a stream
+from a jar input. `ClassInput.memory` copies its maps and arrays, so later
+changes to them do not reach the module.
 
 Unloading needs nothing from the caller: letting go of the module, its stores and
 instances lets the loader and its classes be collected. Chasm keeps no global

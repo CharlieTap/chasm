@@ -1,6 +1,7 @@
 package io.github.charlietap.chasm.compiled.code
 
 import io.github.charlietap.chasm.compiled.CompiledModule
+import io.github.charlietap.chasm.compiled.CompiledModuleError
 import io.github.charlietap.chasm.compiled.format.LineRange
 import io.github.charlietap.chasm.compiled.format.moduleResource
 import io.github.charlietap.chasm.compiled.format.trapLinesKey
@@ -12,7 +13,6 @@ import io.github.charlietap.chasm.compiled.store
 import io.github.charlietap.chasm.compiler.backend.jvm.JvmOptions
 import io.github.charlietap.chasm.config.RuntimeConfig
 import io.github.charlietap.chasm.embedding.error.ExecutionError
-import io.github.charlietap.chasm.embedding.error.ModuleError
 import io.github.charlietap.chasm.embedding.error.TrapReason
 import io.github.charlietap.chasm.embedding.error.WasmFrame
 import io.github.charlietap.chasm.embedding.exports
@@ -103,7 +103,7 @@ class CompiledModuleTest {
 
         val result = CountingLoader(generated, resource.copyOf(resource.size - 1)).loaded()
 
-        val malformed = assertIs<ModuleError.Malformed>(assertIs<ChasmResult.Error<ModuleError>>(result).error)
+        val malformed = assertIs<CompiledModuleError.Malformed>(assertIs<ChasmResult.Error<CompiledModuleError>>(result).error)
         assertTrue("holds ${resource.size - 1} bytes" in malformed.message, malformed.message)
     }
 
@@ -294,7 +294,7 @@ class CompiledModuleTest {
 
             val result = module(compiled)
 
-            val malformed = assertIs<ModuleError.Malformed>(assertIs<ChasmResult.Error<ModuleError>>(result).error)
+            val malformed = assertIs<CompiledModuleError.Malformed>(assertIs<ChasmResult.Error<CompiledModuleError>>(result).error)
             assertTrue("the header is cut short" in malformed.message, malformed.message)
         }
     }
@@ -424,7 +424,7 @@ class CompiledModuleTest {
             return loaded().expect("loads")
         }
 
-        fun loaded(): ChasmResult<Module, ModuleError> {
+        fun loaded(): ChasmResult<Module, CompiledModuleError> {
             return module(loadClass(moduleClass).getField("COMPILED").get(null) as CompiledModule)
         }
 

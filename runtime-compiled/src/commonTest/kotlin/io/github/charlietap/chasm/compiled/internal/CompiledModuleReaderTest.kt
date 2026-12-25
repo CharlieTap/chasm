@@ -1,6 +1,8 @@
 package io.github.charlietap.chasm.compiled.internal
 
 import io.github.charlietap.chasm.compiled.CompiledModule
+import io.github.charlietap.chasm.compiled.CompiledModuleError
+import io.github.charlietap.chasm.compiled.assertRejected
 import io.github.charlietap.chasm.compiled.code.GeneratedClassLoader
 import io.github.charlietap.chasm.compiled.code.fixture
 import io.github.charlietap.chasm.compiled.code.generate
@@ -22,7 +24,6 @@ import io.github.charlietap.klaas.ClassAccess
 import io.github.charlietap.klaas.ClassType
 import io.github.charlietap.klaas.Klaas
 import kotlin.test.Test
-import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.fail
 
@@ -49,11 +50,11 @@ class CompiledModuleReaderTest {
         "but this runtime supports $COMPILED_RUNTIME_ABI"
 
     @Test
-    fun `a module compiled for another ABI is malformed`() {
+    fun `a module compiled for another ABI is incompatible`() {
 
         val result = reader.read(FakeCompiledModule(abi = COMPILED_RUNTIME_ABI + 1, target = TARGET_HOTSPOT), resources, artifact = null)
 
-        assertEquals(malformed(otherAbi), result)
+        assertRejected<CompiledModuleError.Incompatible>(otherAbi, result)
     }
 
     @Test
@@ -67,7 +68,7 @@ class CompiledModuleReaderTest {
 
         val result = reader.read(compiled, resources, artifact = BrokenClasses())
 
-        assertEquals(malformed(otherAbi), result)
+        assertRejected<CompiledModuleError.Incompatible>(otherAbi, result)
     }
 
     @Test
@@ -81,7 +82,7 @@ class CompiledModuleReaderTest {
 
         val result = reader.read(compiled, resources, artifact = BrokenClasses())
 
-        assertEquals(malformed("the module was compiled for runtime ABI $PREVIOUS_RUNTIME_ABI but this runtime supports $COMPILED_RUNTIME_ABI"), result)
+        assertRejected<CompiledModuleError.Incompatible>("the module was compiled for runtime ABI $PREVIOUS_RUNTIME_ABI but this runtime supports $COMPILED_RUNTIME_ABI", result)
     }
 
     @Test
@@ -104,7 +105,7 @@ class CompiledModuleReaderTest {
 
         val result = previous.read(FakeCompiledModule(target = TARGET_HOTSPOT), resources, artifact = null)
 
-        assertEquals(malformed("the module was compiled for runtime ABI $COMPILED_RUNTIME_ABI but this runtime supports $PREVIOUS_RUNTIME_ABI"), result)
+        assertRejected<CompiledModuleError.Incompatible>("the module was compiled for runtime ABI $COMPILED_RUNTIME_ABI but this runtime supports $PREVIOUS_RUNTIME_ABI", result)
     }
 
     @Test
@@ -129,7 +130,7 @@ class CompiledModuleReaderTest {
 
         val result = previous.read(compiled, resources, artifact = null)
 
-        assertEquals(malformed("the module was compiled for runtime ABI $COMPILED_RUNTIME_ABI but this runtime supports $PREVIOUS_RUNTIME_ABI"), result)
+        assertRejected<CompiledModuleError.Incompatible>("the module was compiled for runtime ABI $COMPILED_RUNTIME_ABI but this runtime supports $PREVIOUS_RUNTIME_ABI", result)
     }
 
     @Test
@@ -152,10 +153,7 @@ class CompiledModuleReaderTest {
 
         val result = reader.read(compiled, resources, artifact = BrokenClasses())
 
-        assertEquals(
-            malformed("class $BROKEN_CLASS of the module is missing from the input, does not link, or is defined by another class loader"),
-            result,
-        )
+        assertRejected<CompiledModuleError.Malformed>("class $BROKEN_CLASS of the module is missing from the input, does not link, or is defined by another class loader", result)
     }
 
     @Test
@@ -169,22 +167,22 @@ class CompiledModuleReaderTest {
     }
 
     @Test
-    fun `a module compiled for another target is malformed`() {
+    fun `a module compiled for another target is incompatible`() {
 
         val result = reader.read(FakeCompiledModule(target = TARGET_ART), resources, artifact = null)
 
-        assertEquals(malformed("the module was compiled for ART but this runtime runs on HotSpot"), result)
+        assertRejected<CompiledModuleError.Incompatible>("the module was compiled for ART but this runtime runs on HotSpot", result)
     }
 
     @Test
-    fun `a pinned byte array offset that differs from the VM's is malformed`() {
+    fun `a pinned byte array offset that differs from the VM's is incompatible`() {
 
         val compiled = FakeCompiledModule(target = TARGET_HOTSPOT, byteArrayBaseOffset = BYTE_ARRAY_BASE - 4)
 
         val result = reader.read(compiled, resources, artifact = null)
 
         val reason = "the module reads byte arrays at offset ${BYTE_ARRAY_BASE - 4} but this VM keeps them at $BYTE_ARRAY_BASE"
-        assertEquals(malformed(reason), result)
+        assertRejected<CompiledModuleError.Incompatible>(reason, result)
     }
 
     @Test
@@ -224,7 +222,7 @@ class CompiledModuleReaderTest {
 
         val result = reader.read(FakeCompiledModule(target = TARGET_HOTSPOT, fuel = -2), resources, artifact = null)
 
-        assertEquals(malformed("the module's settings are invalid"), result)
+        assertRejected<CompiledModuleError.Malformed>("the module's settings are invalid", result)
     }
 
     @Test
@@ -232,7 +230,7 @@ class CompiledModuleReaderTest {
 
         val result = reader.read(FakeCompiledModule(target = TARGET_HOTSPOT), MemoryResources(emptyMap()), artifact = null)
 
-        assertEquals(malformed("resource chasm/compiled/FakeModule.chasmmodule is missing"), result)
+        assertRejected<CompiledModuleError.Malformed>("resource chasm/compiled/FakeModule.chasmmodule is missing", result)
     }
 
     @Test
@@ -242,7 +240,7 @@ class CompiledModuleReaderTest {
 
         val result = reader.read(compiled, resources, artifact = null)
 
-        assertEquals(malformed("resource chasm/compiled/FakeModule.chasmmodule belongs to another build of the module"), result)
+        assertRejected<CompiledModuleError.Malformed>("resource chasm/compiled/FakeModule.chasmmodule belongs to another build of the module", result)
     }
 
     @Test
@@ -266,7 +264,7 @@ class CompiledModuleReaderTest {
 
         val result = compiledModuleReader().read(compiled, MemoryResources(generated.resources + (path to flipped)), artifact = null)
 
-        assertEquals(malformed("resource $path is not this module's trap site table"), result)
+        assertRejected<CompiledModuleError.Malformed>("resource $path is not this module's trap site table", result)
     }
 
     @Test
@@ -279,7 +277,7 @@ class CompiledModuleReaderTest {
 
         val result = compiledModuleReader().read(compiled, MemoryResources(generated.resources + (path to sites.copyOf(sites.size - 1))), artifact = null)
 
-        assertEquals(malformed("resource $path is not this module's trap site table"), result)
+        assertRejected<CompiledModuleError.Malformed>("resource $path is not this module's trap site table", result)
     }
 
     @Test
@@ -292,7 +290,7 @@ class CompiledModuleReaderTest {
 
         val result = compiledModuleReader().read(compiled, MemoryResources(generated.resources + (path to checkNotNull(other.resources[path]))), artifact = null)
 
-        assertEquals(malformed("resource $path is not this module's trap site table"), result)
+        assertRejected<CompiledModuleError.Malformed>("resource $path is not this module's trap site table", result)
     }
 
     private class FixedByteArrayLayout(
