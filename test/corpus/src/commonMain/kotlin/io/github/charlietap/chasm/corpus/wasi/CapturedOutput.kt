@@ -1,6 +1,6 @@
 package io.github.charlietap.chasm.corpus.wasi
 
-import io.github.charlietap.chasm.wasi.WasiPipe
+import io.github.charlietap.chasm.system1.WasiPipe
 import kotlinx.io.Buffer
 import kotlinx.io.readByteArray
 

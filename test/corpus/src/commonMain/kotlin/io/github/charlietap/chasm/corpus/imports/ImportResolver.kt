@@ -10,7 +10,6 @@ import io.github.charlietap.chasm.corpus.value.parseFixtureValue
 import io.github.charlietap.chasm.corpus.wasi.CorpusWasiFactory
 import io.github.charlietap.chasm.embedding.global
 import io.github.charlietap.chasm.embedding.memory
-import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.chasm.embedding.shapes.Global
 import io.github.charlietap.chasm.embedding.shapes.Import
 import io.github.charlietap.chasm.embedding.shapes.ImportDefinition
@@ -18,6 +17,7 @@ import io.github.charlietap.chasm.embedding.shapes.Memory
 import io.github.charlietap.chasm.embedding.shapes.Module
 import io.github.charlietap.chasm.embedding.shapes.Store
 import io.github.charlietap.chasm.runtime.type.ExternalType
+import io.github.charlietap.chasm.system1.WasiResult
 import io.github.charlietap.corpus.lib.CorpusResult
 import io.github.charlietap.corpus.lib.fixture.Fixture
 import io.github.charlietap.corpus.lib.fixture.FixtureImport
@@ -64,14 +64,14 @@ private fun ImportResolver(
     }
 
     val wasi = if (wasiHost != null && hasWasiImports) {
-        when (val created = wasiFactory(store, wasiHost)) {
-            is ChasmResult.Success -> created.result
-            is ChasmResult.Error -> return Err(fixture.failure("instantiate", "failed to create WASI", created.error.toString()))
+        when (val created = wasiFactory(wasiHost)) {
+            is WasiResult.Success -> created.result
+            is WasiResult.Error -> return Err(fixture.failure("instantiate", "failed to create WASI", created.error.toString()))
         }
     } else {
         null
     }
-    imports += wasi?.imports(module).orEmpty()
+    imports += wasi?.imports(store, module).orEmpty()
 
     val provided = imports.map { import -> import.moduleName to import.entityName }.toMutableSet()
 

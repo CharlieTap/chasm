@@ -1,9 +1,9 @@
 package io.github.charlietap.chasm.system1.internal
 
-import io.github.charlietap.chasm.embedding.shapes.Memory
-import io.github.charlietap.chasm.host.HostFunctionException
+import io.github.charlietap.chasm.wasi.internal.CallerMemory
 import io.github.charlietap.chasm.wasi.internal.Errno
 import io.github.charlietap.chasm.wasi.internal.GuestMemory
+import io.github.charlietap.chasm.wasi.internal.GuestTrap
 import io.github.charlietap.chasm.wasi.internal.IoVectors
 import io.github.charlietap.chasm.wasi.internal.Stat
 import kotlinx.coroutines.Job
@@ -31,16 +31,19 @@ internal class Session(
     @Volatile
     var guestRunning = false
 
-    private var callInProgress = false
-    private var callerMemory: Memory? = null
+    var callInProgress = false
+        private set
 
-    fun beginCall(memory: Memory?) {
+    var callerMemory: CallerMemory? = null
+        private set
+
+    fun beginCall(memory: CallerMemory?) {
 
         if (callInProgress) {
-            throw HostFunctionException("system1: a WASI call was made while another was in progress")
+            throw GuestTrap("system1: a WASI call was made while another was in progress")
         }
         if (termination != null) {
-            throw HostFunctionException("system1: the guest has already exited")
+            throw GuestTrap("system1: the guest has already exited")
         }
         if (job?.isActive == false) {
             terminate(Termination.Cancelled)
@@ -87,6 +90,6 @@ internal class Session(
 
     fun terminate(termination: Termination): Nothing {
         this.termination = termination
-        throw HostFunctionException("system1: the guest was stopped")
+        throw GuestTrap("system1: the guest was stopped")
     }
 }

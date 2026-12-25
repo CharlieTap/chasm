@@ -394,5 +394,6 @@ fabric.properties
 /kotlin-js-store
 /example/kotlin-js-store
 **/karma.config.d
+!/system1/karma.config.d
 
 spec.pdf

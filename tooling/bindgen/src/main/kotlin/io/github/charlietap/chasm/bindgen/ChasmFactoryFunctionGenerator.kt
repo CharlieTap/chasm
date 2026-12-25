@@ -60,12 +60,13 @@ internal class ChasmFactoryFunctionGenerator {
             addCode(source.loadModule())
             if (linksWasiPreview1) {
                 addStatement("val explicitImports = %M(store, imports)", CHASM_ALLOCATE_IMPORTS_FUNCTION)
-                addStatement("val $WASI_PROPERTY_NAME = %M(store, wasiConfig).%M(%S)", WASI_FUNCTION, CHASM_EXPECT, "Failed to set up WASI")
+                addStatement("val $WASI_PROPERTY_NAME = %M(wasiConfig).%N(%S)", WASI_FUNCTION, WASI_EXPECT_NAME, "Failed to set up WASI")
                 beginControlFlow("try")
                 addStatement("val provided = explicitImports.map { import -> import.moduleName to import.entityName }.toSet()")
                 addStatement(
-                    "val wasiImports = $WASI_PROPERTY_NAME.imports(module)" +
+                    "val wasiImports = $WASI_PROPERTY_NAME.%M(store, module)" +
                         ".filter { import -> (import.moduleName to import.entityName) !in provided }",
+                    WASI_IMPORTS_FUNCTION,
                 )
                 addStatement("val allocatedImports = explicitImports + wasiImports")
             } else {
@@ -276,8 +277,11 @@ internal val UNSAFE_HOST_API_CLASS_NAME = ClassName("io.github.charlietap.chasm.
 internal val WASI_CLASS_NAME = ClassName("io.github.charlietap.chasm.system1", "Wasi")
 internal val WASI_CONFIG_CLASS_NAME = ClassName("io.github.charlietap.chasm.system1", "WasiConfig")
 
+internal const val WASI_EXPECT_NAME = "expect"
+
 internal val CHASM_EXPECT = MemberName("io.github.charlietap.chasm.embedding.shapes", "expect")
 internal val WASI_FUNCTION = MemberName("io.github.charlietap.chasm.system1", "wasi")
+internal val WASI_IMPORTS_FUNCTION = MemberName("io.github.charlietap.chasm.system1", "imports", isExtension = true)
 internal val IO_DISPATCHER = MemberName("kotlinx.coroutines", "IO")
 internal val WITH_CONTEXT_FUNCTION = MemberName("kotlinx.coroutines", "withContext")
 

@@ -1,14 +1,12 @@
 package io.github.charlietap.chasm.system1.fixture
 
-import io.github.charlietap.chasm.embedding.memory
-import io.github.charlietap.chasm.embedding.store
-import io.github.charlietap.chasm.fixture.type.limits
-import io.github.charlietap.chasm.fixture.type.memoryType
-import io.github.charlietap.chasm.system1.WasiConfig
 import io.github.charlietap.chasm.system1.internal.DescriptorEntry
 import io.github.charlietap.chasm.system1.internal.DescriptorRelease
 import io.github.charlietap.chasm.system1.internal.DescriptorTable
 import io.github.charlietap.chasm.system1.internal.Session
+import io.github.charlietap.chasm.wasi.internal.CallerMemory
+
+internal expect fun callerMemory(pages: ULong): CallerMemory
 
 internal fun descriptorTable(
     vararg entries: DescriptorEntry,
@@ -30,20 +28,12 @@ internal fun sessionInCall(
     pages: ULong = 1u,
 ): Session {
     return session(table).apply {
-        beginCall(memory(store(), memoryType(limits = limits(pages))))
+        beginCall(callerMemory(pages))
     }
 }
 
 internal fun dropSession(table: DescriptorTable) {
     val _ = session(table)
-}
-
-internal suspend fun dropGuest(
-    engine: TestEngine,
-    bytes: ByteArray,
-    config: WasiConfig,
-) {
-    val _ = guest(engine, bytes, config)
 }
 
 internal fun Session.writeText(

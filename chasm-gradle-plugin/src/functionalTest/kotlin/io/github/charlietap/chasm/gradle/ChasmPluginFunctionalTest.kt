@@ -614,8 +614,8 @@ class ChasmPluginFunctionalTest {
 
                 import io.github.charlietap.chasm.embedding.error.WasmTrapException
                 import io.github.charlietap.chasm.system1.WasiConfig
-                import io.github.charlietap.chasm.wasi.WasiOutput
-                import io.github.charlietap.chasm.wasi.WasiPipe
+                import io.github.charlietap.chasm.system1.WasiOutput
+                import io.github.charlietap.chasm.system1.WasiPipe
                 import kotlinx.coroutines.runBlocking
                 import test.generated.wasiService
 

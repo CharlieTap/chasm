@@ -1,6 +1,6 @@
 package io.github.charlietap.chasm.wasi.internal
 
-import io.github.charlietap.chasm.wasi.WasiPreopen
+import io.github.charlietap.chasm.system1.PreopenDirectory
 import io.github.charlietap.chasm.wasi.internal.descriptor.Descriptor
 import io.github.charlietap.chasm.wasi.internal.descriptor.Directory
 import io.github.charlietap.chasm.wasi.internal.descriptor.DirectoryChain
@@ -14,7 +14,7 @@ import java.nio.file.Files
 import java.nio.file.Paths
 import java.nio.file.SecureDirectoryStream
 
-internal actual fun openPreopen(preopen: WasiPreopen): Outcome<Directory> {
+internal actual fun openPreopen(preopen: PreopenDirectory): Outcome<Directory> {
     return outcomeOf {
 
         val root = Paths.get(preopen.hostPath).toRealPath()

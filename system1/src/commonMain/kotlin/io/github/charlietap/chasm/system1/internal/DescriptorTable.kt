@@ -6,6 +6,8 @@ import io.github.charlietap.chasm.wasi.internal.Value
 
 private const val INITIAL_SLOTS = 16
 
+internal const val MAX_DESCRIPTORS = 65536
+
 internal class DescriptorTable(
     private val limit: Int,
 ) {

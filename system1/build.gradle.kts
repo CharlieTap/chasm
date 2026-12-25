@@ -1,6 +1,7 @@
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
 import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
+import org.jetbrains.kotlin.gradle.targets.js.testing.KotlinJsTest
 import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest
 import org.jetbrains.kotlin.gradle.tasks.KotlinNativeCompile
 import org.jetbrains.kotlin.konan.target.Family
@@ -16,6 +17,10 @@ plugins {
 kotlinConventions {
     internalChasmApi = false
 }
+
+val isCi = !System.getenv("GITHUB_ACTIONS").isNullOrEmpty()
+
+val webSourceSetPrefixes = listOf("web", "js", "wasmJs")
 
 val testsuiteRevision = "de056c60895ff589996da758c91200cda41feebe"
 val testsuiteDirectory = layout.buildDirectory.dir("wasi-testsuite/$testsuiteRevision")
@@ -54,14 +59,59 @@ kotlin {
     @OptIn(ExperimentalKotlinGradlePluginApi::class)
     applyDefaultHierarchyTemplate {
         common {
-            group("jvmAndAndroid") {
-                withJvm()
-                withCompilations { compilation -> compilation.target.platformType == KotlinPlatformType.androidJvm }
+            group("chasm") {
+                group("jvmAndAndroid") {
+                    withJvm()
+                    withCompilations { compilation -> compilation.target.platformType == KotlinPlatformType.androidJvm }
+                }
+                group("native") {
+                    group("posix") {
+                        group("apple")
+                        group("linux")
+                    }
+                }
             }
-            group("native") {
-                group("posix") {
-                    group("apple")
-                    group("linux")
+        }
+    }
+
+    js {
+        nodejs {
+            testTask {
+                filter.excludeTestsMatching("*.Stored*")
+            }
+        }
+        browser {
+            testTask {
+                filter.excludeTestsMatching("*.NoStorageTest.*")
+                useKarma {
+                    if (isCi) {
+                        useFirefoxHeadless()
+                    } else {
+                        useChromeHeadless()
+                    }
+                }
+            }
+        }
+        compilerOptions {
+            target.set("es2020")
+        }
+    }
+
+    wasmJs {
+        nodejs {
+            testTask {
+                filter.excludeTestsMatching("*.Stored*")
+            }
+        }
+        browser {
+            testTask {
+                filter.excludeTestsMatching("*.NoStorageTest.*")
+                useKarma {
+                    if (isCi) {
+                        useFirefoxHeadless()
+                    } else {
+                        useChromeHeadless()
+                    }
                 }
             }
         }
@@ -77,20 +127,34 @@ kotlin {
     }
 
     sourceSets {
+        matching { sourceSet -> webSourceSetPrefixes.any { prefix -> sourceSet.name.startsWith(prefix) } }.configureEach {
+            languageSettings.optIn("kotlin.js.ExperimentalWasmJsInterop")
+        }
+
         commonMain {
             dependencies {
-                api(projects.embeddingApi)
                 implementation(libs.kotlinx.coroutines.core)
+            }
+        }
+
+        named("chasmMain") {
+            dependencies {
+                api(projects.embeddingApi)
             }
         }
 
         commonTest {
             dependencies {
+                implementation(libs.kotlinx.coroutines.test)
+                implementation(libs.kotlinx.serialization)
+            }
+        }
+
+        named("chasmTest") {
+            dependencies {
                 implementation(projects.chasm)
                 implementation(projects.test.fixture.typeSystem)
-                implementation(libs.kotlinx.coroutines.test)
                 implementation(libs.kotlinx.io.core)
-                implementation(libs.kotlinx.serialization)
             }
         }
 
@@ -120,6 +184,13 @@ tasks.withType<KotlinNativeTest>().configureEach {
     inputs.dir(testsuitePrograms).withPathSensitivity(PathSensitivity.RELATIVE)
     environment("WASI_TESTSUITE", testsuiteDirectory.get().asFile.absolutePath)
     environment("SIMCTL_CHILD_WASI_TESTSUITE", testsuiteDirectory.get().asFile.absolutePath)
+}
+
+tasks.withType<KotlinJsTest>().configureEach {
+    nodeJsArgs.add("--experimental-wasm-jspi")
+    dependsOn(fetchWasiTestsuite)
+    inputs.dir(testsuitePrograms).withPathSensitivity(PathSensitivity.RELATIVE)
+    environment("WASI_TESTSUITE", testsuiteDirectory.get().asFile.absolutePath)
 }
 
 configure<PublishingConventionsExtension> {

@@ -1,12 +1,10 @@
 package io.github.charlietap.chasm.wasi.internal
 
-import io.github.charlietap.chasm.embedding.shapes.Memory
-
 internal expect class GuestMemory() {
 
     val size: Int
 
-    fun attach(memory: Memory)
+    fun attach(memory: CallerMemory)
 
     fun detach()
 
@@ -53,5 +51,5 @@ internal fun GuestMemory.holds(
     pointer: Int,
     length: Int,
 ): Boolean {
-    return pointer.toUInt().toLong() + length.toUInt().toLong() <= size
+    return pointer >= 0 && length >= 0 && pointer <= size - length
 }

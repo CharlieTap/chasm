@@ -1,6 +1,6 @@
 package io.github.charlietap.chasm.wasi.internal
 
-import io.github.charlietap.chasm.wasi.WasiClock
+import io.github.charlietap.chasm.system1.WasiClock
 
 private const val NANOSECONDS_PER_MILLISECOND = 1_000_000L
 

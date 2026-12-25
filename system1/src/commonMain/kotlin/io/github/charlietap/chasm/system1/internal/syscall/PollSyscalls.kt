@@ -69,6 +69,48 @@ internal class PollSyscalls(
         return Errno.SUCCESS
     }
 
+    fun pollFrom(
+        subscriptionsPointer: Int,
+        eventsPointer: Int,
+        count: Int,
+        resultPointer: Int,
+        started: TimeSource.Monotonic.ValueTimeMark,
+        resumed: Boolean,
+    ): Errno {
+
+        val memory = session.memory
+        if (count == 0) {
+            return Errno.INVAL
+        }
+        if (count.toUInt() > (memory.size / SubscriptionLayout.SIZE).toUInt()) {
+            return Errno.FAULT
+        }
+        if (
+            !memory.holds(subscriptionsPointer, count * SubscriptionLayout.SIZE) ||
+            !memory.holds(eventsPointer, count * EventLayout.SIZE) ||
+            !memory.holds(resultPointer, Int.SIZE_BYTES)
+        ) {
+            return Errno.FAULT
+        }
+
+        if (!resumed) {
+            val loaded = subscriptions.load(memory, subscriptionsPointer, count)
+            if (loaded != Errno.SUCCESS) {
+                return loaded
+            }
+        }
+
+        var events = writeReadyEvents(eventsPointer, started.elapsedNow().inWholeNanoseconds)
+        while (events == 0) {
+            awaitChange(subscriptions.nearestDelay() - started.elapsedNow().inWholeNanoseconds)
+            events = writeReadyEvents(eventsPointer, started.elapsedNow().inWholeNanoseconds)
+        }
+
+        session.memory.writeInt(resultPointer, events)
+
+        return Errno.SUCCESS
+    }
+
     private fun writeReadyEvents(
         eventsPointer: Int,
         elapsed: Long,

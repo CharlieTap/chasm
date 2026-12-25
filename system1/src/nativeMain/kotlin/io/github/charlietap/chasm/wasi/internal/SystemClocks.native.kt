@@ -1,6 +1,6 @@
 package io.github.charlietap.chasm.wasi.internal
 
-import io.github.charlietap.chasm.wasi.WasiClock
+import io.github.charlietap.chasm.system1.WasiClock
 import io.github.charlietap.chasm.wasi.internal.host.s1_clock
 
 private const val CLOCK_RESOLUTION = 1_000L

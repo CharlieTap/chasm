@@ -1,7 +1,7 @@
 package io.github.charlietap.chasm.system1.internal
 
-import io.github.charlietap.chasm.host.HostFunctionException
 import io.github.charlietap.chasm.system1.fixture.session
+import io.github.charlietap.chasm.wasi.internal.GuestTrap
 import kotlinx.coroutines.Job
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -15,7 +15,7 @@ class SessionTest {
         val session = session()
         session.beginCall(null)
 
-        assertFailsWith<HostFunctionException> { session.beginCall(null) }
+        assertFailsWith<GuestTrap> { session.beginCall(null) }
 
         session.endCall()
         session.beginCall(null)
@@ -26,8 +26,8 @@ class SessionTest {
 
         val session = session()
 
-        assertFailsWith<HostFunctionException> { session.terminate(Termination.Exit(3)) }
-        assertFailsWith<HostFunctionException> { session.beginCall(null) }
+        assertFailsWith<GuestTrap> { session.terminate(Termination.Exit(3)) }
+        assertFailsWith<GuestTrap> { session.beginCall(null) }
 
         assertEquals(Termination.Exit(3), session.termination)
     }
@@ -38,7 +38,7 @@ class SessionTest {
         val session = session()
         session.job = Job().apply { cancel() }
 
-        assertFailsWith<HostFunctionException> { session.beginCall(null) }
+        assertFailsWith<GuestTrap> { session.beginCall(null) }
 
         assertEquals(Termination.Cancelled, session.termination)
     }
@@ -48,7 +48,7 @@ class SessionTest {
 
         val session = session()
 
-        assertFailsWith<HostFunctionException> { session.terminate(Termination.Exit(0)) }
+        assertFailsWith<GuestTrap> { session.terminate(Termination.Exit(0)) }
         session.markCancelled()
 
         assertEquals(Termination.Exit(0), session.termination)

@@ -4,6 +4,8 @@ import io.github.charlietap.chasm.wasi.internal.Errno
 import io.github.charlietap.chasm.wasi.internal.Outcome
 import io.github.charlietap.chasm.wasi.internal.descriptor.Directory
 
+internal const val MAX_LINK_EXPANSIONS = 40
+
 internal class PathResolver(
     private val maxExpansions: Int,
 ) {

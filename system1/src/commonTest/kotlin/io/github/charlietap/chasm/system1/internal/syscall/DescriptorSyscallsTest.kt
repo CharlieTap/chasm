@@ -1,5 +1,6 @@
 package io.github.charlietap.chasm.system1.internal.syscall
 
+import io.github.charlietap.chasm.system1.WasiPipe
 import io.github.charlietap.chasm.system1.fixture.descriptorEntry
 import io.github.charlietap.chasm.system1.fixture.descriptorTable
 import io.github.charlietap.chasm.system1.fixture.fakeFile
@@ -7,7 +8,6 @@ import io.github.charlietap.chasm.system1.fixture.fakeStream
 import io.github.charlietap.chasm.system1.fixture.sessionInCall
 import io.github.charlietap.chasm.system1.internal.Rights
 import io.github.charlietap.chasm.system1.internal.Waiter
-import io.github.charlietap.chasm.wasi.WasiPipe
 import io.github.charlietap.chasm.wasi.internal.DescriptorFlags
 import io.github.charlietap.chasm.wasi.internal.Errno
 import io.github.charlietap.chasm.wasi.internal.Filetype

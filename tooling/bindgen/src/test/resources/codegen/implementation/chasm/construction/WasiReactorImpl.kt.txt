@@ -13,6 +13,8 @@ import io.github.charlietap.chasm.embedding.shapes.UnboxedCall
 import io.github.charlietap.chasm.embedding.shapes.`expect`
 import io.github.charlietap.chasm.embedding.store
 import io.github.charlietap.chasm.system1.WasiConfig
+import io.github.charlietap.chasm.system1.`expect`
+import io.github.charlietap.chasm.system1.imports
 import io.github.charlietap.chasm.system1.wasi
 import kotlin.ByteArray
 import kotlin.Int
@@ -36,10 +38,10 @@ public suspend fun wasiReactor(
   val store = store()
   val module = moduleFactory?.invoke(binary) ?: module(binary).`expect`("Failed to decode binary")
   val explicitImports = allocateImports(store, imports)
-  val wasi = wasi(store, wasiConfig).`expect`("Failed to set up WASI")
+  val wasi = wasi(wasiConfig).`expect`("Failed to set up WASI")
   try {
     val provided = explicitImports.map { import -> import.moduleName to import.entityName }.toSet()
-    val wasiImports = wasi.imports(module).filter { import -> (import.moduleName to import.entityName) !in provided }
+    val wasiImports = wasi.imports(store, module).filter { import -> (import.moduleName to import.entityName) !in provided }
     val allocatedImports = explicitImports + wasiImports
     val instance = instanceFactory?.invoke(store, module, allocatedImports) ?: instance(store, module, allocatedImports).`expect`("Failed to instantiate module")
     WasiReactorImpl(store = store, instance = instance)

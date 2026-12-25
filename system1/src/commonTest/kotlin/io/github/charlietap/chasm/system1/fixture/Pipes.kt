@@ -1,6 +1,6 @@
 package io.github.charlietap.chasm.system1.fixture
 
-import io.github.charlietap.chasm.wasi.WasiPipe
+import io.github.charlietap.chasm.system1.WasiPipe
 
 internal fun WasiPipe.guestWrites(source: ByteArray): Int {
     return putBytes(source.size) { bytes, start, size, done ->

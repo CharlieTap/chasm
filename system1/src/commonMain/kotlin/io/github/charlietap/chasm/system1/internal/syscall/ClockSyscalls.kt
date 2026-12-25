@@ -1,8 +1,8 @@
 package io.github.charlietap.chasm.system1.internal.syscall
 
+import io.github.charlietap.chasm.system1.WasiClock
 import io.github.charlietap.chasm.system1.internal.ClockId
 import io.github.charlietap.chasm.system1.internal.Session
-import io.github.charlietap.chasm.wasi.WasiClock
 import io.github.charlietap.chasm.wasi.internal.Errno
 import io.github.charlietap.chasm.wasi.internal.holds
 

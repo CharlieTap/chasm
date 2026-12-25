@@ -1,6 +1,6 @@
 package io.github.charlietap.chasm.wasi.internal.descriptor
 
-import io.github.charlietap.chasm.wasi.WasiPipe
+import io.github.charlietap.chasm.system1.WasiPipe
 import io.github.charlietap.chasm.wasi.internal.Completion
 import io.github.charlietap.chasm.wasi.internal.Errno
 import io.github.charlietap.chasm.wasi.internal.Filetype

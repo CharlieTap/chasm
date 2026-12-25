@@ -2,7 +2,9 @@ package io.github.charlietap.chasm.corpus.wasi
 
 import io.github.charlietap.chasm.embedding.shapes.Import
 import io.github.charlietap.chasm.embedding.shapes.Module
+import io.github.charlietap.chasm.embedding.shapes.Store
 import io.github.charlietap.chasm.system1.Wasi
+import io.github.charlietap.chasm.system1.imports
 
 internal class CorpusWasi(
     private val wasi: Wasi,
@@ -16,8 +18,11 @@ internal class CorpusWasi(
             return wasi.exitCode
         }
 
-    fun imports(module: Module): List<Import> {
-        return wasi.imports(module)
+    fun imports(
+        store: Store,
+        module: Module,
+    ): List<Import> {
+        return wasi.imports(store, module)
     }
 
     override fun close() {

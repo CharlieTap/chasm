@@ -1,6 +1,6 @@
 package io.github.charlietap.chasm.wasi.internal
 
-import io.github.charlietap.chasm.wasi.WasiPreopen
+import io.github.charlietap.chasm.system1.PreopenDirectory
 import io.github.charlietap.chasm.wasi.internal.descriptor.ClosedInput
 import io.github.charlietap.chasm.wasi.internal.descriptor.Descriptor
 import io.github.charlietap.chasm.wasi.internal.descriptor.Directory
@@ -15,7 +15,7 @@ private const val STANDARD_INPUT = 0
 private const val STANDARD_OUTPUT = 1
 private const val STANDARD_ERROR = 2
 
-internal actual fun openPreopen(preopen: WasiPreopen): Outcome<Directory> {
+internal actual fun openPreopen(preopen: PreopenDirectory): Outcome<Directory> {
     return outcomeOf(s1_open_root(preopen.hostPath)) { opened -> NativeDirectory(opened.toInt()) }
 }
 

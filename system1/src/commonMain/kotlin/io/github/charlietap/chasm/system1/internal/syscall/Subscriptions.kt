@@ -1,10 +1,10 @@
 package io.github.charlietap.chasm.system1.internal.syscall
 
+import io.github.charlietap.chasm.system1.WasiClock
 import io.github.charlietap.chasm.system1.internal.ClockFlags
 import io.github.charlietap.chasm.system1.internal.ClockId
 import io.github.charlietap.chasm.system1.internal.EventType
 import io.github.charlietap.chasm.system1.internal.SubscriptionLayout
-import io.github.charlietap.chasm.wasi.WasiClock
 import io.github.charlietap.chasm.wasi.internal.Errno
 import io.github.charlietap.chasm.wasi.internal.GuestMemory
 

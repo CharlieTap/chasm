@@ -230,7 +230,7 @@ imports required by the configured binary. Currently, it detects imports from
 val service = fooService(
     binary,
     wasiConfig = WasiConfig(
-        preopens = listOf(WasiPreopen(hostPath = filesDir.path, guestPath = "/data")),
+        preopens = listOf(PreopenDirectory(hostPath = filesDir.path, guestPath = "/data")),
     ),
 )
 ```

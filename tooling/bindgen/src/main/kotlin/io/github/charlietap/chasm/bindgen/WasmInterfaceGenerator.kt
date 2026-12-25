@@ -95,6 +95,10 @@ internal class WasmInterfaceGenerator(
                             .build(),
                     )
                 }
+
+                if (wasmInterface.linksWasiPreview1) {
+                    addImport(WASI_CLASS_NAME.packageName, WASI_EXPECT_NAME)
+                }
             }
             val controls = config.storeControls
             controls.forEach { control -> addAliasedImport(chasmStoreFunction(control.function), control.function.alias) }

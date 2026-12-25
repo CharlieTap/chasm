@@ -1,6 +1,6 @@
 package io.github.charlietap.chasm.wasi.internal
 
-import io.github.charlietap.chasm.wasi.WasiClock
+import io.github.charlietap.chasm.system1.WasiClock
 
 internal expect class SystemRealtimeClock() : WasiClock {
 

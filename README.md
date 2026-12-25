@@ -324,17 +324,20 @@ val module = module(bytes).expect("Failed to decode module")
 val config = WasiConfig(
     arguments = listOf("app", "--verbose"),
     environment = mapOf("HOME" to "/"),
-    preopens = listOf(WasiPreopen(hostPath = "/data/app", guestPath = "/")),
+    preopens = listOf(PreopenDirectory("/data/app")),
     stdout = WasiOutput.Inherited,
 )
 
-val exitCode = wasi(store, config).expect("Failed to set up WASI").use { wasi ->
-    val instance = instance(store, module, wasi.imports(module)).expect("Failed to instantiate module")
-    wasi.start(instance).expect("Failed to run module")
+val exitCode = wasi(config).expect("Failed to set up WASI").use { wasi ->
+    val instance = instance(store, module, wasi.imports(store, module)).expect("Failed to instantiate module")
+    wasi.start(store, instance).expect("Failed to run module")
 }
 ```
 
 A module only sees the directories you list in `preopens`. Sockets aren't supported.
+
+`system1` also runs in the browser, on Kotlin/JS and Kotlin/Wasm. See [WASI](./docs/wasi.md) for folders on each platform,
+testing and errors.
 
 - WASI Preview 2/3
 

@@ -1,13 +1,25 @@
 package io.github.charlietap.chasm.system1.internal
 
-import io.github.charlietap.chasm.wasi.WasiInput
-import io.github.charlietap.chasm.wasi.WasiOutput
+import io.github.charlietap.chasm.system1.WasiConfig
+import io.github.charlietap.chasm.system1.WasiInput
+import io.github.charlietap.chasm.system1.WasiOutput
 import io.github.charlietap.chasm.wasi.internal.descriptor.ClosedInput
 import io.github.charlietap.chasm.wasi.internal.descriptor.Descriptor
 import io.github.charlietap.chasm.wasi.internal.descriptor.DiscardOutput
 import io.github.charlietap.chasm.wasi.internal.descriptor.PipeReader
 import io.github.charlietap.chasm.wasi.internal.descriptor.PipeWriter
+import io.github.charlietap.chasm.wasi.internal.standardError
 import io.github.charlietap.chasm.wasi.internal.standardInput
+import io.github.charlietap.chasm.wasi.internal.standardOutput
+
+internal fun insertStandardStreams(
+    config: WasiConfig,
+    table: DescriptorTable,
+) {
+    val _ = table.insert(inputEntry(config.stdin, table))
+    val _ = table.insert(outputEntry(config.stdout, table) { standardOutput() })
+    val _ = table.insert(outputEntry(config.stderr, table) { standardError() })
+}
 
 internal fun inputEntry(
     input: WasiInput,

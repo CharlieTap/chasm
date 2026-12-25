@@ -1,5 +1,6 @@
 package io.github.charlietap.chasm.system1.fixture
 
+import io.github.charlietap.chasm.system1.WasiClock
 import io.github.charlietap.chasm.system1.internal.ClockId
 import io.github.charlietap.chasm.system1.internal.DescriptorTable
 import io.github.charlietap.chasm.system1.internal.EventLayout
@@ -9,7 +10,6 @@ import io.github.charlietap.chasm.system1.internal.SubscriptionLayout
 import io.github.charlietap.chasm.system1.internal.Waiter
 import io.github.charlietap.chasm.system1.internal.syscall.PollSyscalls
 import io.github.charlietap.chasm.system1.internal.syscall.Subscriptions
-import io.github.charlietap.chasm.wasi.WasiClock
 import io.github.charlietap.chasm.wasi.internal.Errno
 
 internal data class Event(
