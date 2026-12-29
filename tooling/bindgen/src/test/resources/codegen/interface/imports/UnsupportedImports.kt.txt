@@ -1,0 +1,20 @@
+package com.test
+
+import kotlin.Int
+
+internal interface UnsupportedImports {
+  public interface Imports : Env, Files
+
+  public interface Env {
+    context(instance: UnsupportedImports)
+    public fun repeated(p0: Int)
+
+    context(instance: UnsupportedImports)
+    public fun envOpen(p0: Int)
+  }
+
+  public interface Files {
+    context(instance: UnsupportedImports)
+    public fun filesOpen(p0: Int)
+  }
+}

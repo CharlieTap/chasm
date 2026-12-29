@@ -1,0 +1,50 @@
+@file:OptIn(InternalChasmApi::class)
+
+package com.test
+
+import io.github.charlietap.chasm.InternalChasmApi
+import io.github.charlietap.chasm.bindgen.Memory
+import io.github.charlietap.chasm.bindgen.ModuleInstance
+import io.github.charlietap.chasm.bindgen.UnboxedCall
+import io.github.charlietap.chasm.bindgen.Wasm32Allocator
+import io.github.charlietap.chasm.bindgen.instantiate
+import kotlin.ByteArray
+import kotlin.Double
+import kotlin.Float
+import kotlin.Int
+import kotlin.Long
+import kotlin.OptIn
+import kotlin.String
+
+public suspend fun scalarAndStringParams(binary: ByteArray): ScalarAndStringParams = instantiate(binary, emptyList(), null, stacktraces = false) { moduleInstance -> ScalarAndStringParamsImpl(moduleInstance) }
+
+private class ScalarAndStringParamsImpl(
+  moduleInstance: ModuleInstance,
+) : ScalarAndStringParams {
+  private val invokeCall: UnboxedCall = moduleInstance.function("invoke", resultCount = 2)
+
+  private val _memory: Memory = moduleInstance.memory("memory")
+
+  private val allocator: Wasm32Allocator = Wasm32Allocator(moduleInstance, "alloc", "free")
+
+  override fun invoke(
+    p0: Int,
+    p1: Long,
+    p2: Float,
+    p3: Double,
+    `value`: String,
+  ): String {
+    val valueBytes = `value`.encodeToByteArray()
+    return allocator.withAllocation(valueBytes.size) { valueAlloc ->
+      _memory.writeBytes(valueAlloc, valueBytes)
+      invokeCall.writeI32(0, p0)
+      invokeCall.writeI64(1, p1)
+      invokeCall.writeF32(2, p2)
+      invokeCall.writeF64(3, p3)
+      invokeCall.writeI32(4, valueAlloc)
+      invokeCall.writeI32(5, valueBytes.size)
+      invokeCall.invoke()
+      _memory.readUtf8String(invokeCall.readI32(0), invokeCall.readI32(1))
+    }
+  }
+}

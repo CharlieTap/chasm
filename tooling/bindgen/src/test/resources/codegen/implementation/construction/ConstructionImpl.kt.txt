@@ -1,0 +1,15 @@
+@file:OptIn(InternalChasmApi::class)
+
+package com.test
+
+import io.github.charlietap.chasm.InternalChasmApi
+import io.github.charlietap.chasm.bindgen.ModuleInstance
+import io.github.charlietap.chasm.bindgen.instantiate
+import kotlin.ByteArray
+import kotlin.OptIn
+
+public suspend fun construction(binary: ByteArray): Construction = instantiate(binary, emptyList(), null, stacktraces = false) { moduleInstance -> ConstructionImpl(moduleInstance) }
+
+private class ConstructionImpl(
+  moduleInstance: ModuleInstance,
+) : Construction

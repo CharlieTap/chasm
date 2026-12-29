@@ -1,0 +1,134 @@
+package io.github.charlietap.chasm.tooling.bindgen
+
+import io.github.charlietap.chasm.fixture.type.f32ValueType
+import io.github.charlietap.chasm.fixture.type.f64ValueType
+import io.github.charlietap.chasm.fixture.type.i32ValueType
+import io.github.charlietap.chasm.fixture.type.i64ValueType
+import io.github.charlietap.chasm.tooling.bindgen.fixture.aggregateType
+import io.github.charlietap.chasm.tooling.bindgen.fixture.doubleScalarType
+import io.github.charlietap.chasm.tooling.bindgen.fixture.field
+import io.github.charlietap.chasm.tooling.bindgen.fixture.floatScalarType
+import io.github.charlietap.chasm.tooling.bindgen.fixture.function
+import io.github.charlietap.chasm.tooling.bindgen.fixture.functionParameter
+import io.github.charlietap.chasm.tooling.bindgen.fixture.functionReturn
+import io.github.charlietap.chasm.tooling.bindgen.fixture.generatedType
+import io.github.charlietap.chasm.tooling.bindgen.fixture.integerScalarType
+import io.github.charlietap.chasm.tooling.bindgen.fixture.longScalarType
+import io.github.charlietap.chasm.tooling.bindgen.fixture.memoryBinding
+import io.github.charlietap.chasm.tooling.bindgen.fixture.property
+import io.github.charlietap.chasm.tooling.bindgen.fixture.stringScalarType
+import io.github.charlietap.chasm.tooling.bindgen.fixture.wasmInterface
+import io.github.charlietap.chasm.type.ValueType
+import kotlin.test.Test
+
+class AggregateCodegenTest {
+
+    @Test
+    fun `generates complete interface`() = assertGenerates(
+        category = "aggregate",
+        wasmInterface = testService("TestService"),
+    )
+
+    private fun testService(
+        interfaceName: String,
+    ): WasmInterface {
+        val multipleReturnResult = generatedType(
+            name = "MultipleReturnFunctionResult",
+            fields = listOf(
+                field("r0", integerScalarType()),
+                field("r1", longScalarType()),
+            ),
+        )
+        return wasmInterface(
+            interfaceName = interfaceName,
+            packageName = "com.test.chasm",
+            types = listOf(multipleReturnResult),
+            functions = listOf(
+                numericReturnFunction("intFunction", "int_function", integerScalarType(), i32ValueType()),
+                numericReturnFunction("longFunction", "long_function", longScalarType(), i64ValueType()),
+                numericReturnFunction("floatFunction", "float_function", floatScalarType(), f32ValueType()),
+                numericReturnFunction("doubleFunction", "double_function", doubleScalarType(), f64ValueType()),
+                stringReturnFunction(
+                    "palStringFunction",
+                    "pal_string_function",
+                    StringEncodingStrategy.POINTER_AND_LENGTH,
+                    listOf(i32ValueType(), i32ValueType()),
+                ),
+                stringReturnFunction(
+                    "lengthPrefixedStringFunction",
+                    "length_prefixed_string_function",
+                    StringEncodingStrategy.LENGTH_PREFIXED,
+                    listOf(i32ValueType()),
+                ),
+                stringReturnFunction(
+                    "nullTerminatedStringFunction",
+                    "null_terminated_string_function",
+                    StringEncodingStrategy.NULL_TERMINATED,
+                    listOf(i32ValueType()),
+                ),
+                stringReturnFunction(
+                    "packedI64StringFunction",
+                    "packed_i64_string_function",
+                    StringEncodingStrategy.PACKED_POINTER_AND_LENGTH,
+                    listOf(i64ValueType()),
+                ),
+                function(name = "unitFunction", wasmName = "unit_function"),
+                function(
+                    name = "multipleParamFunction",
+                    params = listOf(
+                        functionParameter("p0", integerScalarType()),
+                        functionParameter("p1", doubleScalarType()),
+                    ),
+                    returns = functionReturn(doubleScalarType()),
+                    resultTypes = listOf(f64ValueType()),
+                    wasmName = "multiple_param_function",
+                ),
+                function(
+                    name = "multipleReturnFunction",
+                    returns = functionReturn(aggregateType(multipleReturnResult)),
+                    resultTypes = listOf(i32ValueType(), i64ValueType()),
+                    wasmName = "multiple_return_function",
+                ),
+            ),
+            properties = listOf(
+                property(
+                    "mutableGlobal",
+                    integerScalarType(),
+                    false,
+                    "mutable_global",
+                ),
+                property(
+                    "immutableGlobal",
+                    integerScalarType(),
+                    true,
+                    "immutable_global",
+                ),
+            ),
+            memories = listOf(memoryBinding("memory", "memory")),
+        )
+    }
+
+    private fun numericReturnFunction(
+        name: String,
+        exportName: String,
+        type: Type,
+        resultType: ValueType,
+    ) = function(
+        name = name,
+        returns = functionReturn(type),
+        resultTypes = listOf(resultType),
+        wasmName = exportName,
+    )
+
+    private fun stringReturnFunction(
+        name: String,
+        exportName: String,
+        encoding: StringEncodingStrategy,
+        resultTypes: List<ValueType>,
+    ) = function(
+        name = name,
+        returns = functionReturn(stringScalarType(), encoding),
+        resultTypes = resultTypes,
+        wasmName = exportName,
+    )
+}

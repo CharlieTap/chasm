@@ -1,4 +1,4 @@
-import io.github.charlietap.chasm.gradle.CodegenConfig
+import io.github.charlietap.chasm.gradle.InterfaceVisibility
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -14,11 +14,13 @@ chasm {
         create("FibonacciService") {
             binary = layout.projectDirectory.file("src/main/assets/fibonacci.wasm")
             packageName = "com.test.chasm"
-            codegenConfig = CodegenConfig(
-                generateTypesafeGlobalProperties = true,
-            )
+            interfaceVisibility = InterfaceVisibility.PUBLIC
         }
     }
+}
+
+dependencies {
+    implementation(libs.kotlinx.coroutines.core)
 }
 
 android {

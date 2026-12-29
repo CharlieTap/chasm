@@ -3,7 +3,6 @@ import org.gradle.api.attributes.Usage
 
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
-    alias(libs.plugins.metro)
 
     alias(libs.plugins.conventions.linting)
 }

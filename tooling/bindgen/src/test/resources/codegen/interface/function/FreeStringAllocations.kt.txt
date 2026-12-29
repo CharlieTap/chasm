@@ -1,0 +1,11 @@
+package com.test
+
+import io.github.charlietap.chasm.bindgen.Memory
+import kotlin.Int
+import kotlin.String
+
+public interface FreeStringAllocations {
+  public val memory: Memory
+
+  public fun compare(first: String, second: String): Int
+}

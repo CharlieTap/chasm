@@ -1,0 +1,34 @@
+@file:OptIn(InternalChasmApi::class)
+
+package com.test
+
+import io.github.charlietap.chasm.InternalChasmApi
+import io.github.charlietap.chasm.bindgen.Memory
+import io.github.charlietap.chasm.bindgen.ModuleInstance
+import io.github.charlietap.chasm.bindgen.UnboxedCall
+import io.github.charlietap.chasm.bindgen.Wasm32Allocator
+import io.github.charlietap.chasm.bindgen.instantiate
+import kotlin.ByteArray
+import kotlin.OptIn
+import kotlin.String
+
+public suspend fun lengthPrefixedStringParam(binary: ByteArray): LengthPrefixedStringParam = instantiate(binary, emptyList(), null, stacktraces = false) { moduleInstance -> LengthPrefixedStringParamImpl(moduleInstance) }
+
+private class LengthPrefixedStringParamImpl(
+  moduleInstance: ModuleInstance,
+) : LengthPrefixedStringParam {
+  private val invokeCall: UnboxedCall = moduleInstance.function("invoke")
+
+  private val _memory: Memory = moduleInstance.memory("memory")
+
+  private val allocator: Wasm32Allocator = Wasm32Allocator(moduleInstance, "alloc", "free")
+
+  override fun invoke(`value`: String) {
+    val valueBytes = `value`.encodeToByteArray()
+    val valueAlloc = allocator.alloc(valueBytes.size + 4)
+    _memory.writeInt(valueAlloc, valueBytes.size)
+    _memory.writeBytes(valueAlloc + 4, valueBytes)
+    invokeCall.writeI32(0, valueAlloc)
+    invokeCall.invoke()
+  }
+}

@@ -1,0 +1,22 @@
+@file:OptIn(InternalChasmApi::class)
+
+package com.test
+
+import io.github.charlietap.chasm.InternalChasmApi
+import io.github.charlietap.chasm.bindgen.Global
+import io.github.charlietap.chasm.bindgen.ModuleInstance
+import io.github.charlietap.chasm.bindgen.instantiate
+import kotlin.ByteArray
+import kotlin.Int
+import kotlin.OptIn
+
+public suspend fun immutableGlobal(binary: ByteArray): ImmutableGlobal = instantiate(binary, emptyList(), null, stacktraces = false) { moduleInstance -> ImmutableGlobalImpl(moduleInstance) }
+
+private class ImmutableGlobalImpl(
+  moduleInstance: ModuleInstance,
+) : ImmutableGlobal {
+  private val _value: Global = moduleInstance.global("value")
+
+  override val `value`: Int
+    get() = _value.readI32()
+}

@@ -1,0 +1,30 @@
+@file:OptIn(InternalChasmApi::class)
+
+package com.test
+
+import io.github.charlietap.chasm.InternalChasmApi
+import io.github.charlietap.chasm.bindgen.ModuleInstance
+import io.github.charlietap.chasm.bindgen.UnboxedCall
+import io.github.charlietap.chasm.bindgen.instantiate
+import io.github.charlietap.chasm.system1.WasiConfig
+import kotlin.ByteArray
+import kotlin.Int
+import kotlin.OptIn
+
+internal suspend fun wasiReactor(binary: ByteArray, wasiConfig: WasiConfig = WasiConfig()): WasiReactor = instantiate(binary, emptyList(), wasiConfig, stacktraces = false) { moduleInstance ->
+  val instance = WasiReactorImpl(moduleInstance)
+  moduleInstance.function("_initialize").invoke()
+  moduleInstance.function("warm_up").invoke()
+  instance
+}
+
+private class WasiReactorImpl(
+  moduleInstance: ModuleInstance,
+) : WasiReactor {
+  private val workCall: UnboxedCall = moduleInstance.function("work")
+
+  override fun work(): Int {
+    workCall.invoke()
+    return workCall.readI32(0)
+  }
+}

@@ -1,7 +1,5 @@
-import io.github.charlietap.chasm.gradle.CodegenConfig
-import io.github.charlietap.chasm.gradle.CodegenRuntime
+import io.github.charlietap.chasm.gradle.InterfaceVisibility
 import io.github.charlietap.chasm.gradle.StringEncodingStrategy
-import io.github.charlietap.chasm.gradle.WasiLinking
 
 plugins {
     alias(libs.plugins.kotlin.jvm)
@@ -24,23 +22,22 @@ chasm {
         create("TestService") {
             binary = layout.projectDirectory.file("src/main/resources/test.wasm")
             packageName = "com.test.chasm"
-            codegenConfig = CodegenConfig(
-                generateTypesafeGlobalProperties = true,
-                generateTypesafeMemoryProperties = true,
-                runtime = CodegenRuntime.CHASM,
-                wasi = WasiLinking.Automatic(),
-            )
-            function("pal_string_function") {
-                stringReturnType(StringEncodingStrategy.POINTER_AND_LENGTH)
-            }
-            function("length_prefixed_string_function") {
-                stringReturnType(StringEncodingStrategy.LENGTH_PREFIXED)
-            }
-            function("null_terminated_string_function") {
-                stringReturnType(StringEncodingStrategy.NULL_TERMINATED)
-            }
-            function("packed_i64_string_function") {
-                stringReturnType(StringEncodingStrategy.PACKED_POINTER_AND_LENGTH)
+            interfaceVisibility = InterfaceVisibility.PUBLIC
+            generateTypesafeGlobalProperties = true
+            generateTypesafeMemoryProperties = true
+            exports {
+                function("pal_string_function") {
+                    stringReturnType(StringEncodingStrategy.POINTER_AND_LENGTH)
+                }
+                function("length_prefixed_string_function") {
+                    stringReturnType(StringEncodingStrategy.LENGTH_PREFIXED)
+                }
+                function("null_terminated_string_function") {
+                    stringReturnType(StringEncodingStrategy.NULL_TERMINATED)
+                }
+                function("packed_i64_string_function") {
+                    stringReturnType(StringEncodingStrategy.PACKED_POINTER_AND_LENGTH)
+                }
             }
         }
     }

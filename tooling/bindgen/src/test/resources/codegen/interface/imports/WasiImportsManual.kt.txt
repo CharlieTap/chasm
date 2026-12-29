@@ -1,0 +1,17 @@
+package com.test
+
+import kotlin.Int
+
+internal interface WasiImportsManual {
+  public interface Imports : WasiSnapshotPreview1, Env
+
+  public interface WasiSnapshotPreview1 {
+    context(instance: WasiImportsManual)
+    public fun procExit(p0: Int)
+  }
+
+  public interface Env {
+    context(instance: WasiImportsManual)
+    public fun tick()
+  }
+}

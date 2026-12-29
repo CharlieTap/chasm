@@ -1,0 +1,52 @@
+@file:OptIn(InternalChasmApi::class)
+
+package com.test
+
+import io.github.charlietap.chasm.InternalChasmApi
+import io.github.charlietap.chasm.bindgen.Global
+import io.github.charlietap.chasm.bindgen.ModuleInstance
+import io.github.charlietap.chasm.bindgen.instantiate
+import kotlin.ByteArray
+import kotlin.Double
+import kotlin.Float
+import kotlin.Int
+import kotlin.Long
+import kotlin.OptIn
+
+public suspend fun numericGlobals(binary: ByteArray): NumericGlobals = instantiate(binary, emptyList(), null, stacktraces = false) { moduleInstance -> NumericGlobalsImpl(moduleInstance) }
+
+private class NumericGlobalsImpl(
+  moduleInstance: ModuleInstance,
+) : NumericGlobals {
+  private val _intValue: Global = moduleInstance.global("int_value")
+
+  override var intValue: Int
+    get() = _intValue.readI32()
+    set(newValue) {
+      _intValue.writeI32(newValue)
+    }
+
+  private val _longValue: Global = moduleInstance.global("long_value")
+
+  override var longValue: Long
+    get() = _longValue.readI64()
+    set(newValue) {
+      _longValue.writeI64(newValue)
+    }
+
+  private val _floatValue: Global = moduleInstance.global("float_value")
+
+  override var floatValue: Float
+    get() = _floatValue.readF32()
+    set(newValue) {
+      _floatValue.writeF32(newValue)
+    }
+
+  private val _doubleValue: Global = moduleInstance.global("double_value")
+
+  override var doubleValue: Double
+    get() = _doubleValue.readF64()
+    set(newValue) {
+      _doubleValue.writeF64(newValue)
+    }
+}

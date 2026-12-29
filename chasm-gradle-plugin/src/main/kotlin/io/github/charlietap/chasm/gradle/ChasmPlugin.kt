@@ -1,7 +1,6 @@
 package io.github.charlietap.chasm.gradle
 
 import io.github.charlietap.chasm.chasm_gradle_plugin.BuildConfig
-import org.gradle.api.InvalidUserCodeException
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.artifacts.Configuration
@@ -11,7 +10,6 @@ import org.gradle.api.provider.Provider
 import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.plugin.KotlinCompilation.Companion.MAIN_COMPILATION_NAME
-import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
 import kotlin.jvm.java
 
 class ChasmPlugin : Plugin<Project> {
@@ -23,21 +21,10 @@ class ChasmPlugin : Plugin<Project> {
         project.pluginManager.withPlugin(KOTLIN_MULTIPLATFORM_PLUGIN_ID) {
             val multiplatform = project.extensions.getByType(KotlinMultiplatformExtension::class.java)
             val commonMain = multiplatform.sourceSets.getByName(COMMON_MAIN_SOURCE_SET_NAME)
-            val hasWebTarget = project.objects.property(Boolean::class.java).convention(false)
-            hasWebTarget.disallowUnsafeRead()
-
-            multiplatform.targets.configureEach { target ->
-                if (target.platformType == KotlinPlatformType.js || target.platformType == KotlinPlatformType.wasm) {
-                    hasWebTarget.set(true)
-                }
-            }
-
             extension.modules.configureEach { module ->
-                val config = validatedCodegenConfig(module.codegenConfig, hasWebTarget)
                 addRuntime(
                     project = project,
-                    config = config,
-                    selection = extension.runtimeDependencyConfiguration,
+                    module = module,
                     apiConfigurationName = commonMain.apiConfigurationName,
                     implementationConfigurationName = commonMain.implementationConfigurationName,
                 )
@@ -46,7 +33,6 @@ class ChasmPlugin : Plugin<Project> {
                     module = module,
                     sourceSetName = COMMON_MAIN_SOURCE_SET_NAME,
                     classpath = workerClasspath,
-                    config = config,
                 )
                 commonMain.kotlin.srcDir(task.flatMap(CodegenTask::outputDirectory))
             }
@@ -57,21 +43,17 @@ class ChasmPlugin : Plugin<Project> {
             val mainCompilation = kotlin.target.compilations.getByName(MAIN_COMPILATION_NAME)
 
             extension.modules.configureEach { module ->
-                val config = validatedCodegenConfig(module.codegenConfig)
                 addRuntime(
                     project = project,
-                    config = config,
-                    selection = extension.runtimeDependencyConfiguration,
+                    module = module,
                     apiConfigurationName = API_CONFIGURATION_NAME,
                     implementationConfigurationName = IMPLEMENTATION_CONFIGURATION_NAME,
-                    jvmArtifact = true,
                 )
                 val task = registerCodegenTask(
                     project = project,
                     module = module,
                     sourceSetName = MAIN_COMPILATION_NAME,
                     classpath = workerClasspath,
-                    config = config,
                 )
                 mainCompilation.defaultSourceSet.kotlin.srcDir(task.flatMap(CodegenTask::outputDirectory))
             }
@@ -79,18 +61,14 @@ class ChasmPlugin : Plugin<Project> {
 
         project.pluginManager.withPlugin(ANDROID_BASE_PLUGIN_ID) {
             extension.modules.configureEach { module ->
-                val config = validatedCodegenConfig(module.codegenConfig)
                 addRuntime(
                     project = project,
-                    config = config,
-                    selection = extension.runtimeDependencyConfiguration,
+                    module = module,
                     apiConfigurationName = API_CONFIGURATION_NAME,
                     implementationConfigurationName = IMPLEMENTATION_CONFIGURATION_NAME,
                 )
             }
-            configureAndroid(project, extension, workerClasspath) { config ->
-                validatedCodegenConfig(config)
-            }
+            configureAndroid(project, extension, workerClasspath)
         }
     }
 
@@ -119,84 +97,21 @@ class ChasmPlugin : Plugin<Project> {
 
     private fun addRuntime(
         project: Project,
-        config: Provider<CodegenConfig>,
-        selection: Provider<RuntimeDependencyConfiguration>,
+        module: WasmModule,
         apiConfigurationName: String,
         implementationConfigurationName: String,
-        jvmArtifact: Boolean = false,
     ) {
-        val runtimeNotation = config.map { value ->
-            when (value.runtime) {
-                CodegenRuntime.PORTABLE_VM -> resolveVMRuntimeNotation(jvmArtifact)
-                CodegenRuntime.CHASM -> resolveChasmRuntimeNotation(jvmArtifact)
-            }
-        }
-        addDependency(project, selection, apiConfigurationName, implementationConfigurationName, runtimeNotation)
 
-        val wasiPreview1Notation = config.filter { value -> value.wasi is WasiLinking.Automatic }
-            .map { resolveWasiPreview1RuntimeNotation(jvmArtifact) }
-        addDependency(project, selection, apiConfigurationName, implementationConfigurationName, wasiPreview1Notation)
+        val isPublic = module.interfaceVisibility.map { visibility -> visibility == InterfaceVisibility.PUBLIC }
+        val exposesMemory = isPublic.zip(module.generateTypesafeMemoryProperties) { public, memory -> public && memory }
+        val exposesWasi = isPublic.zip(module.wasi) { public, wasi -> public && wasi is WasiLinking.Automatic }
 
-        val coroutinesNotation = config.filter { value -> value.runtime == CodegenRuntime.CHASM }
-            .map { BuildConfig.COROUTINES_DEPENDENCY }
-        project.dependencies.addProvider(implementationConfigurationName, coroutinesNotation)
-    }
+        val bindgen = BuildConfig.BINDGEN_DEPENDENCY
+        val system1 = BuildConfig.WASI_PREVIEW1_DEPENDENCY
 
-    private fun addDependency(
-        project: Project,
-        selection: Provider<RuntimeDependencyConfiguration>,
-        apiConfigurationName: String,
-        implementationConfigurationName: String,
-        notation: Provider<String>,
-    ) {
-        project.dependencies.addProvider(
-            apiConfigurationName,
-            selection.filter { it == RuntimeDependencyConfiguration.API }.flatMap { notation },
-        )
-        project.dependencies.addProvider(
-            implementationConfigurationName,
-            selection.filter { it == RuntimeDependencyConfiguration.IMPLEMENTATION }.flatMap { notation },
-        )
-    }
-
-    private fun validatedCodegenConfig(config: Provider<CodegenConfig>): Provider<CodegenConfig> = config.map { value ->
-        validateWasiRuntime(value)
-    }
-
-    private fun validatedCodegenConfig(
-        config: Provider<CodegenConfig>,
-        hasWebTarget: Provider<Boolean>,
-    ): Provider<CodegenConfig> = config.zip(hasWebTarget) { configured, webTarget ->
-        val value = validateWasiRuntime(configured)
-        if (value.runtime == CodegenRuntime.CHASM && webTarget) {
-            throw InvalidUserCodeException(
-                "CodegenRuntime.CHASM only supports Chasm's JVM, Android, and Kotlin/Native targets. " +
-                    "Use CodegenRuntime.PORTABLE_VM for modules generated in a source set shared with JS or Wasm JS.",
-            )
-        }
-        value
-    }
-
-    private fun validateWasiRuntime(config: CodegenConfig): CodegenConfig {
-        if (config.wasi is WasiLinking.Automatic && config.runtime != CodegenRuntime.CHASM) {
-            throw InvalidUserCodeException(
-                "WasiLinking.Automatic requires CodegenRuntime.CHASM because the WASI binding uses " +
-                    "Chasm's direct host-function API.",
-            )
-        }
-        return config
-    }
-
-    private fun resolveVMRuntimeNotation(jvmArtifact: Boolean = false): String {
-        return if (jvmArtifact) BuildConfig.VM_JVM_DEPENDENCY else BuildConfig.VM_DEPENDENCY
-    }
-
-    private fun resolveChasmRuntimeNotation(jvmArtifact: Boolean = false): String {
-        return if (jvmArtifact) BuildConfig.CHASM_JVM_DEPENDENCY else BuildConfig.CHASM_DEPENDENCY
-    }
-
-    private fun resolveWasiPreview1RuntimeNotation(jvmArtifact: Boolean = false): String {
-        return if (jvmArtifact) BuildConfig.WASI_PREVIEW1_JVM_DEPENDENCY else BuildConfig.WASI_PREVIEW1_DEPENDENCY
+        project.dependencies.addProvider(apiConfigurationName, exposesMemory.filter { exposed -> exposed }.map { bindgen })
+        project.dependencies.addProvider(implementationConfigurationName, exposesMemory.filter { exposed -> !exposed }.map { bindgen })
+        project.dependencies.addProvider(apiConfigurationName, exposesWasi.filter { exposed -> exposed }.map { system1 })
     }
 
     private fun resolveKotlinPoetNotation(): String {

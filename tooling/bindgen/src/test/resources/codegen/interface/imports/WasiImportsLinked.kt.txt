@@ -1,0 +1,8 @@
+package com.test
+
+internal interface WasiImportsLinked {
+  public interface Imports {
+    context(instance: WasiImportsLinked)
+    public fun tick()
+  }
+}

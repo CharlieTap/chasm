@@ -20,10 +20,13 @@ data class WasmFunction(
     val name: String,
     val parameters: List<FunctionParameterDefinition>,
     val returnType: ReturnTypeDefinition,
+    val moduleName: String? = null,
 ) : Serializable
 
+@ChasmDsl
 class WasmFunctionBuilder(
     val name: String,
+    val module: String? = null,
 ) {
     private val parameters: MutableList<FunctionParameterDefinition> = []
     private var returnType: ReturnTypeDefinition = ReturnTypeDefinition(Scalar.Unit)
@@ -62,6 +65,10 @@ class WasmFunctionBuilder(
         )
     }
 
+    fun referenceParam(name: String) {
+        parameters.add(FunctionParameterDefinition(name, Reference))
+    }
+
     fun intReturnType() {
         returnType = ReturnTypeDefinition(Scalar.Integer)
     }
@@ -86,9 +93,14 @@ class WasmFunctionBuilder(
         returnType = ReturnTypeDefinition(Scalar.String, encodingStrategy)
     }
 
+    fun referenceReturnType() {
+        returnType = ReturnTypeDefinition(Reference)
+    }
+
     internal fun build() = WasmFunction(
         name = name,
         parameters = parameters,
         returnType = returnType,
+        moduleName = module,
     )
 }

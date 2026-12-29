@@ -1,26 +1,9 @@
 package com.test
 
-import kotlin.ByteArray
-import kotlin.Int
+import io.github.charlietap.chasm.bindgen.Memory
 
 public interface MultipleMemories {
   public val memory1: Memory
 
   public val memory2: Memory
-
-  public interface Memory {
-    public fun read(
-      buffer: ByteArray,
-      memoryPointer: Int,
-      bufferPointer: Int = 0,
-      bytesToRead: Int = buffer.size - bufferPointer,
-    ): ByteArray
-
-    public fun write(
-      pointer: Int,
-      buffer: ByteArray,
-      bufferPointer: Int = 0,
-      bytesToWrite: Int = buffer.size - bufferPointer,
-    )
-  }
 }

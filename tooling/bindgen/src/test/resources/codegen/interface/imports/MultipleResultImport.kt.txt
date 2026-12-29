@@ -1,0 +1,17 @@
+package com.test
+
+import kotlin.Float
+import kotlin.Int
+import kotlin.Long
+
+internal data class PositionResult(
+  public val r0: Float,
+  public val r1: Long,
+)
+
+internal interface MultipleResultImport {
+  public interface Imports {
+    context(instance: MultipleResultImport)
+    public fun position(p0: Int): PositionResult
+  }
+}

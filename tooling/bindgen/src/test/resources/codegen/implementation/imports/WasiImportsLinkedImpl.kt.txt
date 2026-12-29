@@ -1,0 +1,32 @@
+@file:OptIn(InternalChasmApi::class)
+
+package com.test
+
+import io.github.charlietap.chasm.InternalChasmApi
+import io.github.charlietap.chasm.bindgen.FunctionImport
+import io.github.charlietap.chasm.bindgen.ModuleInstance
+import io.github.charlietap.chasm.bindgen.instantiate
+import io.github.charlietap.chasm.system1.WasiConfig
+import kotlin.ByteArray
+import kotlin.OptIn
+
+internal suspend fun wasiImportsLinked(
+  binary: ByteArray,
+  imports: WasiImportsLinked.Imports,
+  wasiConfig: WasiConfig = WasiConfig(),
+): WasiImportsLinked {
+  lateinit var instance: WasiImportsLinkedImpl
+  val functions = listOf(
+    FunctionImport("env", "tick") { _ ->
+      context(instance) { imports.tick() }
+    },
+  )
+  return instantiate(binary, functions, wasiConfig, stacktraces = false) { moduleInstance ->
+    instance = WasiImportsLinkedImpl(moduleInstance)
+    instance
+  }
+}
+
+private class WasiImportsLinkedImpl(
+  moduleInstance: ModuleInstance,
+) : WasiImportsLinked

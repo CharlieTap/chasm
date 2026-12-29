@@ -1,0 +1,18 @@
+@file:OptIn(InternalChasmApi::class)
+
+package com.test
+
+import io.github.charlietap.chasm.InternalChasmApi
+import io.github.charlietap.chasm.bindgen.Memory
+import io.github.charlietap.chasm.bindgen.ModuleInstance
+import io.github.charlietap.chasm.bindgen.instantiate
+import kotlin.ByteArray
+import kotlin.OptIn
+
+public suspend fun singleMemory(binary: ByteArray): SingleMemory = instantiate(binary, emptyList(), null, stacktraces = false) { moduleInstance -> SingleMemoryImpl(moduleInstance) }
+
+private class SingleMemoryImpl(
+  moduleInstance: ModuleInstance,
+) : SingleMemory {
+  override val memory: Memory = moduleInstance.memory("memory")
+}

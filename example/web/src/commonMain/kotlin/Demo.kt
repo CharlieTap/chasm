@@ -1,14 +1,19 @@
-import dev.zacsweers.metro.createGraph
+import com.tap.chasm.createFactorialService
+import com.tap.chasm.createGameService
+import com.tap.chasm.createInteropService
+import com.tap.chasm.createMixer
+import com.tap.chasm.createStringService
 
-fun main() {
+suspend fun main() {
     setRootText(runDemo())
 }
 
-fun runDemo(): String {
-    val appGraph = createGraph<AppGraph>()
-    val factorialService = appGraph.factorial
-    val stringService = appGraph.strings
-    val interopService = appGraph.interop
+suspend fun runDemo(): String {
+    val factorialService = createFactorialService()
+    val stringService = createStringService()
+    val interopService = createInteropService()
+    val gameService = createGameService()
+    val mixer = createMixer()
 
     val output = mutableListOf<String>()
 
@@ -48,6 +53,18 @@ fun runDemo(): String {
     output += "interop mutable global after unit: ${interopService.mutableGlobal}"
     interopService.mutableGlobal = 512
     output += "interop mutable global after write: ${interopService.mutableGlobal}"
+
+    gameService.newGame("Zelda", seed = 3)
+    gameService.update(0.5f)
+    gameService.save()
+    val level = ByteArray(64)
+    gameService.memory.readBytes(level, memoryPointer = gameService.map(), bytesToRead = level.size)
+    output += "game player: ${gameService.playerName()}"
+    output += "game position: ${gameService.playerPosition()}"
+    output += "game score: ${gameService.score}"
+    output += "game level: ${level.sum()}"
+
+    mixer.run()
 
     return output.joinToString()
 }

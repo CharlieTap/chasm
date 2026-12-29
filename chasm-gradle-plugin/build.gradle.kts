@@ -27,18 +27,13 @@ fun MinimalExternalModuleDependency.notation(): String {
     return "$module:${versionConstraint.requiredVersion}"
 }
 
+val bindgenDependency = libs.bindgen.kmp.get().notation()
 val wasiPreview1Dependency = libs.system1.kmp.get().notation()
-val wasiPreview1JvmDependency = libs.system1.jvm.get().notation()
 
 buildConfig {
     buildConfigField("TOOLING_BINDGEN_DEPENDENCY", libs.tooling.bindgen.get().notation())
-    buildConfigField("CHASM_DEPENDENCY", libs.chasm.kmp.get().notation())
-    buildConfigField("CHASM_JVM_DEPENDENCY", libs.chasm.jvm.get().notation())
-    buildConfigField("VM_DEPENDENCY", libs.vm.kmp.get().notation())
-    buildConfigField("VM_JVM_DEPENDENCY", libs.vm.jvm.get().notation())
+    buildConfigField("BINDGEN_DEPENDENCY", bindgenDependency)
     buildConfigField("WASI_PREVIEW1_DEPENDENCY", wasiPreview1Dependency)
-    buildConfigField("WASI_PREVIEW1_JVM_DEPENDENCY", wasiPreview1JvmDependency)
-    buildConfigField("COROUTINES_DEPENDENCY", libs.kotlinx.coroutines.core.get().notation())
     buildConfigField("KOTLIN_POET_DEPENDENCY", libs.kotlin.poet.get().notation())
 }
 
@@ -132,10 +127,9 @@ val functionalTestRepositories = configurations.resolvable("functionalTestReposi
 }
 
 dependencies {
-    add(functionalTestRepositoryDependencies.name, projects.chasm)
     add(functionalTestRepositoryDependencies.name, projects.system1)
     add(functionalTestRepositoryDependencies.name, projects.tooling.bindgen)
-    add(functionalTestRepositoryDependencies.name, projects.vm)
+    add(functionalTestRepositoryDependencies.name, projects.bindgen)
 }
 
 fun publicationPom(publicationName: String): FileCollection = files(
@@ -199,10 +193,9 @@ functionalTest.configure {
     }
     systemProperty("chasm.functionalTest.pluginId", chasmPluginId)
     systemProperty("chasm.functionalTest.pluginVersion", pluginVersion)
+    systemProperty("chasm.functionalTest.bindgenDependency", bindgenDependency)
     systemProperty("chasm.functionalTest.wasiPreview1Dependency", wasiPreview1Dependency)
-    systemProperty("chasm.functionalTest.wasiPreview1JvmDependency", wasiPreview1JvmDependency)
     systemProperty("chasm.functionalTest.kotlinPluginVersion", libs.versions.kotlin.get())
-    systemProperty("chasm.functionalTest.coroutinesVersion", libs.versions.kotlinx.coroutines.get())
     systemProperty("chasm.functionalTest.androidPluginVersion", libs.versions.android.build.tools.plugin.get())
     systemProperty("chasm.functionalTest.minimumAgpPluginVersion", minimumAgpVersion)
     systemProperty("chasm.functionalTest.minimumGradleVersion", minimumGradleVersion)

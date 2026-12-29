@@ -15,33 +15,61 @@ abstract class WasmModule
         val name: String,
     ) {
         abstract val binary: RegularFileProperty
-        abstract val codegenConfig: Property<CodegenConfig>
         abstract val packageName: Property<String>
+        abstract val generateTypesafeGlobalProperties: Property<Boolean>
+        abstract val generateTypesafeMemoryProperties: Property<Boolean>
+        abstract val wasi: Property<WasiLinking>
+        abstract val stacktraces: Property<Boolean>
+        abstract val interfaceVisibility: Property<InterfaceVisibility>
         abstract val allocator: Property<ExportedAllocator>
         abstract val initializers: SetProperty<String>
-        abstract val functions: ListProperty<WasmFunction>
-        abstract val interfaceVisibility: Property<InterfaceVisibility>
-        abstract val implementationVisibility: Property<ImplementationVisibility>
-        abstract val factoryVisibility: Property<FactoryVisibility>
         abstract val ignoredExports: SetProperty<String>
+        abstract val exportFunctions: ListProperty<WasmFunction>
+        abstract val importFunctions: ListProperty<WasmFunction>
 
         init {
             binary.convention(projectLayout.projectDirectory.file(DEFAULT_MODULE_FILE_PATH))
-            codegenConfig.convention(CodegenConfig())
-            functions.convention([])
-            interfaceVisibility.convention(InterfaceVisibility.PUBLIC)
-            implementationVisibility.convention(ImplementationVisibility.PRIVATE)
-            factoryVisibility.convention(FactoryVisibility.PUBLIC)
+            generateTypesafeGlobalProperties.convention(false)
+            generateTypesafeMemoryProperties.convention(false)
+            wasi.convention(WasiLinking.Automatic())
+            stacktraces.convention(false)
+            interfaceVisibility.convention(InterfaceVisibility.INTERNAL)
         }
 
-        fun function(name: String, configuration: WasmFunctionBuilder.() -> Unit) {
-            val function = WasmFunctionBuilder(name).apply {
-                configuration()
-            }.build()
-            functions.add(function)
+        fun exports(configuration: ExportsBuilder.() -> Unit) {
+            ExportsBuilder(exportFunctions).configuration()
+        }
+
+        fun imports(configuration: ImportsBuilder.() -> Unit) {
+            ImportsBuilder(importFunctions).configuration()
         }
 
         private companion object {
             const val DEFAULT_MODULE_FILE_PATH = "src/main/wasm/module.wasm"
         }
     }
+
+@ChasmDsl
+class ExportsBuilder internal constructor(
+    private val functions: ListProperty<WasmFunction>,
+) {
+    fun function(
+        name: String,
+        configuration: WasmFunctionBuilder.() -> Unit,
+    ) {
+        functions.add(WasmFunctionBuilder(name, null).apply(configuration).build())
+    }
+}
+
+@ChasmDsl
+class ImportsBuilder internal constructor(
+    private val functions: ListProperty<WasmFunction>,
+) {
+    fun function(
+        name: String,
+        module: String? = null,
+        configuration: WasmFunctionBuilder.() -> Unit,
+    ) {
+        functions.add(WasmFunctionBuilder(name, module).apply(configuration).build())
+    }
+}

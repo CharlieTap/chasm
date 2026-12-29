@@ -1,0 +1,16 @@
+@file:OptIn(InternalChasmApi::class)
+
+package com.test
+
+import io.github.charlietap.chasm.InternalChasmApi
+import io.github.charlietap.chasm.bindgen.ModuleInstance
+import io.github.charlietap.chasm.bindgen.instantiate
+import io.github.charlietap.chasm.system1.WasiConfig
+import kotlin.ByteArray
+import kotlin.OptIn
+
+public suspend fun wasiPreview1Construction(binary: ByteArray, wasiConfig: WasiConfig = WasiConfig()): WasiPreview1Construction = instantiate(binary, emptyList(), wasiConfig, stacktraces = false) { moduleInstance -> WasiPreview1ConstructionImpl(moduleInstance) }
+
+private class WasiPreview1ConstructionImpl(
+  moduleInstance: ModuleInstance,
+) : WasiPreview1Construction

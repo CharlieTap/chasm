@@ -1,0 +1,13 @@
+package com.test
+
+import kotlin.Int
+
+internal interface DescribedImports {
+  public interface Imports {
+    context(instance: DescribedImports)
+    public fun loadLevel(level: Int, buffer: Int): Int
+
+    context(instance_: DescribedImports)
+    public fun present(instance: Int)
+  }
+}

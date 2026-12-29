@@ -34,4 +34,7 @@
     i32.const 0)
   (func (export "packed_string_return") (result i64)
     i64.const 0)
+
+  (func (export "reference_identity") (param externref) (result externref)
+    local.get 0)
 )

@@ -1,0 +1,127 @@
+@file:OptIn(InternalChasmApi::class)
+
+package com.test.chasm
+
+import io.github.charlietap.chasm.InternalChasmApi
+import io.github.charlietap.chasm.bindgen.Global
+import io.github.charlietap.chasm.bindgen.Memory
+import io.github.charlietap.chasm.bindgen.ModuleInstance
+import io.github.charlietap.chasm.bindgen.UnboxedCall
+import io.github.charlietap.chasm.bindgen.instantiate
+import kotlin.ByteArray
+import kotlin.Double
+import kotlin.Float
+import kotlin.Int
+import kotlin.Long
+import kotlin.OptIn
+import kotlin.String
+
+public suspend fun testService(binary: ByteArray): TestService = instantiate(binary, emptyList(), null, stacktraces = false) { moduleInstance -> TestServiceImpl(moduleInstance) }
+
+private class TestServiceImpl(
+  moduleInstance: ModuleInstance,
+) : TestService {
+  private val intFunctionCall: UnboxedCall = moduleInstance.function("int_function")
+
+  private val longFunctionCall: UnboxedCall = moduleInstance.function("long_function")
+
+  private val floatFunctionCall: UnboxedCall = moduleInstance.function("float_function")
+
+  private val doubleFunctionCall: UnboxedCall = moduleInstance.function("double_function")
+
+  private val palStringFunctionCall: UnboxedCall =
+      moduleInstance.function("pal_string_function", resultCount = 2)
+
+  private val lengthPrefixedStringFunctionCall: UnboxedCall =
+      moduleInstance.function("length_prefixed_string_function")
+
+  private val nullTerminatedStringFunctionCall: UnboxedCall =
+      moduleInstance.function("null_terminated_string_function")
+
+  private val packedI64StringFunctionCall: UnboxedCall =
+      moduleInstance.function("packed_i64_string_function")
+
+  private val unitFunctionCall: UnboxedCall = moduleInstance.function("unit_function")
+
+  private val multipleParamFunctionCall: UnboxedCall =
+      moduleInstance.function("multiple_param_function")
+
+  private val multipleReturnFunctionCall: UnboxedCall =
+      moduleInstance.function("multiple_return_function", resultCount = 2)
+
+  override val memory: Memory = moduleInstance.memory("memory")
+
+  private val _mutableGlobal: Global = moduleInstance.global("mutable_global")
+
+  override var mutableGlobal: Int
+    get() = _mutableGlobal.readI32()
+    set(newValue) {
+      _mutableGlobal.writeI32(newValue)
+    }
+
+  private val _immutableGlobal: Global = moduleInstance.global("immutable_global")
+
+  override val immutableGlobal: Int
+    get() = _immutableGlobal.readI32()
+
+  override fun intFunction(): Int {
+    intFunctionCall.invoke()
+    return intFunctionCall.readI32(0)
+  }
+
+  override fun longFunction(): Long {
+    longFunctionCall.invoke()
+    return longFunctionCall.readI64(0)
+  }
+
+  override fun floatFunction(): Float {
+    floatFunctionCall.invoke()
+    return floatFunctionCall.readF32(0)
+  }
+
+  override fun doubleFunction(): Double {
+    doubleFunctionCall.invoke()
+    return doubleFunctionCall.readF64(0)
+  }
+
+  override fun palStringFunction(): String {
+    palStringFunctionCall.invoke()
+    return memory.readUtf8String(palStringFunctionCall.readI32(0), palStringFunctionCall.readI32(1))
+  }
+
+  override fun lengthPrefixedStringFunction(): String {
+    lengthPrefixedStringFunctionCall.invoke()
+    val pointer = lengthPrefixedStringFunctionCall.readI32(0)
+    return memory.readUtf8String(pointer + 4, memory.readInt(pointer))
+  }
+
+  override fun nullTerminatedStringFunction(): String {
+    nullTerminatedStringFunctionCall.invoke()
+    return memory.readNullTerminatedUtf8String(nullTerminatedStringFunctionCall.readI32(0))
+  }
+
+  override fun packedI64StringFunction(): String {
+    packedI64StringFunctionCall.invoke()
+    val packed = packedI64StringFunctionCall.readI64(0)
+    return memory.readUtf8String((packed ushr 32).toInt(), packed.toInt())
+  }
+
+  override fun unitFunction() {
+    unitFunctionCall.invoke()
+  }
+
+  override fun multipleParamFunction(p0: Int, p1: Double): Double {
+    multipleParamFunctionCall.writeI32(0, p0)
+    multipleParamFunctionCall.writeF64(1, p1)
+    multipleParamFunctionCall.invoke()
+    return multipleParamFunctionCall.readF64(0)
+  }
+
+  override fun multipleReturnFunction(): MultipleReturnFunctionResult {
+    multipleReturnFunctionCall.invoke()
+    return MultipleReturnFunctionResult(
+      r0 = multipleReturnFunctionCall.readI32(0),
+      r1 = multipleReturnFunctionCall.readI64(1),
+    )
+  }
+}

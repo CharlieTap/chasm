@@ -1,0 +1,33 @@
+@file:OptIn(InternalChasmApi::class)
+
+package com.test
+
+import io.github.charlietap.chasm.InternalChasmApi
+import io.github.charlietap.chasm.bindgen.Memory
+import io.github.charlietap.chasm.bindgen.ModuleInstance
+import io.github.charlietap.chasm.bindgen.UnboxedCall
+import io.github.charlietap.chasm.bindgen.instantiate
+import kotlin.ByteArray
+import kotlin.OptIn
+import kotlin.String
+
+public suspend fun collidingMemoryNames(binary: ByteArray): CollidingMemoryNames = instantiate(binary, emptyList(), null, stacktraces = false) { moduleInstance -> CollidingMemoryNamesImpl(moduleInstance) }
+
+private class CollidingMemoryNamesImpl(
+  moduleInstance: ModuleInstance,
+) : CollidingMemoryNames {
+  private val readStringCall_: UnboxedCall = moduleInstance.function("read_string")
+
+  override val readStringCall: Memory = moduleInstance.memory("readStringCall")
+
+  override val memory: Memory = moduleInstance.memory("memory")
+
+  override val _memory: Memory = moduleInstance.memory("_memory")
+
+  override val allocator: Memory = moduleInstance.memory("allocator")
+
+  override fun readString(): String {
+    readStringCall_.invoke()
+    return memory.readNullTerminatedUtf8String(readStringCall_.readI32(0))
+  }
+}

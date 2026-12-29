@@ -1,0 +1,109 @@
+@file:OptIn(InternalChasmApi::class)
+
+package com.test
+
+import io.github.charlietap.chasm.InternalChasmApi
+import io.github.charlietap.chasm.bindgen.ModuleInstance
+import io.github.charlietap.chasm.bindgen.UnboxedCall
+import io.github.charlietap.chasm.bindgen.instantiate
+import kotlin.Any
+import kotlin.ByteArray
+import kotlin.Double
+import kotlin.Float
+import kotlin.Int
+import kotlin.OptIn
+
+public suspend fun references(binary: ByteArray): References = instantiate(binary, emptyList(), null, stacktraces = false) { moduleInstance -> ReferencesImpl(moduleInstance) }
+
+private class ReferencesImpl(
+  moduleInstance: ModuleInstance,
+) : References {
+  private val makeLeafCall: UnboxedCall = moduleInstance.function("make_leaf")
+
+  private val leafValueCall: UnboxedCall = moduleInstance.function("leaf_value")
+
+  private val nextCall: UnboxedCall = moduleInstance.function("next")
+
+  private val linkCall: UnboxedCall = moduleInstance.function("link")
+
+  private val secondValueCall: UnboxedCall = moduleInstance.function("second_value")
+
+  private val leafPairCall: UnboxedCall = moduleInstance.function("leaf_pair", resultCount = 2)
+
+  private val mixedCall: UnboxedCall = moduleInstance.function("mixed")
+
+  private val identityAnyCall: UnboxedCall = moduleInstance.function("identity_any")
+
+  private val externCall: UnboxedCall = moduleInstance.function("extern")
+
+  private val arrayParamCall: UnboxedCall = moduleInstance.function("array_param")
+
+  override fun makeLeaf(number: Int): Any {
+    makeLeafCall.writeI32(0, number)
+    makeLeafCall.invoke()
+    return makeLeafCall.readReference(0) as Any
+  }
+
+  override fun leafValue(leaf: Any): Int {
+    leafValueCall.writeReference(0, leaf)
+    leafValueCall.invoke()
+    return leafValueCall.readI32(0)
+  }
+
+  override fun next(node: Any?): Any? {
+    nextCall.writeReference(0, node)
+    nextCall.invoke()
+    return nextCall.readReference(0)
+  }
+
+  override fun link(p0: Any, p1: Any?) {
+    linkCall.writeReference(0, p0)
+    linkCall.writeReference(1, p1)
+    linkCall.invoke()
+  }
+
+  override fun secondValue(p0: Any): Int {
+    secondValueCall.writeReference(0, p0)
+    secondValueCall.invoke()
+    return secondValueCall.readI32(0)
+  }
+
+  override fun leafPair(p0: Int): LeafPairResult {
+    leafPairCall.writeI32(0, p0)
+    leafPairCall.invoke()
+    return LeafPairResult(
+      r0 = leafPairCall.readI32(0),
+      r1 = leafPairCall.readReference(1) as Any,
+    )
+  }
+
+  override fun mixed(
+    p0: Float,
+    p1: Any,
+    p2: Double,
+  ): Double {
+    mixedCall.writeF32(0, p0)
+    mixedCall.writeReference(1, p1)
+    mixedCall.writeF64(2, p2)
+    mixedCall.invoke()
+    return mixedCall.readF64(0)
+  }
+
+  override fun identityAny(p0: Any?): Any? {
+    identityAnyCall.writeReference(0, p0)
+    identityAnyCall.invoke()
+    return identityAnyCall.readReference(0)
+  }
+
+  override fun extern(p0: Any): Any? {
+    externCall.writeReference(0, p0)
+    externCall.invoke()
+    return externCall.readReference(0)
+  }
+
+  override fun arrayParam(p0: Any?): Any {
+    arrayParamCall.writeReference(0, p0)
+    arrayParamCall.invoke()
+    return arrayParamCall.readReference(0) as Any
+  }
+}

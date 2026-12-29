@@ -1,0 +1,13 @@
+package com.test
+
+import kotlin.Any
+
+internal interface ReferenceImport {
+  public interface Imports {
+    context(instance: ReferenceImport)
+    public fun keep(node: Any)
+
+    context(instance: ReferenceImport)
+    public fun swap(current: Any?, replacement: Any): Any?
+  }
+}

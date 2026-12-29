@@ -1,0 +1,33 @@
+@file:OptIn(InternalChasmApi::class)
+
+package com.test
+
+import io.github.charlietap.chasm.InternalChasmApi
+import io.github.charlietap.chasm.bindgen.FunctionImport
+import io.github.charlietap.chasm.bindgen.ModuleInstance
+import io.github.charlietap.chasm.bindgen.instantiate
+import kotlin.ByteArray
+import kotlin.OptIn
+
+internal suspend fun unsupportedImports(binary: ByteArray, imports: UnsupportedImports.Imports): UnsupportedImports {
+  lateinit var instance: UnsupportedImportsImpl
+  val functions = listOf(
+    FunctionImport("env", "repeated") { call ->
+      context(instance) { imports.repeated(call.readI32(0)) }
+    },
+    FunctionImport("env", "open") { call ->
+      context(instance) { imports.envOpen(call.readI32(0)) }
+    },
+    FunctionImport("files", "open") { call ->
+      context(instance) { imports.filesOpen(call.readI32(0)) }
+    },
+  )
+  return instantiate(binary, functions, null, stacktraces = false) { moduleInstance ->
+    instance = UnsupportedImportsImpl(moduleInstance)
+    instance
+  }
+}
+
+private class UnsupportedImportsImpl(
+  moduleInstance: ModuleInstance,
+) : UnsupportedImports

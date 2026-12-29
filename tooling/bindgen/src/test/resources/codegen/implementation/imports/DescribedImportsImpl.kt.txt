@@ -1,0 +1,30 @@
+@file:OptIn(InternalChasmApi::class)
+
+package com.test
+
+import io.github.charlietap.chasm.InternalChasmApi
+import io.github.charlietap.chasm.bindgen.FunctionImport
+import io.github.charlietap.chasm.bindgen.ModuleInstance
+import io.github.charlietap.chasm.bindgen.instantiate
+import kotlin.ByteArray
+import kotlin.OptIn
+
+internal suspend fun describedImports(binary: ByteArray, imports: DescribedImports.Imports): DescribedImports {
+  lateinit var instance: DescribedImportsImpl
+  val functions = listOf(
+    FunctionImport("env", "load_level") { call ->
+      call.writeI32(0, context(instance) { imports.loadLevel(call.readI32(0), call.readI32(1)) })
+    },
+    FunctionImport("env", "present") { call ->
+      context(instance) { imports.present(call.readI32(0)) }
+    },
+  )
+  return instantiate(binary, functions, null, stacktraces = false) { moduleInstance ->
+    instance = DescribedImportsImpl(moduleInstance)
+    instance
+  }
+}
+
+private class DescribedImportsImpl(
+  moduleInstance: ModuleInstance,
+) : DescribedImports

@@ -1,0 +1,40 @@
+// Klib ABI Dump
+// Targets: [iosArm64, iosSimulatorArm64, js, linuxArm64, linuxX64, macosArm64, mingwX64, wasmJs]
+// Rendering settings:
+// - Signature version: 2
+// - Show manifest properties: true
+// - Show declarations: true
+
+// Library unique name: <io.github.charlietap.chasm:bindgen>
+abstract interface io.github.charlietap.chasm.bindgen/Memory { // io.github.charlietap.chasm.bindgen/Memory|null[0]
+    abstract val byteSize // io.github.charlietap.chasm.bindgen/Memory.byteSize|{}byteSize[0]
+        abstract fun <get-byteSize>(): kotlin/Int // io.github.charlietap.chasm.bindgen/Memory.byteSize.<get-byteSize>|<get-byteSize>(){}[0]
+    abstract val pages // io.github.charlietap.chasm.bindgen/Memory.pages|{}pages[0]
+        abstract fun <get-pages>(): kotlin/Int // io.github.charlietap.chasm.bindgen/Memory.pages.<get-pages>|<get-pages>(){}[0]
+
+    abstract fun copy(kotlin/Int, kotlin/Int, kotlin/Int, io.github.charlietap.chasm.bindgen/Memory = ...) // io.github.charlietap.chasm.bindgen/Memory.copy|copy(kotlin.Int;kotlin.Int;kotlin.Int;io.github.charlietap.chasm.bindgen.Memory){}[0]
+    abstract fun fill(kotlin/Int, kotlin/Byte, kotlin/Int) // io.github.charlietap.chasm.bindgen/Memory.fill|fill(kotlin.Int;kotlin.Byte;kotlin.Int){}[0]
+    abstract fun grow(kotlin/Int): kotlin/Int // io.github.charlietap.chasm.bindgen/Memory.grow|grow(kotlin.Int){}[0]
+    abstract fun move(kotlin/Int, kotlin/Int, kotlin/Int, io.github.charlietap.chasm.bindgen/Memory = ...) // io.github.charlietap.chasm.bindgen/Memory.move|move(kotlin.Int;kotlin.Int;kotlin.Int;io.github.charlietap.chasm.bindgen.Memory){}[0]
+    abstract fun readByte(kotlin/Int): kotlin/Byte // io.github.charlietap.chasm.bindgen/Memory.readByte|readByte(kotlin.Int){}[0]
+    abstract fun readBytes(kotlin/ByteArray, kotlin/Int, kotlin/Int, kotlin/Int = ...) // io.github.charlietap.chasm.bindgen/Memory.readBytes|readBytes(kotlin.ByteArray;kotlin.Int;kotlin.Int;kotlin.Int){}[0]
+    abstract fun readDouble(kotlin/Int): kotlin/Double // io.github.charlietap.chasm.bindgen/Memory.readDouble|readDouble(kotlin.Int){}[0]
+    abstract fun readFloat(kotlin/Int): kotlin/Float // io.github.charlietap.chasm.bindgen/Memory.readFloat|readFloat(kotlin.Int){}[0]
+    abstract fun readInt(kotlin/Int): kotlin/Int // io.github.charlietap.chasm.bindgen/Memory.readInt|readInt(kotlin.Int){}[0]
+    abstract fun readLong(kotlin/Int): kotlin/Long // io.github.charlietap.chasm.bindgen/Memory.readLong|readLong(kotlin.Int){}[0]
+    abstract fun readNullTerminatedUtf8String(kotlin/Int): kotlin/String // io.github.charlietap.chasm.bindgen/Memory.readNullTerminatedUtf8String|readNullTerminatedUtf8String(kotlin.Int){}[0]
+    abstract fun readShort(kotlin/Int): kotlin/Short // io.github.charlietap.chasm.bindgen/Memory.readShort|readShort(kotlin.Int){}[0]
+    abstract fun readUByte(kotlin/Int): kotlin/UByte // io.github.charlietap.chasm.bindgen/Memory.readUByte|readUByte(kotlin.Int){}[0]
+    abstract fun readUInt(kotlin/Int): kotlin/UInt // io.github.charlietap.chasm.bindgen/Memory.readUInt|readUInt(kotlin.Int){}[0]
+    abstract fun readULong(kotlin/Int): kotlin/ULong // io.github.charlietap.chasm.bindgen/Memory.readULong|readULong(kotlin.Int){}[0]
+    abstract fun readUShort(kotlin/Int): kotlin/UShort // io.github.charlietap.chasm.bindgen/Memory.readUShort|readUShort(kotlin.Int){}[0]
+    abstract fun readUtf8String(kotlin/Int, kotlin/Int): kotlin/String // io.github.charlietap.chasm.bindgen/Memory.readUtf8String|readUtf8String(kotlin.Int;kotlin.Int){}[0]
+    abstract fun writeByte(kotlin/Int, kotlin/Byte) // io.github.charlietap.chasm.bindgen/Memory.writeByte|writeByte(kotlin.Int;kotlin.Byte){}[0]
+    abstract fun writeBytes(kotlin/Int, kotlin/ByteArray, kotlin/Int = ..., kotlin/Int = ...) // io.github.charlietap.chasm.bindgen/Memory.writeBytes|writeBytes(kotlin.Int;kotlin.ByteArray;kotlin.Int;kotlin.Int){}[0]
+    abstract fun writeDouble(kotlin/Int, kotlin/Double) // io.github.charlietap.chasm.bindgen/Memory.writeDouble|writeDouble(kotlin.Int;kotlin.Double){}[0]
+    abstract fun writeFloat(kotlin/Int, kotlin/Float) // io.github.charlietap.chasm.bindgen/Memory.writeFloat|writeFloat(kotlin.Int;kotlin.Float){}[0]
+    abstract fun writeInt(kotlin/Int, kotlin/Int) // io.github.charlietap.chasm.bindgen/Memory.writeInt|writeInt(kotlin.Int;kotlin.Int){}[0]
+    abstract fun writeLong(kotlin/Int, kotlin/Long) // io.github.charlietap.chasm.bindgen/Memory.writeLong|writeLong(kotlin.Int;kotlin.Long){}[0]
+    abstract fun writeShort(kotlin/Int, kotlin/Short) // io.github.charlietap.chasm.bindgen/Memory.writeShort|writeShort(kotlin.Int;kotlin.Short){}[0]
+    abstract fun writeUtf8String(kotlin/Int, kotlin/String) // io.github.charlietap.chasm.bindgen/Memory.writeUtf8String|writeUtf8String(kotlin.Int;kotlin.String){}[0]
+}

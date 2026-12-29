@@ -2,7 +2,7 @@ package com.test
 
 import kotlin.Int
 
-public interface WasiReactorManual {
+internal interface WasiReactorManual {
   public fun initialize()
 
   public fun work(): Int

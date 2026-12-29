@@ -1,0 +1,28 @@
+@file:OptIn(InternalChasmApi::class)
+
+package com.test
+
+import io.github.charlietap.chasm.InternalChasmApi
+import io.github.charlietap.chasm.bindgen.ModuleInstance
+import io.github.charlietap.chasm.bindgen.UnboxedCall
+import io.github.charlietap.chasm.bindgen.instantiate
+import kotlin.ByteArray
+import kotlin.OptIn
+
+public suspend fun multipleReturns(binary: ByteArray): MultipleReturns = instantiate(binary, emptyList(), null, stacktraces = false) { moduleInstance -> MultipleReturnsImpl(moduleInstance) }
+
+private class MultipleReturnsImpl(
+  moduleInstance: ModuleInstance,
+) : MultipleReturns {
+  private val invokeCall: UnboxedCall = moduleInstance.function("invoke", resultCount = 4)
+
+  override fun invoke(): MultipleReturnsResult {
+    invokeCall.invoke()
+    return MultipleReturnsResult(
+      r0 = invokeCall.readI32(0),
+      r1 = invokeCall.readI64(1),
+      r2 = invokeCall.readF32(2),
+      r3 = invokeCall.readF64(3),
+    )
+  }
+}

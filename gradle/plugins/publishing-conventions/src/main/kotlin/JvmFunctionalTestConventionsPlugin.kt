@@ -17,7 +17,6 @@ import org.gradle.jvm.tasks.Jar
 import org.gradle.kotlin.dsl.configure
 import org.gradle.kotlin.dsl.configureEach
 import org.gradle.kotlin.dsl.create
-import org.gradle.kotlin.dsl.findByType
 import org.gradle.kotlin.dsl.getByType
 import org.gradle.kotlin.dsl.named
 import org.gradle.kotlin.dsl.register
@@ -53,7 +52,8 @@ class JvmFunctionalTestConventionsPlugin @Inject constructor(
         kotlin: KotlinMultiplatformExtension,
         target: KotlinJvmTarget,
     ) {
-        val artifactId = "${project.name}-jvm"
+        val rootArtifactId = project.name
+        val artifactId = "$rootArtifactId-jvm"
         val jvmJar = project.tasks.named<Jar>(target.artifactsTaskName)
         val publishesTargets = HostManager.hostIsSupported || kotlin.targets.withType<KotlinNativeTarget>().isEmpty()
         val pomPublicationName = if (publishesTargets) {
@@ -63,17 +63,32 @@ class JvmFunctionalTestConventionsPlugin @Inject constructor(
             FUNCTIONAL_TEST_JVM_PUBLICATION_NAME
         }
 
+        val pom = publicationPom(project, pomPublicationName)
+        val groupId = project.provider { project.group.toString() }
+        val publishedArtifactId = project.provider { artifactId }
         val staging = registerStaging(
             project = project,
+            taskName = STAGE_JVM_RUNTIME_TASK_NAME,
             jar = jvmJar,
-            pom = publicationPom(project, pomPublicationName),
-            artifactId = project.provider { artifactId },
+            pom = pom,
+            groupId = groupId,
+            artifactId = publishedArtifactId,
+            publishedArtifactId = publishedArtifactId,
+        )
+        val rootStaging = registerStaging(
+            project = project,
+            taskName = STAGE_ROOT_RUNTIME_TASK_NAME,
+            jar = jvmJar,
+            pom = pom,
+            groupId = groupId,
+            artifactId = project.provider { rootArtifactId },
+            publishedArtifactId = publishedArtifactId,
         )
         val mainCompilation = target.compilations.getByName(KotlinCompilation.MAIN_COMPILATION_NAME)
         configureRepositoryElements(
             project = project,
             runtimeClasspathConfigurationName = mainCompilation.runtimeDependencyConfigurationName,
-            staging = staging,
+            staging = listOf(staging, rootStaging),
         )
     }
 
@@ -136,28 +151,34 @@ class JvmFunctionalTestConventionsPlugin @Inject constructor(
     }
 
     private fun configureJvmProjectRepository(project: Project) {
+        val publishedArtifactId = publication(project, MAVEN_PUBLICATION_NAME).map { publication -> publication.artifactId }
         val staging = registerStaging(
             project = project,
+            taskName = STAGE_JVM_RUNTIME_TASK_NAME,
             jar = project.tasks.named<Jar>(JavaPlugin.JAR_TASK_NAME),
             pom = publicationPom(project, MAVEN_PUBLICATION_NAME),
-            artifactId = publishedArtifactId(project, MAVEN_PUBLICATION_NAME, project.name),
+            groupId = publication(project, MAVEN_PUBLICATION_NAME).map { publication -> publication.groupId },
+            artifactId = publishedArtifactId,
+            publishedArtifactId = publishedArtifactId,
         )
         configureRepositoryElements(
             project = project,
             runtimeClasspathConfigurationName = JavaPlugin.RUNTIME_CLASSPATH_CONFIGURATION_NAME,
-            staging = staging,
+            staging = listOf(staging),
         )
     }
 
     private fun registerStaging(
         project: Project,
+        taskName: String,
         jar: TaskProvider<Jar>,
         pom: FileCollection,
+        groupId: Provider<String>,
         artifactId: Provider<String>,
+        publishedArtifactId: Provider<String>,
     ): TaskProvider<Sync> {
-        val publicationGroup = project.group.toString()
         val publicationVersion = project.version.toString()
-        return project.tasks.register<Sync>(STAGE_JVM_RUNTIME_TASK_NAME) {
+        return project.tasks.register<Sync>(taskName) {
             group = LifecycleBasePlugin.BUILD_GROUP
             description = "Stages the JVM runtime for functional tests"
             from(jar.flatMap { it.archiveFile }) {
@@ -165,11 +186,15 @@ class JvmFunctionalTestConventionsPlugin @Inject constructor(
             }
             from(pom) {
                 rename { "${artifactId.get()}-$publicationVersion.pom" }
+                filter { line ->
+                    line.replace("<artifactId>${publishedArtifactId.get()}</artifactId>", "<artifactId>${artifactId.get()}</artifactId>")
+                }
             }
             into(
-                project.layout.buildDirectory.dir(FUNCTIONAL_TEST_REPOSITORY_PATH).zip(artifactId) { repository, id ->
-                    repository.dir("${publicationGroup.replace('.', '/')}/$id/$publicationVersion")
-                },
+                project.layout.buildDirectory
+                    .dir(FUNCTIONAL_TEST_REPOSITORY_PATH)
+                    .zip(groupId) { repository, group -> repository.dir(group.replace('.', '/')) }
+                    .zip(artifactId) { directory, artifact -> directory.dir("$artifact/$publicationVersion") },
             )
         }
     }
@@ -177,7 +202,7 @@ class JvmFunctionalTestConventionsPlugin @Inject constructor(
     private fun configureRepositoryElements(
         project: Project,
         runtimeClasspathConfigurationName: String,
-        staging: TaskProvider<Sync>,
+        staging: List<TaskProvider<Sync>>,
     ) {
         val repositoryDependencies = project.configurations.dependencyScope(
             FUNCTIONAL_TEST_REPOSITORY_DEPENDENCIES_CONFIGURATION_NAME,
@@ -211,13 +236,16 @@ class JvmFunctionalTestConventionsPlugin @Inject constructor(
         },
     )
 
-    private fun publishedArtifactId(
+    private fun publication(
         project: Project,
         publicationName: String,
-        default: String,
-    ): Provider<String> = project.provider {
-        val publications = project.extensions.findByType<PublishingExtension>()?.publications
-        (publications?.findByName(publicationName) as? MavenPublication)?.artifactId ?: default
+    ): Provider<MavenPublication> {
+        return project.provider {
+            project.extensions
+                .getByType<PublishingExtension>()
+                .publications
+                .getByName(publicationName) as MavenPublication
+        }
     }
 
     private companion object {
@@ -227,6 +255,7 @@ class JvmFunctionalTestConventionsPlugin @Inject constructor(
         private const val FUNCTIONAL_TEST_JVM_PUBLICATION_NAME = "functionalTestJvm"
         private const val FUNCTIONAL_TEST_POM_CATEGORY = "functional-test-pom"
         private const val STAGE_JVM_RUNTIME_TASK_NAME = "stageJvmRuntimeForFunctionalTest"
+        private const val STAGE_ROOT_RUNTIME_TASK_NAME = "stageRootRuntimeForFunctionalTest"
         private const val FUNCTIONAL_TEST_REPOSITORY_DEPENDENCIES_CONFIGURATION_NAME =
             "functionalTestRepositoryDependencies"
         private const val FUNCTIONAL_TEST_REPOSITORY_ELEMENTS_CONFIGURATION_NAME =

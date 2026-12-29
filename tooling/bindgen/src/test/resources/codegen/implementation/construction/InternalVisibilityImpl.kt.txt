@@ -1,0 +1,26 @@
+@file:OptIn(InternalChasmApi::class)
+
+package com.test
+
+import io.github.charlietap.chasm.InternalChasmApi
+import io.github.charlietap.chasm.bindgen.ModuleInstance
+import io.github.charlietap.chasm.bindgen.UnboxedCall
+import io.github.charlietap.chasm.bindgen.instantiate
+import kotlin.ByteArray
+import kotlin.OptIn
+
+internal suspend fun internalVisibility(binary: ByteArray): InternalVisibility = instantiate(binary, emptyList(), null, stacktraces = false) { moduleInstance -> InternalVisibilityImpl(moduleInstance) }
+
+private class InternalVisibilityImpl(
+  moduleInstance: ModuleInstance,
+) : InternalVisibility {
+  private val positionCall: UnboxedCall = moduleInstance.function("position", resultCount = 2)
+
+  override fun position(): PositionResult {
+    positionCall.invoke()
+    return PositionResult(
+      r0 = positionCall.readF32(0),
+      r1 = positionCall.readF32(1),
+    )
+  }
+}

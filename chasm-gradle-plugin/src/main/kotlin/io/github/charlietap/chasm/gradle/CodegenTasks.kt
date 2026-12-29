@@ -10,7 +10,6 @@ internal fun registerCodegenTask(
     module: WasmModule,
     sourceSetName: String,
     classpath: Provider<out Configuration>,
-    config: Provider<CodegenConfig>,
 ): TaskProvider<CodegenTask> {
     val capitalizedSourceName = sourceSetName.replaceFirstChar { it.uppercase() }
     return project.tasks.register("codegenModule$capitalizedSourceName${module.name}", CodegenTask::class.java) { task ->
@@ -20,14 +19,16 @@ internal fun registerCodegenTask(
         task.workerClasspath.from(classpath)
         task.binary.set(module.binary)
         task.allocator.set(module.allocator)
-        task.config.set(config)
         task.interfaceName.set(module.name)
         task.packageName.set(module.packageName)
         task.interfaceVisibility.set(module.interfaceVisibility)
-        task.implementationVisibility.set(module.implementationVisibility)
-        task.factoryVisibility.set(module.factoryVisibility)
+        task.generateTypesafeGlobalProperties.set(module.generateTypesafeGlobalProperties)
+        task.generateTypesafeMemoryProperties.set(module.generateTypesafeMemoryProperties)
+        task.wasi.set(module.wasi)
+        task.stacktraces.set(module.stacktraces)
         task.initializers.set(module.initializers)
-        task.functions.set(module.functions)
+        task.exportFunctions.set(module.exportFunctions)
+        task.importFunctions.set(module.importFunctions)
         task.ignoredExports.set(module.ignoredExports)
         task.outputDirectory.set(project.layout.buildDirectory.dir("generated/kotlin/$sourceSetName/${module.name}"))
     }

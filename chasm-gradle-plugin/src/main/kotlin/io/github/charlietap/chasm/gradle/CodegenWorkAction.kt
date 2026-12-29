@@ -1,11 +1,11 @@
 package io.github.charlietap.chasm.gradle
 
-import io.github.charlietap.chasm.bindgen.BindingGenerator
-import io.github.charlietap.chasm.bindgen.BindingOptions
-import io.github.charlietap.chasm.bindgen.moduleInfo
 import io.github.charlietap.chasm.config.CustomSection
 import io.github.charlietap.chasm.config.ModuleConfig
 import io.github.charlietap.chasm.embedding.shapes.expect
+import io.github.charlietap.chasm.tooling.bindgen.BindingGenerator
+import io.github.charlietap.chasm.tooling.bindgen.BindingOptions
+import io.github.charlietap.chasm.tooling.bindgen.moduleInfo
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.logging.Logging
@@ -14,20 +14,17 @@ import org.gradle.api.provider.Property
 import org.gradle.api.provider.SetProperty
 import org.gradle.workers.WorkAction
 import org.gradle.workers.WorkParameters
-import io.github.charlietap.chasm.bindgen.CodegenConfig as BindgenCodegenConfig
-import io.github.charlietap.chasm.bindgen.CodegenRuntime as BindgenCodegenRuntime
-import io.github.charlietap.chasm.bindgen.ExportedAllocator as BindgenExportedAllocator
-import io.github.charlietap.chasm.bindgen.FactoryVisibility as BindgenFactoryVisibility
-import io.github.charlietap.chasm.bindgen.FunctionParameterDefinition as BindgenFunctionParameterDefinition
-import io.github.charlietap.chasm.bindgen.ImplementationVisibility as BindgenImplementationVisibility
-import io.github.charlietap.chasm.bindgen.InterfaceVisibility as BindgenInterfaceVisibility
-import io.github.charlietap.chasm.bindgen.ReturnTypeDefinition as BindgenReturnTypeDefinition
-import io.github.charlietap.chasm.bindgen.Scalar as BindgenScalar
-import io.github.charlietap.chasm.bindgen.StringAllocationStrategy as BindgenStringAllocationStrategy
-import io.github.charlietap.chasm.bindgen.StringEncodingStrategy as BindgenStringEncodingStrategy
-import io.github.charlietap.chasm.bindgen.Type as BindgenType
-import io.github.charlietap.chasm.bindgen.WasiLinking as BindgenWasiLinking
-import io.github.charlietap.chasm.bindgen.WasmFunction as BindgenWasmFunction
+import io.github.charlietap.chasm.tooling.bindgen.ExportedAllocator as BindgenExportedAllocator
+import io.github.charlietap.chasm.tooling.bindgen.FunctionParameterDefinition as BindgenFunctionParameterDefinition
+import io.github.charlietap.chasm.tooling.bindgen.InterfaceVisibility as BindgenInterfaceVisibility
+import io.github.charlietap.chasm.tooling.bindgen.Reference as BindgenReference
+import io.github.charlietap.chasm.tooling.bindgen.ReturnTypeDefinition as BindgenReturnTypeDefinition
+import io.github.charlietap.chasm.tooling.bindgen.Scalar as BindgenScalar
+import io.github.charlietap.chasm.tooling.bindgen.StringAllocationStrategy as BindgenStringAllocationStrategy
+import io.github.charlietap.chasm.tooling.bindgen.StringEncodingStrategy as BindgenStringEncodingStrategy
+import io.github.charlietap.chasm.tooling.bindgen.Type as BindgenType
+import io.github.charlietap.chasm.tooling.bindgen.WasiLinking as BindgenWasiLinking
+import io.github.charlietap.chasm.tooling.bindgen.WasmFunction as BindgenWasmFunction
 
 internal interface CodegenWorkParameters : WorkParameters {
     val binary: RegularFileProperty
@@ -35,12 +32,14 @@ internal interface CodegenWorkParameters : WorkParameters {
     val interfaceName: Property<String>
     val packageName: Property<String>
     val interfaceVisibility: Property<InterfaceVisibility>
-    val implementationVisibility: Property<ImplementationVisibility>
-    val factoryVisibility: Property<FactoryVisibility>
-    val config: Property<CodegenConfig>
+    val generateTypesafeGlobalProperties: Property<Boolean>
+    val generateTypesafeMemoryProperties: Property<Boolean>
+    val wasi: Property<WasiLinking>
+    val stacktraces: Property<Boolean>
     val allocator: Property<ExportedAllocator>
     val initializers: SetProperty<String>
-    val functions: ListProperty<WasmFunction>
+    val exportFunctions: ListProperty<WasmFunction>
+    val importFunctions: ListProperty<WasmFunction>
     val ignoredExports: SetProperty<String>
 }
 
@@ -59,15 +58,17 @@ internal abstract class CodegenWorkAction : WorkAction<CodegenWorkParameters> {
         val options = BindingOptions(
             interfaceName = params.interfaceName.get(),
             packageName = params.packageName.get(),
-            config = params.config.get().toBindgen(),
             interfaceVisibility = BindgenInterfaceVisibility.valueOf(params.interfaceVisibility.get().name),
-            implementationVisibility = BindgenImplementationVisibility.valueOf(params.implementationVisibility.get().name),
-            factoryVisibility = BindgenFactoryVisibility.valueOf(params.factoryVisibility.get().name),
+            generateTypesafeGlobalProperties = params.generateTypesafeGlobalProperties.get(),
+            generateTypesafeMemoryProperties = params.generateTypesafeMemoryProperties.get(),
+            wasi = params.wasi.get().toBindgen(),
+            stacktraces = params.stacktraces.get(),
             allocator = params.allocator.orNull?.let { allocator ->
                 BindgenExportedAllocator(allocator.allocationFunction, allocator.deallocationFunction)
             },
             initializers = params.initializers.get(),
-            functions = params.functions.get().map { function -> function.toBindgen() },
+            functions = params.exportFunctions.get().map { function -> function.toBindgen() },
+            imports = params.importFunctions.get().map { function -> function.toBindgen() },
             ignoredExports = params.ignoredExports.get(),
         )
         val specs = BindingGenerator(PluginLogger(logger)).generate(info, options)
@@ -81,14 +82,6 @@ internal abstract class CodegenWorkAction : WorkAction<CodegenWorkParameters> {
         }
     }
 }
-
-private fun CodegenConfig.toBindgen() = BindgenCodegenConfig(
-    generateTypesafeGlobalProperties = generateTypesafeGlobalProperties,
-    generateTypesafeMemoryProperties = generateTypesafeMemoryProperties,
-    generateSuspendingFactories = generateSuspendingFactories,
-    runtime = BindgenCodegenRuntime.valueOf(runtime.name),
-    wasi = wasi.toBindgen(),
-)
 
 private fun WasiLinking.toBindgen(): BindgenWasiLinking {
     return when (this) {
@@ -113,10 +106,12 @@ private fun WasmFunction.toBindgen() = BindgenWasmFunction(
         type = returnType.type.toBindgen(),
         stringEncodingStrategy = returnType.stringEncodingStrategy?.toBindgen(),
     ),
+    moduleName = moduleName,
 )
 
 private fun Type.toBindgen(): BindgenType = when (this) {
     is Scalar -> BindgenScalar.valueOf(name)
+    Reference -> BindgenReference
     else -> UnknownType(this)
 }
 

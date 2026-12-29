@@ -119,10 +119,8 @@ androidx-compose-viewmodel = { module = "androidx.lifecycle:lifecycle-viewmodel-
 
 chasm-jvm = { module = "io.github.charlietap.chasm:chasm-jvm", version.ref = "version-name"}
 chasm-kmp = { module = "io.github.charlietap.chasm:chasm", version.ref = "version-name"}
-system1-jvm = { module = "io.github.charlietap.chasm:system1-jvm", version.ref = "version-name"}
 system1-kmp = { module = "io.github.charlietap.chasm:system1", version.ref = "version-name"}
-vm-jvm = { module = "io.github.charlietap.chasm:vm-jvm", version.ref = "version-name"}
-vm-kmp = { module = "io.github.charlietap.chasm:vm", version.ref = "version-name"}
+bindgen-kmp = { module = "io.github.charlietap.chasm:bindgen", version.ref = "version-name"}
 tooling-bindgen = { module = "io.github.charlietap.chasm:tooling-bindgen", version.ref = "version-name"}
 
 asm = { module = "org.ow2.asm:asm", version.ref = "asm" }

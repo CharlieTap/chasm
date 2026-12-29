@@ -5,7 +5,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.test.chasm.FactorialService
 import com.test.chasm.FibonacciService
+import com.test.chasm.GameService
 import com.test.chasm.InteropService
+import com.test.chasm.Mixer
 import com.test.chasm.StringService
 import com.test.chasm.TestService
 import dev.zacsweers.metro.AppScope
@@ -26,13 +28,16 @@ import kotlinx.coroutines.launch
 class ChasmViewModel(
     private val factorialService: FactorialService,
     private val fibonacciService: FibonacciService,
+    private val gameService: GameService,
     private val interopService: InteropService,
+    private val mixer: Mixer,
     private val stringService: StringService,
     private val testService: TestService,
 ) : MVIViewModel<ChasmState, ChasmEvent, ChasmEffect>() {
 
     init {
         factorialPrinter()
+        gamePrinter()
         interopPrinter()
         testPrinter()
     }
@@ -81,6 +86,23 @@ class ChasmViewModel(
     private fun factorialPrinter() {
         val factorial = factorialService.factorial(5)
         Log.d("ChasmViewModel", "factorial: $factorial")
+    }
+
+    private fun gamePrinter() {
+
+        gameService.newGame("Zelda", seed = 3)
+        gameService.update(0.5f)
+        gameService.save()
+
+        val level = ByteArray(64)
+        gameService.memory.readBytes(level, memoryPointer = gameService.map(), bytesToRead = level.size)
+
+        Log.d("ChasmViewModel", "game player: ${gameService.playerName()}")
+        Log.d("ChasmViewModel", "game position: ${gameService.playerPosition()}")
+        Log.d("ChasmViewModel", "game score: ${gameService.score}")
+        Log.d("ChasmViewModel", "game level: ${level.sum()}")
+
+        mixer.run()
     }
 
     private fun interopPrinter() {

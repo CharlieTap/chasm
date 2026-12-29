@@ -80,8 +80,6 @@ class ChasmPluginFunctionalTest {
 
         val multiplatformProject = project(
             build = """
-                import io.github.charlietap.chasm.gradle.CodegenConfig
-
                 plugins {
                     id("$pluginId")
                     id("org.jetbrains.kotlin.multiplatform")
@@ -94,7 +92,6 @@ class ChasmPluginFunctionalTest {
                 chasm {
                     modules.create("CommonService") {
                         packageName.set("test.chasm")
-                        codegenConfig.set(CodegenConfig(generateSuspendingFactories = true))
                     }
                 }
             """,
@@ -104,43 +101,7 @@ class ChasmPluginFunctionalTest {
     }
 
     @Test
-    fun `Chasm runtime rejects multiplatform web targets`() {
-        listOf("js()", "wasmJs()").forEach { target ->
-            val project = project(
-                build = """
-                    import io.github.charlietap.chasm.gradle.CodegenConfig
-                    import io.github.charlietap.chasm.gradle.CodegenRuntime
-
-                    plugins {
-                        id("$pluginId")
-                        id("org.jetbrains.kotlin.multiplatform")
-                    }
-
-                    chasm {
-                        modules.create("DirectService") {
-                            packageName.set("test.chasm")
-                            codegenConfig.set(CodegenConfig(runtime = CodegenRuntime.CHASM))
-                        }
-                    }
-
-                    kotlin {
-                        jvm()
-                        $target
-                    }
-                """,
-            )
-
-            val result = project.buildAndFail("codegenModuleCommonMainDirectService")
-
-            assertContains(
-                result.output,
-                "CodegenRuntime.CHASM only supports Chasm's JVM, Android, and Kotlin/Native targets.",
-            )
-        }
-    }
-
-    @Test
-    fun `portable runtime supports multiplatform web targets`() {
+    fun `web targets are supported with WASI linking`() {
         val project = project(
             build = """
                 plugins {
@@ -149,7 +110,7 @@ class ChasmPluginFunctionalTest {
                 }
 
                 chasm {
-                    modules.create("PortableService") {
+                    modules.create("WebService") {
                         packageName.set("test.chasm")
                     }
                 }
@@ -159,15 +120,19 @@ class ChasmPluginFunctionalTest {
                     wasmJs()
                 }
             """,
+            binary = WASI_PREVIEW1_WASM_MODULE,
         )
 
-        val result = project.build("codegenModuleCommonMainPortableService")
+        project.build("codegenModuleCommonMainWebService")
 
-        assertContains(result.output, "codegenModuleCommonMainPortableService")
+        assertContains(
+            project.readGenerated("commonMain", "WebService", "WebServiceImpl.kt"),
+            "wasiConfig: WasiConfig = WasiConfig()",
+        )
     }
 
     @Test
-    fun `Chasm WASI runtime supports configuration cache and isolated projects`() {
+    fun `WASI linking supports configuration cache and isolated projects`() {
         val project = wasiMultiplatformProject()
         val arguments = arrayOf(
             ":consumer:codegenModuleCommonMainWasiService",
@@ -183,7 +148,7 @@ class ChasmPluginFunctionalTest {
     }
 
     @Test
-    fun `Chasm WASI runtime supports configuration on demand`() {
+    fun `WASI linking supports configuration on demand`() {
         val project = wasiMultiplatformProject(
             unrelatedBuild = """
                 error("Unrelated project was configured")
@@ -197,121 +162,61 @@ class ChasmPluginFunctionalTest {
     }
 
     @Test
-    fun `JVM runtime dependency selection remains lazy`() {
-        RuntimeDependencyConfiguration.entries.forEach { selection ->
-            val configurationName = selection.name.lowercase()
-            listOf(
-                "PORTABLE_VM" to "vm-jvm",
-                "CHASM" to "chasm-jvm",
-            ).forEach { (runtime, artifact) ->
-                val project = project(
-                    build = """
-                        import io.github.charlietap.chasm.gradle.CodegenConfig
-                        import io.github.charlietap.chasm.gradle.CodegenRuntime
-                        import io.github.charlietap.chasm.gradle.RuntimeDependencyConfiguration
-
-                        plugins {
-                            id("$pluginId")
-                            id("org.jetbrains.kotlin.jvm")
-                        }
-
-                        chasm {
-                            runtimeDependencyConfiguration.set(RuntimeDependencyConfiguration.${selection.name})
-                            modules.create("RuntimeService") {
-                                packageName.set("test.chasm")
-                                codegenConfig.set(CodegenConfig(runtime = CodegenRuntime.$runtime))
-                            }
-                        }
-                    """,
-                )
-
-                val result = project.build("dependencies", "--configuration=$configurationName")
-                assertContains(result.output, "io.github.charlietap.chasm:$artifact:")
-                val otherArtifact = if (artifact == "vm-jvm") "chasm-jvm" else "vm-jvm"
-                assertFalse(result.output.contains("io.github.charlietap.chasm:$otherArtifact:"))
-            }
-        }
-    }
-
-    @Test
-    fun `JVM WASI dependency follows automatic linking`() {
-        RuntimeDependencyConfiguration.entries.forEach { selection ->
-            val configurationName = selection.name.lowercase()
-            listOf("Disabled" to false, "Automatic()" to true).forEach { (wasi, linked) ->
-                val project = project(
-                    build = """
-                        import io.github.charlietap.chasm.gradle.CodegenConfig
-                        import io.github.charlietap.chasm.gradle.CodegenRuntime
-                        import io.github.charlietap.chasm.gradle.RuntimeDependencyConfiguration
-                        import io.github.charlietap.chasm.gradle.WasiLinking
-
-                        plugins {
-                            id("$pluginId")
-                            id("org.jetbrains.kotlin.jvm")
-                        }
-
-                        chasm {
-                            runtimeDependencyConfiguration.set(RuntimeDependencyConfiguration.${selection.name})
-                            modules.create("WasiService") {
-                                packageName.set("test.chasm")
-                                codegenConfig.set(
-                                    CodegenConfig(
-                                        runtime = CodegenRuntime.CHASM,
-                                        wasi = WasiLinking.$wasi,
-                                    ),
-                                )
-                            }
-                        }
-                    """,
-                )
-
-                val result = project.build("dependencies", "--configuration=$configurationName")
-                assertEquals(
-                    linked,
-                    result.output.contains(wasiPreview1JvmDependency),
-                )
-                assertFalse(result.output.contains(wasiPreview1Dependency))
-            }
-        }
-    }
-
-    @Test
-    fun `portable runtime rejects WASI Preview 1 linking`() {
-        val project = project(
-            build = """
-                import io.github.charlietap.chasm.gradle.CodegenConfig
-                import io.github.charlietap.chasm.gradle.WasiLinking
-
-                plugins {
-                    id("$pluginId")
-                    id("org.jetbrains.kotlin.jvm")
-                }
-
-                chasm {
-                    modules.create("WasiService") {
-                        packageName.set("test.chasm")
-                        codegenConfig.set(CodegenConfig(wasi = WasiLinking.Automatic()))
-                    }
-                }
+    fun `the runtime is an implementation dependency of an internal interface`() {
+        val project = jvmProject(
+            settings = """
+                generateTypesafeMemoryProperties.set(true)
             """,
         )
 
-        val result = project.buildAndFail("codegenModuleMainWasiService")
+        val api = project.build("dependencies", "--configuration=api").output
+        val implementation = project.build("dependencies", "--configuration=implementation").output
 
-        assertContains(
-            result.output,
-            "WasiLinking.Automatic requires CodegenRuntime.CHASM",
-        )
+        assertFalse(api.contains(bindgenDependency))
+        assertFalse(api.contains(wasiPreview1Dependency))
+        assertContains(implementation, bindgenDependency)
     }
 
     @Test
-    fun `WASI Preview 1 linking accepts every published multiplatform target`() {
+    fun `the runtime is an api dependency of a public interface with memory`() {
+        val project = jvmProject(
+            settings = """
+                interfaceVisibility.set(InterfaceVisibility.PUBLIC)
+                generateTypesafeMemoryProperties.set(true)
+                wasi.set(WasiLinking.Disabled)
+            """,
+        )
+
+        val api = project.build("dependencies", "--configuration=api").output
+        val implementation = project.build("dependencies", "--configuration=implementation").output
+
+        assertContains(api, bindgenDependency)
+        assertFalse(api.contains(wasiPreview1Dependency))
+        assertFalse(implementation.contains(bindgenDependency))
+    }
+
+    @Test
+    fun `WASI is an api dependency of a public interface that links it`() {
+        val project = jvmProject(
+            settings = """
+                interfaceVisibility.set(InterfaceVisibility.PUBLIC)
+            """,
+        )
+
+        val api = project.build("dependencies", "--configuration=api").output
+        val implementation = project.build("dependencies", "--configuration=implementation").output
+
+        assertContains(api, wasiPreview1Dependency)
+        assertFalse(api.contains(bindgenDependency))
+        assertContains(implementation, bindgenDependency)
+    }
+
+    @Test
+    fun `every published multiplatform target is accepted`() {
         val project = project(
             gradleProperties = "kotlin.native.ignoreDisabledTargets=true",
             build = """
-                import io.github.charlietap.chasm.gradle.CodegenConfig
-                import io.github.charlietap.chasm.gradle.CodegenRuntime
-                import io.github.charlietap.chasm.gradle.WasiLinking
+                import io.github.charlietap.chasm.gradle.InterfaceVisibility
 
                 plugins {
                     id("$pluginId")
@@ -320,6 +225,8 @@ class ChasmPluginFunctionalTest {
 
                 kotlin {
                     jvm()
+                    js()
+                    wasmJs()
                     linuxX64()
                     linuxArm64()
                     macosArm64()
@@ -329,73 +236,26 @@ class ChasmPluginFunctionalTest {
                 }
 
                 chasm {
-                    modules.create("WasiService") {
+                    modules.create("EveryTargetService") {
                         packageName.set("test.chasm")
-                        codegenConfig.set(
-                            CodegenConfig(
-                                runtime = CodegenRuntime.CHASM,
-                                wasi = WasiLinking.Automatic(),
-                            ),
-                        )
+                        interfaceVisibility.set(InterfaceVisibility.PUBLIC)
                     }
                 }
             """,
         )
 
-        val result = project.build(
-            "dependencies",
-            "--configuration=commonMainImplementation",
-            gradleVersion = "9.7.1",
-        )
+        val api = project.build("dependencies", "--configuration=commonMainApi", gradleVersion = "9.7.1").output
+        val implementation = project.build("dependencies", "--configuration=commonMainImplementation", gradleVersion = "9.7.1").output
 
-        assertContains(
-            result.output,
-            wasiPreview1Dependency,
-        )
-        assertFalse(result.output.contains("system1-jvm"))
+        assertContains(api, wasiPreview1Dependency)
+        assertContains(implementation, bindgenDependency)
     }
 
     @Test
-    fun `multiplatform runtime selects the matching dependency`() {
-        listOf(
-            "PORTABLE_VM" to "vm",
-            "CHASM" to "chasm",
-        ).forEach { (runtime, artifact) ->
-            val project = project(
-                build = """
-                    import io.github.charlietap.chasm.gradle.CodegenConfig
-                    import io.github.charlietap.chasm.gradle.CodegenRuntime
-
-                    plugins {
-                        id("$pluginId")
-                        id("org.jetbrains.kotlin.multiplatform")
-                    }
-
-                    kotlin {
-                        jvm()
-                    }
-
-                    chasm {
-                        modules.create("RuntimeService") {
-                            packageName.set("test.chasm")
-                            codegenConfig.set(CodegenConfig(runtime = CodegenRuntime.$runtime))
-                        }
-                    }
-                """,
-            )
-
-            val result = project.build("dependencies", "--configuration=commonMainImplementation")
-            assertContains(result.output, "io.github.charlietap.chasm:$artifact:")
-            val otherArtifact = if (artifact == "vm") "chasm" else "vm"
-            assertFalse(result.output.contains("io.github.charlietap.chasm:$otherArtifact:"))
-        }
-    }
-
-    @Test
-    fun `runtime change invalidates generated output`() {
-        fun build(runtime: String) = """
-            import io.github.charlietap.chasm.gradle.CodegenConfig
-            import io.github.charlietap.chasm.gradle.CodegenRuntime
+    fun `module setting change invalidates generated output`() {
+        fun build(changing: String) = """
+            import io.github.charlietap.chasm.gradle.InterfaceVisibility
+            import io.github.charlietap.chasm.gradle.WasiLinking
 
             plugins {
                 id("$pluginId")
@@ -403,28 +263,59 @@ class ChasmPluginFunctionalTest {
             }
 
             chasm {
-                modules.create("SwitchingService") {
+                modules.create("StableService") {
                     packageName.set("test.chasm")
-                    codegenConfig.set(CodegenConfig(runtime = CodegenRuntime.$runtime))
+                }
+                modules.create("ChangingService") {
+                    packageName.set("test.chasm")
+                    $changing
                 }
             }
         """
-        val project = project(build = build("PORTABLE_VM"))
-        val task = "codegenModuleMainSwitchingService"
+        val project = project(build = build(""), binary = WASI_PREVIEW1_WASM_MODULE)
+        val tasks = arrayOf("codegenModuleMainStableService", "codegenModuleMainChangingService", "--configuration-cache")
 
-        project.build(task, "--configuration-cache")
-        assertContains(
-            project.readGenerated("main", "SwitchingService", "SwitchingServiceImpl.kt"),
-            "io.github.charlietap.chasm.vm",
+        project.build(*tasks)
+
+        listOf(
+            "interfaceVisibility.set(InterfaceVisibility.PUBLIC)" to "public suspend fun changingService(",
+            "stacktraces.set(true)" to "stacktraces = true",
+            "wasi.set(WasiLinking.Disabled)" to "FunctionImport(\"wasi_snapshot_preview1\"",
+            "generateTypesafeMemoryProperties.set(true)" to "override val memory",
+        ).forEach { (setting, generated) ->
+
+            project.write("build.gradle.kts", build(setting))
+            val changed = project.build(*tasks)
+
+            assertEquals(TaskOutcome.UP_TO_DATE, changed.task(":codegenModuleMainStableService")?.outcome)
+            assertEquals(TaskOutcome.SUCCESS, changed.task(":codegenModuleMainChangingService")?.outcome)
+            assertContains(project.readGenerated("main", "ChangingService", "ChangingServiceImpl.kt"), generated)
+        }
+    }
+
+    @Test
+    fun `exports and imports blocks reach the codegen task`() {
+        val project = jvmProject(
+            settings = """
+                exports {
+                    function("answer") {
+                        intReturnType()
+                    }
+                }
+                imports {
+                    function("record", module = "env") {
+                        intParam("event")
+                    }
+                }
+            """,
+            binary = RICH_WASM_MODULE,
         )
 
-        project.write("build.gradle.kts", build("CHASM"))
-        val changed = project.build(task, "--configuration-cache")
+        project.build("codegenModuleMainJvmService")
 
-        assertTrue(changed.task(":$task")?.outcome == TaskOutcome.SUCCESS)
-        val generated = project.readGenerated("main", "SwitchingService", "SwitchingServiceImpl.kt")
-        assertContains(generated, "io.github.charlietap.chasm.embedding")
-        assertFalse(generated.contains("io.github.charlietap.chasm.vm"))
+        val generated = project.readGenerated("main", "JvmService", "JvmService.kt")
+        assertContains(generated, "fun answer(): Int")
+        assertContains(generated, "fun record(event: Int)")
     }
 
     @Test
@@ -455,45 +346,19 @@ class ChasmPluginFunctionalTest {
     }
 
     @Test
-    fun `WASI linking without matching imports preserves the factory API`() {
-        val project = project(
-            build = """
-                import io.github.charlietap.chasm.gradle.CodegenConfig
-                import io.github.charlietap.chasm.gradle.CodegenRuntime
-                import io.github.charlietap.chasm.gradle.WasiLinking
+    fun `WASI linking without matching imports leaves out the WASI parameter`() {
+        val project = jvmProject()
 
-                plugins {
-                    id("$pluginId")
-                    id("org.jetbrains.kotlin.jvm")
-                }
+        project.build("codegenModuleMainJvmService")
 
-                chasm {
-                    modules.create("WasiService") {
-                        packageName.set("test.chasm")
-                        codegenConfig.set(
-                            CodegenConfig(
-                                runtime = CodegenRuntime.CHASM,
-                                wasi = WasiLinking.Automatic(),
-                            ),
-                        )
-                    }
-                }
-            """,
-        )
-
-        project.build("codegenModuleMainWasiService")
-
-        val generated = project.readGenerated("main", "WasiService", "WasiServiceImpl.kt")
+        val generated = project.readGenerated("main", "JvmService", "JvmServiceImpl.kt")
         assertFalse(generated.contains("WasiConfig"))
     }
 
     @Test
-    fun `Chasm runtime generates and executes direct bindings`() {
+    fun `generated bindings compile and run`() {
         val project = project(
             build = """
-                import io.github.charlietap.chasm.gradle.CodegenConfig
-                import io.github.charlietap.chasm.gradle.CodegenRuntime
-
                 plugins {
                     id("$pluginId")
                     id("org.jetbrains.kotlin.jvm")
@@ -501,25 +366,24 @@ class ChasmPluginFunctionalTest {
                 }
 
                 application {
-                    mainClass.set("test.consumer.Main")
+                    mainClass.set("test.consumer.MainKt")
                 }
 
                 chasm {
-                    modules.create("DirectService") {
+                    modules.create("CounterModule") {
                         binary.set(layout.projectDirectory.file("src/main/wasm/rich.wasm"))
                         packageName.set("test.generated")
                         initializers.set(linkedSetOf("initialize", "start", "finish"))
-                        codegenConfig.set(
-                            CodegenConfig(
-                                generateTypesafeGlobalProperties = true,
-                                generateTypesafeMemoryProperties = true,
-                                runtime = CodegenRuntime.CHASM,
-                            ),
-                        )
+                        generateTypesafeGlobalProperties.set(true)
+                        generateTypesafeMemoryProperties.set(true)
+                        imports {
+                            function("record") {
+                                intParam("event")
+                            }
+                        }
                     }
                 }
             """,
-            binary = RICH_WASM_MODULE,
         )
         project.writeBytes("src/main/wasm/rich.wasm", RICH_WASM_MODULE)
         project.writeBytes("src/main/resources/module.wasm", RICH_WASM_MODULE)
@@ -528,58 +392,43 @@ class ChasmPluginFunctionalTest {
             """
                 package test.consumer
 
-                import io.github.charlietap.chasm.embedding.codegen.FunctionImport
-                import io.github.charlietap.chasm.host.HostFunction
-                import io.github.charlietap.chasm.host.readI32
-                import io.github.charlietap.chasm.type.FunctionType
-                import io.github.charlietap.chasm.type.NumberType
-                import io.github.charlietap.chasm.type.ResultType
-                import io.github.charlietap.chasm.type.ValueType
-                import kotlinx.coroutines.runBlocking
-                import test.generated.directService
+                import test.generated.CounterModule
+                import test.generated.counterModule
 
-                object Main {
-                    @JvmStatic
-                    fun main(args: Array<String>) = runBlocking {
-                        val binary = requireNotNull(Main::class.java.getResourceAsStream("/module.wasm")).readBytes()
-                        val events = mutableListOf<Int>()
-                        val record = FunctionImport(
-                            moduleName = "env",
-                            entityName = "record",
-                            type = FunctionType(
-                                params = ResultType(listOf(ValueType.Number(NumberType.I32))),
-                                results = ResultType(emptyList()),
-                            ),
-                            function = HostFunction { parameters, _ ->
-                                events += parameters.readI32(0)
-                            },
-                        )
-                        val service = directService(binary, imports = listOf(record))
-                        check(events == listOf(1, 2, 3))
-                        check(service.answer() == 16)
-                        check(service.counter == 16)
-                        service.counter = 21
-                        check(service.answer() == 21)
-                        val bytes = byteArrayOf(4, 5, 6)
-                        service.memory.write(pointer = 8, buffer = bytes)
-                        check(service.memory.read(ByteArray(3), memoryPointer = 8).contentEquals(bytes))
-                        println("DIRECT_CHASM_OK")
+                internal class Recorder : CounterModule.Imports {
+
+                    val events = mutableListOf<Int>()
+
+                    context(instance: CounterModule)
+                    override fun record(event: Int) {
+                        instance.memory.writeInt(0, event)
+                        events += event
                     }
+                }
+
+                suspend fun main() {
+                    val binary = requireNotNull(Recorder::class.java.getResourceAsStream("/module.wasm")).readBytes()
+                    val recorder = Recorder()
+                    val counter = counterModule(binary, recorder)
+                    check(recorder.events == listOf(1, 2, 3))
+                    check(counter.memory.readInt(0) == 3)
+                    check(counter.answer() == 16)
+                    counter.counter = 21
+                    check(counter.answer() == 21)
+                    println("COUNTER_OK")
                 }
             """,
         )
 
         val result = project.build("run")
 
-        assertContains(result.output, "DIRECT_CHASM_OK")
+        assertContains(result.output, "COUNTER_OK")
     }
 
     @Test
-    fun `Chasm runtime automatically links required WASI Preview 1 imports`() {
+    fun `generated bindings link WASI and run`() {
         val project = project(
             build = """
-                import io.github.charlietap.chasm.gradle.CodegenConfig
-                import io.github.charlietap.chasm.gradle.CodegenRuntime
                 import io.github.charlietap.chasm.gradle.WasiLinking
 
                 plugins {
@@ -589,18 +438,13 @@ class ChasmPluginFunctionalTest {
                 }
 
                 application {
-                    mainClass.set("test.consumer.Main")
+                    mainClass.set("test.consumer.MainKt")
                 }
 
                 chasm {
-                    modules.create("WasiService") {
+                    modules.create("WasiModule") {
                         packageName.set("test.generated")
-                        codegenConfig.set(
-                            CodegenConfig(
-                                runtime = CodegenRuntime.CHASM,
-                                wasi = WasiLinking.Automatic(generateExitCode = true),
-                            ),
-                        )
+                        wasi.set(WasiLinking.Automatic(generateExitCode = true))
                     }
                 }
             """,
@@ -612,124 +456,39 @@ class ChasmPluginFunctionalTest {
             """
                 package test.consumer
 
-                import io.github.charlietap.chasm.embedding.error.WasmTrapException
                 import io.github.charlietap.chasm.system1.WasiConfig
                 import io.github.charlietap.chasm.system1.WasiOutput
                 import io.github.charlietap.chasm.system1.WasiPipe
-                import kotlinx.coroutines.runBlocking
-                import test.generated.wasiService
+                import test.generated.WasiModule
+                import test.generated.wasiModule
 
-                object Main {
-                    @JvmStatic
-                    fun main(args: Array<String>) = runBlocking {
-                        val binary = requireNotNull(Main::class.java.getResourceAsStream("/module.wasm")).readBytes()
-                        val output = WasiPipe()
-                        val service = wasiService(binary, wasiConfig = WasiConfig(stdout = WasiOutput.Pipe(output)))
+                suspend fun main() {
+                    val binary = requireNotNull(WasiModule::class.java.getResourceAsStream("/module.wasm")).readBytes()
+                    val output = WasiPipe()
+                    val module = wasiModule(binary, WasiConfig(stdout = WasiOutput.Pipe(output)))
 
-                        check(service.write() == 0)
-                        val bytes = ByteArray(16)
-                        val count = output.tryRead(bytes)
-                        check(bytes.decodeToString(0, count) == "hello")
+                    check(module.write() == 0)
+                    val bytes = ByteArray(16)
+                    val count = output.tryRead(bytes)
+                    check(bytes.decodeToString(0, count) == "hello")
 
-                        val failure = runCatching { service.terminate() }.exceptionOrNull()
-                        check(failure is WasmTrapException)
-                        check(service.exitCode == 7)
-                        println("WASI_PREVIEW1_AUTOLINK_OK")
-                    }
+                    check(module.exitCode == null)
+                    check(runCatching { module.terminate() }.isFailure)
+                    check(module.exitCode == 7)
+                    println("WASI_OK")
                 }
             """,
         )
 
         val result = project.build("run")
 
-        assertContains(result.output, "WASI_PREVIEW1_AUTOLINK_OK")
+        assertContains(result.output, "WASI_OK")
     }
 
     @Test
-    fun `Chasm factory executes custom module and instance factories`() {
+    fun `complete codegen surface compiles`() {
         val project = project(
             build = """
-                import io.github.charlietap.chasm.gradle.CodegenConfig
-                import io.github.charlietap.chasm.gradle.CodegenRuntime
-
-                plugins {
-                    id("$pluginId")
-                    id("org.jetbrains.kotlin.jvm")
-                    application
-                }
-
-                application {
-                    mainClass.set("test.consumer.Main")
-                }
-
-                chasm {
-                    modules.create("CustomFactoryService") {
-                        packageName.set("test.generated")
-                        codegenConfig.set(CodegenConfig(runtime = CodegenRuntime.CHASM))
-                    }
-                }
-            """,
-            binary = ANSWER_WASM_MODULE,
-        )
-        project.writeBytes("src/main/resources/module.wasm", ANSWER_WASM_MODULE)
-        project.write(
-            "src/main/kotlin/test/consumer/Main.kt",
-            """
-                package test.consumer
-
-                import io.github.charlietap.chasm.embedding.instance
-                import io.github.charlietap.chasm.embedding.module
-                import io.github.charlietap.chasm.embedding.shapes.Module
-                import io.github.charlietap.chasm.embedding.shapes.`expect`
-                import kotlinx.coroutines.runBlocking
-                import kotlinx.coroutines.yield
-                import test.generated.customFactoryService
-
-                object Main {
-                    @JvmStatic
-                    fun main(args: Array<String>) = runBlocking {
-                        val binary = requireNotNull(Main::class.java.getResourceAsStream("/module.wasm")).readBytes()
-                        var moduleFactoryCalls = 0
-                        var instanceFactoryCalls = 0
-                        var decodedModule: Module? = null
-
-                        val service = customFactoryService(
-                            binary = binary,
-                            moduleFactory = { bytes ->
-                                yield()
-                                moduleFactoryCalls += 1
-                                check(bytes === binary)
-                                module(bytes).`expect`("module factory").also { decodedModule = it }
-                            },
-                            instanceFactory = { store, module, imports ->
-                                yield()
-                                instanceFactoryCalls += 1
-                                check(module === decodedModule)
-                                check(imports.isEmpty())
-                                instance(store, module, imports).`expect`("instance factory")
-                            },
-                        )
-
-                        check(moduleFactoryCalls == 1)
-                        check(instanceFactoryCalls == 1)
-                        check(service.answer() == 42)
-                        println("CUSTOM_FACTORY_CHASM_OK")
-                    }
-                }
-            """,
-        )
-
-        val result = project.build("run")
-
-        assertContains(result.output, "CUSTOM_FACTORY_CHASM_OK")
-    }
-
-    @Test
-    fun `complete Chasm codegen surface compiles`() {
-        val project = project(
-            build = """
-                import io.github.charlietap.chasm.gradle.CodegenConfig
-                import io.github.charlietap.chasm.gradle.CodegenRuntime
                 import io.github.charlietap.chasm.gradle.ExportedAllocator
                 import io.github.charlietap.chasm.gradle.StringEncodingStrategy
 
@@ -740,45 +499,46 @@ class ChasmPluginFunctionalTest {
 
                 chasm {
                     modules.create("FullSurfaceService") {
-                        packageName.set("test.generated")
+                        packageName.set("test.chasm")
                         allocator.set(ExportedAllocator("alloc", "free"))
-                        codegenConfig.set(
-                            CodegenConfig(
-                                generateTypesafeGlobalProperties = true,
-                                generateTypesafeMemoryProperties = true,
-                                runtime = CodegenRuntime.CHASM,
-                            ),
-                        )
-                        function("pointer_string_param") {
-                            stringParam("value", StringEncodingStrategy.POINTER_AND_LENGTH)
-                        }
-                        function("length_prefixed_string_param") {
-                            stringParam("value", StringEncodingStrategy.LENGTH_PREFIXED)
-                        }
-                        function("null_terminated_string_param") {
-                            stringParam("value", StringEncodingStrategy.NULL_TERMINATED)
-                        }
-                        function("packed_string_param") {
-                            stringParam("value", StringEncodingStrategy.PACKED_POINTER_AND_LENGTH)
-                        }
-                        function("free_string_param") {
-                            stringParam(
-                                "value",
-                                StringEncodingStrategy.POINTER_AND_LENGTH,
-                                freeAfterCall = true,
-                            )
-                        }
-                        function("pointer_string_return") {
-                            stringReturnType(StringEncodingStrategy.POINTER_AND_LENGTH)
-                        }
-                        function("length_prefixed_string_return") {
-                            stringReturnType(StringEncodingStrategy.LENGTH_PREFIXED)
-                        }
-                        function("null_terminated_string_return") {
-                            stringReturnType(StringEncodingStrategy.NULL_TERMINATED)
-                        }
-                        function("packed_string_return") {
-                            stringReturnType(StringEncodingStrategy.PACKED_POINTER_AND_LENGTH)
+                        generateTypesafeGlobalProperties.set(true)
+                        generateTypesafeMemoryProperties.set(true)
+                        exports {
+                            function("pointer_string_param") {
+                                stringParam("value", StringEncodingStrategy.POINTER_AND_LENGTH)
+                            }
+                            function("length_prefixed_string_param") {
+                                stringParam("value", StringEncodingStrategy.LENGTH_PREFIXED)
+                            }
+                            function("null_terminated_string_param") {
+                                stringParam("value", StringEncodingStrategy.NULL_TERMINATED)
+                            }
+                            function("packed_string_param") {
+                                stringParam("value", StringEncodingStrategy.PACKED_POINTER_AND_LENGTH)
+                            }
+                            function("free_string_param") {
+                                stringParam(
+                                    "value",
+                                    StringEncodingStrategy.POINTER_AND_LENGTH,
+                                    freeAfterCall = true,
+                                )
+                            }
+                            function("pointer_string_return") {
+                                stringReturnType(StringEncodingStrategy.POINTER_AND_LENGTH)
+                            }
+                            function("length_prefixed_string_return") {
+                                stringReturnType(StringEncodingStrategy.LENGTH_PREFIXED)
+                            }
+                            function("null_terminated_string_return") {
+                                stringReturnType(StringEncodingStrategy.NULL_TERMINATED)
+                            }
+                            function("packed_string_return") {
+                                stringReturnType(StringEncodingStrategy.PACKED_POINTER_AND_LENGTH)
+                            }
+                            function("reference_identity") {
+                                referenceParam("value")
+                                referenceReturnType()
+                            }
                         }
                     }
                 }
@@ -787,396 +547,9 @@ class ChasmPluginFunctionalTest {
         )
 
         project.build("compileKotlin")
-    }
 
-    @Test
-    fun `top-level factories construct and execute synchronous and suspending services`() {
-        val project = project(
-            build = """
-                import io.github.charlietap.chasm.gradle.CodegenConfig
-                import io.github.charlietap.chasm.gradle.FactoryVisibility
-                import io.github.charlietap.chasm.gradle.InterfaceVisibility
-
-                plugins {
-                    id("$pluginId")
-                    id("org.jetbrains.kotlin.jvm")
-                    application
-                }
-
-                dependencies {
-                    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:$coroutinesVersion")
-                }
-
-                application {
-                    mainClass.set("test.consumer.Main")
-                }
-
-                chasm {
-                    modules.create("SyncService") {
-                        packageName.set("test.generated")
-                    }
-                    modules.create("RichService") {
-                        binary.set(layout.projectDirectory.file("src/main/wasm/rich.wasm"))
-                        packageName.set("test.generated")
-                        interfaceVisibility.set(InterfaceVisibility.INTERNAL)
-                        factoryVisibility.set(FactoryVisibility.INTERNAL)
-                        initializers.set(linkedSetOf("initialize", "start", "finish"))
-                        codegenConfig.set(
-                            CodegenConfig(
-                                generateTypesafeGlobalProperties = true,
-                                generateTypesafeMemoryProperties = true,
-                                generateSuspendingFactories = true,
-                            ),
-                        )
-                    }
-                }
-            """,
-            binary = ANSWER_WASM_MODULE,
-        )
-        project.writeBytes("src/main/wasm/rich.wasm", RICH_WASM_MODULE)
-        project.writeBytes("src/main/resources/module.wasm", ANSWER_WASM_MODULE)
-        project.writeBytes("src/main/resources/rich.wasm", RICH_WASM_MODULE)
-        project.write(
-            "src/main/kotlin/test/consumer/Main.kt",
-            """
-                package test.consumer
-
-                import io.github.charlietap.chasm.vm.ExternalAddress
-                import io.github.charlietap.chasm.vm.FunctionType
-                import io.github.charlietap.chasm.vm.Global
-                import io.github.charlietap.chasm.vm.HostFunction
-                import io.github.charlietap.chasm.vm.Import
-                import io.github.charlietap.chasm.vm.Instance
-                import io.github.charlietap.chasm.vm.Memory
-                import io.github.charlietap.chasm.vm.Module
-                import io.github.charlietap.chasm.vm.NumberType
-                import io.github.charlietap.chasm.vm.PreparedFunction
-                import io.github.charlietap.chasm.vm.Store
-                import io.github.charlietap.chasm.vm.SuspendingWasmVirtualMachine
-                import io.github.charlietap.chasm.vm.ValueType
-                import io.github.charlietap.chasm.vm.WasmVirtualMachine
-                import io.github.charlietap.chasm.vm.`expect`
-                import io.github.charlietap.chasm.vm.codegen.FunctionImport
-                import io.github.charlietap.chasm.vm.suspendingVirtualMachineFactory
-                import kotlinx.coroutines.delay
-                import kotlinx.coroutines.runBlocking
-                import test.generated.RichService
-                import test.generated.SyncService
-                import test.generated.richService
-                import test.generated.syncService
-
-                private class TrackingVirtualMachine(
-                    private val delegate: SuspendingWasmVirtualMachine,
-                ) : SuspendingWasmVirtualMachine, WasmVirtualMachine by delegate {
-                    var storeInitCalls = 0
-                    var moduleDecodeCalls = 0
-                    var moduleInstantiateCalls = 0
-                    var allocateFunctionCalls = 0
-                    var prepareFunctionCalls = 0
-                    var exportGlobalCalls = 0
-                    var failDecode = false
-                    var failInstantiate = false
-                    var failInitializer: String? = null
-                    val initializerInvocations = mutableListOf<String>()
-
-                    lateinit var store: Store
-                    lateinit var allocatedFunction: ExternalAddress.Function
-                    lateinit var expectedInstance: Instance
-
-                    override fun storeInit(): Store = delegate.storeInit().also {
-                        storeInitCalls += 1
-                        store = it
-                    }
-
-                    override suspend fun moduleDecodeSuspending(
-                        binary: ByteArray,
-                    ): WasmVirtualMachine.Result<Module> {
-                        moduleDecodeCalls += 1
-                        if (failDecode) {
-                            return WasmVirtualMachine.Result.Error("deliberate decode failure")
-                        }
-                        return delegate.moduleDecodeSuspending(binary)
-                    }
-
-                    override suspend fun moduleInstantiateSuspending(
-                        store: Store,
-                        module: Module,
-                        imports: List<Import>,
-                    ): WasmVirtualMachine.Result<Instance> {
-                        moduleInstantiateCalls += 1
-                        check(store === this.store)
-                        check(imports.single().address === allocatedFunction)
-                        if (failInstantiate) {
-                            return WasmVirtualMachine.Result.Error("deliberate instantiate failure")
-                        }
-                        return delegate.moduleInstantiateSuspending(store, module, imports).also { result ->
-                            if (result is WasmVirtualMachine.Result.Ok) {
-                                expectedInstance = result.value
-                            }
-                        }
-                    }
-
-                    override fun allocateFunction(
-                        store: Store,
-                        type: FunctionType,
-                        function: HostFunction,
-                    ): WasmVirtualMachine.Result<ExternalAddress.Function> {
-                        allocateFunctionCalls += 1
-                        check(store === this.store)
-                        return delegate.allocateFunction(store, type, function).also { result ->
-                            if (result is WasmVirtualMachine.Result.Ok) {
-                                allocatedFunction = result.value
-                            }
-                        }
-                    }
-
-                    override fun prepareFunction(
-                        store: Store,
-                        instance: Instance,
-                        functionName: String,
-                        resultTypes: List<ValueType>,
-                    ): WasmVirtualMachine.Result<PreparedFunction> {
-                        prepareFunctionCalls += 1
-                        checkRuntimeObjects(store, instance)
-                        return delegate.prepareFunction(store, instance, functionName, resultTypes)
-                    }
-
-                    override fun functionInvokeTyped(
-                        store: Store,
-                        instance: Instance,
-                        functionName: String,
-                        args: List<WasmVirtualMachine.Value>,
-                        resultTypes: List<ValueType>,
-                    ): WasmVirtualMachine.Result<List<WasmVirtualMachine.Value>> {
-                        checkRuntimeObjects(store, instance)
-                        initializerInvocations += functionName
-                        if (functionName == failInitializer) {
-                            return WasmVirtualMachine.Result.Error("deliberate initializer failure")
-                        }
-                        return delegate.functionInvokeTyped(store, instance, functionName, args, resultTypes)
-                    }
-
-                    override fun exportGlobal(
-                        instance: Instance,
-                        name: String,
-                    ): WasmVirtualMachine.Result<Global> {
-                        exportGlobalCalls += 1
-                        check(instance === expectedInstance)
-                        return delegate.exportGlobal(instance, name)
-                    }
-
-                    override fun globalRead(
-                        store: Store,
-                        global: Global,
-                    ): WasmVirtualMachine.Result<WasmVirtualMachine.Value> {
-                        check(store === this.store)
-                        return delegate.globalRead(store, global)
-                    }
-
-                    override fun globalWrite(
-                        store: Store,
-                        global: Global,
-                        value: WasmVirtualMachine.Value,
-                    ): WasmVirtualMachine.Result<Unit> {
-                        check(store === this.store)
-                        return delegate.globalWrite(store, global, value)
-                    }
-
-                    override fun exportMemory(
-                        instance: Instance,
-                        name: String,
-                    ): WasmVirtualMachine.Result<Memory> {
-                        check(instance === expectedInstance)
-                        return delegate.exportMemory(instance, name)
-                    }
-
-                    override fun memoryReadBytes(
-                        store: Store,
-                        memory: Memory,
-                        pointer: Int,
-                        bytesToRead: Int,
-                        buffer: ByteArray,
-                        bufferPointer: Int,
-                    ): WasmVirtualMachine.Result<ByteArray> {
-                        check(store === this.store)
-                        return delegate.memoryReadBytes(store, memory, pointer, bytesToRead, buffer, bufferPointer)
-                    }
-
-                    override fun memoryWriteBytes(
-                        store: Store,
-                        memory: Memory,
-                        pointer: Int,
-                        bytes: ByteArray,
-                    ): WasmVirtualMachine.Result<Unit> {
-                        check(store === this.store)
-                        return delegate.memoryWriteBytes(store, memory, pointer, bytes)
-                    }
-
-                    fun recordInstance(instance: Instance): Instance = instance.also {
-                        expectedInstance = it
-                    }
-
-                    private fun checkRuntimeObjects(store: Store, instance: Instance) {
-                        check(store === this.store)
-                        check(instance === expectedInstance)
-                    }
-                }
-
-                private fun recordingImport(events: MutableList<Int>) = FunctionImport(
-                    moduleName = "env",
-                    entityName = "record",
-                    type = FunctionType(
-                        params = listOf(ValueType.Number(NumberType.I32)),
-                        results = emptyList(),
-                    ),
-                    function = { values ->
-                        events += (values.single() as WasmVirtualMachine.Value.I32).value
-                        emptyList()
-                    },
-                )
-
-                object Main {
-                    @JvmStatic
-                    fun main(args: Array<String>) = runBlocking {
-                        val binary = requireNotNull(Main::class.java.getResourceAsStream("/module.wasm")).readBytes()
-
-                        val syncService: SyncService = syncService(binary)
-                        check(syncService.answer() == 42)
-
-                        val richBinary = requireNotNull(Main::class.java.getResourceAsStream("/rich.wasm")).readBytes()
-                        val realVirtualMachine = suspendingVirtualMachineFactory()
-                        val virtualMachine = TrackingVirtualMachine(realVirtualMachine)
-                        val initializerEvents = mutableListOf<Int>()
-                        var moduleHookCalls = 0
-                        var instanceHookCalls = 0
-                        var decodedModule: Module? = null
-                        val richService: RichService = richService(
-                            binary = richBinary,
-                            imports = listOf(recordingImport(initializerEvents)),
-                            virtualMachine = virtualMachine,
-                            moduleFactory = { bytes ->
-                                delay(1)
-                                moduleHookCalls += 1
-                                check(bytes === richBinary)
-                                realVirtualMachine.moduleDecodeSuspending(bytes).`expect`("module hook").also {
-                                    decodedModule = it
-                                }
-                            },
-                            instanceFactory = { store, module, imports ->
-                                delay(1)
-                                instanceHookCalls += 1
-                                check(store === virtualMachine.store)
-                                check(module === decodedModule)
-                                check(imports.single().address === virtualMachine.allocatedFunction)
-                                realVirtualMachine.moduleInstantiateSuspending(store, module, imports)
-                                    .`expect`("instance hook")
-                                    .let(virtualMachine::recordInstance)
-                            },
-                        )
-                        check(virtualMachine.storeInitCalls == 1)
-                        check(moduleHookCalls == 1)
-                        check(instanceHookCalls == 1)
-                        check(virtualMachine.moduleDecodeCalls == 0)
-                        check(virtualMachine.moduleInstantiateCalls == 0)
-                        check(virtualMachine.allocateFunctionCalls == 1)
-                        check(virtualMachine.prepareFunctionCalls == 1)
-                        check(virtualMachine.exportGlobalCalls == 1)
-                        check(virtualMachine.initializerInvocations == listOf("initialize", "start", "finish"))
-                        check(initializerEvents == listOf(1, 2, 3))
-                        check(richService.counter == 16)
-                        check(richService.counter == 16)
-                        check(richService.answer() == 16)
-                        check(richService.answer() == 16)
-                        check(virtualMachine.prepareFunctionCalls == 1)
-
-                        richService.counter = 21
-                        check(richService.counter == 21)
-                        check(richService.answer() == 21)
-                        check(virtualMachine.exportGlobalCalls == 1)
-                        val memoryBytes = byteArrayOf(4, 5, 6)
-                        richService.memory.write(pointer = 8, buffer = memoryBytes)
-                        check(
-                            richService.memory.read(
-                                buffer = ByteArray(memoryBytes.size),
-                                memoryPointer = 8,
-                            ).contentEquals(memoryBytes),
-                        )
-
-                        val failureEvents = mutableListOf<Int>()
-                        val failureVirtualMachine = TrackingVirtualMachine(suspendingVirtualMachineFactory()).apply {
-                            failInitializer = "start"
-                        }
-                        var failedService: RichService? = null
-                        val initializerFailure = runCatching {
-                            failedService = richService(
-                                binary = richBinary,
-                                imports = listOf(recordingImport(failureEvents)),
-                                virtualMachine = failureVirtualMachine,
-                            )
-                        }.exceptionOrNull()
-                        check(initializerFailure != null)
-                        check(failedService == null)
-                        check(failureVirtualMachine.storeInitCalls == 1)
-                        check(failureVirtualMachine.moduleDecodeCalls == 1)
-                        check(failureVirtualMachine.moduleInstantiateCalls == 1)
-                        check(failureVirtualMachine.allocateFunctionCalls == 1)
-                        check(failureVirtualMachine.prepareFunctionCalls == 1)
-                        check(failureVirtualMachine.initializerInvocations == listOf("initialize", "start"))
-                        check(failureEvents == listOf(1))
-
-                        val decodeFailureVirtualMachine = TrackingVirtualMachine(
-                            suspendingVirtualMachineFactory(),
-                        ).apply {
-                            failDecode = true
-                        }
-                        var decodeFailureService: RichService? = null
-                        val decodeFailure = runCatching {
-                            decodeFailureService = richService(
-                                binary = richBinary,
-                                imports = listOf(recordingImport(mutableListOf())),
-                                virtualMachine = decodeFailureVirtualMachine,
-                            )
-                        }.exceptionOrNull()
-                        check(decodeFailure != null)
-                        check(decodeFailureService == null)
-                        check(decodeFailureVirtualMachine.storeInitCalls == 1)
-                        check(decodeFailureVirtualMachine.moduleDecodeCalls == 1)
-                        check(decodeFailureVirtualMachine.allocateFunctionCalls == 0)
-                        check(decodeFailureVirtualMachine.moduleInstantiateCalls == 0)
-                        check(decodeFailureVirtualMachine.prepareFunctionCalls == 0)
-                        check(decodeFailureVirtualMachine.initializerInvocations.isEmpty())
-
-                        val instantiateFailureVirtualMachine = TrackingVirtualMachine(
-                            suspendingVirtualMachineFactory(),
-                        ).apply {
-                            failInstantiate = true
-                        }
-                        var instantiateFailureService: RichService? = null
-                        val instantiateFailure = runCatching {
-                            instantiateFailureService = richService(
-                                binary = richBinary,
-                                imports = listOf(recordingImport(mutableListOf())),
-                                virtualMachine = instantiateFailureVirtualMachine,
-                            )
-                        }.exceptionOrNull()
-                        check(instantiateFailure != null)
-                        check(instantiateFailureService == null)
-                        check(instantiateFailureVirtualMachine.storeInitCalls == 1)
-                        check(instantiateFailureVirtualMachine.moduleDecodeCalls == 1)
-                        check(instantiateFailureVirtualMachine.allocateFunctionCalls == 1)
-                        check(instantiateFailureVirtualMachine.moduleInstantiateCalls == 1)
-                        check(instantiateFailureVirtualMachine.prepareFunctionCalls == 0)
-                        check(instantiateFailureVirtualMachine.initializerInvocations.isEmpty())
-
-                        println("FACTORIES_OK")
-                    }
-                }
-            """,
-        )
-
-        val result = project.build("run")
-
-        assertContains(result.output, "FACTORIES_OK")
+        val generated = project.readGenerated("main", "FullSurfaceService", "FullSurfaceService.kt")
+        assertContains(generated, "fun referenceIdentity(`value`: Any?): Any?")
     }
 
     @Test
@@ -1217,89 +590,73 @@ class ChasmPluginFunctionalTest {
     }
 
     @Test
-    fun `configured implementations compile at their intended boundaries`() {
-        CodegenRuntime.entries.forEach { runtime ->
-            val directory = createTempDirectory("chasm-gradle-plugin-${runtime.name.lowercase()}")
-            directory.write(
-                "settings.gradle.kts",
-                settings(includedProjects = listOf(":producer", ":consumer")),
-            )
-            directory.write(
-                "build.gradle.kts",
-                """
-                    plugins {
-                        id("$pluginId") apply false
-                        id("org.jetbrains.kotlin.jvm") apply false
+    fun `a public interface can be used from another project`() {
+        val directory = createTempDirectory("chasm-gradle-plugin-test")
+        directory.write(
+            "settings.gradle.kts",
+            settings(includedProjects = listOf(":producer", ":consumer")),
+        )
+        directory.write(
+            "build.gradle.kts",
+            """
+                plugins {
+                    id("$pluginId") apply false
+                    id("org.jetbrains.kotlin.jvm") apply false
+                }
+            """,
+        )
+
+        Files.createDirectories(directory.resolve("producer/src/main/wasm"))
+        Files.write(directory.resolve("producer/src/main/wasm/module.wasm"), WASI_PREVIEW1_WASM_MODULE)
+        directory.write(
+            "producer/build.gradle.kts",
+            """
+                import io.github.charlietap.chasm.gradle.InterfaceVisibility
+
+                plugins {
+                    id("$pluginId")
+                    id("org.jetbrains.kotlin.jvm")
+                    `java-library`
+                }
+
+                chasm {
+                    modules.create("PublicModule") {
+                        packageName.set("test.generated")
+                        interfaceVisibility.set(InterfaceVisibility.PUBLIC)
+                        generateTypesafeMemoryProperties.set(true)
                     }
-                """,
-            )
+                }
+            """,
+        )
 
-            Files.createDirectories(directory.resolve("producer/src/main/wasm"))
-            Files.write(directory.resolve("producer/src/main/wasm/module.wasm"), ANSWER_WASM_MODULE)
-            directory.write(
-                "producer/build.gradle.kts",
-                """
-                    import io.github.charlietap.chasm.gradle.CodegenConfig
-                    import io.github.charlietap.chasm.gradle.CodegenRuntime
-                    import io.github.charlietap.chasm.gradle.FactoryVisibility
-                    import io.github.charlietap.chasm.gradle.ImplementationVisibility
-                    import io.github.charlietap.chasm.gradle.InterfaceVisibility
-                    import io.github.charlietap.chasm.gradle.RuntimeDependencyConfiguration
+        Files.createDirectories(directory.resolve("consumer"))
+        directory.write(
+            "consumer/build.gradle.kts",
+            """
+                plugins {
+                    id("org.jetbrains.kotlin.jvm")
+                }
 
-                    plugins {
-                        id("$pluginId")
-                        id("org.jetbrains.kotlin.jvm")
-                        `java-library`
-                    }
+                dependencies {
+                    implementation(project(":producer"))
+                }
+            """,
+        )
+        directory.write(
+            "consumer/src/main/kotlin/test/consumer/Consumer.kt",
+            """
+                package test.consumer
 
-                    chasm {
-                        runtimeDependencyConfiguration.set(RuntimeDependencyConfiguration.API)
-                        modules.create("PublicService") {
-                            packageName.set("test.generated")
-                            implementationVisibility.set(ImplementationVisibility.PUBLIC)
-                            codegenConfig.set(CodegenConfig(runtime = CodegenRuntime.${runtime.name}))
-                        }
-                        modules.create("InternalSuspendingService") {
-                            packageName.set("test.generated")
-                            interfaceVisibility.set(InterfaceVisibility.INTERNAL)
-                            implementationVisibility.set(ImplementationVisibility.INTERNAL)
-                            factoryVisibility.set(FactoryVisibility.INTERNAL)
-                            codegenConfig.set(
-                                CodegenConfig(
-                                    generateSuspendingFactories = true,
-                                    runtime = CodegenRuntime.${runtime.name},
-                                ),
-                            )
-                        }
-                    }
-                """,
-            )
-            directory.write(
-                "producer/src/main/kotlin/test/producer/InternalAccess.kt",
-                internalAccessSource(runtime),
-            )
+                import io.github.charlietap.chasm.bindgen.Memory
+                import io.github.charlietap.chasm.system1.WasiConfig
+                import test.generated.publicModule
 
-            Files.createDirectories(directory.resolve("consumer"))
-            directory.write(
-                "consumer/build.gradle.kts",
-                """
-                    plugins {
-                        id("org.jetbrains.kotlin.jvm")
-                    }
+                suspend fun memory(binary: ByteArray): Memory = publicModule(binary, WasiConfig()).memory
+            """,
+        )
+        val project = FunctionalProject(directory, WarningMode.FAIL)
 
-                    dependencies {
-                        implementation(project(":producer"))
-                    }
-                """,
-            )
-            directory.write(
-                "consumer/src/main/kotlin/test/consumer/Consumer.kt",
-                consumerSource(runtime),
-            )
-            val project = FunctionalProject(directory, WarningMode.FAIL)
-
-            project.build(":consumer:compileKotlin")
-        }
+        project.build(":consumer:compileKotlin")
     }
 
     @Test
@@ -1329,131 +686,21 @@ class ChasmPluginFunctionalTest {
     }
 
     @Test
-    fun `factory and implementation visibility are independent codegen inputs`() {
-        fun build(
-            factoryVisibility: String,
-            implementationVisibility: String,
-        ) = """
-            import io.github.charlietap.chasm.gradle.FactoryVisibility
-            import io.github.charlietap.chasm.gradle.ImplementationVisibility
-
-            plugins {
-                id("org.jetbrains.kotlin.jvm")
-                id("$pluginId")
-            }
-
-            chasm {
-                modules.create("StableService") {
-                    packageName.set("test.chasm")
-                }
-                modules.create("ChangingService") {
-                    packageName.set("test.chasm")
-                    factoryVisibility.set(FactoryVisibility.$factoryVisibility)
-                    implementationVisibility.set(ImplementationVisibility.$implementationVisibility)
-                }
-            }
-        """
-        val project = project(build = build("INTERNAL", "INTERNAL"))
-
-        project.build("compileKotlin", "--configuration-cache")
-        assertContains(
-            project.readGenerated("main", "StableService", "StableServiceImpl.kt"),
-            "public fun stableService(",
-        )
-        assertContains(
-            project.readGenerated("main", "ChangingService", "ChangingServiceImpl.kt"),
-            "internal fun changingService(",
-        )
-        assertContains(
-            project.readGenerated("main", "ChangingService", "ChangingServiceImpl.kt"),
-            "internal class ChangingServiceImpl(",
-        )
-
-        project.write("build.gradle.kts", build("INTERNAL", "PUBLIC"))
-        val implementationChanged = project.build("compileKotlin", "--configuration-cache")
-
-        assertTrue(implementationChanged.task(":codegenModuleMainStableService")?.outcome == TaskOutcome.UP_TO_DATE)
-        assertEquals(
-            TaskOutcome.SUCCESS,
-            implementationChanged.task(":codegenModuleMainChangingService")?.outcome,
-            "configuration cache reused: ${"Configuration cache entry reused." in implementationChanged.output}",
-        )
-        assertContains(
-            project.readGenerated("main", "ChangingService", "ChangingServiceImpl.kt"),
-            "internal fun changingService(",
-        )
-        assertContains(
-            project.readGenerated("main", "ChangingService", "ChangingServiceImpl.kt"),
-            "public class ChangingServiceImpl(",
-        )
-
-        project.write("build.gradle.kts", build("PUBLIC", "PUBLIC"))
-        val factoryChanged = project.build("compileKotlin", "--configuration-cache")
-
-        assertTrue(factoryChanged.task(":codegenModuleMainStableService")?.outcome == TaskOutcome.UP_TO_DATE)
-        assertEquals(
-            TaskOutcome.SUCCESS,
-            factoryChanged.task(":codegenModuleMainChangingService")?.outcome,
-            "configuration cache reused: ${"Configuration cache entry reused." in factoryChanged.output}",
-        )
-        assertContains(
-            project.readGenerated("main", "ChangingService", "ChangingServiceImpl.kt"),
-            "public fun changingService(",
-        )
-        assertContains(
-            project.readGenerated("main", "ChangingService", "ChangingServiceImpl.kt"),
-            "public class ChangingServiceImpl(",
-        )
-
-        val unchanged = project.build("compileKotlin", "--configuration-cache")
-
-        assertContains(unchanged.output, "Configuration cache entry reused.")
-        assertTrue(unchanged.task(":codegenModuleMainStableService")?.outcome == TaskOutcome.UP_TO_DATE)
-        assertTrue(unchanged.task(":codegenModuleMainChangingService")?.outcome == TaskOutcome.UP_TO_DATE)
-    }
-
-    @Test
-    fun `Android portable runtime selects the multiplatform coordinate`() {
+    fun `Android selects the multiplatform coordinates`() {
         val project = androidProject(
             androidPluginId = "com.android.library",
             moduleName = "AndroidService",
             compileSdk = currentCompileSdk,
+            settings = """
+                interfaceVisibility.set(InterfaceVisibility.PUBLIC)
+            """,
         )
-        val result = project.build("dependencies", "--configuration=implementation")
-        assertContains(result.output, "io.github.charlietap.chasm:vm:")
-        assertFalse(result.output.contains("io.github.charlietap.chasm:vm-jvm:"))
-    }
 
-    @Test
-    fun `Android Chasm runtime selects the multiplatform coordinate`() {
-        val project = androidProject(
-            androidPluginId = "com.android.library",
-            moduleName = "AndroidService",
-            compileSdk = currentCompileSdk,
-            runtime = "CHASM",
-        )
-        val result = project.build("dependencies", "--configuration=implementation")
-        assertContains(result.output, "io.github.charlietap.chasm:chasm:")
-        assertContains(result.output, "org.jetbrains.kotlinx:kotlinx-coroutines-core:")
-        assertFalse(result.output.contains("io.github.charlietap.chasm:chasm-jvm:"))
-        assertFalse(result.output.contains("io.github.charlietap.chasm:vm:"))
-    }
+        val api = project.build("dependencies", "--configuration=api").output
+        val implementation = project.build("dependencies", "--configuration=implementation").output
 
-    @Test
-    fun `Android WASI linking selects the multiplatform coordinate`() {
-        val project = androidProject(
-            androidPluginId = "com.android.library",
-            moduleName = "AndroidWasiService",
-            compileSdk = currentCompileSdk,
-            runtime = "CHASM",
-            wasi = "Automatic()",
-        )
-        val result = project.build("dependencies", "--configuration=implementation")
-        assertContains(
-            result.output,
-            wasiPreview1Dependency,
-        )
-        assertFalse(result.output.contains("system1-jvm"))
+        assertContains(api, wasiPreview1Dependency)
+        assertContains(implementation, bindgenDependency)
     }
 
     @Test
@@ -1546,93 +793,29 @@ class ChasmPluginFunctionalTest {
         assertContains(result.output, "codegenModuleCommonMainKmpAndroidService")
     }
 
-    private fun internalAccessSource(runtime: CodegenRuntime): String = when (runtime) {
-        CodegenRuntime.PORTABLE_VM ->
-            """
-            package test.producer
+    private fun jvmProject(
+        settings: String = "",
+        binary: ByteArray = MINIMAL_WASM_MODULE,
+    ): FunctionalProject {
+        return project(
+            build = """
+                import io.github.charlietap.chasm.gradle.InterfaceVisibility
+                import io.github.charlietap.chasm.gradle.WasiLinking
 
-            import io.github.charlietap.chasm.vm.Import
-            import io.github.charlietap.chasm.vm.Instance
-            import io.github.charlietap.chasm.vm.Store
-            import io.github.charlietap.chasm.vm.WasmVirtualMachine
-            import test.generated.InternalSuspendingService
-            import test.generated.InternalSuspendingServiceImpl
-            import test.generated.internalSuspendingService
+                plugins {
+                    id("$pluginId")
+                    id("org.jetbrains.kotlin.jvm")
+                }
 
-            internal fun constructInternal(
-                imports: List<Import>,
-                instance: Instance,
-                store: Store,
-                virtualMachine: WasmVirtualMachine,
-            ): InternalSuspendingServiceImpl = InternalSuspendingServiceImpl(
-                imports,
-                instance,
-                store,
-                virtualMachine,
-            )
-
-            internal suspend fun createInternal(binary: ByteArray): InternalSuspendingService =
-                internalSuspendingService(binary)
-        """
-        CodegenRuntime.CHASM ->
-            """
-            package test.producer
-
-            import io.github.charlietap.chasm.embedding.shapes.Instance
-            import io.github.charlietap.chasm.embedding.shapes.Store
-            import test.generated.InternalSuspendingService
-            import test.generated.InternalSuspendingServiceImpl
-            import test.generated.internalSuspendingService
-
-            internal fun constructInternal(
-                store: Store,
-                instance: Instance,
-            ): InternalSuspendingServiceImpl = InternalSuspendingServiceImpl(store, instance)
-
-            internal suspend fun createInternal(binary: ByteArray): InternalSuspendingService =
-                internalSuspendingService(binary)
-        """
-    }
-
-    private fun consumerSource(runtime: CodegenRuntime): String = when (runtime) {
-        CodegenRuntime.PORTABLE_VM ->
-            """
-            package test.consumer
-
-            import io.github.charlietap.chasm.vm.Import
-            import io.github.charlietap.chasm.vm.Instance
-            import io.github.charlietap.chasm.vm.Store
-            import io.github.charlietap.chasm.vm.WasmVirtualMachine
-            import test.generated.PublicService
-            import test.generated.PublicServiceImpl
-            import test.generated.publicService
-
-            fun constructWithFactory(binary: ByteArray): PublicService = publicService(binary)
-
-            fun constructImplementation(
-                imports: List<Import>,
-                instance: Instance,
-                store: Store,
-                virtualMachine: WasmVirtualMachine,
-            ): PublicServiceImpl = PublicServiceImpl(imports, instance, store, virtualMachine)
-        """
-        CodegenRuntime.CHASM ->
-            """
-            package test.consumer
-
-            import io.github.charlietap.chasm.embedding.shapes.Instance
-            import io.github.charlietap.chasm.embedding.shapes.Store
-            import test.generated.PublicService
-            import test.generated.PublicServiceImpl
-            import test.generated.publicService
-
-            suspend fun constructWithFactory(binary: ByteArray): PublicService = publicService(binary)
-
-            fun constructImplementation(
-                store: Store,
-                instance: Instance,
-            ): PublicServiceImpl = PublicServiceImpl(store, instance)
-        """
+                chasm {
+                    modules.create("JvmService") {
+                        packageName.set("test.chasm")
+                        $settings
+                    }
+                }
+            """,
+            binary = binary,
+        )
     }
 
     private fun project(
@@ -1666,10 +849,6 @@ class ChasmPluginFunctionalTest {
         directory.write(
             "consumer/build.gradle.kts",
             """
-                import io.github.charlietap.chasm.gradle.CodegenConfig
-                import io.github.charlietap.chasm.gradle.CodegenRuntime
-                import io.github.charlietap.chasm.gradle.WasiLinking
-
                 plugins {
                     id("$pluginId")
                     id("org.jetbrains.kotlin.multiplatform")
@@ -1682,12 +861,6 @@ class ChasmPluginFunctionalTest {
                 chasm {
                     modules.create("WasiService") {
                         packageName.set("test.chasm")
-                        codegenConfig.set(
-                            CodegenConfig(
-                                runtime = CodegenRuntime.CHASM,
-                                wasi = WasiLinking.Automatic(),
-                            ),
-                        )
                     }
                 }
             """,
@@ -1705,14 +878,11 @@ class ChasmPluginFunctionalTest {
         moduleName: String,
         compileSdk: Int,
         minimumAgp: Boolean = false,
-        runtime: String = "PORTABLE_VM",
-        wasi: String = "Disabled",
+        settings: String = "",
     ): FunctionalProject {
         return project(
             build = """
-                import io.github.charlietap.chasm.gradle.CodegenConfig
-                import io.github.charlietap.chasm.gradle.CodegenRuntime
-                import io.github.charlietap.chasm.gradle.WasiLinking
+                import io.github.charlietap.chasm.gradle.InterfaceVisibility
 
                 plugins {
                     id("$pluginId")
@@ -1727,12 +897,7 @@ class ChasmPluginFunctionalTest {
                 chasm {
                     modules.create("$moduleName") {
                         packageName.set("test.chasm")
-                        codegenConfig.set(
-                            CodegenConfig(
-                                runtime = CodegenRuntime.$runtime,
-                                wasi = WasiLinking.$wasi,
-                            ),
-                        )
+                        $settings
                     }
                 }
             """,
@@ -1977,47 +1142,6 @@ class ChasmPluginFunctionalTest {
 
     private companion object {
         val MINIMAL_WASM_MODULE = byteArrayOf(0, 97, 115, 109, 1, 0, 0, 0)
-        val ANSWER_WASM_MODULE = byteArrayOf(
-            0,
-            97,
-            115,
-            109,
-            1,
-            0,
-            0,
-            0,
-            1,
-            5,
-            1,
-            96,
-            0,
-            1,
-            127,
-            3,
-            2,
-            1,
-            0,
-            7,
-            10,
-            1,
-            6,
-            97,
-            110,
-            115,
-            119,
-            101,
-            114,
-            0,
-            0,
-            10,
-            6,
-            1,
-            4,
-            0,
-            65,
-            42,
-            11,
-        )
 
         // Imports record(i32); initializers record 1/2/3 and set counter to 10/+5/+1.
         // Exports mutable counter, memory, and answer() so construction and bindings run for real.
@@ -2234,9 +1358,8 @@ class ChasmPluginFunctionalTest {
         val pluginId = requiredSystemProperty("chasm.functionalTest.pluginId")
         val pluginVersion = requiredSystemProperty("chasm.functionalTest.pluginVersion")
         val wasiPreview1Dependency = requiredSystemProperty("chasm.functionalTest.wasiPreview1Dependency")
-        val wasiPreview1JvmDependency = requiredSystemProperty("chasm.functionalTest.wasiPreview1JvmDependency")
+        val bindgenDependency = requiredSystemProperty("chasm.functionalTest.bindgenDependency")
         val kotlinPluginVersion = requiredSystemProperty("chasm.functionalTest.kotlinPluginVersion")
-        val coroutinesVersion = requiredSystemProperty("chasm.functionalTest.coroutinesVersion")
         val androidPluginVersion = requiredSystemProperty("chasm.functionalTest.androidPluginVersion")
         val minimumAgpPluginVersion = requiredSystemProperty("chasm.functionalTest.minimumAgpPluginVersion")
         val minimumGradleVersion = requiredSystemProperty("chasm.functionalTest.minimumGradleVersion")

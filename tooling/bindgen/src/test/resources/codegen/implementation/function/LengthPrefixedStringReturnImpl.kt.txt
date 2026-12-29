@@ -1,0 +1,28 @@
+@file:OptIn(InternalChasmApi::class)
+
+package com.test
+
+import io.github.charlietap.chasm.InternalChasmApi
+import io.github.charlietap.chasm.bindgen.Memory
+import io.github.charlietap.chasm.bindgen.ModuleInstance
+import io.github.charlietap.chasm.bindgen.UnboxedCall
+import io.github.charlietap.chasm.bindgen.instantiate
+import kotlin.ByteArray
+import kotlin.OptIn
+import kotlin.String
+
+public suspend fun lengthPrefixedStringReturn(binary: ByteArray): LengthPrefixedStringReturn = instantiate(binary, emptyList(), null, stacktraces = false) { moduleInstance -> LengthPrefixedStringReturnImpl(moduleInstance) }
+
+private class LengthPrefixedStringReturnImpl(
+  moduleInstance: ModuleInstance,
+) : LengthPrefixedStringReturn {
+  private val invokeCall: UnboxedCall = moduleInstance.function("invoke")
+
+  private val _memory: Memory = moduleInstance.memory("memory")
+
+  override fun invoke(): String {
+    invokeCall.invoke()
+    val pointer = invokeCall.readI32(0)
+    return _memory.readUtf8String(pointer + 4, _memory.readInt(pointer))
+  }
+}

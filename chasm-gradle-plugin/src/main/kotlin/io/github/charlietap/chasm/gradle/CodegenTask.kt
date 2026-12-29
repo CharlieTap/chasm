@@ -39,9 +39,6 @@ abstract class CodegenTask
         abstract val allocator: Property<ExportedAllocator>
 
         @get:Input
-        abstract val config: Property<CodegenConfig>
-
-        @get:Input
         abstract val interfaceName: Property<String>
 
         @get:Input
@@ -51,16 +48,25 @@ abstract class CodegenTask
         abstract val interfaceVisibility: Property<InterfaceVisibility>
 
         @get:Input
-        abstract val implementationVisibility: Property<ImplementationVisibility>
+        abstract val generateTypesafeGlobalProperties: Property<Boolean>
 
         @get:Input
-        abstract val factoryVisibility: Property<FactoryVisibility>
+        abstract val generateTypesafeMemoryProperties: Property<Boolean>
+
+        @get:Input
+        abstract val wasi: Property<WasiLinking>
+
+        @get:Input
+        abstract val stacktraces: Property<Boolean>
 
         @get:Input
         abstract val initializers: SetProperty<String>
 
         @get:Input
-        abstract val functions: ListProperty<WasmFunction>
+        abstract val exportFunctions: ListProperty<WasmFunction>
+
+        @get:Input
+        abstract val importFunctions: ListProperty<WasmFunction>
 
         @get:Input
         abstract val ignoredExports: SetProperty<String>
@@ -80,12 +86,14 @@ abstract class CodegenTask
                 workParameters.interfaceName.set(this@CodegenTask.interfaceName)
                 workParameters.packageName.set(this@CodegenTask.packageName)
                 workParameters.interfaceVisibility.set(this@CodegenTask.interfaceVisibility)
-                workParameters.implementationVisibility.set(this@CodegenTask.implementationVisibility)
-                workParameters.factoryVisibility.set(this@CodegenTask.factoryVisibility)
-                workParameters.config.set(this@CodegenTask.config)
+                workParameters.generateTypesafeGlobalProperties.set(this@CodegenTask.generateTypesafeGlobalProperties)
+                workParameters.generateTypesafeMemoryProperties.set(this@CodegenTask.generateTypesafeMemoryProperties)
+                workParameters.wasi.set(this@CodegenTask.wasi)
+                workParameters.stacktraces.set(this@CodegenTask.stacktraces)
                 workParameters.allocator.set(this@CodegenTask.allocator)
                 workParameters.initializers.set(this@CodegenTask.initializers)
-                workParameters.functions.set(this@CodegenTask.functions)
+                workParameters.exportFunctions.set(this@CodegenTask.exportFunctions)
+                workParameters.importFunctions.set(this@CodegenTask.importFunctions)
                 workParameters.ignoredExports.set(this@CodegenTask.ignoredExports)
             }
         }

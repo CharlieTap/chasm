@@ -1,0 +1,24 @@
+@file:OptIn(InternalChasmApi::class)
+
+package com.test
+
+import io.github.charlietap.chasm.InternalChasmApi
+import io.github.charlietap.chasm.bindgen.ModuleInstance
+import io.github.charlietap.chasm.bindgen.UnboxedCall
+import io.github.charlietap.chasm.bindgen.instantiate
+import kotlin.ByteArray
+import kotlin.Double
+import kotlin.OptIn
+
+public suspend fun doubleReturn(binary: ByteArray): DoubleReturn = instantiate(binary, emptyList(), null, stacktraces = false) { moduleInstance -> DoubleReturnImpl(moduleInstance) }
+
+private class DoubleReturnImpl(
+  moduleInstance: ModuleInstance,
+) : DoubleReturn {
+  private val invokeCall: UnboxedCall = moduleInstance.function("invoke")
+
+  override fun invoke(): Double {
+    invokeCall.invoke()
+    return invokeCall.readF64(0)
+  }
+}

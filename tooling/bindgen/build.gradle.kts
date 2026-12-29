@@ -7,13 +7,17 @@ plugins {
     alias(libs.plugins.conventions.jvm.functional.test)
 }
 
+val publishedGroup = group.toString()
+
+group = "$publishedGroup.tooling"
+
 configure<PublishingConventionsExtension> {
     name = "tooling-bindgen"
     description = "Generates a typesafe Kotlin interface, implementation and factory from a wasm binary"
 }
 
 mavenPublishing {
-    coordinates(artifactId = "tooling-bindgen")
+    coordinates(groupId = publishedGroup, artifactId = "tooling-bindgen")
 }
 
 kotlinConventions {
@@ -29,7 +33,6 @@ kotlin {
         implementation(projects.decoder)
         implementation(projects.module)
         implementation(projects.moduleDeclarations)
-        implementation(projects.tooling.storageLayout)
         implementation(libs.result)
 
         testImplementation(libs.kotlinx.test.resources)

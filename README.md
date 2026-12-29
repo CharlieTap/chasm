@@ -63,8 +63,8 @@ chasm {
 
 With this configuration a Kotlin class called `ExampleService` will be
 generated in the specified package. Each exported function in
-`example.wasm` will be exposed as a Kotlin function. The gradle plugin abstracts over a
-generic wasm virtual machine which uses Chasm for JVM and native targets whilst leveraging
+`example.wasm` will be exposed as a Kotlin function. The generated code
+uses Chasm for Android, JVM and native targets whilst leveraging
 the embedded wasm vm (V8, Spidermonkey, JavascriptCore etc) on JS targets.
 
 For more information please see the plugin documentation [here](./docs/plugin.md) and for

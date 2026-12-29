@@ -1,0 +1,27 @@
+@file:OptIn(InternalChasmApi::class)
+
+package com.test
+
+import io.github.charlietap.chasm.InternalChasmApi
+import io.github.charlietap.chasm.bindgen.Memory
+import io.github.charlietap.chasm.bindgen.ModuleInstance
+import io.github.charlietap.chasm.bindgen.UnboxedCall
+import io.github.charlietap.chasm.bindgen.instantiate
+import kotlin.ByteArray
+import kotlin.OptIn
+import kotlin.String
+
+public suspend fun nullTerminatedStringReturn(binary: ByteArray): NullTerminatedStringReturn = instantiate(binary, emptyList(), null, stacktraces = false) { moduleInstance -> NullTerminatedStringReturnImpl(moduleInstance) }
+
+private class NullTerminatedStringReturnImpl(
+  moduleInstance: ModuleInstance,
+) : NullTerminatedStringReturn {
+  private val invokeCall: UnboxedCall = moduleInstance.function("invoke")
+
+  private val _memory: Memory = moduleInstance.memory("memory")
+
+  override fun invoke(): String {
+    invokeCall.invoke()
+    return _memory.readNullTerminatedUtf8String(invokeCall.readI32(0))
+  }
+}

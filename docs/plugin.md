@@ -43,9 +43,18 @@ package com.test.chasm
 
 import kotlin.Int
 
-public interface FibonacciService {
-  public fun fibonacci(p0: Int): Int
+internal interface FibonacciService {
+    public fun fibonacci(p0: Int): Int
 }
+```
+
+It also generates a factory, a function that creates the interface from the bytes of the binary. Creating it takes time,
+so the factory suspends:
+
+```kotlin
+val service = fibonacciService(bytes)
+
+service.fibonacci(10)
 ```
 
 # Module Configuration
@@ -62,24 +71,87 @@ The package name for each of the code generated files
 
 ### `interfaceVisibility: InterfaceVisibility`
 
-default = `InterfaceVisibility.PUBLIC`
+default = `InterfaceVisibility.INTERNAL`
 
-Controls whether the generated service interface is `public` or `internal`.
+Controls whether the generated interface, and the function that creates it, are `public` or `internal`.
 
-### `factoryVisibility: FactoryVisibility`
+### `generateTypesafeGlobalProperties: Boolean`
 
-default = `FactoryVisibility.PUBLIC`
+default = false
 
-Controls whether the generated top-level factory is `public` or `internal`. A
-public factory requires a public interface.
+When set chasm will generate properties for globals in the interface it generates, if the global is mutable then chasm will generate a var
+else it will create a val.
 
-### `implementationVisibility: ImplementationVisibility`
+For example the following wat
 
-default = `ImplementationVisibility.PRIVATE`
+```wat
+    (global $mutable_global (export "mutable_global") (mut i32) (i32.const 117))
+    (global $immutable_global (export "immutable_global") i32 (i32.const 117))
+```
 
-Controls whether the generated implementation class is `private`, `internal`,
-or `public`, independently of the factory visibility. A public implementation
-requires a public interface.
+will become
+
+```kotlin
+  var mutableGlobal: Int
+  val immutableGlobal: Int
+```
+
+### `generateTypesafeMemoryProperties: Boolean`
+
+default = false
+
+When set chasm will generate a property for each exported memory in the interface it generates, see [Memory](#memory).
+
+### `wasi: WasiLinking`
+
+default = `WasiLinking.Automatic()`
+
+Controls who provides the WASI Preview 1 functions a binary imports. With `Automatic` chasm provides them through the
+`system1` library, and the generated factory takes a `WasiConfig`:
+
+```kotlin
+val game = gameService(
+    bytes,
+    imports,
+    wasiConfig = WasiConfig(
+        preopens = listOf(PreopenDirectory(hostPath = savesPath, guestPath = "saves")),
+    ),
+)
+```
+
+The parameter defaults to `WasiConfig()`, which gives the module no files, no
+arguments and no environment, and discards what it prints. Binaries that don't import WASI functions don't get the
+parameter.
+
+`Automatic` has two options:
+
+- `initialize`, on by default. When the module exports `_initialize`, the
+  factory calls it once before any other initializer and leaves it out of the
+  interface. Turn it off to get it as an ordinary function you call yourself.
+- `generateExitCode`, off by default. Adds `val exitCode: Int?` to the
+  interface, which is `null` until the module calls `proc_exit`.
+
+With `Disabled` the WASI functions become ordinary [imports](#imports) that you provide.
+
+### `allocator: ExportedAllocator`
+
+The names of the functions the module exports to allocate and free memory. Chasm needs them to pass strings into the
+module:
+
+```kotlin
+allocator = ExportedAllocator("malloc", "free")
+```
+
+### `stacktraces: Boolean`
+
+default = false
+
+When set, errors thrown by the module include a wasm stack trace. In a browser the browser decides what the error
+contains.
+
+### `ignoredExports: Set<String>`
+
+This property takes a set of strings, each string should be the name of an export to leave out of the interface.
 
 ### `initializers: Set<String>`
 
@@ -89,7 +161,7 @@ function will be called once and only once on instantiation of the module.
 
 ## Function configuration
 
-Each function within a module is configurable through the Gradle plugin extension you can specify parameter names and String
+Each exported function within a module is configurable through the Gradle plugin extension you can specify parameter names and String
 encoding strategies.
 
 ### Configuring parameters
@@ -111,10 +183,12 @@ You can now configure the names of the params through the gradle extension
 chasm {
     modules {
         create("FooService") {
-            function("multiple_param_function") {
-                intParam("a")
-                doubleParam("b")
-                doubleReturnType()
+            exports {
+                function("multiple_param_function") {
+                    intParam("a")
+                    doubleParam("b")
+                    doubleReturnType()
+                }
             }
         }
     }
@@ -138,8 +212,10 @@ You can now tell the codegen to produce a string by providing a function definit
 chasm {
     modules {
         create("FooService") {
-            function("string_function") {
-                stringReturnType()
+            exports {
+                function("string_function") {
+                    stringReturnType()
+                }
             }
         }
     }
@@ -180,108 +256,195 @@ By default codegen will assume pointer and length encoding, but the encoding can
 chasm {
     modules {
         create("FooService") {
-            function("string_function") {
-                stringReturnType(StringEncodingStrategy.NULL_TERMINATED)
+            exports {
+                function("string_function") {
+                    stringReturnType(StringEncodingStrategy.NULL_TERMINATED)
+                }
             }
         }
     }
 }
 ```
 
-## Codegen config
+### References
 
-You can control the output of the codegen using the [CodegenConfig](../chasm-gradle-plugin/src/main/kotlin/io/github/charlietap/chasm/gradle/CodegenConfig.kt) object
+Functions that take or return garbage collected types or `externref` use `Any?` in Kotlin, or `Any` when the reference
+can't be null. Functions that use `funcref` can't be generated. Use `referenceParam` and `referenceReturnType` to describe
+them:
+
+```kotlin
+function("next") {
+    referenceParam("node")
+    referenceReturnType()
+}
+```
+
+Compare references with `==` rather than `===`.
+
+## Imports
+
+A binary can import functions, which you write in Kotlin. The plugin generates an interface for them, nested inside
+the module's own:
+
+```kotlin
+internal interface GameService {
+    public fun newGame(playerName: String, seed: Long)
+
+    public interface Imports {
+        context(instance: GameService)
+        public fun log(message: String)
+
+        context(instance: GameService)
+        public fun loadLevel(level: Int, buffer: Int, capacity: Int): Int
+    }
+}
+```
+
+Implement it and pass it to the factory. `instance` is the module that made the call, so an import can read and write
+its memory:
+
+```kotlin
+internal class GameImports(
+    private val levels: Map<Int, ByteArray>,
+) : GameService.Imports {
+
+    context(instance: GameService)
+    override fun log(message: String) {
+        println(message)
+    }
+
+    context(instance: GameService)
+    override fun loadLevel(level: Int, buffer: Int, capacity: Int): Int {
+        val bytes = levels.getValue(level)
+        check(bytes.size <= capacity) { "Level $level is too large" }
+        instance.memory.writeBytes(buffer, bytes)
+        return bytes.size
+    }
+}
+
+val game = gameService(bytes, GameImports(levels))
+```
+
+An exception thrown by an import reaches the code that called the module.
+
+### Configuring imports
+
+Parameter names and strings are configured in the same way as they are for exported functions:
 
 ```kotlin
 chasm {
     modules {
-        create("") {
-            binary = ...
-            packageName = ...
-            codegenConfig = CodegenConfig(
-                generateTypesafeGlobalProperties = true,
-                runtime = CodegenRuntime.CHASM,
-                wasi = WasiLinking.Automatic(),
-            )
+        create("GameService") {
+            imports {
+                function("log") {
+                    stringParam("message")
+                }
+                function("load_level") {
+                    intParam("level")
+                    intParam("buffer")
+                    intParam("capacity")
+                    intReturnType()
+                }
+            }
         }
     }
 }
 ```
 
-### `runtime: CodegenRuntime`
+### Importing from several modules
 
-default = `CodegenRuntime.PORTABLE_VM`
-
-Controls the runtime API targeted by the generated module bindings.
-`PORTABLE_VM` supports every plugin target through the VM abstraction. `CHASM`
-generates directly against Chasm's embedding API and supports JVM, Android, and
-Kotlin/Native targets, but not Kotlin/JS or Kotlin/Wasm JS.
-
-### `wasi: WasiLinking`
-
-default = `WasiLinking.Disabled`
-
-Controls automatic WASI host linking. `Automatic` detects supported WASI
-imports required by the configured binary. Currently, it detects imports from
-`wasi_snapshot_preview1`, adds the `system1` dependency, and generates a
-`WasiConfig` factory parameter only when the binary contains matching imports:
+Every wasm import names the module it comes from. When a binary imports from more than one, each gets its own interface
+and `Imports` joins them together. Functions that share a name have the module's name added in front:
 
 ```kotlin
-val service = fooService(
-    binary,
-    wasiConfig = WasiConfig(
-        preopens = listOf(PreopenDirectory(hostPath = filesDir.path, guestPath = "/data")),
-    ),
-)
+internal interface Mixer {
+    public fun run()
+
+    public interface Imports : Audio, Video
+
+    public interface Audio {
+        context(instance: Mixer)
+        public fun audioWrite(sample: Int)
+
+        context(instance: Mixer)
+        public fun flush()
+    }
+
+    public interface Video {
+        context(instance: Mixer)
+        public fun videoWrite(frame: Int)
+    }
+}
 ```
 
-The parameter defaults to `WasiConfig()`, which gives the module no files, no
-arguments and no environment, and discards what it prints.
-
-`Automatic` has two options:
-
-- `initialize`, on by default. When the module exports `_initialize`, the
-  factory calls it once before any other initializer and leaves it out of the
-  interface. Turn it off to get it as an ordinary function you call yourself.
-- `generateExitCode`, off by default. Adds `val exitCode: Int?` to the
-  interface, which is `null` until the module calls `proc_exit`.
-
-Explicit `CodegenImport` values take precedence over matching
-automatic imports, allowing individual WASI functions to be overridden.
-
-Preview 1 linking requires `CodegenRuntime.CHASM` and supports the same
-targets. Merely enabling the
-option for a module without Preview 1 imports does not alter its generated
-factory API.
-
-### `generateSuspendingFactories: Boolean`
-
-default = false
-
-Applies to `CodegenRuntime.PORTABLE_VM`: when set the factory for that module suspends. Factories generated for
-`CodegenRuntime.CHASM` always suspend, because creating a module and instance suspends on every engine. This can be
-configured independently for each module.
-
-### `generateTypesafeGlobalProperties: Boolean`
-
-default = false
-
-When set chasm will generate properties for globals in the interface it generates, if the global is mutable then chasm will generate a var
-else it will create a val.
-
-For example the following wat
-
-```wat
-    (global $mutable_global (export "mutable_global") (mut i32) (i32.const 117))
-    (global $immutable_global (export "immutable_global") i32 (i32.const 117))
-```
-
-will become
+You can implement them separately and combine them:
 
 ```kotlin
-  var mutableGlobal: Int
-  val immutableGlobal: Int
+internal class MixerImports(
+    audio: Mixer.Audio,
+    video: Mixer.Video,
+) : Mixer.Imports,
+    Mixer.Audio by audio,
+    Mixer.Video by video
 ```
+
+To configure a function whose name is shared, say which module it comes from:
+
+```kotlin
+imports {
+    function("write", module = "audio") {
+        intParam("sample")
+    }
+    function("write", module = "video") {
+        intParam("frame")
+    }
+}
+```
+
+### Limitations
+
+- Only functions can be imported. Memories, tables, globals and tags can't, and neither can functions that use
+  vectors.
+- An import can take strings but can't return one, and `freeAfterCall` can't be used on its parameters.
+- An import can't be called by the wasm start section, because the instance doesn't exist yet.
+- On Android, the JVM and native targets the factory works on a background thread, so an import called by `_initialize`
+  runs there.
+
+Anything the plugin can't generate is logged as an error during the build and left out.
+
+## Memory
+
+With `generateTypesafeMemoryProperties` each exported memory becomes a property of type
+[Memory](../bindgen/src/commonMain/kotlin/io/github/charlietap/chasm/bindgen/Memory.kt), which reads and writes numbers,
+strings and bytes:
+
+```kotlin
+val level = ByteArray(64)
+game.memory.readBytes(level, memoryPointer = game.map(), bytesToRead = 64)
+```
+
+Reads and writes copy between the module's memory and your own. To copy inside the module's memory use `copy`, or `move`
+when the two ranges overlap.
+
+## Platforms
+
+| Platform | How the module runs |
+|---|---|
+| Android, JVM | Compiled by chasm the first time it's created, then loaded from a cache |
+| iOS, macOS, Linux, Windows | Chasm's interpreter |
+| Browser, Node | The WebAssembly engine built into the platform |
+
+The cache is kept in the application's code cache directory on Android. On the JVM it's a `chasm` directory inside the
+user's cache directory:
+
+| System | Directory |
+|---|---|
+| macOS | `~/Library/Caches/chasm` |
+| Windows | `%LOCALAPPDATA%\chasm` |
+| Linux | `~/.cache/chasm` |
+
+In a browser, a directory given to `WasiConfig` can only be open in one tab at a time. The factory throws in a second
+tab.
 
 ## Generating bindings without the plugin
 

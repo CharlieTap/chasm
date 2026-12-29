@@ -1,0 +1,33 @@
+@file:OptIn(InternalChasmApi::class)
+
+package com.test
+
+import io.github.charlietap.chasm.InternalChasmApi
+import io.github.charlietap.chasm.bindgen.Memory
+import io.github.charlietap.chasm.bindgen.ModuleInstance
+import io.github.charlietap.chasm.bindgen.UnboxedCall
+import io.github.charlietap.chasm.bindgen.Wasm32Allocator
+import io.github.charlietap.chasm.bindgen.instantiate
+import kotlin.ByteArray
+import kotlin.OptIn
+import kotlin.String
+
+public suspend fun packedStringParam(binary: ByteArray): PackedStringParam = instantiate(binary, emptyList(), null, stacktraces = false) { moduleInstance -> PackedStringParamImpl(moduleInstance) }
+
+private class PackedStringParamImpl(
+  moduleInstance: ModuleInstance,
+) : PackedStringParam {
+  private val invokeCall: UnboxedCall = moduleInstance.function("invoke")
+
+  private val _memory: Memory = moduleInstance.memory("memory")
+
+  private val allocator: Wasm32Allocator = Wasm32Allocator(moduleInstance, "alloc", "free")
+
+  override fun invoke(`value`: String) {
+    val valueBytes = `value`.encodeToByteArray()
+    val valueAlloc = allocator.alloc(valueBytes.size)
+    _memory.writeBytes(valueAlloc, valueBytes)
+    invokeCall.writeI64(0, (valueAlloc.toLong() shl 32) or (valueBytes.size.toLong() and 0xFFFFFFFFL))
+    invokeCall.invoke()
+  }
+}

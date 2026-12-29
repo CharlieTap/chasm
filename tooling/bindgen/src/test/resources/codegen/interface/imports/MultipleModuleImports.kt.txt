@@ -1,0 +1,25 @@
+package com.test
+
+import kotlin.Int
+
+internal interface MultipleModuleImports {
+  public interface Imports : Audio, GameJs, ImportsModule
+
+  public interface Audio {
+    context(instance: MultipleModuleImports)
+    public fun play(p0: Int)
+
+    context(instance: MultipleModuleImports)
+    public fun stop()
+  }
+
+  public interface GameJs {
+    context(instance: MultipleModuleImports)
+    public fun save()
+  }
+
+  public interface ImportsModule {
+    context(instance: MultipleModuleImports)
+    public fun log()
+  }
+}

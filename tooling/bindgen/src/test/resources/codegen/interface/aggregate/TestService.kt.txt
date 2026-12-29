@@ -1,6 +1,6 @@
 package com.test.chasm
 
-import kotlin.ByteArray
+import io.github.charlietap.chasm.bindgen.Memory
 import kotlin.Double
 import kotlin.Float
 import kotlin.Int
@@ -40,20 +40,4 @@ public interface TestService {
   public fun multipleParamFunction(p0: Int, p1: Double): Double
 
   public fun multipleReturnFunction(): MultipleReturnFunctionResult
-
-  public interface Memory {
-    public fun read(
-      buffer: ByteArray,
-      memoryPointer: Int,
-      bufferPointer: Int = 0,
-      bytesToRead: Int = buffer.size - bufferPointer,
-    ): ByteArray
-
-    public fun write(
-      pointer: Int,
-      buffer: ByteArray,
-      bufferPointer: Int = 0,
-      bytesToWrite: Int = buffer.size - bufferPointer,
-    )
-  }
 }

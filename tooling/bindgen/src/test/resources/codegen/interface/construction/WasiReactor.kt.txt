@@ -2,6 +2,6 @@ package com.test
 
 import kotlin.Int
 
-public interface WasiReactor {
+internal interface WasiReactor {
   public fun work(): Int
 }

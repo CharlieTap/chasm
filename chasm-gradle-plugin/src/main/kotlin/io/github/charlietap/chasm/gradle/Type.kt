@@ -12,3 +12,5 @@ enum class Scalar : Type {
     String,
     Unit,
 }
+
+data object Reference : Type

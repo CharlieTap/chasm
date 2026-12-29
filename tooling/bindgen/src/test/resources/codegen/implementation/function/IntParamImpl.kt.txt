@@ -1,0 +1,24 @@
+@file:OptIn(InternalChasmApi::class)
+
+package com.test
+
+import io.github.charlietap.chasm.InternalChasmApi
+import io.github.charlietap.chasm.bindgen.ModuleInstance
+import io.github.charlietap.chasm.bindgen.UnboxedCall
+import io.github.charlietap.chasm.bindgen.instantiate
+import kotlin.ByteArray
+import kotlin.Int
+import kotlin.OptIn
+
+public suspend fun intParam(binary: ByteArray): IntParam = instantiate(binary, emptyList(), null, stacktraces = false) { moduleInstance -> IntParamImpl(moduleInstance) }
+
+private class IntParamImpl(
+  moduleInstance: ModuleInstance,
+) : IntParam {
+  private val invokeCall: UnboxedCall = moduleInstance.function("invoke")
+
+  override fun invoke(`value`: Int) {
+    invokeCall.writeI32(0, `value`)
+    invokeCall.invoke()
+  }
+}

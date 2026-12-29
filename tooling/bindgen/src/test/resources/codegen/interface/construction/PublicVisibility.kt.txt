@@ -1,0 +1,12 @@
+package com.test
+
+import kotlin.Float
+
+public data class PositionResult(
+  public val r0: Float,
+  public val r1: Float,
+)
+
+public interface PublicVisibility {
+  public fun position(): PositionResult
+}

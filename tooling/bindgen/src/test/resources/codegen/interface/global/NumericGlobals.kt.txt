@@ -6,11 +6,11 @@ import kotlin.Int
 import kotlin.Long
 
 public interface NumericGlobals {
-  public val intValue: Int
+  public var intValue: Int
 
-  public val longValue: Long
+  public var longValue: Long
 
-  public val floatValue: Float
+  public var floatValue: Float
 
-  public val doubleValue: Double
+  public var doubleValue: Double
 }

@@ -1,0 +1,36 @@
+@file:OptIn(InternalChasmApi::class)
+
+package com.test
+
+import io.github.charlietap.chasm.InternalChasmApi
+import io.github.charlietap.chasm.bindgen.FunctionImport
+import io.github.charlietap.chasm.bindgen.ModuleInstance
+import io.github.charlietap.chasm.bindgen.instantiate
+import kotlin.ByteArray
+import kotlin.OptIn
+
+internal suspend fun multipleModuleImports(binary: ByteArray, imports: MultipleModuleImports.Imports): MultipleModuleImports {
+  lateinit var instance: MultipleModuleImportsImpl
+  val functions = listOf(
+    FunctionImport("audio", "play") { call ->
+      context(instance) { imports.play(call.readI32(0)) }
+    },
+    FunctionImport("audio", "stop") { _ ->
+      context(instance) { imports.stop() }
+    },
+    FunctionImport("./game.js", "save") { _ ->
+      context(instance) { imports.save() }
+    },
+    FunctionImport("imports", "log") { _ ->
+      context(instance) { imports.log() }
+    },
+  )
+  return instantiate(binary, functions, null, stacktraces = false) { moduleInstance ->
+    instance = MultipleModuleImportsImpl(moduleInstance)
+    instance
+  }
+}
+
+private class MultipleModuleImportsImpl(
+  moduleInstance: ModuleInstance,
+) : MultipleModuleImports

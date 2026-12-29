@@ -1,0 +1,24 @@
+@file:OptIn(InternalChasmApi::class)
+
+package com.test
+
+import io.github.charlietap.chasm.InternalChasmApi
+import io.github.charlietap.chasm.bindgen.ModuleInstance
+import io.github.charlietap.chasm.bindgen.UnboxedCall
+import io.github.charlietap.chasm.bindgen.instantiate
+import kotlin.ByteArray
+import kotlin.Float
+import kotlin.OptIn
+
+public suspend fun floatReturn(binary: ByteArray): FloatReturn = instantiate(binary, emptyList(), null, stacktraces = false) { moduleInstance -> FloatReturnImpl(moduleInstance) }
+
+private class FloatReturnImpl(
+  moduleInstance: ModuleInstance,
+) : FloatReturn {
+  private val invokeCall: UnboxedCall = moduleInstance.function("invoke")
+
+  override fun invoke(): Float {
+    invokeCall.invoke()
+    return invokeCall.readF32(0)
+  }
+}

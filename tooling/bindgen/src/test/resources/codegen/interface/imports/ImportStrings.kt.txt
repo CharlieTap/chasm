@@ -1,0 +1,36 @@
+package com.test
+
+import kotlin.Int
+import kotlin.String
+
+internal interface ImportStrings {
+  public interface Imports {
+    context(instance: ImportStrings)
+    public fun logPointerAndLength(
+      level: Int,
+      message: String,
+      call: String,
+    )
+
+    context(instance: ImportStrings)
+    public fun logNullTerminated(
+      level: Int,
+      message: String,
+      call: String,
+    )
+
+    context(instance: ImportStrings)
+    public fun logLengthPrefixed(
+      level: Int,
+      message: String,
+      call: String,
+    )
+
+    context(instance: ImportStrings)
+    public fun logPackedPointerAndLength(
+      level: Int,
+      message: String,
+      call: String,
+    )
+  }
+}

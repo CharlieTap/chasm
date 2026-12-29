@@ -1,0 +1,33 @@
+@file:OptIn(InternalChasmApi::class)
+
+package com.test
+
+import io.github.charlietap.chasm.InternalChasmApi
+import io.github.charlietap.chasm.bindgen.FunctionImport
+import io.github.charlietap.chasm.bindgen.ModuleInstance
+import io.github.charlietap.chasm.bindgen.instantiate
+import kotlin.ByteArray
+import kotlin.OptIn
+
+internal suspend fun clashingImportNames(binary: ByteArray, imports: ClashingImportNames.Imports): ClashingImportNames {
+  lateinit var instance: ClashingImportNamesImpl
+  val functions = listOf(
+    FunctionImport("audio", "write") { call ->
+      context(instance) { imports.audioWrite(call.readI32(0)) }
+    },
+    FunctionImport("audio", "flush") { _ ->
+      context(instance) { imports.flush() }
+    },
+    FunctionImport("files", "write") { call ->
+      context(instance) { imports.filesWrite(call.readI64(0)) }
+    },
+  )
+  return instantiate(binary, functions, null, stacktraces = false) { moduleInstance ->
+    instance = ClashingImportNamesImpl(moduleInstance)
+    instance
+  }
+}
+
+private class ClashingImportNamesImpl(
+  moduleInstance: ModuleInstance,
+) : ClashingImportNames

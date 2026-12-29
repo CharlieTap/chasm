@@ -1,0 +1,31 @@
+@file:OptIn(InternalChasmApi::class)
+
+package com.test
+
+import io.github.charlietap.chasm.InternalChasmApi
+import io.github.charlietap.chasm.bindgen.FunctionImport
+import io.github.charlietap.chasm.bindgen.ModuleInstance
+import io.github.charlietap.chasm.bindgen.instantiate
+import kotlin.Any
+import kotlin.ByteArray
+import kotlin.OptIn
+
+internal suspend fun referenceImport(binary: ByteArray, imports: ReferenceImport.Imports): ReferenceImport {
+  lateinit var instance: ReferenceImportImpl
+  val functions = listOf(
+    FunctionImport("env", "keep") { call ->
+      context(instance) { imports.keep(call.readReference(0) as Any) }
+    },
+    FunctionImport("env", "swap") { call ->
+      call.writeReference(0, context(instance) { imports.swap(call.readReference(0), call.readReference(1) as Any) })
+    },
+  )
+  return instantiate(binary, functions, null, stacktraces = false) { moduleInstance ->
+    instance = ReferenceImportImpl(moduleInstance)
+    instance
+  }
+}
+
+private class ReferenceImportImpl(
+  moduleInstance: ModuleInstance,
+) : ReferenceImport

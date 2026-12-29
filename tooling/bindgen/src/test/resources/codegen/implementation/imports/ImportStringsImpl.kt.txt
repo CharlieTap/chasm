@@ -1,0 +1,51 @@
+@file:OptIn(InternalChasmApi::class)
+
+package com.test
+
+import io.github.charlietap.chasm.InternalChasmApi
+import io.github.charlietap.chasm.bindgen.FunctionImport
+import io.github.charlietap.chasm.bindgen.Memory
+import io.github.charlietap.chasm.bindgen.ModuleInstance
+import io.github.charlietap.chasm.bindgen.instantiate
+import kotlin.ByteArray
+import kotlin.OptIn
+
+internal suspend fun importStrings(binary: ByteArray, imports: ImportStrings.Imports): ImportStrings {
+  lateinit var instance: ImportStringsImpl
+  val functions = listOf(
+    FunctionImport("env", "log_pointer_and_length") { call ->
+      val message = instance._memory.readUtf8String(call.readI32(1), call.readI32(2))
+      val call_ = instance._memory.readUtf8String(call.readI32(3), call.readI32(4))
+      context(instance) { imports.logPointerAndLength(call.readI32(0), message, call_) }
+    },
+    FunctionImport("env", "log_null_terminated") { call ->
+      val message = instance._memory.readNullTerminatedUtf8String(call.readI32(1))
+      val call_ = instance._memory.readNullTerminatedUtf8String(call.readI32(2))
+      context(instance) { imports.logNullTerminated(call.readI32(0), message, call_) }
+    },
+    FunctionImport("env", "log_length_prefixed") { call ->
+      val messagePointer = call.readI32(1)
+      val message = instance._memory.readUtf8String(messagePointer + 4, instance._memory.readInt(messagePointer))
+      val callPointer = call.readI32(2)
+      val call_ = instance._memory.readUtf8String(callPointer + 4, instance._memory.readInt(callPointer))
+      context(instance) { imports.logLengthPrefixed(call.readI32(0), message, call_) }
+    },
+    FunctionImport("env", "log_packed_pointer_and_length") { call ->
+      val messagePacked = call.readI64(1)
+      val message = instance._memory.readUtf8String((messagePacked ushr 32).toInt(), messagePacked.toInt())
+      val callPacked = call.readI64(2)
+      val call_ = instance._memory.readUtf8String((callPacked ushr 32).toInt(), callPacked.toInt())
+      context(instance) { imports.logPackedPointerAndLength(call.readI32(0), message, call_) }
+    },
+  )
+  return instantiate(binary, functions, null, stacktraces = false) { moduleInstance ->
+    instance = ImportStringsImpl(moduleInstance)
+    instance
+  }
+}
+
+private class ImportStringsImpl(
+  moduleInstance: ModuleInstance,
+) : ImportStrings {
+  public val _memory: Memory = moduleInstance.memory("memory")
+}

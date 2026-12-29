@@ -1,0 +1,41 @@
+public abstract interface class io/github/charlietap/chasm/bindgen/Memory {
+	public abstract fun copy (IIILio/github/charlietap/chasm/bindgen/Memory;)V
+	public static synthetic fun copy$default (Lio/github/charlietap/chasm/bindgen/Memory;IIILio/github/charlietap/chasm/bindgen/Memory;ILjava/lang/Object;)V
+	public abstract fun fill (IBI)V
+	public abstract fun getByteSize ()I
+	public abstract fun getPages ()I
+	public abstract fun grow (I)I
+	public abstract fun move (IIILio/github/charlietap/chasm/bindgen/Memory;)V
+	public static synthetic fun move$default (Lio/github/charlietap/chasm/bindgen/Memory;IIILio/github/charlietap/chasm/bindgen/Memory;ILjava/lang/Object;)V
+	public abstract fun readByte (I)B
+	public abstract fun readBytes ([BIII)V
+	public static synthetic fun readBytes$default (Lio/github/charlietap/chasm/bindgen/Memory;[BIIIILjava/lang/Object;)V
+	public abstract fun readDouble (I)D
+	public abstract fun readFloat (I)F
+	public abstract fun readInt (I)I
+	public abstract fun readLong (I)J
+	public abstract fun readNullTerminatedUtf8String (I)Ljava/lang/String;
+	public abstract fun readShort (I)S
+	public abstract fun readUByte-Wa3L5BU (I)B
+	public abstract fun readUInt-OGnWXxg (I)I
+	public abstract fun readULong-I7RO_PI (I)J
+	public abstract fun readUShort-BwKQO78 (I)S
+	public abstract fun readUtf8String (II)Ljava/lang/String;
+	public abstract fun writeByte (IB)V
+	public abstract fun writeBytes (I[BII)V
+	public static synthetic fun writeBytes$default (Lio/github/charlietap/chasm/bindgen/Memory;I[BIIILjava/lang/Object;)V
+	public abstract fun writeDouble (ID)V
+	public abstract fun writeFloat (IF)V
+	public abstract fun writeInt (II)V
+	public abstract fun writeLong (IJ)V
+	public abstract fun writeShort (IS)V
+	public abstract fun writeUtf8String (ILjava/lang/String;)V
+}
+
+public final class io/github/charlietap/chasm/bindgen/Memory$DefaultImpls {
+	public static synthetic fun copy$default (Lio/github/charlietap/chasm/bindgen/Memory;IIILio/github/charlietap/chasm/bindgen/Memory;ILjava/lang/Object;)V
+	public static synthetic fun move$default (Lio/github/charlietap/chasm/bindgen/Memory;IIILio/github/charlietap/chasm/bindgen/Memory;ILjava/lang/Object;)V
+	public static synthetic fun readBytes$default (Lio/github/charlietap/chasm/bindgen/Memory;[BIIIILjava/lang/Object;)V
+	public static synthetic fun writeBytes$default (Lio/github/charlietap/chasm/bindgen/Memory;I[BIIILjava/lang/Object;)V
+}
+

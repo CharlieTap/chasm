@@ -1,0 +1,49 @@
+@file:OptIn(InternalChasmApi::class)
+
+package com.test
+
+import io.github.charlietap.chasm.InternalChasmApi
+import io.github.charlietap.chasm.bindgen.Memory
+import io.github.charlietap.chasm.bindgen.ModuleInstance
+import io.github.charlietap.chasm.bindgen.UnboxedCall
+import io.github.charlietap.chasm.bindgen.Wasm32Allocator
+import io.github.charlietap.chasm.bindgen.instantiate
+import kotlin.ByteArray
+import kotlin.Int
+import kotlin.OptIn
+import kotlin.String
+
+public suspend fun shadowingParameters(binary: ByteArray): ShadowingParameters = instantiate(binary, emptyList(), null, stacktraces = false) { moduleInstance -> ShadowingParametersImpl(moduleInstance) }
+
+private class ShadowingParametersImpl(
+  moduleInstance: ModuleInstance,
+) : ShadowingParameters {
+  private val invokeCall: UnboxedCall = moduleInstance.function("invoke")
+
+  override val memory: Memory = moduleInstance.memory("memory")
+
+  private val allocator: Wasm32Allocator = Wasm32Allocator(moduleInstance, "alloc", "free")
+
+  override fun invoke(
+    memory: Int,
+    allocator: Int,
+    invokeCall: Int,
+    valueBytes: Int,
+    pointer: Int,
+    `value`: String,
+  ): String {
+    val valueBytes_ = `value`.encodeToByteArray()
+    val valueAlloc = this.allocator.alloc(valueBytes_.size)
+    this.memory.writeBytes(valueAlloc, valueBytes_)
+    this.invokeCall.writeI32(0, memory)
+    this.invokeCall.writeI32(1, allocator)
+    this.invokeCall.writeI32(2, invokeCall)
+    this.invokeCall.writeI32(3, valueBytes)
+    this.invokeCall.writeI32(4, pointer)
+    this.invokeCall.writeI32(5, valueAlloc)
+    this.invokeCall.writeI32(6, valueBytes_.size)
+    this.invokeCall.invoke()
+    val pointer_ = this.invokeCall.readI32(0)
+    return this.memory.readUtf8String(pointer_ + 4, this.memory.readInt(pointer_))
+  }
+}

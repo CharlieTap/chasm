@@ -1,0 +1,43 @@
+@file:OptIn(InternalChasmApi::class)
+
+package com.test
+
+import io.github.charlietap.chasm.InternalChasmApi
+import io.github.charlietap.chasm.bindgen.Memory
+import io.github.charlietap.chasm.bindgen.ModuleInstance
+import io.github.charlietap.chasm.bindgen.UnboxedCall
+import io.github.charlietap.chasm.bindgen.Wasm32Allocator
+import io.github.charlietap.chasm.bindgen.instantiate
+import kotlin.ByteArray
+import kotlin.Int
+import kotlin.OptIn
+import kotlin.String
+
+public suspend fun freeStringAllocations(binary: ByteArray): FreeStringAllocations = instantiate(binary, emptyList(), null, stacktraces = false) { moduleInstance -> FreeStringAllocationsImpl(moduleInstance) }
+
+private class FreeStringAllocationsImpl(
+  moduleInstance: ModuleInstance,
+) : FreeStringAllocations {
+  private val compareCall: UnboxedCall = moduleInstance.function("compare")
+
+  override val memory: Memory = moduleInstance.memory("memory")
+
+  private val allocator: Wasm32Allocator = Wasm32Allocator(moduleInstance, "alloc", "free")
+
+  override fun compare(first: String, second: String): Int {
+    val firstBytes = first.encodeToByteArray()
+    return allocator.withAllocation(firstBytes.size + 1) { firstAlloc ->
+      memory.writeBytes(firstAlloc, firstBytes)
+      memory.writeByte(firstAlloc + firstBytes.size, 0)
+      val secondBytes = second.encodeToByteArray()
+      allocator.withAllocation(secondBytes.size + 1) { secondAlloc ->
+        memory.writeBytes(secondAlloc, secondBytes)
+        memory.writeByte(secondAlloc + secondBytes.size, 0)
+        compareCall.writeI32(0, firstAlloc)
+        compareCall.writeI32(1, secondAlloc)
+        compareCall.invoke()
+        compareCall.readI32(0)
+      }
+    }
+  }
+}

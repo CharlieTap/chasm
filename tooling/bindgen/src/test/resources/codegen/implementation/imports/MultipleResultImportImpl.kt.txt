@@ -1,0 +1,29 @@
+@file:OptIn(InternalChasmApi::class)
+
+package com.test
+
+import io.github.charlietap.chasm.InternalChasmApi
+import io.github.charlietap.chasm.bindgen.FunctionImport
+import io.github.charlietap.chasm.bindgen.ModuleInstance
+import io.github.charlietap.chasm.bindgen.instantiate
+import kotlin.ByteArray
+import kotlin.OptIn
+
+internal suspend fun multipleResultImport(binary: ByteArray, imports: MultipleResultImport.Imports): MultipleResultImport {
+  lateinit var instance: MultipleResultImportImpl
+  val functions = listOf(
+    FunctionImport("env", "position") { call ->
+      val result = context(instance) { imports.position(call.readI32(0)) }
+      call.writeF32(0, result.r0)
+      call.writeI64(1, result.r1)
+    },
+  )
+  return instantiate(binary, functions, null, stacktraces = false) { moduleInstance ->
+    instance = MultipleResultImportImpl(moduleInstance)
+    instance
+  }
+}
+
+private class MultipleResultImportImpl(
+  moduleInstance: ModuleInstance,
+) : MultipleResultImport

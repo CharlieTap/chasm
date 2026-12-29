@@ -1,0 +1,20 @@
+@file:OptIn(InternalChasmApi::class)
+
+package com.test
+
+import io.github.charlietap.chasm.InternalChasmApi
+import io.github.charlietap.chasm.bindgen.ModuleInstance
+import io.github.charlietap.chasm.bindgen.instantiate
+import io.github.charlietap.chasm.system1.WasiConfig
+import kotlin.ByteArray
+import kotlin.Int
+import kotlin.OptIn
+
+public suspend fun wasiExitCode(binary: ByteArray, wasiConfig: WasiConfig = WasiConfig()): WasiExitCode = instantiate(binary, emptyList(), wasiConfig, stacktraces = false) { moduleInstance -> WasiExitCodeImpl(moduleInstance) }
+
+private class WasiExitCodeImpl(
+  private val moduleInstance: ModuleInstance,
+) : WasiExitCode {
+  override val exitCode: Int?
+    get() = moduleInstance.exitCode
+}

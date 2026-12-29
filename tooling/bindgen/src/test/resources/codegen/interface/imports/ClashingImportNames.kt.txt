@@ -1,0 +1,21 @@
+package com.test
+
+import kotlin.Int
+import kotlin.Long
+
+internal interface ClashingImportNames {
+  public interface Imports : Audio, Files
+
+  public interface Audio {
+    context(instance: ClashingImportNames)
+    public fun audioWrite(frames: Int)
+
+    context(instance: ClashingImportNames)
+    public fun flush()
+  }
+
+  public interface Files {
+    context(instance: ClashingImportNames)
+    public fun filesWrite(p0: Long)
+  }
+}

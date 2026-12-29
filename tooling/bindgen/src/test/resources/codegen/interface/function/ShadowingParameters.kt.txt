@@ -1,0 +1,18 @@
+package com.test
+
+import io.github.charlietap.chasm.bindgen.Memory
+import kotlin.Int
+import kotlin.String
+
+public interface ShadowingParameters {
+  public val memory: Memory
+
+  public fun invoke(
+    memory: Int,
+    allocator: Int,
+    invokeCall: Int,
+    valueBytes: Int,
+    pointer: Int,
+    `value`: String,
+  ): String
+}
