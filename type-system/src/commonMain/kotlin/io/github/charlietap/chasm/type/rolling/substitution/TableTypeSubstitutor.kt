@@ -17,6 +17,6 @@ internal fun TableTypeSubstitutor(
     tableType: TableType,
     substitution: Substitution,
     referenceTypeSubstitutor: TypeSubstitutor<ReferenceType>,
-): TableType = tableType.apply {
-    referenceType = referenceTypeSubstitutor(tableType.referenceType, substitution)
-}
+): TableType = tableType.copy(
+    referenceType = referenceTypeSubstitutor(tableType.referenceType, substitution),
+)

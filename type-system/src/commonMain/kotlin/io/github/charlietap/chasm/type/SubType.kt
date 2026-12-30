@@ -2,16 +2,16 @@ package io.github.charlietap.chasm.type
 
 sealed interface SubType : Type {
 
-    var compositeType: CompositeType
-    var superTypes: List<HeapType>
+    val compositeType: CompositeType
+    val superTypes: List<HeapType>
 
     data class Open(
-        override var superTypes: List<HeapType>,
-        override var compositeType: CompositeType,
+        override val superTypes: List<HeapType>,
+        override val compositeType: CompositeType,
     ) : SubType
 
     data class Final(
-        override var superTypes: List<HeapType>,
-        override var compositeType: CompositeType,
+        override val superTypes: List<HeapType>,
+        override val compositeType: CompositeType,
     ) : SubType
 }

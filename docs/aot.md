@@ -82,6 +82,11 @@ val instance = instance(store, module, imports).expect("parser instantiates")
 val results = function(instance, "parse")(listOf(NumberValue.I32(42)))
 ```
 
+`module.imports` and `module.exports` list what the module needs and provides.
+`nameData` on an exported function holds its debug names when the binary has
+them. The interpreter only reads debug names when you load the module with
+`ModuleConfig(decodedCustomSections = setOf(CustomSection.Name))`.
+
 ## Settings
 
 Every setting is fixed when the module is compiled: stack traces, interrupts

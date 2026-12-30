@@ -17,6 +17,6 @@ internal fun FieldTypeSubstitutor(
     fieldType: FieldType,
     substitution: Substitution,
     storageTypeSubstitutor: TypeSubstitutor<StorageType>,
-): FieldType = fieldType.apply {
-    storageType = storageTypeSubstitutor(fieldType.storageType, substitution)
-}
+): FieldType = fieldType.copy(
+    storageType = storageTypeSubstitutor(fieldType.storageType, substitution),
+)

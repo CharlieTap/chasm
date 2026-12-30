@@ -188,11 +188,9 @@ internal class TypeDecoder(
             keys += TypeGroupKey(input.long(), input.long())
 
             val members = input.count(Byte.SIZE_BYTES)
-            val group = RecursiveType(emptyList(), RecursiveType.State.CLOSED)
+            val group = RecursiveType(List(members) { subType(input, types) }, RecursiveType.State.CLOSED)
             val first = types.size
             repeat(members) { member -> types += DefinedType(group, member, first + member) }
-
-            group.subTypes = List(members) { subType(input, types) }
         }
 
         return TypeSection(types, keys)

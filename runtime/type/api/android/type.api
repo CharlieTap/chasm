@@ -71,7 +71,3 @@ public final class io/github/charlietap/chasm/runtime/type/ExternalType$Tag : io
 	public final synthetic fun unbox-impl ()Lio/github/charlietap/chasm/type/TagType;
 }
 
-public final class io/github/charlietap/chasm/runtime/type/ext/ExternalTypeExtKt {
-	public static final fun clone (Lio/github/charlietap/chasm/runtime/type/ExternalType;)Lio/github/charlietap/chasm/runtime/type/ExternalType;
-}
-

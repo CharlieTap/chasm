@@ -5,7 +5,6 @@ import io.github.charlietap.chasm.declarations.ModuleDeclarations
 import io.github.charlietap.chasm.embedding.shapes.ImportDefinition
 import io.github.charlietap.chasm.host.ModuleIndex
 import io.github.charlietap.chasm.runtime.type.ExternalType
-import io.github.charlietap.chasm.runtime.type.ext.clone
 import io.github.charlietap.chasm.type.ext.functionType
 
 internal typealias ImportMapper = (ModuleDeclarations, Import, ModuleIndex) -> ImportDefinition
@@ -25,7 +24,7 @@ internal fun ImportMapper(
                 moduleName = input.moduleName.name,
                 entityName = input.entityName.name,
                 index = index,
-                type = ExternalType.Function(functionType).clone(),
+                type = ExternalType.Function(functionType),
             )
         }
         is Import.Descriptor.Global -> {
@@ -33,7 +32,7 @@ internal fun ImportMapper(
                 moduleName = input.moduleName.name,
                 entityName = input.entityName.name,
                 index = index,
-                type = ExternalType.Global(descriptor.type).clone(),
+                type = ExternalType.Global(descriptor.type),
             )
         }
         is Import.Descriptor.Memory -> {
@@ -41,7 +40,7 @@ internal fun ImportMapper(
                 moduleName = input.moduleName.name,
                 entityName = input.entityName.name,
                 index = index,
-                type = ExternalType.Memory(descriptor.type).clone(),
+                type = ExternalType.Memory(descriptor.type),
             )
         }
         is Import.Descriptor.Table -> {
@@ -49,7 +48,7 @@ internal fun ImportMapper(
                 moduleName = input.moduleName.name,
                 entityName = input.entityName.name,
                 index = index,
-                type = ExternalType.Table(descriptor.type).clone(),
+                type = ExternalType.Table(descriptor.type),
             )
         }
         is Import.Descriptor.Tag -> {
@@ -57,7 +56,7 @@ internal fun ImportMapper(
                 moduleName = input.moduleName.name,
                 entityName = input.entityName.name,
                 index = index,
-                type = ExternalType.Tag(descriptor.type).clone(),
+                type = ExternalType.Tag(descriptor.type),
             )
         }
     }

@@ -17,7 +17,7 @@ internal fun FunctionTypeSubstitutor(
     functionType: FunctionType,
     substitution: Substitution,
     resultTypeSubstitutor: TypeSubstitutor<ResultType>,
-): FunctionType = functionType.apply {
-    params = resultTypeSubstitutor(functionType.params, substitution)
-    results = resultTypeSubstitutor(functionType.results, substitution)
-}
+): FunctionType = FunctionType(
+    params = resultTypeSubstitutor(functionType.params, substitution),
+    results = resultTypeSubstitutor(functionType.results, substitution),
+)

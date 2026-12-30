@@ -86,20 +86,6 @@ class RuntimeTypeRegistryTest {
     }
 
     @Test
-    fun `canonical keys do not retain mutable source graphs`() {
-        val registry = RuntimeTypeRegistry()
-        val mutableTypes = typeChain(1)
-        val originalId = registry.register(mutableTypes)[0]
-
-        mutableTypes.single().recursiveType.subTypes = recursiveType(parent = null, paramCount = 1).subTypes
-        val changedId = registry.register(mutableTypes)[0]
-        val equivalentOriginalId = registry.register(typeChain(1))[0]
-
-        assertFalse(registry.matches(changedId, originalId))
-        assertEquals(originalId, equivalentOriginalId)
-    }
-
-    @Test
     fun `failed group registration does not publish partial ids`() {
         val registry = RuntimeTypeRegistry()
         val invalid = DefinedTypeFactory(

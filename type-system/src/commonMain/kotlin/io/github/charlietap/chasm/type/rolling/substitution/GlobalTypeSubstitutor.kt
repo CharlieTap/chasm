@@ -17,6 +17,6 @@ internal fun GlobalTypeSubstitutor(
     globalType: GlobalType,
     substitution: Substitution,
     valueTypeSubstitutor: TypeSubstitutor<ValueType>,
-): GlobalType = globalType.apply {
-    valueType = valueTypeSubstitutor(globalType.valueType, substitution)
-}
+): GlobalType = globalType.copy(
+    valueType = valueTypeSubstitutor(globalType.valueType, substitution),
+)

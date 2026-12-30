@@ -5,7 +5,6 @@ import io.github.charlietap.chasm.ast.value.NameValue
 import io.github.charlietap.chasm.config.CustomSection
 import io.github.charlietap.chasm.embedding.fixture.publicModule
 import io.github.charlietap.chasm.embedding.module
-import io.github.charlietap.chasm.embedding.moduleInfo
 import io.github.charlietap.chasm.embedding.shapes.ModuleInfo
 import io.github.charlietap.chasm.embedding.shapes.getOrNull
 import io.github.charlietap.chasm.embedding.shapes.map
@@ -52,13 +51,10 @@ import io.github.charlietap.chasm.fixture.type.resultType
 import io.github.charlietap.chasm.fixture.type.tableType
 import io.github.charlietap.chasm.fixture.type.tagType
 import io.github.charlietap.chasm.fixture.type.varMutability
-import io.github.charlietap.chasm.runtime.type.ExternalType
 import io.github.charlietap.chasm.type.AbstractHeapType
-import io.github.charlietap.chasm.type.RecursiveType
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 import io.github.charlietap.chasm.fixture.ast.module.module as astModule
 import io.github.charlietap.chasm.fixture.host.functionIndex as moduleFunctionIndex
 import io.github.charlietap.chasm.fixture.host.globalIndex as moduleGlobalIndex
@@ -153,9 +149,8 @@ class ModuleInfoTest {
             ),
         )
 
-        val actual = moduleInfo(
-            publicModule(module = internalModule),
-        )
+        val module = publicModule(module = internalModule)
+        val actual = ModuleInfo(module.imports, module.exports)
 
         val expected = ModuleInfo(
             imports = listOf(
@@ -233,28 +228,6 @@ class ModuleInfoTest {
     }
 
     @Test
-    fun `changing returned module info does not change the module`() = runTest {
-        val byteStream = Resource(FILE_DIR + "module_info.wasm").readBytes()
-        val module = module(FakeSourceReader(byteStream), moduleConfig(decodedCustomSections = setOf(CustomSection.Name))).getOrNull()!!
-        val unchanged = module(FakeSourceReader(byteStream), moduleConfig(decodedCustomSections = setOf(CustomSection.Name))).getOrNull()!!
-
-        val before = moduleInfo(unchanged)
-        val changed = moduleInfo(module)
-        (changed.imports.map { import -> import.type } + changed.exports.map { export -> export.type }).forEach { type ->
-            when (type) {
-                is ExternalType.Memory -> type.memoryType.limits.min = 99u
-                is ExternalType.Table -> type.tableType.limits.min = 99u
-                is ExternalType.Function -> type.functionType.params = resultType(emptyList())
-                is ExternalType.Tag -> type.tagType.functionType.results = resultType(emptyList())
-                is ExternalType.Global -> Unit
-            }
-        }
-
-        assertTrue(before != changed, "the returned info was changed")
-        assertEquals(before, moduleInfo(module))
-    }
-
-    @Test
     fun `can return module info for all import and export types`() = runTest {
 
         val importedFunctionType = functionType(
@@ -297,7 +270,7 @@ class ModuleInfoTest {
 
         val actual = module(reader, config)
             .map { module ->
-                moduleInfo(module)
+                ModuleInfo(module.imports, module.exports)
             }.getOrNull()
 
         val expected = ModuleInfo(

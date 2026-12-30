@@ -70,7 +70,7 @@ fun tableGrowWithoutTrap(
     }
     storage.fill(value, size, grown.toInt())
     table.elements = storage
-    table.instance.type.limits.min = grown.toULong()
+    table.instance.type = table.instance.type.copy(limits = table.instance.type.limits.copy(min = grown.toULong()))
     return size
 }
 

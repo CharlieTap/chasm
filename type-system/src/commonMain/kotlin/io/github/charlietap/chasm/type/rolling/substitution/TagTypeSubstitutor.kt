@@ -17,6 +17,6 @@ internal fun TagTypeSubstitutor(
     tagType: TagType,
     substitution: Substitution,
     functionTypeSubstitutor: TypeSubstitutor<FunctionType>,
-): TagType = tagType.apply {
-    functionType = functionTypeSubstitutor(tagType.functionType, substitution)
-}
+): TagType = tagType.copy(
+    functionType = functionTypeSubstitutor(tagType.functionType, substitution),
+)

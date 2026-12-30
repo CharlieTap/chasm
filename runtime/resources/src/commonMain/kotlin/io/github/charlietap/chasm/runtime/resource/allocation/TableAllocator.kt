@@ -19,7 +19,7 @@ fun TableAllocator(
     val elements = LongArray(type.limits.min.toInt()) { reference }
     val limit = store.tableElementLimit
     val effectiveMaximum = minOf(TableInstance.declaredMaximumElements(type), limit ?: Int.MAX_VALUE)
-    val instance = TableInstance(type.copy(limits = type.limits.copy()), elements, effectiveMaximum)
+    val instance = TableInstance(type, elements, effectiveMaximum)
 
     store.tables.add(instance)
 

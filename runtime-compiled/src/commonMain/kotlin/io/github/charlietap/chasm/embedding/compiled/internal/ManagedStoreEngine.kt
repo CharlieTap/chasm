@@ -798,17 +798,15 @@ internal class ManagedStoreEngine(
     override fun memoryAt(address: Address.Memory): Memory {
 
         val instance = runtime.memories[address.address]
-        val type = instance.type.copy(limits = instance.type.limits.copy())
 
-        return _memory(this, ManagedMemory(address, instance), type)
+        return _memory(this, ManagedMemory(address, instance), instance.type)
     }
 
     override fun tableAt(address: Address.Table): Table {
 
         val instance = runtime.tables[address.address]
-        val type = instance.type.copy(limits = instance.type.limits.copy())
 
-        return _table(this, ManagedTable(address, managedStore.referenceTable(instance)), type)
+        return _table(this, ManagedTable(address, managedStore.referenceTable(instance)), instance.type)
     }
 
     override fun globalAt(address: Address.Global): Global {

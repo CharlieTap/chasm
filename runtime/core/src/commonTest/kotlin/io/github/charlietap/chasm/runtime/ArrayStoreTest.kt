@@ -15,7 +15,6 @@ import io.github.charlietap.chasm.type.DefinedType
 import io.github.charlietap.chasm.type.FieldType
 import io.github.charlietap.chasm.type.Mutability
 import io.github.charlietap.chasm.type.NumberType
-import io.github.charlietap.chasm.type.PackedType
 import io.github.charlietap.chasm.type.RecursiveType
 import io.github.charlietap.chasm.type.ReferenceType
 import io.github.charlietap.chasm.type.StorageType
@@ -29,25 +28,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
 class ArrayStoreTest {
-
-    @Test
-    fun `registration copies array metadata before allocation`() {
-        val field = numericField(Mutability.Var)
-        val store = Store()
-        val runtimeType = store.heap.registerRuntimeTypes(arrayTypes(field))[0]
-        field.mutability = Mutability.Const
-        field.storageType = StorageType.Packed(PackedType.I8)
-
-        val reference = store.heap.allocateArrayFromElements(runtimeType, longArrayOf(17, 18), 0, 2)
-        val copiedField = store.heap.arrayFieldType(reference)
-
-        assertEquals(Mutability.Var, copiedField.mutability)
-        assertEquals(StorageType.Value(ValueType.Number(NumberType.I64)), copiedField.storageType)
-        assertEquals(runtimeType.value, store.heap.arrayRuntimeTypeIdOrNegative(reference))
-        assertEquals(2, store.heap.arrayLength(reference))
-        assertEquals(17, store.heap.getArrayElement(reference, 0))
-        assertEquals(18, store.heap.getArrayElement(reference, 1))
-    }
 
     @Test
     fun `checked access preserves array trap ordering`() {

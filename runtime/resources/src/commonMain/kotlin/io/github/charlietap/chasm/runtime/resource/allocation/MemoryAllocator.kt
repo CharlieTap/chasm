@@ -37,7 +37,7 @@ internal inline fun MemoryAllocator(
         LinearMemory.Pages(effectiveMaximum.toUInt())
     }
     val memory = memoryFactory(pages, maximumPages)
-    val instance = MemoryInstance(type.copy(limits = type.limits.copy()), memory, effectiveMaximum)
+    val instance = MemoryInstance(type, memory, effectiveMaximum)
 
     store.memories.add(instance)
 

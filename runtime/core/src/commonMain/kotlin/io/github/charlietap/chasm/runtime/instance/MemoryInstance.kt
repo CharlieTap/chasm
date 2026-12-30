@@ -57,7 +57,7 @@ data class MemoryInstance(
         }
 
         data = grown
-        type.limits.min = newSize.toULong()
+        type = type.copy(limits = type.limits.copy(min = newSize.toULong()))
         refresh()
 
         return currentSize

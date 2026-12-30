@@ -21,16 +21,16 @@ internal fun SubTypeSubstitutor(
     heapTypeSubstitutor: TypeSubstitutor<HeapType>,
     compositeTypeSubstitutor: TypeSubstitutor<CompositeType>,
 ): SubType = when (subType) {
-    is SubType.Open -> subType.apply {
+    is SubType.Open -> subType.copy(
         superTypes = subType.superTypes.map { heapType ->
             heapTypeSubstitutor(heapType, substitution)
-        }
-        compositeType = compositeTypeSubstitutor(subType.compositeType, substitution)
-    }
-    is SubType.Final -> subType.apply {
+        },
+        compositeType = compositeTypeSubstitutor(subType.compositeType, substitution),
+    )
+    is SubType.Final -> subType.copy(
         superTypes = subType.superTypes.map { heapType ->
             heapTypeSubstitutor(heapType, substitution)
-        }
-        compositeType = compositeTypeSubstitutor(subType.compositeType, substitution)
-    }
+        },
+        compositeType = compositeTypeSubstitutor(subType.compositeType, substitution),
+    )
 }

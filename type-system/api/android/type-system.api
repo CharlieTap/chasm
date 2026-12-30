@@ -292,8 +292,6 @@ public final class io/github/charlietap/chasm/type/FieldType : io/github/charlie
 	public final fun getMutability ()Lio/github/charlietap/chasm/type/Mutability;
 	public final fun getStorageType ()Lio/github/charlietap/chasm/type/StorageType;
 	public fun hashCode ()I
-	public final fun setMutability (Lio/github/charlietap/chasm/type/Mutability;)V
-	public final fun setStorageType (Lio/github/charlietap/chasm/type/StorageType;)V
 	public fun toString ()Ljava/lang/String;
 }
 
@@ -307,8 +305,6 @@ public final class io/github/charlietap/chasm/type/FunctionType : io/github/char
 	public final fun getParams-JvZOk2I ()Ljava/util/List;
 	public final fun getResults-JvZOk2I ()Ljava/util/List;
 	public fun hashCode ()I
-	public final fun setParams-ahte0nc (Ljava/util/List;)V
-	public final fun setResults-ahte0nc (Ljava/util/List;)V
 	public fun toString ()Ljava/lang/String;
 }
 
@@ -322,7 +318,6 @@ public final class io/github/charlietap/chasm/type/GlobalType : io/github/charli
 	public final fun getMutability ()Lio/github/charlietap/chasm/type/Mutability;
 	public final fun getValueType ()Lio/github/charlietap/chasm/type/ValueType;
 	public fun hashCode ()I
-	public final fun setValueType (Lio/github/charlietap/chasm/type/ValueType;)V
 	public fun toString ()Ljava/lang/String;
 }
 
@@ -361,7 +356,6 @@ public final class io/github/charlietap/chasm/type/Limits : io/github/charlietap
 	public final fun getMax-6VbMDqA ()Lkotlin/ULong;
 	public final fun getMin-s-VKNKU ()J
 	public fun hashCode ()I
-	public final fun setMin-VKZWuLQ (J)V
 	public fun toString ()Ljava/lang/String;
 }
 
@@ -439,8 +433,6 @@ public final class io/github/charlietap/chasm/type/RecursiveType : io/github/cha
 	public final fun getState-qG_ZTqg ()B
 	public final fun getSubTypes ()Ljava/util/List;
 	public fun hashCode ()I
-	public final fun setState-Z5-6vJo (B)V
-	public final fun setSubTypes (Ljava/util/List;)V
 	public fun toString ()Ljava/lang/String;
 }
 
@@ -569,8 +561,6 @@ public final class io/github/charlietap/chasm/type/StructType : io/github/charli
 public abstract interface class io/github/charlietap/chasm/type/SubType : io/github/charlietap/chasm/type/Type {
 	public abstract fun getCompositeType ()Lio/github/charlietap/chasm/type/CompositeType;
 	public abstract fun getSuperTypes ()Ljava/util/List;
-	public abstract fun setCompositeType (Lio/github/charlietap/chasm/type/CompositeType;)V
-	public abstract fun setSuperTypes (Ljava/util/List;)V
 }
 
 public final class io/github/charlietap/chasm/type/SubType$Final : io/github/charlietap/chasm/type/SubType {
@@ -583,8 +573,6 @@ public final class io/github/charlietap/chasm/type/SubType$Final : io/github/cha
 	public fun getCompositeType ()Lio/github/charlietap/chasm/type/CompositeType;
 	public fun getSuperTypes ()Ljava/util/List;
 	public fun hashCode ()I
-	public fun setCompositeType (Lio/github/charlietap/chasm/type/CompositeType;)V
-	public fun setSuperTypes (Ljava/util/List;)V
 	public fun toString ()Ljava/lang/String;
 }
 
@@ -598,8 +586,6 @@ public final class io/github/charlietap/chasm/type/SubType$Open : io/github/char
 	public fun getCompositeType ()Lio/github/charlietap/chasm/type/CompositeType;
 	public fun getSuperTypes ()Ljava/util/List;
 	public fun hashCode ()I
-	public fun setCompositeType (Lio/github/charlietap/chasm/type/CompositeType;)V
-	public fun setSuperTypes (Ljava/util/List;)V
 	public fun toString ()Ljava/lang/String;
 }
 
@@ -615,7 +601,6 @@ public final class io/github/charlietap/chasm/type/TableType : io/github/charlie
 	public final fun getLimits ()Lio/github/charlietap/chasm/type/Limits;
 	public final fun getReferenceType ()Lio/github/charlietap/chasm/type/ReferenceType;
 	public fun hashCode ()I
-	public final fun setReferenceType (Lio/github/charlietap/chasm/type/ReferenceType;)V
 	public fun toString ()Ljava/lang/String;
 }
 
@@ -631,7 +616,6 @@ public final class io/github/charlietap/chasm/type/TagType {
 	public final fun getFunctionType ()Lio/github/charlietap/chasm/type/FunctionType;
 	public final fun getTypeIndex ()I
 	public fun hashCode ()I
-	public final fun setFunctionType (Lio/github/charlietap/chasm/type/FunctionType;)V
 	public fun toString ()Ljava/lang/String;
 }
 
@@ -1474,11 +1458,6 @@ public final class io/github/charlietap/chasm/type/component/canonical/Canonical
 	public final fun getHasCallback ()Z
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
-}
-
-public final class io/github/charlietap/chasm/type/copy/RecursiveTypeDeepCopierKt {
-	public static final fun RecursiveTypeDeepCopier (Lio/github/charlietap/chasm/type/RecursiveType;)Lio/github/charlietap/chasm/type/RecursiveType;
-	public static final fun RecursiveTypeDeepCopier (Lio/github/charlietap/chasm/type/RecursiveType;Lkotlin/jvm/functions/Function1;)Lio/github/charlietap/chasm/type/RecursiveType;
 }
 
 public final class io/github/charlietap/chasm/type/differ/ReferenceTypeDifferKt {

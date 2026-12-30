@@ -4,10 +4,6 @@ public final class io/github/charlietap/chasm/embedding/InvocationKt {
 	public static final fun function (Lio/github/charlietap/chasm/embedding/shapes/Instance;Ljava/lang/String;)Lio/github/charlietap/chasm/embedding/shapes/Function;
 }
 
-public final class io/github/charlietap/chasm/embedding/ModuleInfoKt {
-	public static final fun moduleInfo (Lio/github/charlietap/chasm/embedding/shapes/Module;)Lio/github/charlietap/chasm/embedding/shapes/ModuleInfo;
-}
-
 public final class io/github/charlietap/chasm/embedding/StoreControlKt {
 	public static final fun addFuel (Lio/github/charlietap/chasm/embedding/shapes/Store;J)V
 	public static final fun collect (Lio/github/charlietap/chasm/embedding/shapes/Store;)V

@@ -35,16 +35,16 @@ class ModuleTableTest {
     @Test
     fun `a table with every section reads back as it was written`() {
 
-        val group = RecursiveType(emptyList(), RecursiveType.State.CLOSED)
-        val function = DefinedType(group, 0, 0)
-        val struct = DefinedType(group, 1, 1)
-        group.subTypes = listOf(
+        val subTypes = listOf(
             SubType.Final(emptyList(), CompositeType.Function(functionType(params = resultType(listOf(i32ValueType())), results = resultType(listOf(i64ValueType()))))),
             SubType.Open(
                 listOf(ConcreteHeapType.RecursiveTypeIndex(0)),
                 CompositeType.Struct(StructType(listOf(FieldType(StorageType.Packed(PackedType.I8), Mutability.Var)))),
             ),
         )
+        val group = RecursiveType(subTypes, RecursiveType.State.CLOSED)
+        val function = DefinedType(group, 0, 0)
+        val struct = DefinedType(group, 1, 1)
         val content = ModuleTableContent(
             types = TypeSection(listOf(function, struct), listOf(TypeGroupKey(1L, -2L))),
             imports = listOf(

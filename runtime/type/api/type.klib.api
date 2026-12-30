@@ -62,5 +62,3 @@ sealed interface io.github.charlietap.chasm.runtime.type/ExternalType { // io.gi
         final fun toString(): kotlin/String // io.github.charlietap.chasm.runtime.type/ExternalType.Tag.toString|toString(){}[0]
     }
 }
-
-final fun (io.github.charlietap.chasm.runtime.type/ExternalType).io.github.charlietap.chasm.runtime.type.ext/clone(): io.github.charlietap.chasm.runtime.type/ExternalType // io.github.charlietap.chasm.runtime.type.ext/clone|clone@io.github.charlietap.chasm.runtime.type.ExternalType(){}[0]

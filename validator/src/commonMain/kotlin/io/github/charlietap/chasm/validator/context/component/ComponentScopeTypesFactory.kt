@@ -172,10 +172,9 @@ private class ComponentTypeCopyContext {
     private fun definedType(type: DefinedType): DefinedType {
         coreTypes.firstOrNull { (source) -> source === type }?.let { (_, snapshot) -> return snapshot }
 
-        val recursiveType = RecursiveType(emptyList(), type.recursiveType.state)
+        val recursiveType = RecursiveType(type.recursiveType.subTypes.map(::subType), type.recursiveType.state)
         val snapshot = DefinedType(recursiveType, type.recursiveTypeIndex, type.typeIndex)
         coreTypes += type to snapshot
-        recursiveType.subTypes = type.recursiveType.subTypes.map(::subType)
         return snapshot
     }
 

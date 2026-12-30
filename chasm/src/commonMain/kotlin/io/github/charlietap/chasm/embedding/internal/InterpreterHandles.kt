@@ -66,9 +66,8 @@ internal class InterpreterHandles(
     override fun memory(address: Address.Memory): Memory {
 
         val instance = store.store.memories[address.address]
-        val type = instance.type.copy(limits = instance.type.limits.copy())
 
-        return _memory(binding.engine, MemoryPayload(ExternalValue.Memory(address), instance), type)
+        return _memory(binding.engine, MemoryPayload(ExternalValue.Memory(address), instance), instance.type)
     }
 
     override fun global(address: Address.Global): Global {
@@ -84,9 +83,8 @@ internal class InterpreterHandles(
 
         val instance = store.store.tables[address.address]
         val payload = TablePayload(ExternalValue.Table(address), instance, codec.resolve(instance.type.referenceType))
-        val type = instance.type.copy(limits = instance.type.limits.copy())
 
-        return _table(binding.engine, payload, type)
+        return _table(binding.engine, payload, instance.type)
     }
 
     override fun tag(address: Address.Tag): Tag {

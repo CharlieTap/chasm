@@ -2,8 +2,6 @@ package io.github.charlietap.chasm.type.rolling
 
 import io.github.charlietap.chasm.type.DefinedType
 import io.github.charlietap.chasm.type.SubType
-import io.github.charlietap.chasm.type.copy.DeepCopier
-import io.github.charlietap.chasm.type.copy.SubTypeDeepCopier
 import io.github.charlietap.chasm.type.rolling.substitution.SubTypeSubstitutor
 import io.github.charlietap.chasm.type.rolling.substitution.Substitution
 import io.github.charlietap.chasm.type.rolling.substitution.TypeSubstitutor
@@ -22,17 +20,14 @@ fun DefinedTypeUnroller(
     definedType: DefinedType,
 ): SubType = DefinedTypeUnroller(
     definedType = definedType,
-    subTypeCopier = ::SubTypeDeepCopier,
     subTypeSubstitutor = ::SubTypeSubstitutor,
 )
 
 internal fun DefinedTypeUnroller(
     definedType: DefinedType,
-    subTypeCopier: DeepCopier<SubType>,
     subTypeSubstitutor: TypeSubstitutor<SubType>,
 ): SubType {
     val closedSubType = definedType.recursiveType.subTypes[definedType.recursiveTypeIndex]
-    val copy = subTypeCopier(closedSubType)
     val substitution = Substitution.RecursiveTypeIndexToDefinedType(definedType.recursiveType)
-    return subTypeSubstitutor(copy, substitution)
+    return subTypeSubstitutor(closedSubType, substitution)
 }

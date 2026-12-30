@@ -6,7 +6,6 @@ import io.github.charlietap.chasm.compiled.code.generate
 import io.github.charlietap.chasm.config.CustomSection
 import io.github.charlietap.chasm.config.ModuleConfig
 import io.github.charlietap.chasm.decoder.WasmModuleDecoder
-import io.github.charlietap.chasm.embedding.moduleInfo
 import io.github.charlietap.chasm.embedding.shapes.ModuleInfo
 import io.github.charlietap.chasm.module.ModuleDeclarationsFactory
 import io.github.charlietap.chasm.validator.WasmModuleValidator
@@ -25,7 +24,7 @@ class ModuleInfoTest {
         val validated = WasmModuleValidator(config, decoded).getOrThrow { error -> IllegalStateException(error.toString()) }
         val module = generate(bytes).compiledModule()
 
-        val info = moduleInfo(module)
+        val info = ModuleInfo(module.imports, module.exports)
 
         assertEquals(declarationsModuleInfo(ModuleDeclarationsFactory(validated)), info)
         assertEquals(listOf("add" to "add"), info.imports.map { import -> import.moduleName to import.entityName })
@@ -37,7 +36,7 @@ class ModuleInfoTest {
 
         val module = generate(byteArrayOf(0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00)).compiledModule()
 
-        val info = moduleInfo(module)
+        val info = ModuleInfo(module.imports, module.exports)
 
         assertEquals(ModuleInfo(emptyList(), emptyList()), info)
     }

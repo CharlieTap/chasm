@@ -7,7 +7,6 @@ import io.github.charlietap.chasm.embedding.shapes.FunctionNameData
 import io.github.charlietap.chasm.embedding.shapes.ImportDefinition
 import io.github.charlietap.chasm.host.ModuleIndex
 import io.github.charlietap.chasm.runtime.type.ExternalType
-import io.github.charlietap.chasm.runtime.type.ext.clone
 import io.github.charlietap.chasm.type.FunctionType
 import io.github.charlietap.chasm.type.TagType
 import io.github.charlietap.chasm.type.ext.functionType
@@ -28,31 +27,31 @@ internal class ModuleDefinitions {
                     moduleName = import.moduleName,
                     entityName = import.entityName,
                     index = ModuleIndex.FunctionIndex(functionCount++),
-                    type = ExternalType.Function(functionType(declared, import.type)).clone(),
+                    type = ExternalType.Function(functionType(declared, import.type)),
                 )
                 is ImportRow.Table -> ImportDefinition(
                     moduleName = import.moduleName,
                     entityName = import.entityName,
                     index = ModuleIndex.TableIndex(tableCount++),
-                    type = ExternalType.Table(import.type).clone(),
+                    type = ExternalType.Table(import.type),
                 )
                 is ImportRow.Memory -> ImportDefinition(
                     moduleName = import.moduleName,
                     entityName = import.entityName,
                     index = ModuleIndex.MemoryIndex(memoryCount++),
-                    type = ExternalType.Memory(import.type).clone(),
+                    type = ExternalType.Memory(import.type),
                 )
                 is ImportRow.Global -> ImportDefinition(
                     moduleName = import.moduleName,
                     entityName = import.entityName,
                     index = ModuleIndex.GlobalIndex(globalCount++),
-                    type = ExternalType.Global(import.type).clone(),
+                    type = ExternalType.Global(import.type),
                 )
                 is ImportRow.Tag -> ImportDefinition(
                     moduleName = import.moduleName,
                     entityName = import.entityName,
                     index = ModuleIndex.TagIndex(tagCount++),
-                    type = ExternalType.Tag(tagType(declared, import.type)).clone(),
+                    type = ExternalType.Tag(tagType(declared, import.type)),
                 )
             }
         }
@@ -64,28 +63,28 @@ internal class ModuleDefinitions {
                 is ExportRow.Function -> ExportDefinition(
                     name = export.name,
                     index = ModuleIndex.FunctionIndex(export.index),
-                    type = ExternalType.Function(functionType(declared, export.type)).clone(),
+                    type = ExternalType.Function(functionType(declared, export.type)),
                     nameData = nameData(export),
                 )
                 is ExportRow.Table -> ExportDefinition(
                     name = export.name,
                     index = ModuleIndex.TableIndex(export.index),
-                    type = ExternalType.Table(export.type).clone(),
+                    type = ExternalType.Table(export.type),
                 )
                 is ExportRow.Memory -> ExportDefinition(
                     name = export.name,
                     index = ModuleIndex.MemoryIndex(export.index),
-                    type = ExternalType.Memory(export.type).clone(),
+                    type = ExternalType.Memory(export.type),
                 )
                 is ExportRow.Global -> ExportDefinition(
                     name = export.name,
                     index = ModuleIndex.GlobalIndex(export.index),
-                    type = ExternalType.Global(export.type).clone(),
+                    type = ExternalType.Global(export.type),
                 )
                 is ExportRow.Tag -> ExportDefinition(
                     name = export.name,
                     index = ModuleIndex.TagIndex(export.index),
-                    type = ExternalType.Tag(tagType(declared, export.type)).clone(),
+                    type = ExternalType.Tag(tagType(declared, export.type)),
                 )
             }
         }

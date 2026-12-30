@@ -3,8 +3,8 @@ package io.github.charlietap.chasm.type
 import kotlin.jvm.JvmInline
 
 data class RecursiveType(
-    var subTypes: List<SubType>,
-    var state: State,
+    val subTypes: List<SubType>,
+    val state: State,
 ) : Type {
 
     // Represents the state of a RecursiveType. Each state enforces different invariants

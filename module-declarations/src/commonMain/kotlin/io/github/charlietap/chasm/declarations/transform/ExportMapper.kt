@@ -9,7 +9,6 @@ import io.github.charlietap.chasm.embedding.shapes.ExportDefinition
 import io.github.charlietap.chasm.embedding.shapes.FunctionNameData
 import io.github.charlietap.chasm.host.ModuleIndex
 import io.github.charlietap.chasm.runtime.type.ExternalType
-import io.github.charlietap.chasm.runtime.type.ext.clone
 import io.github.charlietap.chasm.type.FunctionType
 import io.github.charlietap.chasm.type.GlobalType
 import io.github.charlietap.chasm.type.MemoryType
@@ -28,7 +27,7 @@ internal fun ExportMapper(
             ExportDefinition(
                 name = input.name.name,
                 index = ModuleIndex.FunctionIndex(descriptor.functionIndex.toInt()),
-                type = ExternalType.Function(exportedFunctionType(module, descriptor.functionIndex)).clone(),
+                type = ExternalType.Function(exportedFunctionType(module, descriptor.functionIndex)),
                 nameData = functionNameData(module, descriptor.functionIndex),
             )
         }
@@ -36,28 +35,28 @@ internal fun ExportMapper(
             ExportDefinition(
                 name = input.name.name,
                 index = ModuleIndex.GlobalIndex(descriptor.globalIndex.toInt()),
-                type = ExternalType.Global(exportedGlobalType(module, descriptor.globalIndex)).clone(),
+                type = ExternalType.Global(exportedGlobalType(module, descriptor.globalIndex)),
             )
         }
         is Export.Descriptor.Memory -> {
             ExportDefinition(
                 name = input.name.name,
                 index = ModuleIndex.MemoryIndex(descriptor.memoryIndex.toInt()),
-                type = ExternalType.Memory(exportedMemoryType(module, descriptor.memoryIndex)).clone(),
+                type = ExternalType.Memory(exportedMemoryType(module, descriptor.memoryIndex)),
             )
         }
         is Export.Descriptor.Table -> {
             ExportDefinition(
                 name = input.name.name,
                 index = ModuleIndex.TableIndex(descriptor.tableIndex.toInt()),
-                type = ExternalType.Table(exportedTableType(module, descriptor.tableIndex)).clone(),
+                type = ExternalType.Table(exportedTableType(module, descriptor.tableIndex)),
             )
         }
         is Export.Descriptor.Tag -> {
             ExportDefinition(
                 name = input.name.name,
                 index = ModuleIndex.TagIndex(descriptor.tagIndex.toInt()),
-                type = ExternalType.Tag(exportedTagType(module, descriptor.tagIndex)).clone(),
+                type = ExternalType.Tag(exportedTagType(module, descriptor.tagIndex)),
             )
         }
     }

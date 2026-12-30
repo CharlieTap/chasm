@@ -6,7 +6,6 @@ import io.github.charlietap.chasm.ast.component.CoreTypeDefinition
 import io.github.charlietap.chasm.type.DefinedType
 import io.github.charlietap.chasm.type.RecursiveType
 import io.github.charlietap.chasm.type.component.CoreType
-import io.github.charlietap.chasm.type.copy.RecursiveTypeDeepCopier
 import io.github.charlietap.chasm.type.rolling.DefinedTypeRoller
 import io.github.charlietap.chasm.type.rolling.substitution.RecursiveTypeSubstitutor
 import io.github.charlietap.chasm.type.rolling.substitution.Substitution
@@ -59,9 +58,8 @@ internal fun CoreDefinedTypeDeriver(
             is CoreType.Module -> unresolvedModuleType
         }
     }
-    val copiedType = RecursiveTypeDeepCopier(recursiveType)
     val externallySubstitutedType = RecursiveTypeSubstitutor(
-        copiedType,
+        recursiveType,
         Substitution.TypeIndexToDefinedType(precedingTypes),
     )
 

@@ -25,28 +25,6 @@ import kotlin.test.assertFailsWith
 class StructStoreTest {
 
     @Test
-    fun `registration copies struct metadata before allocation`() {
-        val field = numericField(Mutability.Var)
-        val types = structTypes(listOf(field))
-        val store = Store()
-        val runtimeType = store.heap.registerRuntimeTypes(types)[0]
-        field.mutability = Mutability.Const
-        field.storageType = StorageType.Packed(io.github.charlietap.chasm.type.PackedType.I8)
-
-        val repeatedRuntimeType = store.heap.registerRuntimeTypes(
-            structTypes(listOf(numericField(Mutability.Var))),
-        )[0]
-
-        val reference = store.heap.allocateStruct(runtimeType, longArrayOf(17))
-        val copiedField = store.heap.structFieldType(reference, 0)
-
-        assertEquals(runtimeType, repeatedRuntimeType)
-        assertEquals(Mutability.Var, copiedField.mutability)
-        assertEquals(StorageType.Value(ValueType.Number(NumberType.I64)), copiedField.storageType)
-        assertEquals(17, store.heap.getStructField(reference, 0))
-    }
-
-    @Test
     fun `checked access preserves struct trap ordering`() {
         val store = Store()
         val runtimeType = store.heap.registerRuntimeTypes(structTypes(listOf(numericField(Mutability.Var))))[0]

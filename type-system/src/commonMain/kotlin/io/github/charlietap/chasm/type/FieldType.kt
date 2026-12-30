@@ -1,6 +1,6 @@
 package io.github.charlietap.chasm.type
 
 data class FieldType(
-    var storageType: StorageType,
-    var mutability: Mutability,
+    val storageType: StorageType,
+    val mutability: Mutability,
 ) : Type

@@ -38,7 +38,7 @@ data class TableInstance(
         grown.fill(value, currentSize, newSize)
 
         elements = grown
-        type.limits.min = newSize.toULong()
+        type = type.copy(limits = type.limits.copy(min = newSize.toULong()))
 
         return currentSize
     }
