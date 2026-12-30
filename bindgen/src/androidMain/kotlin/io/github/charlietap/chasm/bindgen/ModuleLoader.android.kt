@@ -77,7 +77,7 @@ internal class ModuleCache(
     ): Module {
 
         val output = DexOutput.memory()
-        val compiled = compile(binary, output, config)
+        val compiled = compile(binary, output, config.copy(baselineProfile = false))
         if (compiled is ChasmResult.Error) {
             throw compileFailure(compiled.error)
         }

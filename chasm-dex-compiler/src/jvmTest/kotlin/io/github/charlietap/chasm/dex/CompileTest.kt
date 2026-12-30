@@ -73,7 +73,7 @@ class CompileTest {
         val info = compile(bytes, output, CompileConfig("test.compiled.declarations.Module")).expect("compiles")
 
         assertEquals(List(output.dexFiles.size) { index -> if (index == 0) "classes.dex" else "classes${index + 1}.dex" }, info.dexFiles)
-        assertEquals(listOf("test/compiled/declarations/Module.chasmmodule"), info.resources)
+        assertEquals(listOf("test/compiled/declarations/Module.chasmmodule", "assets/art-profile/baseline.prof"), info.resources)
         assertTrue(output.resources.getValue("test/compiled/declarations/Module.chasmmodule").isNotEmpty())
         assertTrue("test.compiled.declarations.Module" in info.classes)
         assertTrue(info.classes.all { name -> name.startsWith("test.compiled.declarations.Module") })
@@ -90,8 +90,8 @@ class CompileTest {
 
         val info = compile(EMPTY_MODULE, output, CompileConfig("test.empty.Module")).expect("compiles")
 
-        assertEquals(listOf("test/empty/Module.chasmmodule"), info.resources)
-        assertEquals(setOf("test/empty/Module.chasmmodule"), output.resources.keys)
+        assertEquals(listOf("test/empty/Module.chasmmodule", "assets/art-profile/baseline.prof"), info.resources)
+        assertEquals(setOf("test/empty/Module.chasmmodule", "assets/art-profile/baseline.prof"), output.resources.keys)
         assertEquals(listOf("classes.dex"), info.dexFiles)
     }
 
@@ -433,12 +433,83 @@ class CompileTest {
         val jar = directory.resolve("module.jar")
 
         compile(module("declarations"), DexOutput.jar(jar), CompileConfig("test.first.Module")).expect("compiles first")
-        compile(EMPTY_MODULE, DexOutput.jar(jar), CompileConfig("test.second.Module")).expect("compiles second")
+        compile(EMPTY_MODULE, DexOutput.jar(jar), CompileConfig("test.second.Module", baselineProfile = false)).expect("compiles second")
 
         JarFile(jar.toFile()).use { file ->
             assertEquals(listOf("classes.dex", "test/second/Module.chasmmodule"), file.entries().toList().map { entry -> entry.name })
         }
         Files.list(directory).use { files -> assertEquals(listOf(jar), files.toList()) }
+    }
+
+    @Test
+    fun `turning the baseline profile off changes nothing else`() = runTest {
+
+        val profiled = DexOutput.memory()
+        val plain = DexOutput.memory()
+
+        val profiledInfo = compile(module("declarations"), profiled, CompileConfig("test.profiletoggle.Module")).expect("compiles")
+        val plainInfo = compile(module("declarations"), plain, CompileConfig("test.profiletoggle.Module", baselineProfile = false)).expect("compiles")
+
+        assertEquals(plainInfo.resources + "assets/art-profile/baseline.prof", profiledInfo.resources)
+        assertEquals(plain.resources.keys + "assets/art-profile/baseline.prof", profiled.resources.keys)
+        assertEquals(plain.dexFiles.size, profiled.dexFiles.size)
+        plain.dexFiles.zip(profiled.dexFiles).forEach { (expected, actual) -> assertContentEquals(expected, actual) }
+        plain.resources.forEach { (path, bytes) -> assertContentEquals(bytes, profiled.resources.getValue(path), path) }
+    }
+
+    @Test
+    fun `a compiled jar's baseline profile names its first DEX file by the checksum the jar records`() = runTest {
+
+        val jar = directory.resolve("profiled.jar")
+
+        compile(module("declarations"), DexOutput.jar(jar), CompileConfig("test.profiled.Module")).expect("compiles")
+
+        JarFile(jar.toFile()).use { file ->
+            val entry = file.getJarEntry("assets/art-profile/baseline.prof")
+            val profile = ByteBuffer.wrap(file.getInputStream(entry).use { stream -> stream.readBytes() }).order(ByteOrder.LITTLE_ENDIAN)
+            val firstSection = profile.getInt(16)
+
+            assertEquals(file.getJarEntry("classes.dex").crc.toInt(), profile.getInt(firstSection + Short.SIZE_BYTES))
+        }
+    }
+
+    @Test
+    fun `a profile for two DEX files matches the checksums a jar records, stored or deflated`() = runTest {
+
+        val first = DexOutput.memory()
+        val second = DexOutput.memory()
+        compile(module("declarations"), first, CompileConfig("test.twofiles.first.Module", baselineProfile = false)).expect("compiles first")
+        compile(module("managed_objects"), second, CompileConfig("test.twofiles.second.Module", baselineProfile = false)).expect("compiles second")
+        val dexFiles = listOf(StagedFile("classes.dex", first.dexFiles.first()), StagedFile("classes2.dex", second.dexFiles.first()))
+        val profiles = dexFiles.map { file -> DexFileProfiler().profile(file) }
+        val encoded = BaselineProfileEncoder().encode(profiles)
+
+        DexCompression.entries.forEach { compression ->
+
+            val jar = directory.resolve("$compression.jar")
+            val output = JarDexOutput(jar, compression)
+            dexFiles.forEach { file -> output.dexFile(file.name, file.bytes) }
+            output.resource("assets/art-profile/baseline.prof", encoded)
+            output.commit()
+
+            JarFile(jar.toFile()).use { file ->
+                val stored = file.getInputStream(file.getJarEntry("assets/art-profile/baseline.prof")).use { stream -> stream.readBytes() }
+
+                assertEquals(dexFiles.map { dex -> file.getJarEntry(dex.name).crc.toInt() }, profiles.map { profile -> profile.checksum })
+                assertContentEquals(encoded, stored, "$compression")
+            }
+        }
+    }
+
+    @Test
+    fun `a custom output receives the baseline profile as its last resource`() = runTest {
+
+        val output = RecordingOutput()
+
+        val info = compile(module("declarations"), output, CompileConfig("test.custom.Module")).expect("compiles")
+
+        assertEquals(info.dexFiles + info.resources, output.received)
+        assertEquals("assets/art-profile/baseline.prof", output.received.last())
     }
 
     @Test
@@ -459,7 +530,7 @@ class CompileTest {
 
         val output = DexOutput.memory()
         val sealing = CompletableDeferred<Unit>()
-        val compilation = DexCompilation(ClassNames()) { options ->
+        val compilation = DexCompilation(ClassNames(), DexFileProfiler(), BaselineProfileEncoder()) { options ->
             val backend = DexBackend(options)
             moduleCompilation(BlockingBackend(backend, sealing), backend.typePlanner(), backend.linkPlanner())
         }
@@ -508,6 +579,25 @@ class CompileTest {
         const val MIN_API = 27
         val EMPTY_MODULE = byteArrayOf(0x00, 0x61, 0x73, 0x6D, 0x01, 0x00, 0x00, 0x00)
         val UNREAD_MEMORY = byteArrayOf(0x00, 0x61, 0x73, 0x6D, 0x01, 0x00, 0x00, 0x00, 0x05, 0x03, 0x01, 0x00, 0x01)
+    }
+
+    private class RecordingOutput : DexOutput {
+
+        val received = ArrayList<String>()
+
+        override fun dexFile(
+            name: String,
+            bytes: ByteArray,
+        ) {
+            received += name
+        }
+
+        override fun resource(
+            path: String,
+            bytes: ByteArray,
+        ) {
+            received += path
+        }
     }
 
     private class BlockingBackend(

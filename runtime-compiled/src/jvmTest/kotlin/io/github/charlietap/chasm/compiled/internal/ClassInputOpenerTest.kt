@@ -18,9 +18,12 @@ import java.util.jar.JarFile
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 class ClassInputOpenerTest {
 
@@ -38,7 +41,7 @@ class ClassInputOpenerTest {
         val replacement = directory.resolve("replacement.jar")
         compile(fixture("declarations"), ClassOutput.jar(jar), CompileConfig("chasm.compiled.opener.WasmModule")).expect("compiles")
         Files.copy(jar, replacement)
-        val opener = ClassInputOpener(ClassInputOpenerTest::class.java.classLoader, JarInputOpener(ReplacingFileKeyReader(replacement), StoredEntryMapper()))
+        val opener = ClassInputOpener(ClassInputOpenerTest::class.java.classLoader, JarInputOpener(ReplacingFileKeyReader(replacement), StoredEntryMapper()), FileCodeSources())
 
         val result = opener.open(ClassInput.jar(jar), "chasm.compiled.opener.WasmModule")
 
@@ -50,7 +53,7 @@ class ClassInputOpenerTest {
 
         val jar = directory.resolve("module.jar")
         compile(fixture("declarations"), ClassOutput.jar(jar), CompileConfig("chasm.compiled.opener.WasmModule")).expect("compiles")
-        val opener = ClassInputOpener(ClassInputOpenerTest::class.java.classLoader, JarInputOpener(MissingFileKeyReader(), StoredEntryMapper()))
+        val opener = ClassInputOpener(ClassInputOpenerTest::class.java.classLoader, JarInputOpener(MissingFileKeyReader(), StoredEntryMapper()), FileCodeSources())
 
         val result = opener.open(ClassInput.jar(jar), "chasm.compiled.opener.WasmModule")
 
@@ -62,7 +65,7 @@ class ClassInputOpenerTest {
 
         val jar = directory.resolve("module.jar")
         compile(fixture("declarations"), ClassOutput.jar(jar), CompileConfig("chasm.compiled.opener.WasmModule")).expect("compiles")
-        val opener = ClassInputOpener(ClassInputOpenerTest::class.java.classLoader, JarInputOpener(AttributeFileKeyReader(), StoredEntryMapper()))
+        val opener = ClassInputOpener(ClassInputOpenerTest::class.java.classLoader, JarInputOpener(AttributeFileKeyReader(), StoredEntryMapper()), FileCodeSources())
 
         val opened = assertIs<ChasmResult.Success<OpenedInput>>(opener.open(ClassInput.jar(jar), "chasm.compiled.opener.WasmModule")).result
 
@@ -77,6 +80,51 @@ class ClassInputOpenerTest {
         assertContentEquals(expected, served)
         opened.jar?.close()
         opened.archive?.close()
+    }
+
+    @Test
+    fun `classes from a jar have the jar as their code source and belong to the opened loader`() = runTest {
+
+        val jar = directory.resolve("module.jar")
+        compile(fixture("declarations"), ClassOutput.jar(jar), CompileConfig("chasm.compiled.opener.WasmModule")).expect("compiles")
+        val opener = ClassInputOpener(ClassInputOpenerTest::class.java.classLoader, JarInputOpener(AttributeFileKeyReader(), StoredEntryMapper()), FileCodeSources())
+
+        val opened = assertIs<ChasmResult.Success<OpenedInput>>(opener.open(ClassInput.jar(jar), "chasm.compiled.opener.WasmModule")).result
+        val entry = Class.forName("chasm.compiled.opener.WasmModule", false, opened.loader)
+
+        assertEquals(jar.toAbsolutePath().toUri().toURL(), entry.protectionDomain.codeSource.location)
+        assertSame(opened.loader, entry.protectionDomain.classLoader)
+        opened.jar?.close()
+        opened.archive?.close()
+    }
+
+    @Test
+    fun `classes from a directory have the directory as their code source`() = runTest {
+
+        val classes = directory.resolve("classes")
+        compile(fixture("declarations"), ClassOutput.directory(classes), CompileConfig("chasm.compiled.opener.WasmModule")).expect("compiles")
+        val opener = ClassInputOpener(ClassInputOpenerTest::class.java.classLoader, JarInputOpener(AttributeFileKeyReader(), StoredEntryMapper()), FileCodeSources())
+
+        val opened = assertIs<ChasmResult.Success<OpenedInput>>(opener.open(ClassInput.directory(classes), "chasm.compiled.opener.WasmModule")).result
+        val entry = Class.forName("chasm.compiled.opener.WasmModule", false, opened.loader)
+
+        assertEquals(classes.toAbsolutePath().toUri().toURL(), entry.protectionDomain.codeSource.location)
+        assertTrue(entry.protectionDomain.codeSource.location.toString().endsWith("/"))
+        assertSame(opened.loader, entry.protectionDomain.classLoader)
+    }
+
+    @Test
+    fun `classes from memory keep the loader's default domain`() = runTest {
+
+        val output = ClassOutput.memory()
+        compile(fixture("declarations"), output, CompileConfig("chasm.compiled.opener.WasmModule")).expect("compiles")
+        val opener = ClassInputOpener(ClassInputOpenerTest::class.java.classLoader, JarInputOpener(AttributeFileKeyReader(), StoredEntryMapper()), FileCodeSources())
+
+        val opened = assertIs<ChasmResult.Success<OpenedInput>>(opener.open(ClassInput.memory(output.classFiles, output.resources), "chasm.compiled.opener.WasmModule")).result
+        val entry = Class.forName("chasm.compiled.opener.WasmModule", false, opened.loader)
+
+        assertNull(entry.protectionDomain.codeSource.location)
+        assertSame(opened.loader, entry.protectionDomain.classLoader)
     }
 
     private class ReplacingFileKeyReader(

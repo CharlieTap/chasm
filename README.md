@@ -205,6 +205,20 @@ renamed into place rather than over files a loaded module still uses.
 first missing number and ignores any other DEX file, so a gap in the numbering
 leaves the files after it out and `module()` fails, naming a missing class.
 
+### Baseline profile
+
+Every compile adds a baseline profile at `assets/art-profile/baseline.prof`.
+It lists all of the module's code, so that Android can compile it ahead of
+time.
+
+Android 15 and later read it from a jar loaded with `DexInput.jar`. They can
+act on it when the system next optimises apps in the background, usually
+overnight while charging. Until then, and on older versions, the module runs as it
+would without one. A directory or memory input never uses it.
+
+Keep the jar's full path to 191 bytes or fewer, or Android skips the profile.
+To leave the profile out, pass `CompileConfig(className, baselineProfile = false)`.
+
 ### Imports
 
 Modules often depend on [imports](embedding-api/src/commonMain/kotlin/io/github/charlietap/chasm/embedding/shapes/Importable.kt). Imports can be one of the

@@ -494,6 +494,21 @@ class CompileTest {
     }
 
     @Test
+    fun `an ART module returns baseline profile rules for its own methods and a HotSpot module returns none`() = runTest {
+
+        val art = compile(module("trap_diagnostics"), ClassOutput.memory(), CompileConfig("test.profile.Module", CompileTarget.ART)).expect("compiles")
+        val hotspot = compile(module("trap_diagnostics"), ClassOutput.memory(), CompileConfig("test.profile.Module")).expect("compiles")
+
+        assertEquals(
+            "HLtest/profile/Module;->**(**)**\n" +
+                "HLtest/profile/Module\$*;->**(**)**\n",
+            art.baselineProfileRules,
+        )
+        assertEquals("", hotspot.baselineProfileRules)
+        assertEquals(hotspot.resources, art.resources)
+    }
+
+    @Test
     fun `shrinker rules travel in the artifact only when there are any`() = runTest {
 
         val traced = ClassOutput.memory()

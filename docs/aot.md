@@ -156,6 +156,21 @@ The `.sites` resource and the shrinker rules, which keep the code a stack trace
 needs, are only written with stack traces; the rules are also returned as
 `CompiledModuleInfo.shrinkerRules`.
 
+### Baseline profile rules
+
+For `CompileTarget.ART`, `CompiledModuleInfo.baselineProfileRules` holds
+baseline profile rules for the module's methods. Add them to your app's
+baseline profile, for example in `src/main/baselineProfiles/`, so that
+Android compiles the module's code ahead of time when the app is installed.
+
+If your app uses the module while it starts, also add its classes, so that
+they are ready when the app launches. For `com.example.parser.ParserModule`:
+
+```text
+Lcom/example/parser/ParserModule;
+Lcom/example/parser/ParserModule$*;
+```
+
 ## Method size
 
 There is no setting. On `HOTSPOT`, a method closes at 8,000 bytes of bytecode,
@@ -168,6 +183,25 @@ dispatcher method. On `ART` the dispatcher is held to the same limit as
 every other method, and a function whose dispatcher would pass it fails to
 compile with `GenerationFailed`. On `HOTSPOT` the dispatcher only has to stay
 under 32,767 bytes.
+
+## Faster start on HotSpot
+
+The JVM's AOT cache takes class loading out of the first run. Record a cache
+once and use it on later runs:
+
+```bash
+java -XX:AOTCacheOutput=app.aot -cp app.jar com.example.Main
+java -XX:AOTCache=app.aot -cp app.jar com.example.Main
+```
+
+These commands need JDK 25 or later. Record the cache again when a module
+changes.
+
+A module compiled at build time and placed on the class path gains the most.
+A module loaded with `ClassInput.jar` or `ClassInput.directory` also starts
+faster with the cache, but gains less, because its classes are still linked
+on each run. Don't rely on the cache for `ClassInput.memory`, as only some
+JDK versions keep those classes.
 
 ## Stack traces after shrinking
 

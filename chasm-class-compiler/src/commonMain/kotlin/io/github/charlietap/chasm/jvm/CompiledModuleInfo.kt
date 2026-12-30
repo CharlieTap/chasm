@@ -14,6 +14,7 @@ data class CompiledModuleInfo(
     val classes: List<String>,
     val resources: List<String>,
     val shrinkerRules: String,
+    val baselineProfileRules: String,
 )
 
 data class Diagnostics(

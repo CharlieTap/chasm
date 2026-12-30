@@ -144,6 +144,7 @@ internal class ClassCompilation(
                 classes = classes,
                 resources = resources,
                 shrinkerRules = rules,
+                baselineProfileRules = baselineProfileRules(config),
             ),
         )
     }

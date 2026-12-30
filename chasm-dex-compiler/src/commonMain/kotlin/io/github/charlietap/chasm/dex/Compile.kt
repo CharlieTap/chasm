@@ -57,7 +57,7 @@ suspend fun compile(
 }
 
 internal fun dexCompilation(): DexCompilation {
-    return DexCompilation(ClassNames()) { options ->
+    return DexCompilation(ClassNames(), DexFileProfiler(), BaselineProfileEncoder()) { options ->
         val backend = DexBackend(options)
         moduleCompilation(backend, backend.typePlanner(), backend.linkPlanner(compileExecutor.parallelism))
     }
@@ -81,6 +81,8 @@ internal fun <F> moduleCompilation(
 
 internal class DexCompilation(
     private val classNames: ClassNames,
+    private val profiler: DexFileProfiler,
+    private val profileEncoder: BaselineProfileEncoder,
     private val compilation: (DexOptions) -> ModuleCompilation<*>,
 ) {
 
@@ -104,9 +106,16 @@ internal class DexCompilation(
         currentCoroutineContext().ensureActive()
 
         val sealed = artifact.module
-        val staged = StagedArtifact(sealed.dexFiles.mapIndexed { index, bytes -> StagedFile(dexFileName(index), bytes) }, sealed.resources)
+        val dexFiles = sealed.dexFiles.mapIndexed { index, bytes -> StagedFile(dexFileName(index), bytes) }
+        val profileResources = if (config.baselineProfile) {
+            listOf(StagedResource(BASELINE_PROFILE_PATH, profileEncoder.encode(dexFiles.map(profiler::profile))))
+        } else {
+            emptyList()
+        }
+        val staged = StagedArtifact(dexFiles, sealed.resources + profileResources)
         val files = staged.fileNames
         val resources = staged.resourcePaths
+        currentCoroutineContext().ensureActive()
         staged.commit(DexArtifactDestination(output)).getOrElse { failure ->
             return ChasmResult.Error(CompileError.OutputFailed("cannot write the compiled module: ${failure.message}"))
         }
@@ -167,3 +176,5 @@ internal class DexArtifactDestination(
         (output as? AtomicDexOutput)?.discard()
     }
 }
+
+private const val BASELINE_PROFILE_PATH = "assets/art-profile/baseline.prof"

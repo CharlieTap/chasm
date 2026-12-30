@@ -71,9 +71,10 @@ public final class io/github/charlietap/chasm/jvm/CompileTarget : java/lang/Enum
 }
 
 public final class io/github/charlietap/chasm/jvm/CompiledModuleInfo {
-	public fun <init> (Lio/github/charlietap/chasm/jvm/CompileConfig;Ljava/util/List;Ljava/util/List;ILjava/lang/String;Ljava/lang/String;Lio/github/charlietap/chasm/jvm/Diagnostics;Ljava/util/List;Ljava/util/List;Ljava/lang/String;)V
+	public fun <init> (Lio/github/charlietap/chasm/jvm/CompileConfig;Ljava/util/List;Ljava/util/List;ILjava/lang/String;Ljava/lang/String;Lio/github/charlietap/chasm/jvm/Diagnostics;Ljava/util/List;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;)V
 	public final fun component1 ()Lio/github/charlietap/chasm/jvm/CompileConfig;
 	public final fun component10 ()Ljava/lang/String;
+	public final fun component11 ()Ljava/lang/String;
 	public final fun component2 ()Ljava/util/List;
 	public final fun component3 ()Ljava/util/List;
 	public final fun component4 ()I
@@ -82,9 +83,10 @@ public final class io/github/charlietap/chasm/jvm/CompiledModuleInfo {
 	public final fun component7 ()Lio/github/charlietap/chasm/jvm/Diagnostics;
 	public final fun component8 ()Ljava/util/List;
 	public final fun component9 ()Ljava/util/List;
-	public final fun copy (Lio/github/charlietap/chasm/jvm/CompileConfig;Ljava/util/List;Ljava/util/List;ILjava/lang/String;Ljava/lang/String;Lio/github/charlietap/chasm/jvm/Diagnostics;Ljava/util/List;Ljava/util/List;Ljava/lang/String;)Lio/github/charlietap/chasm/jvm/CompiledModuleInfo;
-	public static synthetic fun copy$default (Lio/github/charlietap/chasm/jvm/CompiledModuleInfo;Lio/github/charlietap/chasm/jvm/CompileConfig;Ljava/util/List;Ljava/util/List;ILjava/lang/String;Ljava/lang/String;Lio/github/charlietap/chasm/jvm/Diagnostics;Ljava/util/List;Ljava/util/List;Ljava/lang/String;ILjava/lang/Object;)Lio/github/charlietap/chasm/jvm/CompiledModuleInfo;
+	public final fun copy (Lio/github/charlietap/chasm/jvm/CompileConfig;Ljava/util/List;Ljava/util/List;ILjava/lang/String;Ljava/lang/String;Lio/github/charlietap/chasm/jvm/Diagnostics;Ljava/util/List;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;)Lio/github/charlietap/chasm/jvm/CompiledModuleInfo;
+	public static synthetic fun copy$default (Lio/github/charlietap/chasm/jvm/CompiledModuleInfo;Lio/github/charlietap/chasm/jvm/CompileConfig;Ljava/util/List;Ljava/util/List;ILjava/lang/String;Ljava/lang/String;Lio/github/charlietap/chasm/jvm/Diagnostics;Ljava/util/List;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lio/github/charlietap/chasm/jvm/CompiledModuleInfo;
 	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBaselineProfileRules ()Ljava/lang/String;
 	public final fun getClasses ()Ljava/util/List;
 	public final fun getCompilerVersion ()Ljava/lang/String;
 	public final fun getConfig ()Lio/github/charlietap/chasm/jvm/CompileConfig;
