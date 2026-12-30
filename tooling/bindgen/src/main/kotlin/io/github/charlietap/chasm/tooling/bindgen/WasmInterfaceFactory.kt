@@ -349,29 +349,12 @@ internal class MemoryBindingFactory {
     }
 }
 
-internal class ExportExcluder() {
-    operator fun invoke(
-        name: String,
-        allocator: ExportedAllocator?,
-        ignoredExports: Set<String>,
-    ): Boolean {
-
-        val allocatorFunctions = allocator?.let {
-            setOf(it.allocationFunction, it.deallocationFunction)
-        } ?: emptySet()
-        val ignored = ignoredExports + allocatorFunctions
-
-        return ignored.contains(name)
-    }
-}
-
 internal class WasmInterfaceFactory(
     private val functionFactory: FunctionFactory = FunctionFactory(),
     private val globalPropertyFactory: GlobalPropertyFactory = GlobalPropertyFactory(),
     private val memoryBindingFactory: MemoryBindingFactory = MemoryBindingFactory(),
     private val importGroupFactory: ImportGroupFactory = ImportGroupFactory(),
     private val allocatorValidator: AllocatorValidator = AllocatorValidator(),
-    private val exportExcluder: ExportExcluder = ExportExcluder(),
 ) {
     operator fun invoke(
         info: ModuleInfo,
@@ -397,10 +380,15 @@ internal class WasmInterfaceFactory(
         val signatures = mutableSetOf<FunctionSignature>()
         val propertyNames = mutableSetOf<String>()
         val descriptions = options.functions.groupBy(WasmFunction::name)
+        val allocatorFunctions = setOfNotNull(
+            options.allocator?.allocationFunction,
+            options.allocator?.deallocationFunction,
+        )
+        val excludedExports = options.ignoredExports + allocatorFunctions
 
         info.exports.forEach { export ->
 
-            if (exportExcluder(export.name, options.allocator, options.ignoredExports)) {
+            if (export.name in excludedExports) {
                 return@forEach
             }
 
