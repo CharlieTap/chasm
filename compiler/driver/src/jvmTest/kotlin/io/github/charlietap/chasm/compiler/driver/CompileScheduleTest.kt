@@ -82,7 +82,7 @@ class CompileScheduleTest {
 
     private val spaces = ModuleIndexSpaces(module)
 
-    private val referenceTests = ReferenceTests(module.definedTypes)
+    private val referenceTests = ReferenceTests(module.types)
 
     @Test
     fun `each prepared function is summarised as a serial summariser summarises it`() {
@@ -292,7 +292,7 @@ class CompileScheduleTest {
             ModulePreparation(ThreadTaskExecutor(), TypePlanner(STORAGE_FAMILY, ArtifactTarget.HOTSPOT), emitter).prepare(
                 source = SourceModule(prepared, SourceLocations.Unrecorded) { "" },
                 spaces = ModuleIndexSpaces(prepared),
-                referenceTests = ReferenceTests(prepared.definedTypes),
+                referenceTests = ReferenceTests(prepared.types),
                 declarations = ModuleDeclarationsFactory(prepared),
                 policy = POLICY,
             )
@@ -312,7 +312,7 @@ class CompileScheduleTest {
             if (failure != null) {
                 return Err(failure)
             }
-            val generated = listOf("functions ${types.spaces.functionCount}", "types ${types.declarations.definedTypes.size}")
+            val generated = listOf("functions ${types.spaces.functionCount}", "types ${types.declarations.types.count}")
             return Ok(StagedCode(generated, emptyList(), emptyList(), emptyList(), emptyList()))
         }
 
@@ -341,7 +341,7 @@ class CompileScheduleTest {
     private fun plan(planned: Module = module): ModulePlan {
 
         val plannedSpaces = ModuleIndexSpaces(planned)
-        val plannedReferenceTests = ReferenceTests(planned.definedTypes)
+        val plannedReferenceTests = ReferenceTests(planned.types)
         val code = ModuleCompiler(planned).getOrThrow { failure -> IllegalStateException(failure.toString()) }
         val summaries = code.functions.map(FunctionSummarizer(plannedSpaces, plannedReferenceTests)::summarize)
         val types = TypePlanner(STORAGE_FAMILY, ArtifactTarget.HOTSPOT)

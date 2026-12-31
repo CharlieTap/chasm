@@ -3,7 +3,6 @@ package io.github.charlietap.chasm.compiler.backend.jvm
 import com.github.michaelbull.result.getError
 import com.github.michaelbull.result.getOrElse
 import io.github.charlietap.chasm.ast.module.Module
-import io.github.charlietap.chasm.ast.module.typeResolver
 import io.github.charlietap.chasm.cir.CirFunction
 import io.github.charlietap.chasm.cir.FunctionIndex
 import io.github.charlietap.chasm.compiled.format.ArtifactTarget
@@ -85,7 +84,7 @@ class CorpusCensusTest {
             val name = file.relativeTo(root).invariantSeparatorsPath
             val module = runCatching { decodeModule(file.readBytes()) }.getOrNull() ?: continue
             val counts = listOf(false, true).map { stacktraces ->
-                val code = ModuleCompiler(module, module.typeResolver(), recordProvenance = stacktraces, devirtualiseIndirectCalls = true)
+                val code = ModuleCompiler(module, recordProvenance = stacktraces, devirtualiseIndirectCalls = true)
                     .getOrElse { return@map null }
                 val options = JvmOptions(
                     entryClass = CENSUS_CLASS,
@@ -126,7 +125,7 @@ private class ShapeCensus(
 
         val runtime = options.runtime
         val devirtualise = runtime.limits.cpu !is CpuLimits.Metered && !runtime.interrupts
-        val code = ModuleCompiler(module, module.typeResolver(), recordProvenance = runtime.stacktraces, devirtualiseIndirectCalls = devirtualise)
+        val code = ModuleCompiler(module, recordProvenance = runtime.stacktraces, devirtualiseIndirectCalls = devirtualise)
             .getOrElse { failure -> return listOf("$moduleName\t$configuration\t-\tuncompilable\t0\t${oneLine(failure.toString())}") }
 
         val lowered = runCatching { lowerResult(module, code, options, backend = LoweringBackend(ClassBackend(options), FunctionLowerer(::lower))) }

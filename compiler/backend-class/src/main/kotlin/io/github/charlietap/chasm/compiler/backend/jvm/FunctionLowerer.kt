@@ -299,7 +299,7 @@ internal class FunctionEmission(
 
     private val table = plan.table
 
-    private val parameterCount = frame.type.params.types.size
+    private val parameterCount = frame.type.parameters.size
 
     private val slotKindFlow = plan.kinds(FrameEntry.Restored)
 

@@ -9,7 +9,6 @@ import io.github.charlietap.chasm.compiled.internal.ByteArrayDataReader
 import io.github.charlietap.chasm.compiled.internal.InstantiationPlan
 import io.github.charlietap.chasm.compiled.internal.ModuleInterface
 import io.github.charlietap.chasm.config.RuntimeConfig
-import io.github.charlietap.chasm.declarations.ModuleTypeResolver
 import io.github.charlietap.chasm.executor.instantiator.ConstantExpressionEvaluator
 import io.github.charlietap.chasm.fixture.runtime.instance.dataAddress
 import io.github.charlietap.chasm.fixture.runtime.instance.moduleInstance
@@ -18,7 +17,7 @@ import io.github.charlietap.chasm.runtime.resource.allocation.GlobalAllocator
 import io.github.charlietap.chasm.runtime.resource.allocation.MemoryAllocator
 import io.github.charlietap.chasm.runtime.resource.allocation.TableAllocator
 import io.github.charlietap.chasm.runtime.resource.allocation.TagAllocator
-import io.github.charlietap.chasm.runtime.type.RuntimeTypeMap
+import io.github.charlietap.chasm.type.table.ModuleTypes
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -52,10 +51,8 @@ class ContentAllocatorTest {
             config = RuntimeConfig(),
             store = store,
             instance = instance,
-            runtimeTypes = RuntimeTypeMap.Empty,
-            declared = ModuleInterface(TypeSection(emptyList(), emptyList()), emptyList(), emptyList()),
+            declared = ModuleInterface(TypeSection(ModuleTypes.Empty, emptyList()), emptyList(), emptyList()),
             plan = plan,
-            types = ModuleTypeResolver(emptyList(), intArrayOf()),
         )
         val allocator = ContentAllocator(
             InstantiationValueResolver(::ConstantExpressionEvaluator),
@@ -109,19 +106,15 @@ class ContentAllocatorTest {
             config = RuntimeConfig(),
             store = store,
             instance = first,
-            runtimeTypes = RuntimeTypeMap.Empty,
-            declared = ModuleInterface(TypeSection(emptyList(), emptyList()), emptyList(), emptyList()),
+            declared = ModuleInterface(TypeSection(ModuleTypes.Empty, emptyList()), emptyList(), emptyList()),
             plan = plan,
-            types = ModuleTypeResolver(emptyList(), intArrayOf()),
         )
         val secondScope = InstantiationScope(
             config = RuntimeConfig(),
             store = store,
             instance = second,
-            runtimeTypes = RuntimeTypeMap.Empty,
-            declared = ModuleInterface(TypeSection(emptyList(), emptyList()), emptyList(), emptyList()),
+            declared = ModuleInterface(TypeSection(ModuleTypes.Empty, emptyList()), emptyList(), emptyList()),
             plan = plan,
-            types = ModuleTypeResolver(emptyList(), intArrayOf()),
         )
 
         allocator.allocate(firstScope, longArrayOf(), checkNotNull(ReferencedDataReader().read(plan, reader).get()))

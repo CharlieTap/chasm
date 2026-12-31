@@ -2,7 +2,6 @@ package io.github.charlietap.chasm.compiler.backend.dex.lower
 
 import io.github.charlietap.chasm.cir.AdminInstruction
 import io.github.charlietap.chasm.cir.InstructionIndex
-import io.github.charlietap.chasm.cir.ReferenceType
 import io.github.charlietap.chasm.compiler.backend.abi.FUEL_AND_INTERRUPT_CHECK
 import io.github.charlietap.chasm.compiler.backend.abi.FUEL_CHECK
 import io.github.charlietap.chasm.compiler.backend.abi.INTERRUPT_CHECK
@@ -11,6 +10,7 @@ import io.github.charlietap.chasm.compiler.backend.analysis.form.immediate
 import io.github.charlietap.chasm.compiler.backend.analysis.form.operands
 import io.github.charlietap.chasm.compiler.backend.analysis.form.slot
 import io.github.charlietap.chasm.compiler.backend.shape.LARGE_JUMP_TABLE
+import io.github.charlietap.chasm.type.table.TypeWord
 import io.github.charlietap.dexter.ArrayKind
 import io.github.charlietap.dexter.BinaryOp
 import io.github.charlietap.dexter.Cond
@@ -124,7 +124,7 @@ private fun LowerContext.nullBranch(
 
 private fun LowerContext.castBranch(
     reference: Operand,
-    type: ReferenceType,
+    type: TypeWord,
     matches: Boolean,
     target: InstructionIndex,
 ) {

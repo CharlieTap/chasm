@@ -19,7 +19,6 @@ import io.github.charlietap.chasm.compiler.backend.function.CatchPlans
 import io.github.charlietap.chasm.compiler.backend.function.HandlerEdge
 import io.github.charlietap.chasm.compiler.backend.function.SlotKindFlow
 import io.github.charlietap.chasm.compiler.backend.jvm.abi.THROWABLE
-import io.github.charlietap.chasm.type.ValueType
 import io.github.charlietap.klaas.Condition
 import io.github.charlietap.klaas.Instruction
 import io.github.charlietap.klaas.Label
@@ -55,9 +54,9 @@ internal fun LowerContext.lowerThrow(
     }
 
     val fields = declarations.tagFieldTypes(tag)
-    newLanes(fields.size, references = fields.any { field -> field is ValueType.Reference })
+    newLanes(fields.size, references = fields.any { field -> field.isReference })
     fields.forEachIndexed { index, field ->
-        if (field is ValueType.Reference) {
+        if (field.isReference) {
             emit.load(LocalKind.Reference, locals.scratchReferences)
             emit.int(index)
             pushObject(slot(firstPayloadSlot + index))

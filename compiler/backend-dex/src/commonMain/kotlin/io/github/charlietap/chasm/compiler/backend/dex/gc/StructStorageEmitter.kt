@@ -6,9 +6,7 @@ import io.github.charlietap.chasm.compiler.backend.abi.SPILLED_REFERENCES_FIELD
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.Lane
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.LaneKind
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.StructStorage
-import io.github.charlietap.chasm.type.FieldType
-import io.github.charlietap.chasm.type.PackedType
-import io.github.charlietap.chasm.type.StorageType
+import io.github.charlietap.chasm.type.table.TypeWord
 import io.github.charlietap.dexter.ArrayKind
 import io.github.charlietap.dexter.ClassType
 import io.github.charlietap.dexter.CodeEmitter
@@ -71,13 +69,13 @@ internal fun CodeEmitter.putLane(
 }
 
 internal fun CodeEmitter.maskPacked(
-    type: FieldType,
+    type: TypeWord,
     register: Reg,
 ) {
-    when ((type.storageType as? StorageType.Packed)?.type) {
-        PackedType.I8 -> binary(LiteralOp.AndInt, register, register, literal = PACKED_BYTE_MASK)
-        PackedType.I16 -> convert(Conversion.IntToChar, register, register)
-        null -> Unit
+    when (type.storage.bits) {
+        TypeWord.I8 -> binary(LiteralOp.AndInt, register, register, literal = PACKED_BYTE_MASK)
+        TypeWord.I16 -> convert(Conversion.IntToChar, register, register)
+        else -> Unit
     }
 }
 

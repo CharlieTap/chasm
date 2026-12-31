@@ -21,9 +21,7 @@ internal fun ValueType.asType(): Type {
             NumberType.F64 -> Scalar.Double
         }
         is ValueType.Reference -> referenceType.asType()
-        is ValueType.Bottom,
-        is ValueType.Vector,
-        -> throw IllegalStateException("Cannot convert $this to Type")
+        is ValueType.Vector -> throw IllegalStateException("Cannot convert $this to Type")
     }
 }
 
@@ -39,11 +37,11 @@ private fun ReferenceType.asType(): Type {
 private val HeapType.passesAsAny: Boolean
     get() {
 
-        val definedType = (this as? ConcreteHeapType.Defined)?.definedType
+        val compositeType = (this as? ConcreteHeapType.Defined)?.definedType?.subType?.compositeType
 
         return this in ABSTRACT_HEAP_TYPES_PASSED_AS_ANY ||
-            definedType?.structType() != null ||
-            definedType?.arrayType() != null
+            compositeType?.structType() != null ||
+            compositeType?.arrayType() != null
     }
 
 private val ABSTRACT_HEAP_TYPES_PASSED_AS_ANY: Set<HeapType> = setOf(

@@ -8,6 +8,7 @@ import io.github.charlietap.chasm.compiler.backend.analysis.ModuleIndexSpaces
 import io.github.charlietap.chasm.compiler.backend.analysis.isCall
 import io.github.charlietap.chasm.compiler.backend.analysis.isTailCall
 import io.github.charlietap.chasm.compiler.backend.analysis.raisesException
+import io.github.charlietap.chasm.type.table.CanonicalResultType
 
 @InternalChasmApi
 class HandlerEdge(
@@ -96,7 +97,7 @@ class EdgeTransfersBuilder(
             firstHandler[region] = handlers.size
             exceptionRegion.catches.forEach { handler ->
                 val tag = handler.tag
-                val fields = if (tag == null) emptyList() else spaces.tagFieldTypes(tag)
+                val fields = if (tag == null) CanonicalResultType.Empty else spaces.tagFieldTypes(tag)
                 val payloadSlots = if (handler.exceptionReference) {
                     handler.payloadSlots.copyOf(handler.payloadSlots.size - 1)
                 } else {

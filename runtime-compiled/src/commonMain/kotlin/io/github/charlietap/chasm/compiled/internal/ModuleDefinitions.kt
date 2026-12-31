@@ -6,10 +6,9 @@ import io.github.charlietap.chasm.embedding.shapes.ExportDefinition
 import io.github.charlietap.chasm.embedding.shapes.FunctionNameData
 import io.github.charlietap.chasm.embedding.shapes.ImportDefinition
 import io.github.charlietap.chasm.host.ModuleIndex
+import io.github.charlietap.chasm.type.DefinedType
 import io.github.charlietap.chasm.type.ExternalType
-import io.github.charlietap.chasm.type.FunctionType
 import io.github.charlietap.chasm.type.TagType
-import io.github.charlietap.chasm.type.ext.functionType
 
 internal class ModuleDefinitions {
 
@@ -27,13 +26,13 @@ internal class ModuleDefinitions {
                     moduleName = import.moduleName,
                     entityName = import.entityName,
                     index = ModuleIndex.FunctionIndex(functionCount++),
-                    type = ExternalType.Function(functionType(declared, import.type)),
+                    type = ExternalType.Function(definedType(declared, import.type)),
                 )
                 is ImportRow.Table -> ImportDefinition(
                     moduleName = import.moduleName,
                     entityName = import.entityName,
                     index = ModuleIndex.TableIndex(tableCount++),
-                    type = ExternalType.Table(import.type),
+                    type = ExternalType.Table(declared.publicTypes.tableType(import.type)),
                 )
                 is ImportRow.Memory -> ImportDefinition(
                     moduleName = import.moduleName,
@@ -45,7 +44,7 @@ internal class ModuleDefinitions {
                     moduleName = import.moduleName,
                     entityName = import.entityName,
                     index = ModuleIndex.GlobalIndex(globalCount++),
-                    type = ExternalType.Global(import.type),
+                    type = ExternalType.Global(declared.publicTypes.globalType(import.type)),
                 )
                 is ImportRow.Tag -> ImportDefinition(
                     moduleName = import.moduleName,
@@ -63,13 +62,13 @@ internal class ModuleDefinitions {
                 is ExportRow.Function -> ExportDefinition(
                     name = export.name,
                     index = ModuleIndex.FunctionIndex(export.index),
-                    type = ExternalType.Function(functionType(declared, export.type)),
+                    type = ExternalType.Function(definedType(declared, export.type)),
                     nameData = nameData(export),
                 )
                 is ExportRow.Table -> ExportDefinition(
                     name = export.name,
                     index = ModuleIndex.TableIndex(export.index),
-                    type = ExternalType.Table(export.type),
+                    type = ExternalType.Table(declared.publicTypes.tableType(export.type)),
                 )
                 is ExportRow.Memory -> ExportDefinition(
                     name = export.name,
@@ -79,7 +78,7 @@ internal class ModuleDefinitions {
                 is ExportRow.Global -> ExportDefinition(
                     name = export.name,
                     index = ModuleIndex.GlobalIndex(export.index),
-                    type = ExternalType.Global(export.type),
+                    type = ExternalType.Global(declared.publicTypes.globalType(export.type)),
                 )
                 is ExportRow.Tag -> ExportDefinition(
                     name = export.name,
@@ -99,17 +98,17 @@ internal class ModuleDefinitions {
         return FunctionNameData(export.functionName, export.localNames)
     }
 
-    private fun functionType(
+    private fun definedType(
         declared: ModuleInterface,
-        type: Int,
-    ): FunctionType {
-        return declared.types.definedTypes[type].functionType() ?: error("type $type is not a function type")
+        typeIndex: Int,
+    ): DefinedType {
+        return declared.publicTypes.definedType(declared.types.moduleTypes.id(typeIndex))
     }
 
     private fun tagType(
         declared: ModuleInterface,
-        type: Int,
+        typeIndex: Int,
     ): TagType {
-        return TagType(TagType.Attribute.Exception, type, functionType(declared, type))
+        return TagType(TagType.Attribute.Exception, definedType(declared, typeIndex))
     }
 }

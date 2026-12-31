@@ -1,16 +1,10 @@
 package io.github.charlietap.chasm.runtime.compiled.gc
 
 import io.github.charlietap.chasm.host.HostGcType
-import io.github.charlietap.chasm.type.DefinedType
-import io.github.charlietap.chasm.type.FieldType
-import io.github.charlietap.chasm.type.Mutability
-import io.github.charlietap.chasm.type.ReferenceType
-import io.github.charlietap.chasm.type.StorageType
-import io.github.charlietap.chasm.type.ValueType
+import io.github.charlietap.chasm.type.table.TypeWord
 
 internal class RttShapeLayouts(
     private val managedStore: ManagedStore,
-    private val registry: RttRegistry,
 ) : ShapeLayouts {
 
     override fun struct(value: Any): StructLayout? {
@@ -41,11 +35,11 @@ internal class RttShapeLayouts(
     }
 
     override fun struct(type: HostGcType): StructLayout {
-        return structLayout(registry.rtt(type.id))
+        return structLayout(managedStore.rtts.rtt(type.id))
     }
 
     override fun array(type: HostGcType): ArrayLayout {
-        return arrayLayout(registry.rtt(type.id))
+        return arrayLayout(managedStore.rtts.rtt(type.id))
     }
 
     private fun structLayout(rtt: Rtt): StructLayout {
@@ -55,17 +49,14 @@ internal class RttShapeLayouts(
         val storage = rtt.layout
         require(storage is StructStorageLayout) { "type ${rtt.id} is not a struct type" }
 
-        val type = HostGcType(rtt.id)
-        val owner = managedStore.definedType(type)
         val fields = storage.fields
         val layout = StructLayout(
-            type = type,
+            type = HostGcType(rtt.id),
             rtt = rtt,
             storageLayout = storage,
-            mutable = BooleanArray(fields.size) { index -> fields[index].type.mutability == Mutability.Var },
-            checks = Array(fields.size) { index -> referenceCheck(fields[index].type, owner) },
+            mutable = BooleanArray(fields.size) { index -> fields[index].type.isMutable },
+            checks = Array(fields.size) { index -> referenceCheck(fields[index].type) },
         )
-
         rtt.structLayout = layout
 
         return layout
@@ -78,28 +69,19 @@ internal class RttShapeLayouts(
         val storage = rtt.layout
         require(storage is ArrayStorageLayout) { "type ${rtt.id} is not an array type" }
 
-        val type = HostGcType(rtt.id)
         val layout = ArrayLayout(
-            type = type,
+            type = HostGcType(rtt.id),
             rtt = rtt,
             storageLayout = storage,
-            mutable = storage.type.mutability == Mutability.Var,
-            check = referenceCheck(storage.type, managedStore.definedType(type)),
+            mutable = storage.type.isMutable,
+            check = referenceCheck(storage.type),
         )
-
         rtt.arrayLayout = layout
 
         return layout
     }
 
-    private fun referenceCheck(
-        fieldType: FieldType,
-        owner: DefinedType?,
-    ): ReferenceCheck? {
-
-        val value = (fieldType.storageType as? StorageType.Value)?.type
-        val reference: ReferenceType = (value as? ValueType.Reference)?.referenceType ?: return null
-
-        return managedStore.checks.check(reference, owner)
+    private fun referenceCheck(type: TypeWord): ReferenceCheck? {
+        return if (type.isReference) managedStore.checks.check(type) else null
     }
 }

@@ -9,7 +9,6 @@ import io.github.charlietap.chasm.compiler.backend.abi.REQUEST_TAIL_OBJECTS
 import io.github.charlietap.chasm.compiler.backend.abi.REQUEST_TAIL_REFERENCE_OBJECTS
 import io.github.charlietap.chasm.compiler.backend.abi.Resource
 import io.github.charlietap.chasm.compiler.backend.analysis.form.Operand
-import io.github.charlietap.chasm.type.ValueType
 import io.github.charlietap.dexter.ArrayKind
 
 internal fun LowerContext.lowerTailCall(
@@ -35,10 +34,10 @@ private fun LowerContext.tailCallObjects(
         is ControlInstruction.ReturnCallRefS -> declarations.functionType(instruction.type)
         else -> throw Unsupported(instruction::class.simpleName ?: "tail call")
     }
-    newLanes(maxOf(arguments.size, resultCount, 1), words = true, references = (type.params.types + type.results.types).any { value -> value is ValueType.Reference })
+    newLanes(maxOf(arguments.size, resultCount, 1), words = true, references = type.holdsReferences())
     arguments.forEachIndexed { index, argument ->
         emit.const(Registers.I1, index)
-        if (type.params.types[index] is ValueType.Reference) {
+        if (type.parameters[index].isReference) {
             loadReference(Registers.OBJECT, argument)
             emit.arrayPut(ArrayKind.Object, Registers.OBJECT, Registers.THIRD_OBJECT, Registers.I1)
         } else {
@@ -104,7 +103,7 @@ private fun LowerContext.chunkRestart(
     emit.invoke(FRAME, Registers.CONTEXT)
     emit.moveResultObject(Registers.OBJECT)
     arguments.forEachIndexed { index, argument ->
-        if (facts.plan.frame.type.params.types[index] is ValueType.Reference) {
+        if (facts.plan.frame.type.parameters[index].isReference) {
             loadReference(Registers.THIRD_OBJECT, argument)
             spillReference(index, Registers.THIRD_OBJECT)
             return@forEachIndexed

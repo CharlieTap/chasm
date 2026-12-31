@@ -7,7 +7,7 @@ import io.github.charlietap.chasm.compiler.backend.function.FrameEntry
 import io.github.charlietap.chasm.compiler.backend.function.FunctionPlan
 import io.github.charlietap.chasm.compiler.backend.function.MemoryMode
 import io.github.charlietap.chasm.compiler.backend.function.SlotKindFlow
-import io.github.charlietap.chasm.type.ValueType
+import io.github.charlietap.chasm.type.table.TypeWord
 
 @InternalChasmApi
 class ChunkFrame(
@@ -74,7 +74,7 @@ class ChunkFramePlanner(
             kinds.advance(position, state)
 
             if (plan.table.restartsFunction(position)) {
-                plan.signature.params.types.forEachIndexed { slot, type ->
+                plan.signature.parameters.forEachIndexed { slot, type ->
                     held[slot] = (held[slot].toInt() or kinds.homes(slot, SlotKindFlow.kindOf(type))).toByte()
                 }
             }
@@ -116,15 +116,15 @@ class ChunkFramePlanner(
         val type = declaredType(plan, slot)
         val pin = kinds.pin(slot)
         if (pin != SlotKindFlow.UNDEFINED) {
-            return SlotKindFlow.homeBit(pin) or (if (type == null || type is ValueType.Reference) mask and objectHome else 0)
+            return SlotKindFlow.homeBit(pin) or (if (type == TypeWord.Absent || type.isReference) mask and objectHome else 0)
         }
         if (SlotKindFlow.definite(kind)) {
             return SlotKindFlow.homeBit(kind)
         }
-        if (kind >= SlotKindFlow.CONFLICT_NARROW || type == null) {
+        if (kind >= SlotKindFlow.CONFLICT_NARROW || type == TypeWord.Absent) {
             return mask
         }
-        if (type is ValueType.Reference) {
+        if (type.isReference) {
             return mask and objectHome
         }
 
@@ -134,14 +134,14 @@ class ChunkFramePlanner(
     private fun declaredType(
         plan: FunctionPlan,
         slot: Int,
-    ): ValueType? {
+    ): TypeWord {
 
-        val parameters = plan.frame.type.params.types
+        val parameters = plan.frame.type.parameters
         if (slot < parameters.size) {
             return parameters[slot]
         }
 
-        return plan.frame.localTypes[slot]
+        return plan.frame.localType(slot)
     }
 
     private fun paths(

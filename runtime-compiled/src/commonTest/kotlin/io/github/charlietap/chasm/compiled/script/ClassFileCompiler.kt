@@ -1,7 +1,6 @@
 package io.github.charlietap.chasm.compiled.script
 
 import com.github.michaelbull.result.fold
-import io.github.charlietap.chasm.ast.module.typeResolver
 import io.github.charlietap.chasm.compiled.ScriptFailure
 import io.github.charlietap.chasm.compiled.code.GenerationFailed
 import io.github.charlietap.chasm.compiled.code.lowerClasses
@@ -71,7 +70,6 @@ internal object ClassFileCompiler {
 
         val cir = ModuleCompiler(
             module = module,
-            types = module.typeResolver(),
             recordProvenance = false,
             devirtualiseIndirectCalls = !options.meterFuel && !options.interruptible,
         ).fold({ it }) { error -> throw IllegalStateException("cannot compile: $error") }

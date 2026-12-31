@@ -7,7 +7,7 @@ import io.github.charlietap.chasm.compiler.backend.abi.staticParameters
 import io.github.charlietap.chasm.runtime.compiled.CHUNK_CLASS_PREFIX
 import io.github.charlietap.chasm.runtime.compiled.FUNCTION_METHOD_PREFIX
 import io.github.charlietap.chasm.runtime.compiled.TRAP_DIAGNOSTICS_SOURCE_FILE
-import io.github.charlietap.chasm.type.FunctionType
+import io.github.charlietap.chasm.type.table.CanonicalFunctionType
 
 internal fun bindingClassDescriptor(
     entryPath: String,
@@ -39,7 +39,7 @@ internal fun functionMethod(
     owner: String,
     binding: String,
     index: Int,
-    type: FunctionType,
+    type: CanonicalFunctionType,
 ) =
     MethodRef(owner, functionName(index), staticParameters(type, binding, OBJECT_TYPE), returnDescriptor(type, OBJECT_TYPE))
 

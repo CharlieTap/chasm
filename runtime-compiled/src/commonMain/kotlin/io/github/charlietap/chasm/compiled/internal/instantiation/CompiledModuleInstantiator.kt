@@ -21,7 +21,6 @@ import io.github.charlietap.chasm.runtime.resource.allocation.MemoryAllocator
 import io.github.charlietap.chasm.runtime.resource.allocation.TableAllocator
 import io.github.charlietap.chasm.runtime.resource.allocation.TagAllocator
 import io.github.charlietap.chasm.runtime.store.Store
-import io.github.charlietap.chasm.runtime.type.RuntimeTypeMap
 import io.github.charlietap.chasm.runtime.instance.Import as RuntimeImport
 
 internal fun compiledModuleInstantiator(): CompiledModuleInstantiator {
@@ -59,7 +58,7 @@ internal class CompiledModuleInstantiator(
         managed: ManagedStore,
         payload: CompiledModulePayload,
         imports: List<RuntimeImport>,
-        installCode: (ModuleInstance, RuntimeTypeMap) -> Result<Unit, ModuleTrapError>,
+        installCode: (ModuleInstance) -> Result<Unit, ModuleTrapError>,
     ): Result<ModuleInstance, ModuleTrapError> {
         return try {
             started(config, store, managed, payload, imports, installCode)
@@ -75,7 +74,7 @@ internal class CompiledModuleInstantiator(
         managed: ManagedStore,
         payload: CompiledModulePayload,
         imports: List<RuntimeImport>,
-        installCode: (ModuleInstance, RuntimeTypeMap) -> Result<Unit, ModuleTrapError>,
+        installCode: (ModuleInstance) -> Result<Unit, ModuleTrapError>,
     ): Result<ModuleInstance, ModuleTrapError> {
 
         val plan = payload.plan
@@ -105,28 +104,39 @@ internal class CompiledModuleInstantiator(
         managed: ManagedStore,
         payload: CompiledModulePayload,
         imports: List<RuntimeImport>,
-        installCode: (ModuleInstance, RuntimeTypeMap) -> Result<Unit, ModuleTrapError>,
+        installCode: (ModuleInstance) -> Result<Unit, ModuleTrapError>,
         reader: DataReader,
     ): Result<ModuleInstance, ModuleTrapError> {
 
         val plan = payload.plan
         val data = referencedData.read(plan, reader).getOrElse { error -> return Err(error) }
 
-        val runtimeTypes = store.heap.registerRuntimeTypes(payload.declared.types.definedTypes)
-        val instance = ModuleInstance(runtimeTypes)
-        val scope = InstantiationScope(config, store, instance, runtimeTypes, payload.declared, plan, payload.types)
+        val types = managed.withTypes { types -> types.allocate(payload.declared.types.moduleTypes) }
+            ?: return Err(InstantiationError.TooManyTypes)
+        val instance = ModuleInstance(types)
+        val scope = InstantiationScope(config, store, instance, payload.declared, plan)
 
-        linker.link(scope, imports).getOrElse { error -> return Err(error) }
-        functions.allocate(scope).getOrElse { error -> return Err(error) }
-
-        val tableValues = contents.tableValues(scope).getOrElse { error -> return Err(error) }
-        contents.allocate(scope, tableValues, data).getOrElse { error -> return Err(error) }
-        installCode(instance, runtimeTypes).getOrElse { error -> return Err(error) }
+        managed.withTypes { allocated(scope, imports, data) }.getOrElse { error -> return Err(error) }
+        installCode(instance).getOrElse { error -> return Err(error) }
         exports.allocate(scope)
 
         tables.initialize(scope, managed).getOrElse { error -> return Err(error) }
         memories.initialize(scope, reader).getOrElse { error -> return Err(error) }
 
         return Ok(instance)
+    }
+
+    private fun allocated(
+        scope: InstantiationScope,
+        imports: List<RuntimeImport>,
+        data: Array<ByteArray>,
+    ): Result<Unit, ModuleTrapError> {
+
+        linker.link(scope, imports).getOrElse { error -> return Err(error) }
+        functions.allocate(scope).getOrElse { error -> return Err(error) }
+
+        val tableValues = contents.tableValues(scope).getOrElse { error -> return Err(error) }
+
+        return contents.allocate(scope, tableValues, data)
     }
 }

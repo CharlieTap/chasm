@@ -7,7 +7,6 @@ import com.github.michaelbull.result.fold
 import com.github.michaelbull.result.getOrElse
 import io.github.charlietap.chasm.InternalChasmApi
 import io.github.charlietap.chasm.ast.module.Module
-import io.github.charlietap.chasm.ast.module.typeResolver
 import io.github.charlietap.chasm.cir.CirFunction
 import io.github.charlietap.chasm.cir.CirModule
 import io.github.charlietap.chasm.compiler.backend.analysis.FunctionSummarizer
@@ -57,7 +56,7 @@ class ModulePreparation<F>(
 
         val module = source.module
         val batches = frontendBatches(module, executor.parallelism)
-        val frontend = functionFrontend(module, module.typeResolver(), executor, batches, policy.devirtualiseIndirectCalls, policy.recordProvenance)
+        val frontend = functionFrontend(module, executor, batches, policy.devirtualiseIndirectCalls, policy.recordProvenance)
         val preparation = Preparation(module)
         val moduleTasks = ModuleTasks(source, spaces, referenceTests, declarations, typePlanner, emitter)
 

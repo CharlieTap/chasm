@@ -20,7 +20,7 @@ class StorageTailTest {
     private val loader = CompiledStruct::class.java.classLoader
     private val tails = STORAGE_FAMILY.classes.filter { storageClass -> "x" in storageClass.name.substringAfterLast('/') && !storageClass.final }
     private val terminals = STORAGE_FAMILY.classes.filter { storageClass -> storageClass.final }
-    private val rtt = Rtt(0, "tail", fakeEngine(), null, null)
+    private val rtt = Rtt(0, fakeEngine(), null)
 
     @Test
     fun `every tail class exists with its superclass and lanes`() {

@@ -8,7 +8,7 @@ import io.github.charlietap.chasm.cir.ParametricInstruction
 import io.github.charlietap.chasm.compiler.backend.analysis.form.InstructionForms
 import io.github.charlietap.chasm.compiler.backend.analysis.form.MemoryAccess
 import io.github.charlietap.chasm.compiler.backend.analysis.form.Operand
-import io.github.charlietap.chasm.type.ValueType
+import io.github.charlietap.chasm.type.table.TypeWord
 
 @InternalChasmApi
 class InstructionTable internal constructor(
@@ -270,7 +270,7 @@ private class SlotWriteBuilder(
 
     override fun value(
         slot: Int,
-        type: ValueType,
+        type: TypeWord,
     ) {
         add(slot, WriteKinds.kindOf(type, objectReferences), SlotWriteTable.NOT_A_COPY, collectable(type))
     }

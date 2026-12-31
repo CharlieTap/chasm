@@ -1,7 +1,6 @@
 package io.github.charlietap.chasm.runtime.compiled.gc
 
 import io.github.charlietap.chasm.embedding.engine.Engine
-import io.github.charlietap.chasm.host.HostGcType
 import io.github.charlietap.chasm.reference.I31Reference
 import io.github.charlietap.chasm.runtime.encoder.RV_SHIFT_BITS
 import io.github.charlietap.chasm.runtime.encoder.RV_TYPE_EXTERN
@@ -16,9 +15,8 @@ import io.github.charlietap.chasm.runtime.instance.GlobalInstance
 import io.github.charlietap.chasm.runtime.instance.TableInstance
 import io.github.charlietap.chasm.runtime.reference.ReferenceStorage
 import io.github.charlietap.chasm.runtime.store.Store
-import io.github.charlietap.chasm.type.DefinedType
+import io.github.charlietap.chasm.type.table.StoreTypes
 import java.util.IdentityHashMap
-import java.util.concurrent.ConcurrentHashMap
 
 internal class ManagedStore(
     private val store: Store,
@@ -28,7 +26,6 @@ internal class ManagedStore(
     private val globals = IdentityHashMap<GlobalInstance, ReferenceGlobal>()
     private val tables = IdentityHashMap<TableInstance, ReferenceTable>()
     private val segments = IdentityHashMap<ElementInstance, ReferenceSegment>()
-    private val definedTypes = ConcurrentHashMap<Int, DefinedType>()
 
     lateinit var engine: Engine
 
@@ -36,7 +33,9 @@ internal class ManagedStore(
 
     val checks = StoreReferenceChecks(this, functions, store)
 
-    val types = RttTypes(this, RttRegistry(this))
+    val rtts = RttTable()
+
+    val types = RttTypes(this)
 
     val allocator = ManagedAllocator(store)
 
@@ -48,7 +47,7 @@ internal class ManagedStore(
 
     val objects = ManagedObjects(
         structs = StructOperations(types.layouts, allocator),
-        arrays = ArrayOperations(types.layouts, allocator),
+        arrays = ArrayOperations(types.layouts, allocator, checks),
         exceptions = ExceptionOperations(store, checks, pending),
         tables = TableOperations(checks),
         globals = GlobalOperations(checks),
@@ -126,14 +125,12 @@ internal class ManagedStore(
         }
     }
 
-    fun register(
-        type: Int,
-        definedType: DefinedType,
-    ) {
-        definedTypes.putIfAbsent(type, definedType)
-    }
+    @Synchronized
+    fun <Value> withTypes(block: (StoreTypes) -> Value): Value {
 
-    fun definedType(type: HostGcType): DefinedType? {
-        return definedTypes[type.id]
+        val value = block(store.types)
+        rtts.extend(store.types.table, engine)
+
+        return value
     }
 }

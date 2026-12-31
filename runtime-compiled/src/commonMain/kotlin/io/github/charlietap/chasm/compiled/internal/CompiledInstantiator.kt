@@ -14,14 +14,12 @@ import io.github.charlietap.chasm.embedding.shapes.Import
 import io.github.charlietap.chasm.embedding.shapes.Module
 import io.github.charlietap.chasm.embedding.shapes._payload
 import io.github.charlietap.chasm.runtime.compiled.gc.ManagedStore
-import io.github.charlietap.chasm.runtime.compiled.gc.RttRegistry
 import io.github.charlietap.chasm.runtime.error.InvocationError
 
 internal class CompiledInstantiator(
     private val first: CompiledModulePayload,
     private val store: StoreRuntime,
     private val managedStore: ManagedStore,
-    private val registry: RttRegistry,
     private val instances: ManagedInstances,
     private val names: StoreModuleNames,
     private val instantiator: CompiledModuleInstantiator,
@@ -64,7 +62,7 @@ internal class CompiledInstantiator(
     ): ChasmResult<InstantiatedModule, InstantiationError> {
         return try {
             payload.eagerClasses.initialize()
-            store.instantiate(managedStore.engine, imports, CompiledModuleInstallation(payload, managedStore, registry, instances, instantiator))
+            store.instantiate(managedStore.engine, imports, CompiledModuleInstallation(payload, managedStore, instances, instantiator))
         } catch (failure: LinkageError) {
             ChasmResult.Error(ExecutionError.Unsupported("the compiled module does not link against this runtime: $failure"))
         } catch (failure: ForeignClassException) {

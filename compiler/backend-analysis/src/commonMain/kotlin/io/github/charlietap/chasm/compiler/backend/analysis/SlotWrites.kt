@@ -10,7 +10,6 @@ import io.github.charlietap.chasm.cir.ParametricInstruction
 import io.github.charlietap.chasm.cir.ReferenceInstruction
 import io.github.charlietap.chasm.cir.TableInstruction
 import io.github.charlietap.chasm.cir.VariableInstruction
-import io.github.charlietap.chasm.compiler.backend.analysis.ext.toType
 import io.github.charlietap.chasm.compiler.backend.analysis.form.InstructionForms
 import io.github.charlietap.chasm.compiler.backend.analysis.form.NumericForm
 import io.github.charlietap.chasm.compiler.backend.analysis.form.Operand
@@ -18,15 +17,14 @@ import io.github.charlietap.chasm.compiler.backend.analysis.form.operands
 import io.github.charlietap.chasm.compiler.backend.analysis.form.select
 import io.github.charlietap.chasm.compiler.backend.analysis.form.slot
 import io.github.charlietap.chasm.type.NumberType
-import io.github.charlietap.chasm.type.ReferenceType
-import io.github.charlietap.chasm.type.ValueType
+import io.github.charlietap.chasm.type.table.TypeWord
 
 @InternalChasmApi
 interface SlotWriteVisitor {
 
     fun value(
         slot: Int,
-        type: ValueType,
+        type: TypeWord,
     )
 
     fun opaque(
@@ -104,12 +102,17 @@ private fun SlotWriteVisitor.number(
     slot: Int,
     type: NumberType,
 ) {
-    value(slot, NUMBERS[type.ordinal])
+    value(slot, type.word())
 }
 
-private val NUMBERS: Array<ValueType> = Array(NumberType.entries.size) { index -> ValueType.Number(NumberType.entries[index]) }
-
-private val I32: ValueType = NUMBERS[NumberType.I32.ordinal]
+private fun NumberType.word(): TypeWord {
+    return when (this) {
+        NumberType.I32 -> TypeWord.I32_WORD
+        NumberType.I64 -> TypeWord.number(TypeWord.I64)
+        NumberType.F32 -> TypeWord.number(TypeWord.F32)
+        NumberType.F64 -> TypeWord.number(TypeWord.F64)
+    }
+}
 
 private fun visitAdminWrites(
     instruction: AdminInstruction,
@@ -140,7 +143,7 @@ private fun visitControlWrites(
 ) {
     val call = forms.callSite(position)
     if (call != null) {
-        call.type.results.types.forEachIndexed { index, type -> visitor.value(call.resultBase + index, type) }
+        call.type.results.forEachIndexed { index, type -> visitor.value(call.resultBase + index, type) }
         return
     }
     if (instruction is ControlInstruction.ReturnCall && instruction.function == forms.function.index) {
@@ -153,11 +156,10 @@ private fun visitReferenceWrites(
     visitor: SlotWriteVisitor,
 ) {
     when (instruction) {
-        is ReferenceInstruction.RefIsNullS -> visitor.value(instruction.destinationSlot, I32)
-        is ReferenceInstruction.RefEqSs -> visitor.value(instruction.destinationSlot, I32)
-        is ReferenceInstruction.RefTestS -> visitor.value(instruction.destinationSlot, I32)
-        is ReferenceInstruction.RefNullS ->
-            visitor.value(instruction.destinationSlot, ValueType.Reference(ReferenceType.RefNull(instruction.heapType.toType())))
+        is ReferenceInstruction.RefIsNullS -> visitor.value(instruction.destinationSlot, TypeWord.I32_WORD)
+        is ReferenceInstruction.RefEqSs -> visitor.value(instruction.destinationSlot, TypeWord.I32_WORD)
+        is ReferenceInstruction.RefTestS -> visitor.value(instruction.destinationSlot, TypeWord.I32_WORD)
+        is ReferenceInstruction.RefNullS -> visitor.opaque(instruction.destinationSlot, reference = false)
         is ReferenceInstruction.RefFuncS -> visitor.opaque(instruction.destinationSlot, reference = false)
         is ReferenceInstruction.RefAsNonNullS -> visitor.opaque(instruction.destinationSlot, reference = true)
         is ReferenceInstruction.RefCastS -> visitor.opaque(instruction.destinationSlot, reference = true)
@@ -174,8 +176,8 @@ private fun visitAggregateWrites(
     when (instruction) {
         is AggregateInstruction.StructGetS ->
             visitor.value(instruction.destinationSlot, declarations.structFieldType(instruction.type, instruction.fieldIndex))
-        is AggregateInstruction.StructGetSignedS -> visitor.value(instruction.destinationSlot, I32)
-        is AggregateInstruction.StructGetUnsignedS -> visitor.value(instruction.destinationSlot, I32)
+        is AggregateInstruction.StructGetSignedS -> visitor.value(instruction.destinationSlot, TypeWord.I32_WORD)
+        is AggregateInstruction.StructGetUnsignedS -> visitor.value(instruction.destinationSlot, TypeWord.I32_WORD)
         is AggregateInstruction.RefCastStructGetS ->
             visitor.value(instruction.destinationSlot, declarations.structFieldType(instruction.type, instruction.fieldIndex))
         is AggregateInstruction.StructGetStructGetS ->
@@ -186,13 +188,13 @@ private fun visitAggregateWrites(
         }
         is AggregateInstruction.ArrayGetI -> visitor.value(instruction.destinationSlot, declarations.arrayElementType(instruction.type))
         is AggregateInstruction.ArrayGetS -> visitor.value(instruction.destinationSlot, declarations.arrayElementType(instruction.type))
-        is AggregateInstruction.ArrayGetSignedI -> visitor.value(instruction.destinationSlot, I32)
-        is AggregateInstruction.ArrayGetSignedS -> visitor.value(instruction.destinationSlot, I32)
-        is AggregateInstruction.ArrayGetUnsignedI -> visitor.value(instruction.destinationSlot, I32)
-        is AggregateInstruction.ArrayGetUnsignedS -> visitor.value(instruction.destinationSlot, I32)
-        is AggregateInstruction.ArrayLenS -> visitor.value(instruction.destinationSlot, I32)
-        is AggregateInstruction.I31GetSignedS -> visitor.value(instruction.destinationSlot, I32)
-        is AggregateInstruction.I31GetUnsignedS -> visitor.value(instruction.destinationSlot, I32)
+        is AggregateInstruction.ArrayGetSignedI -> visitor.value(instruction.destinationSlot, TypeWord.I32_WORD)
+        is AggregateInstruction.ArrayGetSignedS -> visitor.value(instruction.destinationSlot, TypeWord.I32_WORD)
+        is AggregateInstruction.ArrayGetUnsignedI -> visitor.value(instruction.destinationSlot, TypeWord.I32_WORD)
+        is AggregateInstruction.ArrayGetUnsignedS -> visitor.value(instruction.destinationSlot, TypeWord.I32_WORD)
+        is AggregateInstruction.ArrayLenS -> visitor.value(instruction.destinationSlot, TypeWord.I32_WORD)
+        is AggregateInstruction.I31GetSignedS -> visitor.value(instruction.destinationSlot, TypeWord.I32_WORD)
+        is AggregateInstruction.I31GetUnsignedS -> visitor.value(instruction.destinationSlot, TypeWord.I32_WORD)
         is AggregateInstruction.RefI31I -> visitor.opaque(instruction.destinationSlot, reference = false)
         is AggregateInstruction.RefI31S -> visitor.opaque(instruction.destinationSlot, reference = false)
         is AggregateInstruction.StructNewS -> visitor.opaque(instruction.destinationSlot, reference = true)

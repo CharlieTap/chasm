@@ -42,7 +42,7 @@ internal class ShapeFixture(name: String) {
     fun planner(): FunctionPlanner {
 
         val spaces = ModuleIndexSpaces(module)
-        val analysis = CallEffects(code, spaces, code.functions.map(FunctionSummarizer(spaces, ReferenceTests(module.definedTypes))::summarize))
+        val analysis = CallEffects(code, spaces, code.functions.map(FunctionSummarizer(spaces, ReferenceTests(module.types))::summarize))
 
         return FunctionPlanner(
             spaces = spaces,
@@ -61,7 +61,7 @@ internal class ShapeFixture(name: String) {
     }
 
     fun frames(limits: MethodLimits): ChunkFramePlanner {
-        return ChunkFramePlanner(limits, FunctionSummarizer(ModuleIndexSpaces(module), ReferenceTests(module.definedTypes)))
+        return ChunkFramePlanner(limits, FunctionSummarizer(ModuleIndexSpaces(module), ReferenceTests(module.types)))
     }
 
     fun plan(): FunctionPlan {

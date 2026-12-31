@@ -1,8 +1,6 @@
 package io.github.charlietap.chasm.runtime.compiled.gc
 
 import io.github.charlietap.chasm.runtime.instance.GlobalInstance
-import io.github.charlietap.chasm.type.Mutability
-import io.github.charlietap.chasm.type.ValueType
 
 internal class GlobalOperations(
     private val checks: ReferenceChecks,
@@ -10,7 +8,7 @@ internal class GlobalOperations(
 
     fun readGlobal(global: GlobalInstance): Long {
 
-        require(global.type.valueType !is ValueType.Reference) { "the global holds a reference" }
+        require(!global.type.isReference) { "the global holds a reference" }
 
         return global.value
     }
@@ -20,8 +18,8 @@ internal class GlobalOperations(
         value: Long,
     ) {
 
-        require(global.type.valueType !is ValueType.Reference) { "the global holds a reference" }
-        require(global.type.mutability == Mutability.Var) { "the global is immutable" }
+        require(!global.type.isReference) { "the global holds a reference" }
+        require(global.type.isMutable) { "the global is immutable" }
 
         global.value = value
     }
@@ -35,7 +33,7 @@ internal class GlobalOperations(
         value: Any?,
     ) {
 
-        require(global.instance.type.mutability == Mutability.Var) { "the global is immutable" }
+        require(global.instance.type.isMutable) { "the global is immutable" }
         require(check(global).accepts(value)) { "the value does not match the global's type" }
 
         global.value = value
@@ -49,6 +47,6 @@ internal class GlobalOperations(
     }
 
     private fun check(global: ReferenceGlobal): ReferenceCheck {
-        return global.check ?: checks.check((global.instance.type.valueType as ValueType.Reference).referenceType, null).also { check -> global.check = check }
+        return global.check ?: checks.check(global.instance.type).also { check -> global.check = check }
     }
 }

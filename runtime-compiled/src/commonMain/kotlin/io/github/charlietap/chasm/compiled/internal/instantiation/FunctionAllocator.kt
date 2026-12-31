@@ -10,26 +10,33 @@ import io.github.charlietap.chasm.runtime.error.ModuleTrapError
 import io.github.charlietap.chasm.runtime.ext.addFunctionAddress
 import io.github.charlietap.chasm.runtime.function.WasmFunctionCallStrategy
 import io.github.charlietap.chasm.runtime.instance.FunctionInstance
-import io.github.charlietap.chasm.type.ext.functionType
+import io.github.charlietap.chasm.type.table.CompositeKind
 
 internal class FunctionAllocator {
 
     fun allocate(scope: InstantiationScope): Result<Unit, ModuleTrapError> {
 
         val plan = scope.plan
+        val types = scope.declared.types.moduleTypes
         val store = scope.store
         val imported = plan.functionTypes.size - plan.definedFunctionCount
 
         for (index in imported until plan.functionTypes.size) {
             val typeIndex = plan.functionTypes[index]
-            val functionType = scope.declared.types.definedTypes[typeIndex].functionType()
-                ?: return Err(InstantiationError.FailedToResolveFunctionType(Index.TypeIndex(typeIndex.toUInt())))
+            val id = types.id(typeIndex)
+            if (types.types.compositeKind(id) != CompositeKind.Function) {
+                return Err(InstantiationError.FailedToResolveFunctionType(Index.TypeIndex(typeIndex.toUInt())))
+            }
+
+            val parameterCount = types.types.parameterCount(id)
+            val resultCount = types.types.resultCount(id)
             val function = FunctionInstance.WasmFunction(
-                rtt = scope.runtimeTypes[typeIndex],
-                functionType = functionType,
+                rtt = scope.instance.types.rtt(typeIndex),
+                parameterCount = parameterCount,
+                resultCount = resultCount,
                 module = scope.instance,
                 callStrategy = WasmFunctionCallStrategy(
-                    interfaceSlotCount = maxOf(functionType.params.types.size, functionType.results.types.size),
+                    interfaceSlotCount = maxOf(parameterCount, resultCount),
                 ),
             )
 

@@ -7,7 +7,6 @@ import io.github.charlietap.chasm.compiler.backend.abi.MethodRef
 import io.github.charlietap.chasm.compiler.backend.abi.OBJECT_TYPE
 import io.github.charlietap.chasm.compiler.backend.abi.RESULT_REFERENCES
 import io.github.charlietap.chasm.compiler.backend.analysis.form.Operand
-import io.github.charlietap.chasm.type.ValueType
 import io.github.charlietap.dexter.ArrayKind
 import io.github.charlietap.dexter.BinaryOp
 import io.github.charlietap.dexter.Conversion
@@ -43,12 +42,12 @@ internal fun LowerContext.ret(
             }
         }
         else -> {
-            val types = facts.plan.frame.type.results.types
-            val referenceResults = types.any { type -> type is ValueType.Reference }
+            val types = facts.plan.frame.type.results
+            val referenceResults = types.any { type -> type.isReference }
             emit.const(Registers.I0, resultCount)
             emit.newArray(Registers.OBJECT, Registers.I0, "[J")
             for (index in 0 until resultCount) {
-                if (referenceResults && types[index] is ValueType.Reference) continue
+                if (referenceResults && types[index].isReference) continue
                 loadWide(Registers.W0, results[index])
                 emit.const(Registers.I2, index)
                 emit.arrayPut(ArrayKind.Wide, Registers.W0, Registers.OBJECT, Registers.I2)
@@ -58,7 +57,7 @@ internal fun LowerContext.ret(
                 emit.invoke(RESULT_REFERENCES, Registers.CONTEXT, Registers.I0)
                 emit.moveResultObject(Registers.SECOND_OBJECT)
                 types.forEachIndexed { index, type ->
-                    if (type !is ValueType.Reference) return@forEachIndexed
+                    if (!type.isReference) return@forEachIndexed
                     loadReference(Registers.THIRD_OBJECT, results[index])
                     emit.const(Registers.I1, index)
                     emit.arrayPut(ArrayKind.Object, Registers.THIRD_OBJECT, Registers.SECOND_OBJECT, Registers.I1)
@@ -150,20 +149,20 @@ internal fun LowerContext.returnCode(
 private fun LowerContext.chunkReturn(
     results: List<Operand>,
 ) {
-    val types = facts.plan.frame.type.results.types
-    if (types.any { type -> type is ValueType.Reference }) {
-        if (types.any { type -> type !is ValueType.Reference }) {
+    val types = facts.plan.frame.type.results
+    if (types.any { type -> type.isReference }) {
+        if (types.any { type -> !type.isReference }) {
             emit.invoke(FRAME, Registers.CONTEXT)
             emit.moveResultObject(Registers.OBJECT)
         }
         results.forEachIndexed { index, result ->
-            if (types[index] is ValueType.Reference) return@forEachIndexed
+            if (types[index].isReference) return@forEachIndexed
             loadWide(Registers.W0, result)
             frameIndex(Registers.I2, index)
             emit.arrayPut(ArrayKind.Wide, Registers.W0, Registers.OBJECT, Registers.I2)
         }
         results.forEachIndexed { index, result ->
-            if (types[index] !is ValueType.Reference) return@forEachIndexed
+            if (!types[index].isReference) return@forEachIndexed
             loadReference(Registers.THIRD_OBJECT, result)
             spillReference(index, Registers.THIRD_OBJECT)
         }

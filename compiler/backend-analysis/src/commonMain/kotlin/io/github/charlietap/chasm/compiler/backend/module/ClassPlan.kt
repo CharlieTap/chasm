@@ -10,7 +10,7 @@ import io.github.charlietap.chasm.compiler.backend.analysis.ModuleIndexSpaces
 import io.github.charlietap.chasm.compiler.backend.analysis.functionBatches
 import io.github.charlietap.chasm.parallel.ParallelismPolicy
 import io.github.charlietap.chasm.parallel.selectWorkerCount
-import io.github.charlietap.chasm.type.FunctionType
+import io.github.charlietap.chasm.type.table.CanonicalFunctionType
 
 @InternalChasmApi
 class CodeUnit(
@@ -56,7 +56,7 @@ fun interface FunctionMethods {
     fun method(
         owner: String,
         function: Int,
-        type: FunctionType,
+        type: CanonicalFunctionType,
     ): MethodRef
 }
 

@@ -5,7 +5,7 @@
   (type $named (sub (func (param (ref null $s1)) (result i32))))
   (type $child (sub $named (func (param (ref null $s0)) (result i32))))
   (type $other (func (param (ref null $s2)) (result i32)))
-  (type $named_again (func (param (ref null $s1)) (result i32)))
+  (type $named_again (sub (func (param (ref null $s1)) (result i32))))
   (rec
     (type $named_rec (func (param (ref null $s1)) (result i32)))
     (type $pad (struct (field i64))))

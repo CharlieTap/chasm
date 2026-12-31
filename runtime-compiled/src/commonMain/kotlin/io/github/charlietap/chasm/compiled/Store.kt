@@ -19,6 +19,6 @@ fun store(module: Module): Store {
     val managedStore = ManagedStore(storeRuntime.store)
 
     return ManagedStoreEngine(storeRuntime, managedStore) { instances ->
-        CompiledInstantiator(payload, storeRuntime, managedStore, managedStore.types.registry, instances, StoreModuleNames(), compiledModuleInstantiator())
+        CompiledInstantiator(payload, storeRuntime, managedStore, instances, StoreModuleNames(), compiledModuleInstantiator())
     }.store
 }

@@ -12,7 +12,6 @@ import io.github.charlietap.chasm.compiler.backend.abi.OPEN_FRAME
 import io.github.charlietap.chasm.compiler.backend.abi.RESULT_REFERENCES
 import io.github.charlietap.chasm.compiler.backend.abi.UNREACHABLE
 import io.github.charlietap.chasm.runtime.compiled.CHUNK_METHOD_SEPARATOR
-import io.github.charlietap.chasm.type.ValueType
 import io.github.charlietap.klaas.CodeMark
 import io.github.charlietap.klaas.Condition
 import io.github.charlietap.klaas.Instruction
@@ -182,8 +181,8 @@ private fun LowerContext.returnFromFrame() {
             emit.returnVoid()
         }
         "[J" -> {
-            val types = type.results.types
-            if (types.any { result -> result is ValueType.Reference }) {
+            val types = type.results
+            if (types.any { result -> result.isReference }) {
                 pushContext()
                 emit.int(resultCount)
                 emit.invokeStatic(RESULT_REFERENCES)
@@ -193,7 +192,7 @@ private fun LowerContext.returnFromFrame() {
             emit.newLongArray()
             emit.store(LocalKind.Reference, locals.scratchObject)
             types.forEachIndexed { index, result ->
-                if (result is ValueType.Reference) {
+                if (result.isReference) {
                     emit.load(LocalKind.Reference, locals.scratchReferences)
                     emit.int(index)
                     emit.load(LocalKind.Reference, locals.objectFrame)

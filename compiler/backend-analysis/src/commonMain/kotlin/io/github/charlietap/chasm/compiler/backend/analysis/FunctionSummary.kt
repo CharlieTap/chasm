@@ -11,7 +11,6 @@ import io.github.charlietap.chasm.cir.MemoryInstruction
 import io.github.charlietap.chasm.cir.NumericInstruction
 import io.github.charlietap.chasm.cir.ParametricInstruction
 import io.github.charlietap.chasm.cir.ReferenceInstruction
-import io.github.charlietap.chasm.cir.ReferenceType
 import io.github.charlietap.chasm.cir.TableInstruction
 import io.github.charlietap.chasm.cir.VariableInstruction
 import io.github.charlietap.chasm.compiler.backend.abi.Resource
@@ -19,7 +18,7 @@ import io.github.charlietap.chasm.compiler.backend.analysis.form.NO_ACCESSED_MEM
 import io.github.charlietap.chasm.compiler.backend.analysis.form.accessedMemory
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.ReferenceTest
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.ReferenceTests
-import io.github.charlietap.chasm.type.ValueType
+import io.github.charlietap.chasm.type.table.TypeWord
 import kotlin.jvm.JvmInline
 
 @InternalChasmApi
@@ -284,16 +283,16 @@ class FunctionSummarizer(
     }
 
     private fun CensusCollector.addGlobal(global: GlobalIndex) {
-        if (spaces.globalType(global) is ValueType.Reference) {
+        if (spaces.globalType(global).isReference) {
             add(ResourceKey.REFERENCE_GLOBAL, global.index)
         } else {
             add(ResourceKey.GLOBAL, global.index)
         }
     }
 
-    private fun CensusCollector.addTest(type: ReferenceType) {
+    private fun CensusCollector.addTest(type: TypeWord) {
 
-        val test = referenceTests.test(type.heapType)
+        val test = referenceTests.test(type)
         if (test is ReferenceTest.Defined) {
             add(ResourceKey.RTT, test.typeIndex)
         }

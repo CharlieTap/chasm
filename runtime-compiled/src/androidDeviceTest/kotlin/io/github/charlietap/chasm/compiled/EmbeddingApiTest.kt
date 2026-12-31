@@ -105,6 +105,7 @@ import io.github.charlietap.chasm.type.SharedStatus
 import io.github.charlietap.chasm.type.TableType
 import io.github.charlietap.chasm.type.TagType
 import io.github.charlietap.chasm.type.ValueType
+import io.github.charlietap.chasm.type.ext.definedType
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -369,7 +370,7 @@ class EmbeddingApiTest {
             Import("env", "shared_memory", memory(store, memoryType())),
             Import("env", "shared_global", sharedGlobal),
             Import("env", "shared_table", table(store, TableType(AddressType.I32, ReferenceType.RefNull(AbstractHeapType.Func), Limits(2u)), null)),
-            Import("env", "shared_tag", tag(store, TagType(TagType.Attribute.Exception, 0, functionType(listOf(I32_TYPE), emptyList())))),
+            Import("env", "shared_tag", tag(store, TagType(TagType.Attribute.Exception, functionType(listOf(I32_TYPE), emptyList()).definedType()))),
         )
 
         return runBlocking { instance(store, module, imports) }.expect("instance")

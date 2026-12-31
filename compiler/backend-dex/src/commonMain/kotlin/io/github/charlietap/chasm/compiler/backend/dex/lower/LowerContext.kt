@@ -3,7 +3,6 @@ package io.github.charlietap.chasm.compiler.backend.dex.lower
 import io.github.charlietap.chasm.cir.CirFunction
 import io.github.charlietap.chasm.cir.InstructionIndex
 import io.github.charlietap.chasm.compiler.backend.abi.MethodRef
-import io.github.charlietap.chasm.compiler.backend.abi.Resource
 import io.github.charlietap.chasm.compiler.backend.analysis.ModuleIndexSpaces
 import io.github.charlietap.chasm.compiler.backend.analysis.form.InstructionForms
 import io.github.charlietap.chasm.compiler.backend.dex.DexWorkerState
@@ -12,7 +11,7 @@ import io.github.charlietap.chasm.compiler.backend.dex.analysis.FunctionFacts
 import io.github.charlietap.chasm.compiler.backend.dex.binding.BatchConstants
 import io.github.charlietap.chasm.compiler.backend.function.SiteRecorder
 import io.github.charlietap.chasm.compiler.backend.shape.SlotSet
-import io.github.charlietap.chasm.type.FunctionType
+import io.github.charlietap.chasm.type.table.CanonicalFunctionType
 import io.github.charlietap.dexter.Label
 import io.github.charlietap.dexter.Labels
 
@@ -39,10 +38,10 @@ internal class LowerContext(
     val declarations: ModuleIndexSpaces get() = worker.declarations
     val facts: FunctionFacts get() = analysis.facts
     val forms: InstructionForms get() = facts.plan.table.forms
-    val type: FunctionType get() = facts.plan.frame.type
+    val type: CanonicalFunctionType get() = facts.plan.frame.type
     val frameSlots: Int get() = facts.plan.frame.frameSlots
-    val parameterCount = type.params.types.size
-    val resultCount = type.results.types.size
+    val parameterCount = type.parameters.size
+    val resultCount = type.results.size
 
     val parameterDescriptors: List<String> get() = facts.signature.parameterDescriptors
     val parameterOffsets: IntArray get() = facts.signature.parameterOffsets

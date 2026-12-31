@@ -6,7 +6,6 @@ import io.github.charlietap.chasm.InternalChasmApi
 import io.github.charlietap.chasm.runtime.error.InvocationError
 import io.github.charlietap.chasm.runtime.exception.InvocationException
 import io.github.charlietap.chasm.runtime.execution.ExecutionContext
-import io.github.charlietap.chasm.type.table.RTT
 import kotlin.jvm.JvmName
 
 @InternalChasmApi
@@ -134,7 +133,7 @@ fun indirectFunction(
     val references = table.elements
     if (index < 0 || index >= references.size) throw InvocationException(InvocationError.TableElementLookupFailed(index))
     val function = references[index] as? ManagedFunction ?: throw InvocationException(InvocationError.FunctionReferenceExpected)
-    if (function.rtt != type && !context.heap.matchesRuntimeType(RTT(function.rtt), RTT(type))) {
+    if (function.rtt != type && !isSubType(context, function.rtt, type)) {
         throw InvocationException(InvocationError.IndirectCallHasIncorrectFunctionType)
     }
 

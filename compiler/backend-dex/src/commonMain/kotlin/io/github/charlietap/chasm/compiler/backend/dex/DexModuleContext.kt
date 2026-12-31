@@ -82,7 +82,7 @@ internal fun dexModuleContext(
 
     val backend = DexBackend(options)
     val spaces = ModuleIndexSpaces(module)
-    val referenceTests = ReferenceTests(module.definedTypes)
+    val referenceTests = ReferenceTests(module.types)
     val summaries = code.functions.map(FunctionSummarizer(spaces, referenceTests)::summarize)
     val types = backend.typePlanner().plan(module, declarations, spaces, referenceTests)
     val plan = backend.linkPlanner(processors).link(types, code, summaries)

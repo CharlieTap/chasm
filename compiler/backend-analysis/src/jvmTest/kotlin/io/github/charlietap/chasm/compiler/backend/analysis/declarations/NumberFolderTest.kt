@@ -4,11 +4,7 @@ import io.github.charlietap.chasm.declarations.ConstantInstruction
 import io.github.charlietap.chasm.declarations.GlobalDeclaration
 import io.github.charlietap.chasm.fixture.ast.module.globalIndex
 import io.github.charlietap.chasm.fixture.executor.instantiator.constantExpression
-import io.github.charlietap.chasm.fixture.type.constMutability
-import io.github.charlietap.chasm.fixture.type.globalType
-import io.github.charlietap.chasm.fixture.type.i32ValueType
-import io.github.charlietap.chasm.fixture.type.varMutability
-import io.github.charlietap.chasm.type.AbstractHeapType
+import io.github.charlietap.chasm.fixture.type.table.i32TypeWord
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -51,7 +47,7 @@ class NumberFolderTest {
     fun `a global get of a defined immutable number global folds to that global's value`() {
 
         val folder = NumberFolder(
-            listOf(GlobalDeclaration(globalType(i32ValueType(), constMutability()), constantExpression(ConstantInstruction.I32Const(7)))),
+            listOf(GlobalDeclaration(i32TypeWord(), constantExpression(ConstantInstruction.I32Const(7)))),
             1,
         )
 
@@ -62,7 +58,7 @@ class NumberFolderTest {
     fun `a global get of an imported global does not fold`() {
 
         val folder = NumberFolder(
-            listOf(GlobalDeclaration(globalType(i32ValueType(), constMutability()), constantExpression(ConstantInstruction.I32Const(7)))),
+            listOf(GlobalDeclaration(i32TypeWord(), constantExpression(ConstantInstruction.I32Const(7)))),
             1,
         )
 
@@ -73,7 +69,7 @@ class NumberFolderTest {
     fun `a global get of a mutable global does not fold`() {
 
         val folder = NumberFolder(
-            listOf(GlobalDeclaration(globalType(i32ValueType(), varMutability()), constantExpression(ConstantInstruction.I32Const(7)))),
+            listOf(GlobalDeclaration(i32TypeWord().mutable(), constantExpression(ConstantInstruction.I32Const(7)))),
             0,
         )
 
@@ -93,6 +89,6 @@ class NumberFolderTest {
 
         val folder = NumberFolder(emptyList(), 0)
 
-        assertNull(folder.fold(constantExpression(ConstantInstruction.RefNull(AbstractHeapType.Func))))
+        assertNull(folder.fold(constantExpression(ConstantInstruction.RefNull)))
     }
 }

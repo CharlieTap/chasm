@@ -9,33 +9,17 @@ import io.github.charlietap.chasm.runtime.host.RawHostFunction
 import io.github.charlietap.chasm.runtime.host.RawHostModuleInstance
 import io.github.charlietap.chasm.runtime.host.RawHostResources
 import io.github.charlietap.chasm.type.FunctionType
-import io.github.charlietap.chasm.type.ValueType
 
 internal abstract class ObjectLaneHostFunction(
-    type: FunctionType,
+    private val type: FunctionType,
+    private val resultChecks: Array<ReferenceCheck?>,
 ) : RawHostFunction {
 
-    private val resultTypes = type.results.types
-
-    private val resultReferenceTypes = resultTypes.mapIndexedNotNull { index, result -> (result as? ValueType.Reference)?.let { reference -> index to reference } }
-
-    @Volatile
-    private var resultChecks: ResultChecks? = null
-
-    fun checkResults(
-        checks: ReferenceChecks,
-        references: Array<Any?>,
-    ) {
-
-        if (resultReferenceTypes.isEmpty()) {
-            return
-        }
-
-        val compiled = resultChecks(checks)
-        for (position in compiled.indices.indices) {
-            val index = compiled.indices[position]
-            if (!compiled.checks[position].accepts(references[index])) {
-                throw InvocationException(InvocationError.HostFunctionInconsistentWithType(resultTypes[index], null))
+    fun checkResults(references: Array<Any?>) {
+        for (index in resultChecks.indices) {
+            val check = resultChecks[index]
+            if (check != null && !check.accepts(references[index])) {
+                throw InvocationException(InvocationError.HostFunctionInconsistentWithType(type.results.types[index], null))
             }
         }
     }
@@ -56,27 +40,4 @@ internal abstract class ObjectLaneHostFunction(
     ) {
         throw UnsupportedOperationException("compiled host functions are entered through the object lane")
     }
-
-    private fun resultChecks(checks: ReferenceChecks): ResultChecks {
-
-        val cached = resultChecks
-        if (cached != null && cached.owner === checks) {
-            return cached
-        }
-
-        val compiled = ResultChecks(
-            owner = checks,
-            indices = IntArray(resultReferenceTypes.size) { position -> resultReferenceTypes[position].first },
-            checks = Array(resultReferenceTypes.size) { position -> checks.check(resultReferenceTypes[position].second.referenceType, null) },
-        )
-        resultChecks = compiled
-
-        return compiled
-    }
-
-    private class ResultChecks(
-        val owner: ReferenceChecks,
-        val indices: IntArray,
-        val checks: Array<ReferenceCheck>,
-    )
 }

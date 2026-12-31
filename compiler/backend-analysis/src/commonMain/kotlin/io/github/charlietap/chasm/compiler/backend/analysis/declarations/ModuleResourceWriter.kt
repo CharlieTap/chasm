@@ -19,7 +19,7 @@ class ModuleResourceWriter(
     ): ModuleResourceBytes {
 
         val referenced = ReferencedSegments(binding, used, types.constants)
-        val planned = moduleTablePlanner(types.declarations, types.rttKeys, types.lanes, referenced).plan()
+        val planned = moduleTablePlanner(types.declarations, types.names, types.lanes, referenced).plan()
 
         return writer.write(planned.content, planned.payload)
     }

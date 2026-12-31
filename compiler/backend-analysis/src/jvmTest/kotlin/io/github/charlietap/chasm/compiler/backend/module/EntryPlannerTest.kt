@@ -29,15 +29,16 @@ class EntryPlannerTest {
 
         val plan = plan(EntryLimits(EntryGrouping.CalledTypes, calledTypeGroup = 2, residualGroup = 3, referencedOnly = true))
 
-        assertEquals(listOf(listOf(0, 1), listOf(2, 3), listOf(4), listOf(5), listOf(6, 7), listOf(8)), members(plan))
+        assertEquals(listOf(listOf(0, 1), listOf(2, 3), listOf(4, 6, 7), listOf(5), listOf(8)), members(plan))
     }
 
     @Test
-    fun `an equal type declared twice and an equal signature in another recursion group share the named type's bucket`() {
+    fun `an equal type declared twice shares the named type's bucket and an equal signature in another recursion group does not`() {
 
         val plan = plan(EntryLimits(EntryGrouping.CalledTypes, calledTypeGroup = 8, residualGroup = 8, referencedOnly = true))
 
-        assertEquals(listOf(0, 1, 2, NAMED_AGAIN, NAMED_IN_ANOTHER_GROUP), plan.group(FunctionIndex(0)).members.toList())
+        assertEquals(listOf(0, 1, 2, NAMED_AGAIN), plan.group(FunctionIndex(0)).members.toList())
+        assertEquals(listOf(SIGNATURE_IN_ANOTHER_GROUP, OTHER, UNREFERENCED), plan.group(FunctionIndex(SIGNATURE_IN_ANOTHER_GROUP)).members.toList())
     }
 
     @Test
@@ -46,7 +47,7 @@ class EntryPlannerTest {
         val filtered = plan(EntryLimits(EntryGrouping.CalledTypes, calledTypeGroup = 8, residualGroup = 8, referencedOnly = true))
         val unfiltered = plan(EntryLimits(EntryGrouping.CalledTypes, calledTypeGroup = 8, residualGroup = 8, referencedOnly = false))
 
-        assertEquals(listOf(OTHER, UNREFERENCED), filtered.group(FunctionIndex(UNREFERENCED)).members.toList())
+        assertEquals(listOf(SIGNATURE_IN_ANOTHER_GROUP, OTHER, UNREFERENCED), filtered.group(FunctionIndex(UNREFERENCED)).members.toList())
         assertTrue(UNREFERENCED in unfiltered.group(FunctionIndex(0)).members)
     }
 
@@ -72,7 +73,7 @@ class EntryPlannerTest {
     private fun plan(limits: EntryLimits): EntryPlan {
 
         val spaces = ModuleIndexSpaces(module)
-        val referenceTests = ReferenceTests(module.definedTypes)
+        val referenceTests = ReferenceTests(module.types)
         val code = ModuleCompiler(module).getOrThrow { error -> IllegalStateException(error.toString()) }
         val summaries = code.functions.map(FunctionSummarizer(spaces, referenceTests)::summarize)
         val types = TypePlanner(STORAGE_FAMILY, ArtifactTarget.HOTSPOT).plan(module, ModuleDeclarationsFactory(module), spaces, referenceTests)
@@ -97,7 +98,7 @@ class EntryPlannerTest {
 
     private companion object {
         const val NAMED_AGAIN = 3
-        const val NAMED_IN_ANOTHER_GROUP = 4
+        const val SIGNATURE_IN_ANOTHER_GROUP = 4
         const val ANCESTOR = 5
         const val OTHER = 6
         const val UNREFERENCED = 7

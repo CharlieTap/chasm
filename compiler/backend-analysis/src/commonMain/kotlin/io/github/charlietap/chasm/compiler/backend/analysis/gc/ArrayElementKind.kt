@@ -11,11 +11,7 @@ import io.github.charlietap.chasm.compiler.backend.abi.FILL_LONGS
 import io.github.charlietap.chasm.compiler.backend.abi.FILL_OBJECTS
 import io.github.charlietap.chasm.compiler.backend.abi.MethodRef
 import io.github.charlietap.chasm.compiler.backend.abi.OBJECT_TYPE
-import io.github.charlietap.chasm.type.FieldType
-import io.github.charlietap.chasm.type.NumberType
-import io.github.charlietap.chasm.type.PackedType
-import io.github.charlietap.chasm.type.StorageType
-import io.github.charlietap.chasm.type.ValueType
+import io.github.charlietap.chasm.type.table.TypeWord
 
 @InternalChasmApi
 enum class ArrayElementKind(
@@ -36,21 +32,15 @@ enum class ArrayElementKind(
 }
 
 @InternalChasmApi
-fun arrayElementKind(type: FieldType): ArrayElementKind {
-    return when (val storage = type.storageType) {
-        is StorageType.Packed -> when (storage.type) {
-            PackedType.I8 -> ArrayElementKind.BYTE
-            PackedType.I16 -> ArrayElementKind.CHAR
-        }
-        is StorageType.Value -> when (val value = storage.type) {
-            is ValueType.Number -> when (value.numberType) {
-                NumberType.I32 -> ArrayElementKind.INT
-                NumberType.I64 -> ArrayElementKind.LONG
-                NumberType.F32 -> ArrayElementKind.FLOAT
-                NumberType.F64 -> ArrayElementKind.DOUBLE
-            }
-            else -> ArrayElementKind.REFERENCE
-        }
+fun arrayElementKind(type: TypeWord): ArrayElementKind {
+    return when (type.storage.bits) {
+        TypeWord.I8 -> ArrayElementKind.BYTE
+        TypeWord.I16 -> ArrayElementKind.CHAR
+        TypeWord.I32 -> ArrayElementKind.INT
+        TypeWord.I64 -> ArrayElementKind.LONG
+        TypeWord.F32 -> ArrayElementKind.FLOAT
+        TypeWord.F64 -> ArrayElementKind.DOUBLE
+        else -> ArrayElementKind.REFERENCE
     }
 }
 

@@ -18,7 +18,7 @@ class FunctionSummaryTest {
 
     private val code = ModuleCompiler(module).getOrThrow { error -> IllegalStateException(error.toString()) }
 
-    private val summarizer = FunctionSummarizer(ModuleIndexSpaces(module), ReferenceTests(module.definedTypes))
+    private val summarizer = FunctionSummarizer(ModuleIndexSpaces(module), ReferenceTests(module.types))
 
     @Test
     fun `a callee called twice is listed once`() {

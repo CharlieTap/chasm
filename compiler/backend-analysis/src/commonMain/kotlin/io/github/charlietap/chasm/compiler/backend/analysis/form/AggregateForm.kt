@@ -3,8 +3,8 @@ package io.github.charlietap.chasm.compiler.backend.analysis.form
 import io.github.charlietap.chasm.InternalChasmApi
 import io.github.charlietap.chasm.cir.AggregateInstruction
 import io.github.charlietap.chasm.cir.ArrayElement
-import io.github.charlietap.chasm.cir.ReferenceType
 import io.github.charlietap.chasm.cir.TypeIndex
+import io.github.charlietap.chasm.type.table.TypeWord
 
 @InternalChasmApi
 sealed interface AggregateForm {
@@ -32,7 +32,7 @@ sealed interface AggregateForm {
 
     class RefCastStructGet(
         val reference: Int,
-        val typeTest: ReferenceType,
+        val typeTest: TypeWord,
         val type: TypeIndex,
         val field: Int,
         val destination: Int,

@@ -5,7 +5,6 @@ import io.github.charlietap.chasm.compiled.format.COMPILED_RUNTIME_ABI
 import io.github.charlietap.chasm.compiler.backend.abi.binaryName
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.Lane
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.LaneKind
-import io.github.charlietap.chasm.compiler.backend.analysis.gc.RttKeys
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.STORAGE_FAMILY
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.StoragePlans
 import io.github.charlietap.chasm.config.ModuleConfig
@@ -14,7 +13,9 @@ import io.github.charlietap.chasm.embedding.error.ModuleError
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
 import io.github.charlietap.chasm.type.DefinedType
 import io.github.charlietap.chasm.type.PackedType
-import io.github.charlietap.chasm.type.ext.structType
+import io.github.charlietap.chasm.type.table.CompositeKind
+import io.github.charlietap.chasm.type.table.ModuleTypes
+import io.github.charlietap.chasm.type.table.PublicTypes
 import io.github.charlietap.chasm.validator.WasmModuleValidator
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -24,15 +25,15 @@ import kotlin.test.assertNull
 
 class StorageLayoutsTest {
 
-    private val fixtureLayouts = storageLayouts(types("storage_layouts"))
+    private val fixtureLayouts = storageLayouts(definedTypes(moduleTypes("storage_layouts")))
 
     @Test
     fun `a layout names the class and slots the planner chose`() {
 
-        val types = types("storage_plans")
-        val plansLayouts = storageLayouts(types)
-        val plans = StoragePlans(types, RttKeys(types), STORAGE_FAMILY)
-        val structTypes = types.indices.filter { index -> types[index].structType() != null && index != PLANS_VECTORS_TYPE }
+        val types = moduleTypes("storage_plans")
+        val plansLayouts = storageLayouts(definedTypes(types))
+        val plans = StoragePlans(types, STORAGE_FAMILY)
+        val structTypes = (0 until types.count).filter { index -> types.types.compositeKind(types.id(index)) == CompositeKind.Struct && index != PLANS_VECTORS_TYPE }
 
         structTypes.forEach { index ->
             val layout = assertNotNull(plansLayouts.struct(index), "type $index")
@@ -150,7 +151,7 @@ class StorageLayoutsTest {
 
         val fromBytes = assertIs<ChasmResult.Success<StorageLayouts>>(storageLayouts(resource("storage_layouts"))).result
 
-        types("storage_layouts").indices.forEach { index ->
+        definedTypes(moduleTypes("storage_layouts")).indices.forEach { index ->
             assertEquals(fixtureLayouts.struct(index), fromBytes.struct(index), "type $index")
             assertEquals(fixtureLayouts.array(index), fromBytes.array(index), "type $index")
         }
@@ -206,12 +207,17 @@ class StorageLayoutsTest {
         }
     }
 
-    private fun types(name: String): List<DefinedType> {
+    private fun definedTypes(types: ModuleTypes): List<DefinedType> {
+        val publicTypes = PublicTypes(types.types)
+        return List(types.count) { typeIndex -> publicTypes.definedType(types.id(typeIndex)) }
+    }
+
+    private fun moduleTypes(name: String): ModuleTypes {
 
         val config = ModuleConfig()
         val module = WasmModuleDecoder(config, resource(name)).getOrThrow { error -> IllegalStateException(error.toString()) }
 
-        return WasmModuleValidator(config, module).getOrThrow { error -> IllegalStateException(error.toString()) }.definedTypes
+        return WasmModuleValidator(config, module).getOrThrow { error -> IllegalStateException(error.toString()) }.types
     }
 
     private fun resource(name: String): ByteArray {

@@ -16,7 +16,6 @@ import io.github.charlietap.chasm.runtime.execution.exceptionBytes
 import io.github.charlietap.chasm.runtime.instance.FunctionInstance
 import io.github.charlietap.chasm.runtime.instance.ModuleInstance
 import io.github.charlietap.chasm.runtime.store.Store
-import io.github.charlietap.chasm.type.table.RTT
 import kotlin.jvm.JvmName
 
 private const val SMALL_I31_LOW = -512
@@ -96,7 +95,15 @@ fun functionMatches(
     function: Any?,
     rtt: Int,
 ): Boolean {
-    return function is ManagedFunction && (function.rtt == rtt || context.heap.matchesRuntimeType(RTT(function.rtt), RTT(rtt)))
+    return function is ManagedFunction && (function.rtt == rtt || isSubType(context, function.rtt, rtt))
+}
+
+internal fun isSubType(
+    context: ExecutionContext,
+    sub: Int,
+    sup: Int,
+): Boolean {
+    return (context.store.referenceStorage as ManagedStore).rtts.isSubType(sub, sup)
 }
 
 @InternalChasmApi
@@ -368,7 +375,7 @@ private fun callObjectLane(
     store.compiledCallDepth = depth + INTERPRETED_CALL_COST
     try {
         function.call(values, references, 0, 0, caller, context)
-        function.checkResults((store.referenceStorage as ManagedStore).checks, references)
+        function.checkResults(references)
     } catch (exception: HostFunctionException) {
         throw InvocationException(InvocationError.HostFunctionError(exception.reason))
     } finally {

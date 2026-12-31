@@ -6,18 +6,18 @@ import io.github.charlietap.chasm.compiled.format.ArtifactTarget
 import io.github.charlietap.chasm.compiler.backend.analysis.ModuleIndexSpaces
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.ConstantExpressions
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.ReferenceTests
-import io.github.charlietap.chasm.compiler.backend.analysis.gc.RttKeys
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.RttTests
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.StorageFamily
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.StoragePlans
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.StructLanes
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.StructSizes
+import io.github.charlietap.chasm.compiler.backend.analysis.gc.TypeNames
 import io.github.charlietap.chasm.declarations.ModuleDeclarations
 
 @InternalChasmApi
 class TypePlan(
     val spaces: ModuleIndexSpaces,
-    val rttKeys: RttKeys,
+    val names: TypeNames,
     val storage: StoragePlans,
     val sizes: StructSizes,
     val lanes: StructLanes,
@@ -40,17 +40,16 @@ class TypePlanner(
         referenceTests: ReferenceTests,
     ): TypePlan {
 
-        val rttKeys = RttKeys(module.definedTypes)
-        val storage = StoragePlans(module.definedTypes, rttKeys, storageFamily)
+        val storage = StoragePlans(module.types, storageFamily)
         val sizes = StructSizes(target)
 
         return TypePlan(
             spaces = spaces,
-            rttKeys = rttKeys,
+            names = TypeNames(module.types.types),
             storage = storage,
             sizes = sizes,
-            lanes = StructLanes(storage, module.definedTypes, sizes),
-            rttTests = RttTests(module.definedTypes),
+            lanes = StructLanes(storage, module.types, sizes),
+            rttTests = RttTests(module.types),
             referenceTests = referenceTests,
             constants = ConstantExpressions(module),
             declarations = moduleDeclarations,

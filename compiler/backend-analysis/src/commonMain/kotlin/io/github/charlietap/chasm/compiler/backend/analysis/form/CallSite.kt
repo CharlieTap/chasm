@@ -5,12 +5,12 @@ import io.github.charlietap.chasm.cir.ControlInstruction
 import io.github.charlietap.chasm.cir.OperandTransfer
 import io.github.charlietap.chasm.cir.TypeIndex
 import io.github.charlietap.chasm.compiler.backend.analysis.ModuleIndexSpaces
-import io.github.charlietap.chasm.type.FunctionType
+import io.github.charlietap.chasm.type.table.CanonicalFunctionType
 
 @InternalChasmApi
 class CallSite(
     val typeIndex: TypeIndex,
-    val type: FunctionType,
+    val type: CanonicalFunctionType,
     val operands: OperandTransfer,
     val resultBase: Int,
 ) {

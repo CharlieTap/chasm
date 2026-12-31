@@ -4,7 +4,6 @@ import io.github.charlietap.chasm.compiled.code.GeneratedClassLoader
 import io.github.charlietap.chasm.compiled.code.fixture
 import io.github.charlietap.chasm.compiled.code.generate
 import io.github.charlietap.chasm.compiled.format.COMPILED_RUNTIME_ABI
-import io.github.charlietap.chasm.compiled.format.HeapTypeDecoder
 import io.github.charlietap.chasm.compiled.format.ModuleTableReader
 import io.github.charlietap.chasm.compiled.format.TrapSitesOpener
 import io.github.charlietap.chasm.compiled.format.TrapSitesStamper
@@ -203,9 +202,9 @@ class SameNameTest {
             initializer = initializer,
             ownedClasses = OwnedClassResolver(),
             loaderClasses = LoaderClassResolver(),
-            tables = ModuleTableOpener(ModuleTableReader(HeapTypeDecoder())),
+            tables = ModuleTableOpener(ModuleTableReader()),
             definitions = ModuleDefinitions(),
-            plans = InstantiationPlanReader(ProgramDecoder(HeapTypeDecoder())),
+            plans = InstantiationPlanReader(ProgramDecoder()),
         )
         val eagerClasses = arrayOf(FakeCompiledModule.RESOURCE_ROOT.replace('/', '.'))
         val compiled = FakeCompiledModule(classes = { eagerClasses }, initializesEagerly = true)

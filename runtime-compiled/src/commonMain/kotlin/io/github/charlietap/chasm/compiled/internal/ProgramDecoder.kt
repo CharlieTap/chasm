@@ -2,21 +2,14 @@ package io.github.charlietap.chasm.compiled.internal
 
 import io.github.charlietap.chasm.ast.module.Index
 import io.github.charlietap.chasm.compiled.format.ConstantProgram
-import io.github.charlietap.chasm.compiled.format.HeapTypeDecoder
 import io.github.charlietap.chasm.compiled.format.MalformedModuleTableException
 import io.github.charlietap.chasm.compiled.format.ProgramOpcode
 import io.github.charlietap.chasm.declarations.ConstantExpression
 import io.github.charlietap.chasm.declarations.ConstantInstruction
-import io.github.charlietap.chasm.type.DefinedType
 
-internal class ProgramDecoder(
-    private val heapTypes: HeapTypeDecoder,
-) {
+internal class ProgramDecoder {
 
-    fun expression(
-        program: ConstantProgram,
-        types: List<DefinedType>,
-    ): ConstantExpression {
+    fun expression(program: ConstantProgram): ConstantExpression {
 
         val instructions = ArrayList<ConstantInstruction>(program.opcodes.size)
         var index = 0
@@ -42,7 +35,7 @@ internal class ProgramDecoder(
                 ProgramOpcode.I64_SUB -> ConstantInstruction.I64Sub
                 ProgramOpcode.I64_MUL -> ConstantInstruction.I64Mul
                 ProgramOpcode.GLOBAL_GET -> ConstantInstruction.GlobalGet(Index.GlobalIndex(operand.toUInt()))
-                ProgramOpcode.REF_NULL -> ConstantInstruction.RefNull(heapTypes.decode(operand, types))
+                ProgramOpcode.REF_NULL -> ConstantInstruction.RefNull
                 ProgramOpcode.REF_FUNC -> ConstantInstruction.RefFunc(Index.FunctionIndex(operand.toUInt()))
                 ProgramOpcode.STRUCT_NEW -> ConstantInstruction.StructNew(Index.TypeIndex(operand.toUInt()))
                 ProgramOpcode.STRUCT_NEW_DEFAULT -> ConstantInstruction.StructNewDefault(Index.TypeIndex(operand.toUInt()))

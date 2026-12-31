@@ -1,7 +1,6 @@
 package io.github.charlietap.chasm.compiler.backend.dex
 
 import com.github.michaelbull.result.getOrThrow
-import io.github.charlietap.chasm.ast.module.typeResolver
 import io.github.charlietap.chasm.cir.ControlInstruction
 import io.github.charlietap.chasm.compiler.frontend.ModuleCompiler
 import io.github.charlietap.chasm.config.RuntimeConfig
@@ -12,7 +11,7 @@ import kotlin.test.assertTrue
 class DevirtualisedCallLoweringTest {
 
     private val module = decodeModule(fixture("devirtualisation"))
-    private val code = ModuleCompiler(module, module.typeResolver(), recordProvenance = false, devirtualiseIndirectCalls = true)
+    private val code = ModuleCompiler(module, recordProvenance = false, devirtualiseIndirectCalls = true)
         .getOrThrow { error -> IllegalStateException(error.toString()) }
 
     @Test
@@ -37,7 +36,7 @@ class DevirtualisedCallLoweringTest {
     @Test
     fun `devirtualised calls lower with stack traces whole and in every forced split window`() {
 
-        val traced = ModuleCompiler(module, module.typeResolver(), recordProvenance = true, devirtualiseIndirectCalls = true)
+        val traced = ModuleCompiler(module, recordProvenance = true, devirtualiseIndirectCalls = true)
             .getOrThrow { error -> IllegalStateException(error.toString()) }
         val windows = listOf(null) + (1..8).toList()
 

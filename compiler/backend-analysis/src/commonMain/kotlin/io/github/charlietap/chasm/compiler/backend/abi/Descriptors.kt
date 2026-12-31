@@ -1,9 +1,8 @@
 package io.github.charlietap.chasm.compiler.backend.abi
 
 import io.github.charlietap.chasm.InternalChasmApi
-import io.github.charlietap.chasm.type.FunctionType
-import io.github.charlietap.chasm.type.NumberType
-import io.github.charlietap.chasm.type.ValueType
+import io.github.charlietap.chasm.type.table.CanonicalFunctionType
+import io.github.charlietap.chasm.type.table.TypeWord
 
 @InternalChasmApi
 const val OBJECT_TYPE = "Ljava/lang/Object;"
@@ -41,51 +40,50 @@ fun binaryName(
 
 @InternalChasmApi
 fun valueDescriptor(
-    type: ValueType,
+    type: TypeWord,
     reference: String = "J",
-): String = when ((type as? ValueType.Number)?.numberType) {
-    NumberType.I32 -> "I"
-    NumberType.F32 -> "F"
-    NumberType.F64 -> "D"
-    NumberType.I64 -> "J"
-    null -> if (type is ValueType.Reference) reference else "J"
+): String = when (type.bits) {
+    TypeWord.I32 -> "I"
+    TypeWord.F32 -> "F"
+    TypeWord.F64 -> "D"
+    else -> if (type.isReference) reference else "J"
 }
 
 @InternalChasmApi
 fun returnDescriptor(
-    type: FunctionType,
+    type: CanonicalFunctionType,
     reference: String = "J",
-): String = when (type.results.types.size) {
+): String = when (type.results.size) {
     0 -> "V"
-    1 -> valueDescriptor(type.results.types[0], reference)
+    1 -> valueDescriptor(type.results[0], reference)
     else -> "[J"
 }
 
 @InternalChasmApi
 fun signatureKey(
-    type: FunctionType,
+    type: CanonicalFunctionType,
     reference: String = "J",
 ): String = functionParameters(type, reference).joinToString("") + returnDescriptor(type, reference)
 
 internal fun functionParameters(
-    type: FunctionType,
+    type: CanonicalFunctionType,
     reference: String = "J",
 ): List<String> = parameters(type, leading = 0, reference)
 
 @InternalChasmApi
 fun takesArgumentArray(
-    type: FunctionType,
-): Boolean = type.params.types.size > MAX_PARAMETERS
+    type: CanonicalFunctionType,
+): Boolean = type.parameters.size > MAX_PARAMETERS
 
 @InternalChasmApi
 fun takesReferenceArray(
-    type: FunctionType,
+    type: CanonicalFunctionType,
     reference: String,
-): Boolean = reference != "J" && takesArgumentArray(type) && type.params.types.any { parameter -> parameter is ValueType.Reference }
+): Boolean = reference != "J" && takesArgumentArray(type) && type.parameters.any { parameter -> parameter.isReference }
 
 @InternalChasmApi
 fun argumentWords(
-    type: FunctionType,
+    type: CanonicalFunctionType,
     reference: String = "J",
 ): Int {
 
@@ -93,9 +91,9 @@ fun argumentWords(
         return if (takesReferenceArray(type, reference)) 2 else 1
     }
 
-    val parameters = type.params.types
+    val parameters = type.parameters
     var words = 0
-    for (index in parameters.indices) {
+    for (index in 0 until parameters.size) {
         words += descriptorWords(valueDescriptor(parameters[index], reference))
     }
     return words
@@ -103,7 +101,7 @@ fun argumentWords(
 
 @InternalChasmApi
 fun staticParameters(
-    type: FunctionType,
+    type: CanonicalFunctionType,
     binding: String,
     reference: String = "J",
 ): List<String> = if (takesReferenceArray(type, reference)) {
@@ -115,15 +113,15 @@ fun staticParameters(
 }
 
 private fun parameters(
-    type: FunctionType,
+    type: CanonicalFunctionType,
     leading: Int,
     reference: String,
 ): MutableList<String> {
-    val types = type.params.types
+    val types = type.parameters
     val parameters = ArrayList<String>(leading + 2 + types.size)
     repeat(leading) { parameters.add("") }
     parameters.add(CONTEXT_TYPE)
     parameters.add(DEPTH)
-    for (index in types.indices) parameters.add(valueDescriptor(types[index], reference))
+    for (index in 0 until types.size) parameters.add(valueDescriptor(types[index], reference))
     return parameters
 }

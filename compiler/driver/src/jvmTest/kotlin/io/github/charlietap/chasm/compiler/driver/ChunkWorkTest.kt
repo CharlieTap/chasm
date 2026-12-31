@@ -301,7 +301,7 @@ class ChunkWorkTest {
         val module = module()
         val spaces = ModuleIndexSpaces(module)
         val code = ModuleCompiler(module).getOrThrow { failure -> IllegalStateException(failure.toString()) }
-        val summarizer = FunctionSummarizer(spaces, ReferenceTests(module.definedTypes))
+        val summarizer = FunctionSummarizer(spaces, ReferenceTests(module.types))
 
         return FunctionPlanner(
             spaces = spaces,
@@ -322,7 +322,7 @@ class ChunkWorkTest {
     private fun chunkPlan(plan: FunctionPlan): ChunkPlan {
 
         val module = module()
-        val frames = ChunkFramePlanner(LIMITS, FunctionSummarizer(ModuleIndexSpaces(module), ReferenceTests(module.definedTypes)))
+        val frames = ChunkFramePlanner(LIMITS, FunctionSummarizer(ModuleIndexSpaces(module), ReferenceTests(module.types)))
 
         return ChunkPlanner(LIMITS, TestChunkNames(), frames, forcedInstructions = 1).plan(plan, plan.estimate.sizes())
     }

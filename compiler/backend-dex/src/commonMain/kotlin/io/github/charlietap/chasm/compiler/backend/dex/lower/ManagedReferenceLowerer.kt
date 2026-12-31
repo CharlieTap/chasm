@@ -1,7 +1,6 @@
 package io.github.charlietap.chasm.compiler.backend.dex.lower
 
 import io.github.charlietap.chasm.cir.ReferenceInstruction
-import io.github.charlietap.chasm.cir.ReferenceType
 import io.github.charlietap.chasm.compiler.backend.abi.CAST_FAILED
 import io.github.charlietap.chasm.compiler.backend.abi.COMPILED_RTT_FIELD
 import io.github.charlietap.chasm.compiler.backend.abi.FUNCTION_MATCHES
@@ -15,6 +14,7 @@ import io.github.charlietap.chasm.compiler.backend.abi.Resource
 import io.github.charlietap.chasm.compiler.backend.abi.SAME_I31
 import io.github.charlietap.chasm.compiler.backend.analysis.form.slot
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.ReferenceTest
+import io.github.charlietap.chasm.type.table.TypeWord
 import io.github.charlietap.dexter.ArrayKind
 import io.github.charlietap.dexter.Cond
 import io.github.charlietap.dexter.Label
@@ -79,7 +79,7 @@ private fun LowerContext.refEq(
 
 private fun LowerContext.refTest(
     referenceSlot: Int,
-    type: ReferenceType,
+    type: TypeWord,
     destination: Int,
 ) {
     val reference = referenceSource(slot(referenceSlot), Registers.OBJECT)
@@ -88,7 +88,7 @@ private fun LowerContext.refTest(
 
 private fun LowerContext.refCast(
     referenceSlot: Int,
-    type: ReferenceType,
+    type: TypeWord,
     destination: Int,
 ) {
 
@@ -105,14 +105,14 @@ private fun LowerContext.refCast(
 
 internal fun LowerContext.branchOnType(
     reference: Int,
-    type: ReferenceType,
+    type: TypeWord,
     matches: Label,
 ) {
 
     val fails = emit.freshLabel()
-    emit.branchZero(Cond.Eq, reference, if (type.nullable) matches else fails)
+    emit.branchZero(Cond.Eq, reference, if (type.isNullable) matches else fails)
 
-    when (val test = worker.referenceTests.test(type.heapType)) {
+    when (val test = worker.referenceTests.test(type)) {
         ReferenceTest.Always -> emit.gotoLabel(matches)
         ReferenceTest.Never -> Unit
         ReferenceTest.NotFunction -> {

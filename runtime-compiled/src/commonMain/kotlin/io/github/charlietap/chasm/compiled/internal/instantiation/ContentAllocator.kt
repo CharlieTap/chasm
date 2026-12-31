@@ -18,8 +18,6 @@ import io.github.charlietap.chasm.runtime.resource.allocation.GlobalAllocator
 import io.github.charlietap.chasm.runtime.resource.allocation.MemoryAllocator
 import io.github.charlietap.chasm.runtime.resource.allocation.TableAllocator
 import io.github.charlietap.chasm.runtime.resource.allocation.TagAllocator
-import io.github.charlietap.chasm.type.TagType
-import io.github.charlietap.chasm.type.ext.functionType
 
 internal class ContentAllocator(
     private val values: InstantiationValueResolver,
@@ -53,7 +51,7 @@ internal class ContentAllocator(
         val instance = scope.instance
 
         plan.tables.forEachIndexed { index, table ->
-            instance.addTableAddress(tableAllocator(store, scope.types.resolve(table.type), tableValues[index]))
+            instance.addTableAddress(tableAllocator(store, instance.types.instantiate(table.type), tableValues[index]))
         }
 
         plan.memories.forEach { memory ->
@@ -61,12 +59,10 @@ internal class ContentAllocator(
         }
 
         plan.tags.forEach { typeIndex ->
-            val functionType = checkNotNull(scope.declared.types.definedTypes[typeIndex].functionType())
-            val type = scope.types.resolve(TagType(TagType.Attribute.Exception, typeIndex, functionType))
-            instance.addTagAddress(tagAllocator(store, scope.runtimeTypes[type.typeIndex], type))
+            instance.addTagAddress(tagAllocator(store, instance.types.rtt(typeIndex)))
         }
 
-        val globalTypes = plan.globals.types.map { type -> scope.types.resolve(type) }
+        val globalTypes = plan.globals.types.map { type -> instance.types.instantiate(type) }
         for (global in plan.globals.rows) {
             val value = values.resolve(scope, global.initial).getOrElse { error -> return Err(error) }
             instance.addGlobalAddress(globalAllocator(store, globalTypes[global.type], value))
@@ -78,7 +74,7 @@ internal class ContentAllocator(
                 references[position] = values.resolve(scope, element.items[position]).getOrElse { error -> return Err(error) }
             }
 
-            store.elements.add(ElementInstance(scope.types.resolve(element.type), references))
+            store.elements.add(ElementInstance(instance.types.instantiate(element.type), references))
             instance.addElementAddress(Address.Element(store.elements.size - 1))
         }
 

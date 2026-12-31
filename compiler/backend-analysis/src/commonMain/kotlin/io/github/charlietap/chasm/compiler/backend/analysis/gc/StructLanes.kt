@@ -1,18 +1,18 @@
 package io.github.charlietap.chasm.compiler.backend.analysis.gc
 
 import io.github.charlietap.chasm.InternalChasmApi
-import io.github.charlietap.chasm.type.CompositeType
-import io.github.charlietap.chasm.type.DefinedType
+import io.github.charlietap.chasm.type.table.CompositeKind
+import io.github.charlietap.chasm.type.table.ModuleTypes
 
 @InternalChasmApi
 class StructLanes(
     private val plans: StoragePlans,
-    private val types: List<DefinedType>,
+    private val moduleTypes: ModuleTypes,
     private val sizes: StructSizes,
 ) {
 
-    val structs: Map<Int, StructStorage> = types.indices
-        .filter { index -> types[index].subType().compositeType is CompositeType.Struct }
+    val structs: Map<Int, StructStorage> = (0 until moduleTypes.count)
+        .filter { index -> moduleTypes.types.compositeKind(moduleTypes.id(index)) == CompositeKind.Struct }
         .mapNotNull { index -> supported(index)?.let { storage -> index to storage } }
         .toMap()
 

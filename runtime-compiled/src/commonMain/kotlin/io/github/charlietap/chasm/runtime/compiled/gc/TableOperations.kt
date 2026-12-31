@@ -130,6 +130,6 @@ internal class TableOperations(
     }
 
     private fun check(table: ReferenceTable): ReferenceCheck {
-        return table.check ?: checks.check(table.instance.type.referenceType, null).also { check -> table.check = check }
+        return table.check ?: checks.check(table.instance.type.referenceType).also { check -> table.check = check }
     }
 }

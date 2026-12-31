@@ -5,7 +5,6 @@ import io.github.charlietap.chasm.compiled.assertRejected
 import io.github.charlietap.chasm.compiled.format.ExportRow
 import io.github.charlietap.chasm.compiled.format.FunctionSection
 import io.github.charlietap.chasm.compiled.format.GlobalSection
-import io.github.charlietap.chasm.compiled.format.HeapTypeDecoder
 import io.github.charlietap.chasm.compiled.format.ImportRow
 import io.github.charlietap.chasm.compiled.format.MODULE_TABLE_HEADER_BYTES
 import io.github.charlietap.chasm.compiled.format.ModuleSection
@@ -16,12 +15,11 @@ import io.github.charlietap.chasm.compiled.format.NameSection
 import io.github.charlietap.chasm.compiled.format.TypeSection
 import io.github.charlietap.chasm.compiled.format.moduleResource
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
-import io.github.charlietap.chasm.fixture.type.constMutability
-import io.github.charlietap.chasm.fixture.type.globalType
 import io.github.charlietap.chasm.fixture.type.i32AddressType
-import io.github.charlietap.chasm.fixture.type.i32ValueType
 import io.github.charlietap.chasm.fixture.type.limits
 import io.github.charlietap.chasm.fixture.type.memoryType
+import io.github.charlietap.chasm.fixture.type.table.i32TypeWord
+import io.github.charlietap.chasm.type.table.ModuleTypes
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.test.Test
@@ -34,8 +32,8 @@ class ModuleTableOpenerTest {
     fun `a resource with the module's key opens and carries its imports and exports`() {
 
         val content = ModuleTableContent(
-            types = TypeSection(emptyList(), emptyList()),
-            imports = listOf(ImportRow.Global("env", "offset", globalType(i32ValueType(), constMutability()))),
+            types = TypeSection(ModuleTypes.Empty, emptyList()),
+            imports = listOf(ImportRow.Global("env", "offset", i32TypeWord())),
             exports = listOf(ExportRow.Memory("memory", 0, memoryType(i32AddressType(), limits(1u, 2u)))),
             functions = FunctionSection(null, intArrayOf()),
             tables = emptyList(),
@@ -53,7 +51,7 @@ class ModuleTableOpenerTest {
         val resource = ModuleTableWriter().write(content, byteArrayOf(1, 2, 3))
         val resources = MemoryResources(mapOf(moduleResource("chasm/compiled/Opened") to resource.bytes))
 
-        val opening = ModuleTableOpener(ModuleTableReader(HeapTypeDecoder())).open(resources, "chasm/compiled/Opened", resource.key)
+        val opening = ModuleTableOpener(ModuleTableReader()).open(resources, "chasm/compiled/Opened", resource.key)
 
         val opened = assertIs<ChasmResult.Success<OpenedTable>>(opening).result
         assertEquals(content.imports, opened.declared.imports)
@@ -63,7 +61,7 @@ class ModuleTableOpenerTest {
     @Test
     fun `a missing resource is rejected by name`() {
 
-        val opening = ModuleTableOpener(ModuleTableReader(HeapTypeDecoder())).open(MemoryResources(emptyMap()), "chasm/compiled/Missing", 0L)
+        val opening = ModuleTableOpener(ModuleTableReader()).open(MemoryResources(emptyMap()), "chasm/compiled/Missing", 0L)
 
         assertRejected<CompiledModuleError.Malformed>("resource ${moduleResource("chasm/compiled/Missing")} is missing", opening)
     }
@@ -73,7 +71,7 @@ class ModuleTableOpenerTest {
 
         val resource = ModuleTableWriter().write(
             ModuleTableContent(
-                types = TypeSection(emptyList(), emptyList()),
+                types = TypeSection(ModuleTypes.Empty, emptyList()),
                 imports = emptyList(),
                 exports = emptyList(),
                 functions = FunctionSection(null, intArrayOf()),
@@ -93,7 +91,7 @@ class ModuleTableOpenerTest {
         )
         val resources = MemoryResources(mapOf(moduleResource("chasm/compiled/Other") to resource.bytes))
 
-        val opening = ModuleTableOpener(ModuleTableReader(HeapTypeDecoder())).open(resources, "chasm/compiled/Other", resource.key + 1)
+        val opening = ModuleTableOpener(ModuleTableReader()).open(resources, "chasm/compiled/Other", resource.key + 1)
 
         assertRejected<CompiledModuleError.Malformed>("resource ${moduleResource("chasm/compiled/Other")} belongs to another build of the module", opening)
     }
@@ -103,7 +101,7 @@ class ModuleTableOpenerTest {
 
         val resource = ModuleTableWriter().write(
             ModuleTableContent(
-                types = TypeSection(emptyList(), emptyList()),
+                types = TypeSection(ModuleTypes.Empty, emptyList()),
                 imports = emptyList(),
                 exports = emptyList(),
                 functions = FunctionSection(null, intArrayOf()),
@@ -124,7 +122,7 @@ class ModuleTableOpenerTest {
         val truncated = resource.bytes.copyOf(resource.bytes.size - 1)
         val resources = MemoryResources(mapOf(moduleResource("chasm/compiled/Short") to truncated))
 
-        val opening = ModuleTableOpener(ModuleTableReader(HeapTypeDecoder())).open(resources, "chasm/compiled/Short", resource.key)
+        val opening = ModuleTableOpener(ModuleTableReader()).open(resources, "chasm/compiled/Short", resource.key)
 
         assertRejected<CompiledModuleError.Malformed>("resource ${moduleResource("chasm/compiled/Short")} holds ${truncated.size} bytes but was written with ${resource.bytes.size}", opening)
     }
@@ -134,7 +132,7 @@ class ModuleTableOpenerTest {
 
         val resource = ModuleTableWriter().write(
             ModuleTableContent(
-                types = TypeSection(emptyList(), emptyList()),
+                types = TypeSection(ModuleTypes.Empty, emptyList()),
                 imports = emptyList(),
                 exports = emptyList(),
                 functions = FunctionSection(null, intArrayOf()),
@@ -155,7 +153,7 @@ class ModuleTableOpenerTest {
         resource.bytes[0] = 0
         val resources = MemoryResources(mapOf(moduleResource("chasm/compiled/Magic") to resource.bytes))
 
-        val opening = ModuleTableOpener(ModuleTableReader(HeapTypeDecoder())).open(resources, "chasm/compiled/Magic", resource.key)
+        val opening = ModuleTableOpener(ModuleTableReader()).open(resources, "chasm/compiled/Magic", resource.key)
 
         assertRejected<CompiledModuleError.Malformed>("resource ${moduleResource("chasm/compiled/Magic")} is malformed: the resource is not a module table", opening)
     }
@@ -165,8 +163,8 @@ class ModuleTableOpenerTest {
 
         val resource = ModuleTableWriter().write(
             ModuleTableContent(
-                types = TypeSection(emptyList(), emptyList()),
-                imports = listOf(ImportRow.Global("a", "b", globalType(i32ValueType(), constMutability()))),
+                types = TypeSection(ModuleTypes.Empty, emptyList()),
+                imports = listOf(ImportRow.Global("a", "b", i32TypeWord())),
                 exports = emptyList(),
                 functions = FunctionSection(null, intArrayOf()),
                 tables = emptyList(),
@@ -188,7 +186,7 @@ class ModuleTableOpenerTest {
         resource.bytes[section + 14] = 5
         val resources = MemoryResources(mapOf(moduleResource("chasm/compiled/Imports") to resource.bytes))
 
-        val opening = ModuleTableOpener(ModuleTableReader(HeapTypeDecoder())).open(resources, "chasm/compiled/Imports", resource.key)
+        val opening = ModuleTableOpener(ModuleTableReader()).open(resources, "chasm/compiled/Imports", resource.key)
 
         assertRejected<CompiledModuleError.Malformed>("resource ${moduleResource("chasm/compiled/Imports")} is malformed: unknown import kind 5", opening)
     }
@@ -198,7 +196,7 @@ class ModuleTableOpenerTest {
 
         val resource = ModuleTableWriter().write(
             ModuleTableContent(
-                types = TypeSection(emptyList(), emptyList()),
+                types = TypeSection(ModuleTypes.Empty, emptyList()),
                 imports = emptyList(),
                 exports = listOf(ExportRow.Function("run", 0, 0, null, null)),
                 functions = FunctionSection(null, intArrayOf()),
@@ -221,7 +219,7 @@ class ModuleTableOpenerTest {
         buffer.putInt(section + 21, -2)
         val resources = MemoryResources(mapOf(moduleResource("chasm/compiled/Negative") to resource.bytes))
 
-        val opening = ModuleTableOpener(ModuleTableReader(HeapTypeDecoder())).open(resources, "chasm/compiled/Negative", resource.key)
+        val opening = ModuleTableOpener(ModuleTableReader()).open(resources, "chasm/compiled/Negative", resource.key)
 
         assertRejected<CompiledModuleError.Malformed>("resource ${moduleResource("chasm/compiled/Negative")} is malformed: a count of -2 does not fit its section", opening)
     }
@@ -231,7 +229,7 @@ class ModuleTableOpenerTest {
 
         val resource = ModuleTableWriter().write(
             ModuleTableContent(
-                types = TypeSection(emptyList(), emptyList()),
+                types = TypeSection(ModuleTypes.Empty, emptyList()),
                 imports = emptyList(),
                 exports = listOf(ExportRow.Function("run", 0, 0, null, listOf("x"))),
                 functions = FunctionSection(null, intArrayOf()),
@@ -254,7 +252,7 @@ class ModuleTableOpenerTest {
         buffer.putInt(section + 21, 2)
         val resources = MemoryResources(mapOf(moduleResource("chasm/compiled/Oversized") to resource.bytes))
 
-        val opening = ModuleTableOpener(ModuleTableReader(HeapTypeDecoder())).open(resources, "chasm/compiled/Oversized", resource.key)
+        val opening = ModuleTableOpener(ModuleTableReader()).open(resources, "chasm/compiled/Oversized", resource.key)
 
         assertRejected<CompiledModuleError.Malformed>("resource ${moduleResource("chasm/compiled/Oversized")} is malformed: a count of 2 does not fit its section", opening)
     }
@@ -264,7 +262,7 @@ class ModuleTableOpenerTest {
 
         val resource = ModuleTableWriter().write(
             ModuleTableContent(
-                types = TypeSection(emptyList(), emptyList()),
+                types = TypeSection(ModuleTypes.Empty, emptyList()),
                 imports = emptyList(),
                 exports = emptyList(),
                 functions = FunctionSection(null, intArrayOf()),
@@ -287,7 +285,7 @@ class ModuleTableOpenerTest {
         buffer.putInt(section + 17, -2)
         val resources = MemoryResources(mapOf(moduleResource("chasm/compiled/NegativeNames") to resource.bytes))
 
-        val opening = ModuleTableOpener(ModuleTableReader(HeapTypeDecoder())).open(resources, "chasm/compiled/NegativeNames", resource.key)
+        val opening = ModuleTableOpener(ModuleTableReader()).open(resources, "chasm/compiled/NegativeNames", resource.key)
 
         assertRejected<CompiledModuleError.Malformed>("resource ${moduleResource("chasm/compiled/NegativeNames")} is malformed: a count of -2 does not fit its section", opening)
     }
@@ -297,7 +295,7 @@ class ModuleTableOpenerTest {
 
         val resource = ModuleTableWriter().write(
             ModuleTableContent(
-                types = TypeSection(emptyList(), emptyList()),
+                types = TypeSection(ModuleTypes.Empty, emptyList()),
                 imports = emptyList(),
                 exports = emptyList(),
                 functions = FunctionSection(null, intArrayOf()),
@@ -320,7 +318,7 @@ class ModuleTableOpenerTest {
         buffer.putInt(section + 17, 2)
         val resources = MemoryResources(mapOf(moduleResource("chasm/compiled/OversizedNames") to resource.bytes))
 
-        val opening = ModuleTableOpener(ModuleTableReader(HeapTypeDecoder())).open(resources, "chasm/compiled/OversizedNames", resource.key)
+        val opening = ModuleTableOpener(ModuleTableReader()).open(resources, "chasm/compiled/OversizedNames", resource.key)
 
         assertRejected<CompiledModuleError.Malformed>("resource ${moduleResource("chasm/compiled/OversizedNames")} is malformed: a count of 2 does not fit its section", opening)
     }

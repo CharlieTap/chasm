@@ -1,14 +1,11 @@
 package io.github.charlietap.chasm.compiler.backend.analysis.declarations
 
 import io.github.charlietap.chasm.compiled.format.ConstantProgram
-import io.github.charlietap.chasm.compiled.format.HeapTypeEncoder
 import io.github.charlietap.chasm.compiled.format.ProgramOpcode
 import io.github.charlietap.chasm.declarations.ConstantExpression
 import io.github.charlietap.chasm.declarations.ConstantInstruction
 
-internal class ProgramPool(
-    private val heapTypes: HeapTypeEncoder,
-) {
+internal class ProgramPool {
 
     private val indices = LinkedHashMap<ConstantProgram, Int>()
 
@@ -41,7 +38,7 @@ internal class ProgramPool(
                 ConstantInstruction.I64Sub -> program.add(ProgramOpcode.I64_SUB, 0L)
                 ConstantInstruction.I64Mul -> program.add(ProgramOpcode.I64_MUL, 0L)
                 is ConstantInstruction.GlobalGet -> program.add(ProgramOpcode.GLOBAL_GET, instruction.globalIdx.idx.toLong())
-                is ConstantInstruction.RefNull -> program.add(ProgramOpcode.REF_NULL, heapTypes.encode(instruction.type))
+                ConstantInstruction.RefNull -> program.add(ProgramOpcode.REF_NULL, 0L)
                 is ConstantInstruction.RefFunc -> program.add(ProgramOpcode.REF_FUNC, instruction.funcIdx.idx.toLong())
                 is ConstantInstruction.StructNew -> program.add(ProgramOpcode.STRUCT_NEW, instruction.typeIndex.idx.toLong())
                 is ConstantInstruction.StructNewDefault -> program.add(ProgramOpcode.STRUCT_NEW_DEFAULT, instruction.typeIndex.idx.toLong())

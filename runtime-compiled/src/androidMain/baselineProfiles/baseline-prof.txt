@@ -68,8 +68,8 @@ HSPLio/github/charlietap/chasm/runtime/stack/**->**(**)**
 Lio/github/charlietap/chasm/runtime/stack/**;
 HSPLio/github/charlietap/chasm/runtime/store/**->**(**)**
 Lio/github/charlietap/chasm/runtime/store/**;
-HSPLio/github/charlietap/chasm/runtime/type/**->**(**)**
-Lio/github/charlietap/chasm/runtime/type/**;
+HSPLio/github/charlietap/chasm/type/table/**->**(**)**
+Lio/github/charlietap/chasm/type/table/**;
 HSPLio/github/charlietap/chasm/runtime/value/**->**(**)**
 Lio/github/charlietap/chasm/runtime/value/**;
 HSPLio/github/charlietap/chasm/sse2/**->**(**)**

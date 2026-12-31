@@ -1675,7 +1675,7 @@
 .method public moduleKey()J
     .registers 3
 
-    const-wide v0, 0x1fd7d09b735dc8eaL
+    const-wide v0, 0x55c254021f18a43aL    # 1.313612611380406E105
 
     return-wide v0
 .end method
@@ -1701,7 +1701,7 @@
 .method public runtimeAbi()I
     .registers 3
 
-    const/16 v0, 0xb
+    const/16 v0, 0xc
 
     return v0
 .end method

@@ -6,6 +6,7 @@ import java.util.Arrays
 internal class ArrayOperations(
     private val layouts: ShapeLayouts,
     private val allocator: ManagedAllocator,
+    private val checks: ReferenceChecks,
 ) {
 
     fun arrayType(array: Any?): HostGcType {
@@ -149,7 +150,7 @@ internal class ArrayOperations(
 
         val sourceCheck = sourceLayout.check
         val destinationCheck = destinationLayout.check
-        if (sourceCheck != null && destinationCheck != null && !destinationCheck.includes(sourceCheck)) {
+        if (sourceCheck != null && destinationCheck != null && !checks.includes(destinationCheck, sourceCheck)) {
             val elements = sourceStorage as Array<*>
             for (index in sourceOffset until sourceOffset + count) {
                 require(destinationCheck.accepts(elements[index])) { "element $index does not match the destination element type" }
@@ -299,7 +300,7 @@ internal class ArrayOperations(
         return if (destinationCheck == null) {
             sourceCheck == null && source.storageLayout.element == destination.storageLayout.element
         } else {
-            sourceCheck != null && destinationCheck.includesHeap(sourceCheck)
+            sourceCheck != null && checks.includesHeap(destinationCheck, sourceCheck)
         }
     }
 

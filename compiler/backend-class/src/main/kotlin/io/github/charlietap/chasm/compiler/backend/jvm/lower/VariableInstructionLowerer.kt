@@ -8,7 +8,6 @@ import io.github.charlietap.chasm.compiler.backend.abi.Resource
 import io.github.charlietap.chasm.compiler.backend.analysis.form.Operand
 import io.github.charlietap.chasm.compiler.backend.analysis.form.immediate
 import io.github.charlietap.chasm.compiler.backend.analysis.form.slot
-import io.github.charlietap.chasm.type.ValueType
 
 internal fun lowerVariableInstruction(
     instruction: VariableInstruction,
@@ -26,7 +25,7 @@ private fun LowerContext.globalGet(
     destination: Int,
 ) {
 
-    if (declarations.globalType(global) is ValueType.Reference) {
+    if (declarations.globalType(global).isReference) {
         pushResource(Resource.ReferenceGlobal(global.index))
         emit.getField(REFERENCE_GLOBAL_VALUE)
         storeObject(destination)
@@ -43,7 +42,7 @@ private fun LowerContext.globalSet(
     value: Operand,
 ) {
 
-    if (declarations.globalType(global) is ValueType.Reference) {
+    if (declarations.globalType(global).isReference) {
         pushResource(Resource.ReferenceGlobal(global.index))
         pushObject(value)
         emit.putField(REFERENCE_GLOBAL_VALUE)

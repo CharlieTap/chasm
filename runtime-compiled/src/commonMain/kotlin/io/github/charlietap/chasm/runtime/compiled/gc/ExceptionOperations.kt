@@ -3,7 +3,6 @@ package io.github.charlietap.chasm.runtime.compiled.gc
 import io.github.charlietap.chasm.runtime.address.Address
 import io.github.charlietap.chasm.runtime.exception.InvocationException
 import io.github.charlietap.chasm.runtime.store.Store
-import io.github.charlietap.chasm.type.ValueType
 import java.util.concurrent.ConcurrentHashMap
 
 internal class ExceptionOperations(
@@ -95,8 +94,7 @@ internal class ExceptionOperations(
         } catch (_: InvocationException) {
             throw IllegalArgumentException("tag $tag is not a tag of this store")
         }
-        val parameters = instance.type.functionType.params.types
-        val payload = Array(parameters.size) { index -> (parameters[index] as? ValueType.Reference)?.let { reference -> checks.check(reference.referenceType, null) } }
+        val payload = checks.parameters(instance.rtt)
 
         return payloads.putIfAbsent(tag, payload) ?: payload
     }

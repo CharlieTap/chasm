@@ -8,25 +8,24 @@ import io.github.charlietap.chasm.compiler.backend.abi.binaryName
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.FieldStorage
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.Lane
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.LaneKind
-import io.github.charlietap.chasm.compiler.backend.analysis.gc.RttKeys
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.STORAGE_FAMILY
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.StoragePlans
+import io.github.charlietap.chasm.compiler.backend.analysis.gc.TypeNames
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.UnsupportedShape
-import io.github.charlietap.chasm.compiler.backend.analysis.gc.resolveDefinedType
-import io.github.charlietap.chasm.compiler.backend.analysis.gc.subType
 import io.github.charlietap.chasm.config.ModuleConfig
 import io.github.charlietap.chasm.decoder.WasmModuleDecoder
 import io.github.charlietap.chasm.embedding.error.ModuleError
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
-import io.github.charlietap.chasm.type.AbstractHeapType
 import io.github.charlietap.chasm.type.DefinedType
 import io.github.charlietap.chasm.type.FieldType
 import io.github.charlietap.chasm.type.PackedType
 import io.github.charlietap.chasm.type.StorageType
-import io.github.charlietap.chasm.type.SubType
-import io.github.charlietap.chasm.type.ValueType
-import io.github.charlietap.chasm.type.ext.arrayType
-import io.github.charlietap.chasm.type.ext.structType
+import io.github.charlietap.chasm.type.table.CompositeKind
+import io.github.charlietap.chasm.type.table.ModuleTypes
+import io.github.charlietap.chasm.type.table.PublicTypeCanonicalizer
+import io.github.charlietap.chasm.type.table.PublicTypes
+import io.github.charlietap.chasm.type.table.TypeCanonicalizer
+import io.github.charlietap.chasm.type.table.TypeWord
 import io.github.charlietap.chasm.validator.WasmModuleValidator
 
 fun storageLayouts(module: ByteArray): ChasmResult<StorageLayouts, ModuleError> {
@@ -39,27 +38,38 @@ fun storageLayouts(module: ByteArray): ChasmResult<StorageLayouts, ModuleError> 
         return ChasmResult.Error(ModuleError.Invalid(error.toString()))
     }
 
-    return ChasmResult.Success(storageLayouts(validated.definedTypes))
+    return ChasmResult.Success(storageLayouts(validated.types))
 }
 
 fun storageLayouts(types: List<DefinedType>): StorageLayouts {
-    val keys = RttKeys(types)
-    return StorageLayouts(types, StoragePlans(types, keys, STORAGE_FAMILY), keys)
+
+    val canonicalizer = TypeCanonicalizer()
+    val publicTypes = PublicTypeCanonicalizer(canonicalizer)
+    val ids = IntArray(types.size) { typeIndex -> publicTypes.id(types[typeIndex]) }
+
+    return storageLayouts(ModuleTypes(canonicalizer.types, ids, invalid = null))
+}
+
+private fun storageLayouts(types: ModuleTypes): StorageLayouts {
+    return StorageLayouts(types, StoragePlans(types, STORAGE_FAMILY), TypeNames(types.types), PublicTypes(types.types))
 }
 
 class StorageLayouts internal constructor(
-    private val types: List<DefinedType>,
+    private val moduleTypes: ModuleTypes,
     private val plans: StoragePlans,
-    private val keys: RttKeys,
+    private val names: TypeNames,
+    private val publicTypes: PublicTypes,
 ) {
     val runtimeAbi: Int = COMPILED_RUNTIME_ABI
 
+    private val types = moduleTypes.types
+
     fun struct(typeIndex: Int): StructLayout? {
 
-        val type = types.getOrNull(typeIndex) ?: return null
-        if (type.structType() == null) {
+        if (!isKind(typeIndex, CompositeKind.Struct)) {
             return null
         }
+
         val storage = try {
             plans.struct(typeIndex)
         } catch (_: UnsupportedShape) {
@@ -68,76 +78,61 @@ class StorageLayouts internal constructor(
 
         return StructLayout(
             typeIndex = typeIndex,
-            check = typeCheck(type),
+            check = typeCheck(moduleTypes.id(typeIndex)),
             storageClass = binaryName(storage.className),
-            fields = storage.fields.map { field -> fieldLayout(type, field) },
+            fields = storage.fields.map(::fieldLayout),
         )
     }
 
     fun array(typeIndex: Int): ArrayLayout? {
 
-        val type = types.getOrNull(typeIndex) ?: return null
-        if (type.arrayType() == null) {
+        if (!isKind(typeIndex, CompositeKind.Array)) {
             return null
         }
+
         val storage = try {
             plans.array(typeIndex)
         } catch (_: UnsupportedShape) {
             return null
         }
 
-        return ArrayLayout(typeIndex, typeCheck(type), binaryName(storage.className))
+        return ArrayLayout(typeIndex, typeCheck(moduleTypes.id(typeIndex)), binaryName(storage.className))
     }
 
-    private fun typeCheck(type: DefinedType): TypeCheck {
+    private fun isKind(
+        typeIndex: Int,
+        kind: CompositeKind,
+    ): Boolean {
+        return typeIndex in 0 until moduleTypes.count && types.compositeKind(moduleTypes.id(typeIndex)) == kind
+    }
 
-        val ancestry = generateSequence(type) { subtype ->
-            subtype.subType().superTypes.singleOrNull()?.let { supertype -> resolveDefinedType(supertype, types, subtype) }
-        }
-
+    private fun typeCheck(id: Int): TypeCheck {
         return TypeCheck(
-            rttKey = keys.key(type),
-            supertypes = ancestry.count() - 1,
-            final = type.subType() is SubType.Final,
+            rttKey = names.key(id),
+            supertypes = types.depth(id),
+            final = types.isFinal(id),
         )
     }
 
-    private fun fieldLayout(
-        owner: DefinedType,
-        field: FieldStorage,
-    ): FieldLayout {
+    private fun fieldLayout(field: FieldStorage): FieldLayout {
 
+        val type = publicTypes.fieldType(field.type)
         val lanes = field.lanes
         val slots = when {
             lanes.size == 2 -> WideNumberSlots(slot(lanes[0]), slot(lanes[1]))
-            lanes[0].kind == LaneKind.INT -> NumberSlot(slot(lanes[0]), packedType(field.type))
-            else -> ReferenceSlot(slot(lanes[0]), referenceCheck(owner, field.type))
+            lanes[0].kind == LaneKind.INT -> NumberSlot(slot(lanes[0]), packedType(type))
+            else -> ReferenceSlot(slot(lanes[0]), referenceCheck(field.type))
         }
 
-        return FieldLayout(field.type, slots)
+        return FieldLayout(type, slots)
     }
 
     private fun packedType(type: FieldType): PackedType? {
         return (type.storageType as? StorageType.Packed)?.type
     }
 
-    private fun referenceCheck(
-        owner: DefinedType,
-        type: FieldType,
-    ): TypeCheck? {
-
-        val reference = ((type.storageType as? StorageType.Value)?.type as? ValueType.Reference) ?: return null
-        val heapType = reference.referenceType.heapType
-        if (heapType is AbstractHeapType) {
-            return null
-        }
-
-        val referenced = resolveDefinedType(heapType, types, owner)
-        if (referenced.structType() == null && referenced.arrayType() == null) {
-            return null
-        }
-
-        return typeCheck(referenced)
+    private fun referenceCheck(type: TypeWord): TypeCheck? {
+        return if (type.isConcrete && types.compositeKind(type.id) != CompositeKind.Function) typeCheck(type.id) else null
     }
 
     private fun slot(lane: Lane): Slot {

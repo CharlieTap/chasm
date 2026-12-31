@@ -8,7 +8,6 @@ import io.github.charlietap.chasm.executor.invoker.compiled.CompiledFunctionInst
 import io.github.charlietap.chasm.executor.invoker.compiled.installCompiledFunctions
 import io.github.charlietap.chasm.runtime.address.Address
 import io.github.charlietap.chasm.runtime.compiled.gc.ManagedStore
-import io.github.charlietap.chasm.runtime.compiled.gc.Rtt
 import io.github.charlietap.chasm.runtime.compiled.gc.chargeAllocation
 import io.github.charlietap.chasm.runtime.error.InstantiationError
 import io.github.charlietap.chasm.runtime.error.ModuleTrapError
@@ -24,7 +23,6 @@ import io.github.charlietap.chasm.runtime.instance.MemoryInstance
 import io.github.charlietap.chasm.runtime.instance.ModuleInstance
 import io.github.charlietap.chasm.runtime.instance.TableInstance
 import io.github.charlietap.chasm.runtime.store.Store
-import io.github.charlietap.chasm.runtime.type.RuntimeTypeMap
 import io.github.charlietap.chasm.runtime.value.ReferenceValue
 
 internal fun ModuleCodeInstallation(
@@ -32,12 +30,10 @@ internal fun ModuleCodeInstallation(
     store: Store,
     definedFunctions: Int,
     instance: ModuleInstance,
-    runtimeTypes: RuntimeTypeMap,
-    rtts: List<Rtt>,
     elementSegments: IntArray,
     dataSegments: IntArray,
 ): Result<Unit, ModuleTrapError> {
-    val installation = Installation(store, definedFunctions, instance, runtimeTypes, rtts, elementSegments, dataSegments)
+    val installation = Installation(store, definedFunctions, instance, elementSegments, dataSegments)
     try {
         install(installation)
     } catch (failure: IllegalArgumentException) {
@@ -58,8 +54,6 @@ private class Installation(
     private val store: Store,
     definedFunctions: Int,
     override val instance: ModuleInstance,
-    private val runtimeTypes: RuntimeTypeMap,
-    private val rtts: List<Rtt>,
     private val elementSegments: IntArray,
     private val dataSegments: IntArray,
 ) : CodeInstallation() {
@@ -109,7 +103,7 @@ private class Installation(
 
     override fun runtimeType(
         index: Int,
-    ): Int = runtimeTypes[index].value
+    ): Int = instance.types.rtt(index).value
 
     override fun tagAddress(
         index: Int,
@@ -124,7 +118,7 @@ private class Installation(
     }
 
     override fun rtt(index: Int): Any {
-        return rtts[index]
+        return managedStore().rtts.rtt(runtimeType(index))
     }
 
     override fun chargeAllocation(bytes: Long) {

@@ -29,6 +29,10 @@ class PublicTypes(private val types: Types) {
 
     fun definedType(id: Int): DefinedType {
 
+        if (id !in 0 until types.size) {
+            throw NoSuchElementException("the module has no such type")
+        }
+
         val index = types.recursiveTypeIndex(id)
         val recursiveType = recursiveType(id - index)
 

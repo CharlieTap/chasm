@@ -21,6 +21,7 @@ import io.github.charlietap.chasm.fixture.type.referenceValueType
 import io.github.charlietap.chasm.fixture.type.resultType
 import io.github.charlietap.chasm.fixture.type.structCompositeType
 import io.github.charlietap.chasm.fixture.type.structType
+import io.github.charlietap.chasm.fixture.type.table.moduleTypes
 import io.github.charlietap.chasm.fixture.type.table.types
 import io.github.charlietap.chasm.fixture.type.valueStorageType
 import io.github.charlietap.chasm.type.AbstractHeapType
@@ -29,9 +30,18 @@ import io.github.charlietap.chasm.type.ValueType
 import io.github.charlietap.chasm.type.VectorType
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertSame
 
 class PublicTypesTest {
+
+    @Test
+    fun `a type the table does not have is refused`() {
+
+        val types = PublicTypes(moduleTypes(listOf(recursiveType())).types)
+
+        assertFailsWith<NoSuchElementException> { types.definedType(TypeWord.UNKNOWN_ID) }
+    }
 
     @Test
     fun `a recursive type comes back as the value it was made from`() {

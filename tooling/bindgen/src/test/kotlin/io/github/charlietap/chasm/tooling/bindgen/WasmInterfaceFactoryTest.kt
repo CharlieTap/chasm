@@ -37,6 +37,7 @@ import io.github.charlietap.chasm.tooling.bindgen.fixture.stringScalarType
 import io.github.charlietap.chasm.tooling.bindgen.fixture.unitScalarType
 import io.github.charlietap.chasm.tooling.bindgen.fixture.wasmFunction
 import io.github.charlietap.chasm.tooling.bindgen.fixture.wasmInterface
+import io.github.charlietap.chasm.type.ext.definedType
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -151,9 +152,9 @@ class WasmInterfaceFactoryTest {
                 exportDefinition(
                     name = "read_string",
                     type = functionExternalType(
-                        functionType = functionType(
+                        definedType = functionType(
                             results = resultType(listOf(i32ValueType(), i32ValueType())),
-                        ),
+                        ).definedType(),
                     ),
                 ),
                 exportDefinition(
@@ -207,7 +208,7 @@ class WasmInterfaceFactoryTest {
                 exportDefinition(
                     name = "multiple_return",
                     type = functionExternalType(
-                        functionType = functionType(
+                        definedType = functionType(
                             results = resultType(
                                 listOf(
                                     i32ValueType(),
@@ -216,7 +217,7 @@ class WasmInterfaceFactoryTest {
                                     f64ValueType(),
                                 ),
                             ),
-                        ),
+                        ).definedType(),
                     ),
                 ),
             ),
@@ -286,19 +287,19 @@ class WasmInterfaceFactoryTest {
                 exportDefinition(
                     name = "_malloc",
                     type = functionExternalType(
-                        functionType = functionType(
+                        definedType = functionType(
                             params = resultType(listOf(i32ValueType())),
                             results = resultType(listOf(i32ValueType())),
-                        ),
+                        ).definedType(),
                     ),
                 ),
                 exportDefinition(
                     name = "_free",
                     type = functionExternalType(
-                        functionType = functionType(
+                        definedType = functionType(
                             params = resultType(listOf(i32ValueType())),
                             results = resultType(emptyList()),
-                        ),
+                        ).definedType(),
                     ),
                 ),
                 exportDefinition(
@@ -340,7 +341,7 @@ class WasmInterfaceFactoryTest {
                 exportDefinition(
                     name = "foo",
                     type = functionExternalType(
-                        functionType = functionType(
+                        definedType = functionType(
                             params = resultType(
                                 listOf(
                                     i32ValueType(),
@@ -352,7 +353,7 @@ class WasmInterfaceFactoryTest {
                                     i32ValueType(),
                                 ),
                             ),
-                        ),
+                        ).definedType(),
                     ),
                 ),
             ),
@@ -487,7 +488,7 @@ class WasmInterfaceFactoryTest {
     @Test
     fun `leaves out exports whose Kotlin declarations are already taken`() {
         val logger = FakeLogger()
-        val unary = functionExternalType(functionType(params = resultType(listOf(i32ValueType()))))
+        val unary = functionExternalType(functionType(params = resultType(listOf(i32ValueType()))).definedType())
         val actual = WasmInterfaceFactory()(
             info = moduleInfo(
                 exports = listOf(
@@ -526,7 +527,7 @@ class WasmInterfaceFactoryTest {
     fun `numbers parameters that share a name`() {
         val type = functionType(params = resultType(listOf(i32ValueType(), i32ValueType(), i32ValueType())))
         val nameData = FunctionNameData(name = "sum", localNames = listOf("value", "value", "count", "value"))
-        val info = moduleInfo(exports = listOf(exportDefinition(name = "sum", type = functionExternalType(type), nameData = nameData)))
+        val info = moduleInfo(exports = listOf(exportDefinition(name = "sum", type = functionExternalType(type.definedType()), nameData = nameData)))
         val actual = WasmInterfaceFactory()(info, bindingOptions(), NeverLogger)
 
         assertEquals(listOf("p0", "p1", "count"), actual.functions.single().params.map(FunctionParameter::name))

@@ -27,8 +27,8 @@ import io.github.charlietap.chasm.compiler.backend.analysis.form.Operand
 import io.github.charlietap.chasm.compiler.backend.function.CallAftermath
 import io.github.charlietap.chasm.compiler.backend.function.CallKind
 import io.github.charlietap.chasm.compiler.backend.function.SignatureId
-import io.github.charlietap.chasm.type.FunctionType
-import io.github.charlietap.chasm.type.ValueType
+import io.github.charlietap.chasm.type.table.CanonicalFunctionType
+import io.github.charlietap.chasm.type.table.CanonicalResultType
 import io.github.charlietap.klaas.Condition
 import io.github.charlietap.klaas.Instruction
 import io.github.charlietap.klaas.Label
@@ -165,7 +165,7 @@ private fun LowerContext.directCall(
 }
 
 private fun LowerContext.pushCallArguments(
-    type: FunctionType,
+    type: CanonicalFunctionType,
     arguments: List<Operand>,
 ) {
     if (takesArgumentArray(type)) {
@@ -191,7 +191,7 @@ private fun LowerContext.afterCall(
         return
     }
 
-    val results = type.results.types.size
+    val results = type.results.size
     val returns = returnDescriptor(type, OBJECT_TYPE)
     when (returns) {
         "V" -> Unit
@@ -211,7 +211,7 @@ private fun LowerContext.afterCall(
         pushContext()
         emit.getField(CONTEXT_PENDING_TAIL)
         emit.branch(Condition.Null, done)
-        newLanes(maxOf(results, 1), references = type.results.types.any { result -> result is ValueType.Reference })
+        newLanes(maxOf(results, 1), references = type.results.any { result -> result.isReference })
         pushContext()
         emit.load(LocalKind.Reference, locals.scratchValues)
         emit.load(LocalKind.Reference, locals.scratchReferences)
@@ -272,10 +272,10 @@ private inline fun LowerContext.runtimeCall(
 }
 
 internal fun LowerContext.pushArguments(
-    type: FunctionType,
+    type: CanonicalFunctionType,
     arguments: List<Operand>,
 ) {
-    type.params.types.forEachIndexed { index, parameter ->
+    type.parameters.forEachIndexed { index, parameter ->
         val argument = arguments[index]
         when (valueDescriptor(parameter, OBJECT_TYPE)) {
             "I" -> pushInt(argument)
@@ -288,17 +288,17 @@ internal fun LowerContext.pushArguments(
 }
 
 private fun LowerContext.pushArgumentArrays(
-    type: FunctionType,
+    type: CanonicalFunctionType,
     arguments: List<Operand>,
 ) {
 
-    val parameters = type.params.types
+    val parameters = type.parameters
     val referenceArray = takesReferenceArray(type, OBJECT_TYPE)
 
     emit.int(arguments.size)
     emit.newLongArray()
     arguments.forEachIndexed { index, argument ->
-        if (referenceArray && parameters[index] is ValueType.Reference) {
+        if (referenceArray && parameters[index].isReference) {
             return@forEachIndexed
         }
         emit.insn(Instruction.Dup)
@@ -314,7 +314,7 @@ private fun LowerContext.pushArgumentArrays(
     emit.int(arguments.size)
     emit.newObjectArray()
     arguments.forEachIndexed { index, argument ->
-        if (parameters[index] !is ValueType.Reference) {
+        if (!parameters[index].isReference) {
             return@forEachIndexed
         }
         emit.insn(Instruction.Dup)
@@ -325,7 +325,7 @@ private fun LowerContext.pushArgumentArrays(
 }
 
 internal fun LowerContext.storeResults(
-    type: FunctionType,
+    type: CanonicalFunctionType,
     base: Int,
 ) {
     when (returnDescriptor(type, OBJECT_TYPE)) {
@@ -344,10 +344,10 @@ internal fun LowerContext.storeResults(
 }
 
 private fun LowerContext.loadResultReferences(
-    type: FunctionType,
+    type: CanonicalFunctionType,
 ) {
-    val results = type.results.types
-    if (results.none { result -> result is ValueType.Reference }) {
+    val results = type.results
+    if (!results.any { result -> result.isReference }) {
         return
     }
     pushContext()
@@ -357,11 +357,11 @@ private fun LowerContext.loadResultReferences(
 }
 
 internal fun LowerContext.storeLaneResults(
-    type: FunctionType,
+    type: CanonicalFunctionType,
     base: Int,
 ) {
-    type.results.types.forEachIndexed { index, result ->
-        if (result is ValueType.Reference) {
+    type.results.forEachIndexed { index, result ->
+        if (result.isReference) {
             emit.load(LocalKind.Reference, locals.scratchReferences)
             emit.int(index)
             emit.insn(Instruction.ArrayLoadReference)
@@ -376,15 +376,15 @@ internal fun LowerContext.storeLaneResults(
 }
 
 internal fun LowerContext.packBorrowedArguments(
-    type: FunctionType,
+    type: CanonicalFunctionType,
     arguments: List<Operand>,
 ) {
 
-    val parameters = type.params.types
+    val parameters = type.parameters
     loadCallLane()
     emit.store(LocalKind.Reference, locals.scratchValues)
-    if ((parameters + type.results.types).any { value -> value is ValueType.Reference }) {
-        emit.int(maxOf(parameters.size, type.results.types.size, 1))
+    if (type.holdsReferences()) {
+        emit.int(maxOf(parameters.size, type.results.size, 1))
         emit.newObjectArray()
     } else {
         emit.insn(Instruction.PushNull)
@@ -394,21 +394,21 @@ internal fun LowerContext.packBorrowedArguments(
 }
 
 internal fun LowerContext.packOwnedArguments(
-    type: FunctionType,
+    type: CanonicalFunctionType,
     arguments: List<Operand>,
 ) {
 
-    val parameters = type.params.types
-    newLanes(maxOf(parameters.size, type.results.types.size, 1), references = (parameters + type.results.types).any { value -> value is ValueType.Reference })
+    val parameters = type.parameters
+    newLanes(maxOf(parameters.size, type.results.size, 1), references = type.holdsReferences())
     storeArguments(parameters, arguments)
 }
 
 private fun LowerContext.storeArguments(
-    parameters: List<ValueType>,
+    parameters: CanonicalResultType,
     arguments: List<Operand>,
 ) {
     arguments.forEachIndexed { index, argument ->
-        if (parameters[index] is ValueType.Reference) {
+        if (parameters[index].isReference) {
             emit.load(LocalKind.Reference, locals.scratchReferences)
             emit.int(index)
             pushObject(argument)

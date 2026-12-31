@@ -5,7 +5,7 @@ import io.github.charlietap.chasm.compiler.backend.abi.arraysFill
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.ArrayElementKind
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.arrayElementKind
 import io.github.charlietap.chasm.compiler.backend.jvm.lower.Emitter
-import io.github.charlietap.chasm.type.FieldType
+import io.github.charlietap.chasm.type.table.TypeWord
 import io.github.charlietap.klaas.Instruction
 import io.github.charlietap.klaas.JvmType
 import io.github.charlietap.klaas.PrimitiveType
@@ -47,7 +47,7 @@ internal enum class StorageElement(
     }
 }
 
-internal fun storageElement(type: FieldType): StorageElement {
+internal fun storageElement(type: TypeWord): StorageElement {
     return when (arrayElementKind(type)) {
         ArrayElementKind.BYTE -> StorageElement.BYTE
         ArrayElementKind.CHAR -> StorageElement.CHAR

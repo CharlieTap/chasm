@@ -45,7 +45,6 @@ import io.github.charlietap.chasm.compiler.backend.analysis.gc.StoragePlans
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.StructSizes
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.StructStorage
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.arrayElementKind
-import io.github.charlietap.chasm.compiler.backend.analysis.gc.subType
 import io.github.charlietap.chasm.compiler.backend.dex.MetadataClasses
 import io.github.charlietap.chasm.compiler.backend.dex.abi.method
 import io.github.charlietap.chasm.compiler.backend.dex.abi.referenceType
@@ -54,10 +53,7 @@ import io.github.charlietap.chasm.compiler.backend.dex.lower.Unsupported
 import io.github.charlietap.chasm.runtime.execution.I31_BYTES
 import io.github.charlietap.chasm.runtime.execution.arrayBytes
 import io.github.charlietap.chasm.runtime.execution.maximumArrayLength
-import io.github.charlietap.chasm.type.CompositeType
-import io.github.charlietap.chasm.type.NumberType
-import io.github.charlietap.chasm.type.StorageType
-import io.github.charlietap.chasm.type.ValueType
+import io.github.charlietap.chasm.type.table.TypeWord
 import io.github.charlietap.dexter.ArrayKind
 import io.github.charlietap.dexter.ArrayType
 import io.github.charlietap.dexter.BinaryOp
@@ -73,7 +69,6 @@ import io.github.charlietap.dexter.DexMethod
 import io.github.charlietap.dexter.DexType
 import io.github.charlietap.dexter.MemberAccess
 import io.github.charlietap.dexter.Reg
-import io.github.charlietap.chasm.type.FieldType as WasmFieldType
 
 internal class ConstantsWriter(
     private val module: Module,
@@ -84,7 +79,7 @@ internal class ConstantsWriter(
 ) {
     private val importedGlobals = module.imports.mapNotNull { import -> (import.descriptor as? Import.Descriptor.Global)?.type }
     private val importedTables = module.imports.count { import -> import.descriptor is Import.Descriptor.Table }
-    private val globalTypes = importedGlobals.map { type -> type.valueType } + module.globals.map { global -> global.type.valueType }
+    private val globalTypes = importedGlobals + module.globals.map { global -> global.type }
 
     fun write(
         destination: MetadataClasses,
@@ -247,10 +242,7 @@ internal class ConstantsWriter(
     }
 
     private fun arrayElement(type: Int): ArrayElementKind {
-
-        val composite = module.definedTypes[type].subType().compositeType as CompositeType.Array
-
-        return arrayElementKind(composite.arrayType.fieldType)
+        return arrayElementKind(module.types.types.field(module.types.id(type), 0))
     }
 
     private inner class Evaluator(
@@ -300,7 +292,7 @@ internal class ConstantsWriter(
             val type = globalTypes[global]
             code.const(INDEX, global)
 
-            if (type is ValueType.Reference) {
+            if (type.isReference) {
                 code.invokeVirtual(INSTALLATION_REFERENCE_GLOBAL.method, installation, INDEX)
                 code.moveResult(TARGET)
                 code.checkCast(TARGET, REFERENCE_GLOBAL_TYPE)
@@ -310,22 +302,22 @@ internal class ConstantsWriter(
             code.invokeVirtual(INSTALLATION_GLOBAL.method, installation, INDEX)
             code.moveResult(TARGET)
 
-            val number = (type as? ValueType.Number)?.numberType ?: throw Unsupported("global $global of type $type in a constant expression")
             code.getField(RIGHT_WIDE, TARGET, NUMBER_GLOBAL_VALUE_FIELD)
-            when (number) {
-                NumberType.I32 -> push(Kind.NARROW) { target ->
+            when (type.storage.bits) {
+                TypeWord.I32 -> push(Kind.NARROW) { target ->
                     code.convert(Conversion.LongToInt, target, RIGHT_WIDE)
                 }
-                NumberType.I64 -> push(Kind.WIDE) { target -> code.moveWide(target, RIGHT_WIDE) }
-                NumberType.F32 -> push(Kind.NARROW) { target ->
+                TypeWord.I64 -> push(Kind.WIDE) { target -> code.moveWide(target, RIGHT_WIDE) }
+                TypeWord.F32 -> push(Kind.NARROW) { target ->
                     code.convert(Conversion.LongToInt, target, RIGHT_WIDE)
                     code.invokeStatic(INT_BITS_TO_FLOAT.method, target)
                     code.moveResult(target)
                 }
-                NumberType.F64 -> push(Kind.WIDE) { target ->
+                TypeWord.F64 -> push(Kind.WIDE) { target ->
                     code.invokeStatic(LONG_BITS_TO_DOUBLE.method, RIGHT_WIDE)
                     code.moveResult(target)
                 }
+                else -> throw Unsupported("global $global of type $type in a constant expression")
             }
         }
 
@@ -356,7 +348,7 @@ internal class ConstantsWriter(
             val lanes = field.lanes
             if (lanes.size == 2) {
                 code.moveWide(WIDE, value)
-                if (numberType(field.type) == NumberType.F64) {
+                if (field.type.storage.bits == TypeWord.F64) {
                     code.invokeStatic(DOUBLE_TO_RAW_LONG_BITS.method, WIDE)
                     code.moveResult(WIDE)
                 }
@@ -377,7 +369,7 @@ internal class ConstantsWriter(
             }
 
             code.move(NARROW, value)
-            if (numberType(field.type) == NumberType.F32) {
+            if (field.type.storage.bits == TypeWord.F32) {
                 code.invokeStatic(FLOAT_TO_RAW_INT_BITS.method, NARROW)
                 code.moveResult(NARROW)
             }
@@ -391,10 +383,6 @@ internal class ConstantsWriter(
             lane: Lane,
         ) {
             code.putLane(value, ClassType(storagePlans.laneOwner(storage, lane)), lane, STRUCT_REGISTERS)
-        }
-
-        private fun numberType(type: WasmFieldType): NumberType? {
-            return ((type.storageType as? StorageType.Value)?.type as? ValueType.Number)?.numberType
         }
 
         private fun loadRtt(

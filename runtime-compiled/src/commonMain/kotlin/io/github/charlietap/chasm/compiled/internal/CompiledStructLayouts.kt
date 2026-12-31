@@ -6,33 +6,30 @@ import io.github.charlietap.chasm.runtime.compiled.gc.StorageField
 import io.github.charlietap.chasm.runtime.compiled.gc.StorageLane
 import io.github.charlietap.chasm.runtime.compiled.gc.StructAllocator
 import io.github.charlietap.chasm.runtime.compiled.gc.StructStorageLayout
-import io.github.charlietap.chasm.type.DefinedType
-import io.github.charlietap.chasm.type.NumberType
-import io.github.charlietap.chasm.type.StorageType
-import io.github.charlietap.chasm.type.ValueType
-import io.github.charlietap.chasm.type.ext.structType
+import io.github.charlietap.chasm.type.table.TypeWord
 
 internal class CompiledStructLayouts(
-    private val types: List<DefinedType>,
     private val lanes: LongArray,
     private val structs: CompiledModule,
 ) {
 
     private val lanesByType: Map<Int, StructLanes> = decode()
 
-    fun layout(index: Int): StructStorageLayout? {
+    fun layout(
+        typeIndex: Int,
+        fields: List<TypeWord>,
+    ): StructStorageLayout? {
 
-        val structLanes = lanesByType[index] ?: return null
-        val fields = checkNotNull(types[index].structType()) { "type $index is not a struct type" }.fields
+        val structLanes = lanesByType[typeIndex] ?: return null
         var nextLane = 0
         val storageFields = fields.map { field ->
-            val width = if (isWide(field.storageType)) 2 else 1
+            val width = if (isWide(field)) 2 else 1
             val fieldLanes = List(width) { offset -> structLanes.lanes[nextLane + offset] }
             nextLane += width
             StorageField(field, fieldLanes)
         }
 
-        return StructStorageLayout(storageFields, structLanes.bytes, StructAllocator { rtt -> structs.newStruct(index, rtt) as CompiledStruct })
+        return StructStorageLayout(storageFields, structLanes.bytes, StructAllocator { rtt -> structs.newStruct(typeIndex, rtt) as CompiledStruct })
     }
 
     private fun decode(): Map<Int, StructLanes> {
@@ -56,11 +53,11 @@ internal class CompiledStructLayouts(
         return StorageLane((encoded ushr 1).toInt(), encoded and SPILLED != 0L)
     }
 
-    private fun isWide(storage: StorageType): Boolean {
+    private fun isWide(type: TypeWord): Boolean {
 
-        val number = ((storage as? StorageType.Value)?.type as? ValueType.Number)?.numberType
+        val bits = type.storage.bits
 
-        return number == NumberType.I64 || number == NumberType.F64
+        return bits == TypeWord.I64 || bits == TypeWord.F64
     }
 
     private class StructLanes(

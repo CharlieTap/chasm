@@ -10,7 +10,6 @@ import io.github.charlietap.chasm.compiled.format.ValueSource
 import io.github.charlietap.chasm.compiled.internal.InstantiationPlan
 import io.github.charlietap.chasm.compiled.internal.ModuleInterface
 import io.github.charlietap.chasm.config.RuntimeConfig
-import io.github.charlietap.chasm.declarations.ModuleTypeResolver
 import io.github.charlietap.chasm.embedding.compiled.internal.FakeManagedInstantiator
 import io.github.charlietap.chasm.embedding.compiled.internal.ManagedStoreEngine
 import io.github.charlietap.chasm.embedding.internal.StoreRuntime
@@ -25,15 +24,15 @@ import io.github.charlietap.chasm.fixture.runtime.instance.tableInstance
 import io.github.charlietap.chasm.fixture.runtime.store
 import io.github.charlietap.chasm.fixture.type.i32AddressType
 import io.github.charlietap.chasm.fixture.type.limits
-import io.github.charlietap.chasm.fixture.type.refNullReferenceType
-import io.github.charlietap.chasm.fixture.type.tableType
+import io.github.charlietap.chasm.fixture.type.table.abstractTypeWord
+import io.github.charlietap.chasm.fixture.type.table.canonicalTableType
 import io.github.charlietap.chasm.runtime.compiled.gc.ManagedStore
 import io.github.charlietap.chasm.runtime.encoder.RV_SHIFT_BITS
 import io.github.charlietap.chasm.runtime.encoder.RV_TYPE_FUNCTION
 import io.github.charlietap.chasm.runtime.encoder.RV_TYPE_NULL
 import io.github.charlietap.chasm.runtime.error.InvocationError
-import io.github.charlietap.chasm.runtime.type.RuntimeTypeMap
-import io.github.charlietap.chasm.type.AbstractHeapType
+import io.github.charlietap.chasm.type.table.ModuleTypes
+import io.github.charlietap.chasm.type.table.TypeWord
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -49,7 +48,7 @@ class TableInitializerTest {
             functions = mutableListOf(hostFunctionInstance(), hostFunctionInstance()),
             tables = mutableListOf(
                 tableInstance(
-                    tableType(i32AddressType(), refNullReferenceType(AbstractHeapType.Func), limits(3u)),
+                    canonicalTableType(i32AddressType(), abstractTypeWord(TypeWord.FUNC, nullable = true), limits(3u)),
                     longArrayOf(RV_TYPE_NULL, RV_TYPE_FUNCTION, RV_TYPE_FUNCTION),
                 ),
             ),
@@ -61,8 +60,7 @@ class TableInitializerTest {
             config = RuntimeConfig(),
             store = store,
             instance = instance,
-            runtimeTypes = RuntimeTypeMap.Empty,
-            declared = ModuleInterface(TypeSection(emptyList(), emptyList()), emptyList(), emptyList()),
+            declared = ModuleInterface(TypeSection(ModuleTypes.Empty, emptyList()), emptyList(), emptyList()),
             plan = InstantiationPlan(
                 functionTypes = intArrayOf(),
                 definedFunctionCount = 0,
@@ -80,7 +78,6 @@ class TableInitializerTest {
                 dataSegments = intArrayOf(),
                 payloadStart = 0L,
             ),
-            types = ModuleTypeResolver(emptyList(), intArrayOf()),
         )
 
         val result = TableInitializer(InstantiationValueResolver(::ConstantExpressionEvaluator)).initialize(scope, managed)
@@ -99,7 +96,7 @@ class TableInitializerTest {
             functions = mutableListOf(hostFunctionInstance()),
             tables = mutableListOf(
                 tableInstance(
-                    tableType(i32AddressType(), refNullReferenceType(AbstractHeapType.Func), limits(2u)),
+                    canonicalTableType(i32AddressType(), abstractTypeWord(TypeWord.FUNC, nullable = true), limits(2u)),
                     longArrayOf(RV_TYPE_NULL, RV_TYPE_NULL),
                 ),
             ),
@@ -111,8 +108,7 @@ class TableInitializerTest {
             config = RuntimeConfig(),
             store = store,
             instance = instance,
-            runtimeTypes = RuntimeTypeMap.Empty,
-            declared = ModuleInterface(TypeSection(emptyList(), emptyList()), emptyList(), emptyList()),
+            declared = ModuleInterface(TypeSection(ModuleTypes.Empty, emptyList()), emptyList(), emptyList()),
             plan = InstantiationPlan(
                 functionTypes = intArrayOf(),
                 definedFunctionCount = 0,
@@ -130,7 +126,6 @@ class TableInitializerTest {
                 dataSegments = intArrayOf(),
                 payloadStart = 0L,
             ),
-            types = ModuleTypeResolver(emptyList(), intArrayOf()),
         )
 
         val result = TableInitializer(InstantiationValueResolver(::ConstantExpressionEvaluator)).initialize(scope, managed)
@@ -144,12 +139,12 @@ class TableInitializerTest {
 
         val store = store(
             elements = mutableListOf(
-                elementInstance(refNullReferenceType(AbstractHeapType.Func), longArrayOf((1L shl RV_SHIFT_BITS) or RV_TYPE_FUNCTION)),
+                elementInstance(abstractTypeWord(TypeWord.FUNC, nullable = true), longArrayOf((1L shl RV_SHIFT_BITS) or RV_TYPE_FUNCTION)),
             ),
             functions = mutableListOf(hostFunctionInstance(), hostFunctionInstance()),
             tables = mutableListOf(
                 tableInstance(
-                    tableType(i32AddressType(), refNullReferenceType(AbstractHeapType.Func), limits(3u)),
+                    canonicalTableType(i32AddressType(), abstractTypeWord(TypeWord.FUNC, nullable = true), limits(3u)),
                     longArrayOf(RV_TYPE_NULL, RV_TYPE_NULL, RV_TYPE_NULL),
                 ),
             ),
@@ -161,8 +156,7 @@ class TableInitializerTest {
             config = RuntimeConfig(),
             store = store,
             instance = instance,
-            runtimeTypes = RuntimeTypeMap.Empty,
-            declared = ModuleInterface(TypeSection(emptyList(), emptyList()), emptyList(), emptyList()),
+            declared = ModuleInterface(TypeSection(ModuleTypes.Empty, emptyList()), emptyList(), emptyList()),
             plan = InstantiationPlan(
                 functionTypes = intArrayOf(),
                 definedFunctionCount = 0,
@@ -171,7 +165,7 @@ class TableInitializerTest {
                 memories = emptyList(),
                 tags = intArrayOf(),
                 globals = GlobalSection(emptyList(), emptyList()),
-                elements = listOf(ElementRow(0, refNullReferenceType(AbstractHeapType.Func), listOf(ValueSource.Function(0)))),
+                elements = listOf(ElementRow(0, abstractTypeWord(TypeWord.FUNC, nullable = true), listOf(ValueSource.Function(0)))),
                 data = emptyList(),
                 tableSteps = listOf(TableStep.CopyElement(0, ValueSource.Bits(2L), 0)),
                 memorySteps = emptyList(),
@@ -180,7 +174,6 @@ class TableInitializerTest {
                 dataSegments = intArrayOf(),
                 payloadStart = 0L,
             ),
-            types = ModuleTypeResolver(emptyList(), intArrayOf()),
         )
 
         val result = TableInitializer(InstantiationValueResolver(::ConstantExpressionEvaluator)).initialize(scope, managed)
@@ -199,7 +192,7 @@ class TableInitializerTest {
 
         val store = store(
             elements = mutableListOf(
-                elementInstance(refNullReferenceType(AbstractHeapType.Func), longArrayOf(RV_TYPE_FUNCTION, RV_TYPE_FUNCTION)),
+                elementInstance(abstractTypeWord(TypeWord.FUNC, nullable = true), longArrayOf(RV_TYPE_FUNCTION, RV_TYPE_FUNCTION)),
             ),
             functions = mutableListOf(hostFunctionInstance()),
         )
@@ -210,8 +203,7 @@ class TableInitializerTest {
             config = RuntimeConfig(),
             store = store,
             instance = instance,
-            runtimeTypes = RuntimeTypeMap.Empty,
-            declared = ModuleInterface(TypeSection(emptyList(), emptyList()), emptyList(), emptyList()),
+            declared = ModuleInterface(TypeSection(ModuleTypes.Empty, emptyList()), emptyList(), emptyList()),
             plan = InstantiationPlan(
                 functionTypes = intArrayOf(),
                 definedFunctionCount = 0,
@@ -221,7 +213,7 @@ class TableInitializerTest {
                 tags = intArrayOf(),
                 globals = GlobalSection(emptyList(), emptyList()),
                 elements = listOf(
-                    ElementRow(0, refNullReferenceType(AbstractHeapType.Func), listOf(ValueSource.Function(0), ValueSource.Function(0))),
+                    ElementRow(0, abstractTypeWord(TypeWord.FUNC, nullable = true), listOf(ValueSource.Function(0), ValueSource.Function(0))),
                 ),
                 data = emptyList(),
                 tableSteps = listOf(TableStep.DropElement(0)),
@@ -231,7 +223,6 @@ class TableInitializerTest {
                 dataSegments = intArrayOf(),
                 payloadStart = 0L,
             ),
-            types = ModuleTypeResolver(emptyList(), intArrayOf()),
         )
 
         val result = TableInitializer(InstantiationValueResolver(::ConstantExpressionEvaluator)).initialize(scope, managed)
@@ -246,14 +237,14 @@ class TableInitializerTest {
 
         val store = store(
             elements = mutableListOf(
-                elementInstance(refNullReferenceType(AbstractHeapType.Func), longArrayOf(RV_TYPE_FUNCTION)),
-                elementInstance(refNullReferenceType(AbstractHeapType.Func), longArrayOf(RV_TYPE_FUNCTION)),
-                elementInstance(refNullReferenceType(AbstractHeapType.Func), longArrayOf(RV_TYPE_FUNCTION)),
+                elementInstance(abstractTypeWord(TypeWord.FUNC, nullable = true), longArrayOf(RV_TYPE_FUNCTION)),
+                elementInstance(abstractTypeWord(TypeWord.FUNC, nullable = true), longArrayOf(RV_TYPE_FUNCTION)),
+                elementInstance(abstractTypeWord(TypeWord.FUNC, nullable = true), longArrayOf(RV_TYPE_FUNCTION)),
             ),
             functions = mutableListOf(hostFunctionInstance()),
             tables = mutableListOf(
                 tableInstance(
-                    tableType(i32AddressType(), refNullReferenceType(AbstractHeapType.Func), limits(2u)),
+                    canonicalTableType(i32AddressType(), abstractTypeWord(TypeWord.FUNC, nullable = true), limits(2u)),
                     longArrayOf(RV_TYPE_NULL, RV_TYPE_NULL),
                 ),
             ),
@@ -268,8 +259,7 @@ class TableInitializerTest {
             config = RuntimeConfig(),
             store = store,
             instance = instance,
-            runtimeTypes = RuntimeTypeMap.Empty,
-            declared = ModuleInterface(TypeSection(emptyList(), emptyList()), emptyList(), emptyList()),
+            declared = ModuleInterface(TypeSection(ModuleTypes.Empty, emptyList()), emptyList(), emptyList()),
             plan = InstantiationPlan(
                 functionTypes = intArrayOf(),
                 definedFunctionCount = 0,
@@ -279,9 +269,9 @@ class TableInitializerTest {
                 tags = intArrayOf(),
                 globals = GlobalSection(emptyList(), emptyList()),
                 elements = listOf(
-                    ElementRow(0, refNullReferenceType(AbstractHeapType.Func), listOf(ValueSource.Function(0))),
-                    ElementRow(1, refNullReferenceType(AbstractHeapType.Func), listOf(ValueSource.Function(0))),
-                    ElementRow(2, refNullReferenceType(AbstractHeapType.Func), listOf(ValueSource.Function(0))),
+                    ElementRow(0, abstractTypeWord(TypeWord.FUNC, nullable = true), listOf(ValueSource.Function(0))),
+                    ElementRow(1, abstractTypeWord(TypeWord.FUNC, nullable = true), listOf(ValueSource.Function(0))),
+                    ElementRow(2, abstractTypeWord(TypeWord.FUNC, nullable = true), listOf(ValueSource.Function(0))),
                 ),
                 data = emptyList(),
                 tableSteps = listOf(
@@ -295,7 +285,6 @@ class TableInitializerTest {
                 dataSegments = intArrayOf(),
                 payloadStart = 0L,
             ),
-            types = ModuleTypeResolver(emptyList(), intArrayOf()),
         )
 
         val result = TableInitializer(InstantiationValueResolver(::ConstantExpressionEvaluator)).initialize(scope, managed)

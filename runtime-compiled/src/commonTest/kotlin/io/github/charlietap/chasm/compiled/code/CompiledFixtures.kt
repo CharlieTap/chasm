@@ -2,7 +2,6 @@ package io.github.charlietap.chasm.compiled.code
 
 import com.github.michaelbull.result.getOrThrow
 import io.github.charlietap.chasm.ast.module.Module
-import io.github.charlietap.chasm.ast.module.typeResolver
 import io.github.charlietap.chasm.compiled.CompiledModule
 import io.github.charlietap.chasm.compiled.internal.platformTarget
 import io.github.charlietap.chasm.compiled.module
@@ -143,7 +142,6 @@ internal fun generate(
     val module = decodeNamedModule(bytes)
     val code = ModuleCompiler(
         module = module,
-        types = module.typeResolver(),
         recordProvenance = false,
         devirtualiseIndirectCalls = !options.meterFuel && !options.interruptible,
     ).getOrThrow { IllegalStateException(it.toString()) }
@@ -157,7 +155,6 @@ internal fun generateWithTrapSites(
     val module = decodeNamedModule(bytes)
     val code = ModuleCompiler(
         module = module,
-        types = module.typeResolver(),
         recordProvenance = true,
         devirtualiseIndirectCalls = false,
     ).getOrThrow { IllegalStateException(it.toString()) }

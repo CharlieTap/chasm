@@ -2,27 +2,28 @@ package io.github.charlietap.chasm.compiler.backend.analysis.declarations
 
 import io.github.charlietap.chasm.ast.module.Export
 import io.github.charlietap.chasm.ast.module.Import
+import io.github.charlietap.chasm.ast.module.toInt
 import io.github.charlietap.chasm.compiled.format.ExportRow
 import io.github.charlietap.chasm.compiled.format.ImportRow
 import io.github.charlietap.chasm.declarations.ModuleDeclarations
-import io.github.charlietap.chasm.declarations.ModuleTypeResolver
-import io.github.charlietap.chasm.type.GlobalType
 import io.github.charlietap.chasm.type.MemoryType
-import io.github.charlietap.chasm.type.TableType
+import io.github.charlietap.chasm.type.table.CanonicalTableType
+import io.github.charlietap.chasm.type.table.TypeWord
 
 internal class InterfaceRows(
     private val declarations: ModuleDeclarations,
 ) {
 
-    private val functionTypes = ModuleTypeResolver.functionTypeIndices(declarations.imports, declarations.functionTypeIndices)
-    private val tableTypes = imported<Import.Descriptor.Table, TableType> { descriptor -> descriptor.type } +
+    private val functionTypes = imported<Import.Descriptor.Function, Int> { descriptor -> descriptor.typeIndex.toInt() } +
+        declarations.functionTypeIndices.asList()
+    private val tableTypes = imported<Import.Descriptor.Table, CanonicalTableType> { descriptor -> descriptor.type } +
         declarations.tables.map { table -> table.type }
     private val memoryTypes = imported<Import.Descriptor.Memory, MemoryType> { descriptor -> descriptor.type } +
         declarations.memories
-    private val globalTypes = imported<Import.Descriptor.Global, GlobalType> { descriptor -> descriptor.type } +
+    private val globalTypes = imported<Import.Descriptor.Global, TypeWord> { descriptor -> descriptor.type } +
         declarations.globals.map { global -> global.type }
-    private val tagTypes = imported<Import.Descriptor.Tag, Int> { descriptor -> descriptor.type.typeIndex } +
-        declarations.tags.map { tag -> tag.typeIndex }
+    private val tagTypes = imported<Import.Descriptor.Tag, Int> { descriptor -> descriptor.type.typeIndex.toInt() } +
+        declarations.tags.map { tag -> tag.typeIndex.toInt() }
 
     fun imports(): List<ImportRow> {
         return declarations.imports.map { import ->
@@ -33,7 +34,7 @@ internal class InterfaceRows(
                 is Import.Descriptor.Table -> ImportRow.Table(moduleName, entityName, descriptor.type)
                 is Import.Descriptor.Memory -> ImportRow.Memory(moduleName, entityName, descriptor.type)
                 is Import.Descriptor.Global -> ImportRow.Global(moduleName, entityName, descriptor.type)
-                is Import.Descriptor.Tag -> ImportRow.Tag(moduleName, entityName, descriptor.type.typeIndex)
+                is Import.Descriptor.Tag -> ImportRow.Tag(moduleName, entityName, descriptor.type.typeIndex.toInt())
             }
         }
     }

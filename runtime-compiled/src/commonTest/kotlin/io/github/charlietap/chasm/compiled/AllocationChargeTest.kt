@@ -98,7 +98,7 @@ class AllocationChargeTest {
         val storeRuntime = StoreRuntime(RuntimeStore(config = payload.config))
         val managedStore = ManagedStore(storeRuntime.store)
         val store = ManagedStoreEngine(storeRuntime, managedStore) { instances ->
-            CompiledInstantiator(payload, storeRuntime, managedStore, managedStore.types.registry, instances, StoreModuleNames(), compiledModuleInstantiator())
+            CompiledInstantiator(payload, storeRuntime, managedStore, instances, StoreModuleNames(), compiledModuleInstantiator())
         }.store
         val instance = runBlocking { instance(store, module, emptyList()) }.expect("heap_limit_charges instantiates")
 

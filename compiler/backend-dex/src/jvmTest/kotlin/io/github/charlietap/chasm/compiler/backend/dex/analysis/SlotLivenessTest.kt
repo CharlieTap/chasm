@@ -25,7 +25,7 @@ import io.github.charlietap.chasm.compiler.backend.function.EdgeTransfersBuilder
 import io.github.charlietap.chasm.compiler.backend.function.LivenessSolver
 import io.github.charlietap.chasm.compiler.backend.function.SlotLiveness
 import io.github.charlietap.chasm.compiler.frontend.ModuleCompiler
-import io.github.charlietap.chasm.type.ValueType
+import io.github.charlietap.chasm.type.table.TypeWord
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -219,7 +219,7 @@ class SlotLivenessTest {
 
         override fun value(
             slot: Int,
-            type: ValueType,
+            type: TypeWord,
         ) {
             set(slot)
         }

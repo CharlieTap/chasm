@@ -19,7 +19,7 @@ class StorageTreeTest {
 
     private val loader = CompiledStruct::class.java.classLoader
     private val tree = STORAGE_FAMILY.classes.filter { storageClass -> "x" !in storageClass.name.substringAfterLast('/') && !storageClass.final }
-    private val rtt = Rtt(0, "tree", fakeEngine(), null, null)
+    private val rtt = Rtt(0, fakeEngine(), null)
 
     @Test
     fun `every tree class exists with its superclass and lanes`() {

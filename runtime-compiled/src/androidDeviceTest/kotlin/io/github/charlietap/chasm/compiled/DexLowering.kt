@@ -33,7 +33,7 @@ internal fun lowerDex(
 
     val backend = DexBackend(options)
     val spaces = ModuleIndexSpaces(module)
-    val referenceTests = ReferenceTests(module.definedTypes)
+    val referenceTests = ReferenceTests(module.types)
     val summaries = code.functions.map(FunctionSummarizer(spaces, referenceTests)::summarize)
     val types = backend.typePlanner().plan(module, ModuleDeclarationsFactory(module), spaces, referenceTests)
     val plan = backend.linkPlanner().link(types, code, summaries)

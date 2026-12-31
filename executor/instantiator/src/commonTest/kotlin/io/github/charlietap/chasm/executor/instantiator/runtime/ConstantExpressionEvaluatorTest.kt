@@ -10,7 +10,6 @@ import io.github.charlietap.chasm.fixture.executor.instantiator.constantExpressi
 import io.github.charlietap.chasm.fixture.runtime.instance.globalInstance
 import io.github.charlietap.chasm.fixture.runtime.instance.moduleInstance
 import io.github.charlietap.chasm.fixture.runtime.store
-import io.github.charlietap.chasm.fixture.type.table.abstractTypeWord
 import io.github.charlietap.chasm.runtime.address.Address
 import io.github.charlietap.chasm.runtime.encoder.RV_NULL
 import io.github.charlietap.chasm.runtime.encoder.RV_SHIFT_BITS
@@ -73,7 +72,7 @@ class ConstantExpressionEvaluatorTest {
 
     @Test
     fun `references encode as the runtime stores them`() {
-        assertEquals(Ok(RV_NULL), evaluate(ConstantInstruction.RefNull(abstractTypeWord(nullable = true))))
+        assertEquals(Ok(RV_NULL), evaluate(ConstantInstruction.RefNull))
         assertEquals(
             Ok((0x7FFFFFFFL shl RV_SHIFT_BITS) or RV_TYPE_I31),
             evaluate(ConstantInstruction.I32Const(-1), ConstantInstruction.RefI31),

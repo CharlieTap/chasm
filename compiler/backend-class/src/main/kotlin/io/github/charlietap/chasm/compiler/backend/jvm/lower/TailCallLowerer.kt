@@ -11,8 +11,7 @@ import io.github.charlietap.chasm.compiler.backend.abi.REQUEST_TAIL_REFERENCE_OB
 import io.github.charlietap.chasm.compiler.backend.abi.Resource
 import io.github.charlietap.chasm.compiler.backend.analysis.form.Operand
 import io.github.charlietap.chasm.compiler.backend.analysis.isSelfTailCall
-import io.github.charlietap.chasm.type.FunctionType
-import io.github.charlietap.chasm.type.ValueType
+import io.github.charlietap.chasm.type.table.CanonicalFunctionType
 import io.github.charlietap.klaas.Instruction
 import io.github.charlietap.klaas.LocalKind
 
@@ -72,9 +71,9 @@ private fun LowerContext.chunkSelfTailCall(
     emit.invokeStatic(FRAME)
     emit.store(LocalKind.Reference, locals.frameArray)
 
-    val parameters = type.params.types
+    val parameters = type.parameters
     arguments.forEachIndexed { index, argument ->
-        if (parameters[index] is ValueType.Reference) {
+        if (parameters[index].isReference) {
             emit.load(LocalKind.Reference, locals.objectFrame)
             emit.int(index)
             pushObject(argument)
@@ -123,7 +122,7 @@ internal fun LowerContext.resetSlots(
 
 private inline fun LowerContext.requestTailCall(
     arguments: List<Operand>,
-    type: FunctionType,
+    type: CanonicalFunctionType,
     target: () -> MethodRef,
 ) {
     packOwnedArguments(type, arguments)

@@ -5,7 +5,7 @@ import io.github.charlietap.chasm.cir.CirFunction
 import io.github.charlietap.chasm.compiler.backend.analysis.BoundsCheckStorage
 import io.github.charlietap.chasm.compiler.backend.analysis.FrameFacts
 import io.github.charlietap.chasm.compiler.backend.analysis.InstructionTable
-import io.github.charlietap.chasm.type.FunctionType
+import io.github.charlietap.chasm.type.table.CanonicalFunctionType
 
 @InternalChasmApi
 enum class FrameEntry {
@@ -18,7 +18,7 @@ class FunctionPlan internal constructor(
     val function: CirFunction,
     val table: InstructionTable,
     val frame: FrameFacts,
-    val signature: FunctionType,
+    val signature: CanonicalFunctionType,
     val memory: MemoryMode,
     val isLeaf: Boolean,
     val edges: EdgeTransfers,

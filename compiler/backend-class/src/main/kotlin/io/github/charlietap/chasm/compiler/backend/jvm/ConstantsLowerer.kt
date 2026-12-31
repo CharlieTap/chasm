@@ -38,8 +38,7 @@ import io.github.charlietap.chasm.compiler.backend.module.bindingDescriptor
 import io.github.charlietap.chasm.runtime.execution.I31_BYTES
 import io.github.charlietap.chasm.runtime.execution.arrayBytes
 import io.github.charlietap.chasm.runtime.execution.maximumArrayLength
-import io.github.charlietap.chasm.type.NumberType
-import io.github.charlietap.chasm.type.ValueType
+import io.github.charlietap.chasm.type.table.TypeWord
 import io.github.charlietap.klaas.ClassAccess
 import io.github.charlietap.klaas.Instruction
 import io.github.charlietap.klaas.LocalKind
@@ -245,7 +244,7 @@ private class ConstantsWriter(
         private fun globalGet(global: Int) {
 
             val type = lowering.declarations.globalType(GlobalIndex(global))
-            if (type is ValueType.Reference) {
+            if (type.isReference) {
                 push(StackValueKind.OBJECT) {
                     emit.pushResource(Resource.ReferenceGlobal(global))
                     emit.getField(REFERENCE_GLOBAL_VALUE)
@@ -253,8 +252,7 @@ private class ConstantsWriter(
                 return
             }
 
-            val number = (type as ValueType.Number).numberType
-            val kind = if (number == NumberType.I32 || number == NumberType.F32) StackValueKind.NARROW else StackValueKind.WIDE
+            val kind = if (type.bits == TypeWord.I32 || type.bits == TypeWord.F32) StackValueKind.NARROW else StackValueKind.WIDE
             push(kind) {
                 emit.pushResource(Resource.Global(global))
                 emit.getField(GLOBAL_VALUE)

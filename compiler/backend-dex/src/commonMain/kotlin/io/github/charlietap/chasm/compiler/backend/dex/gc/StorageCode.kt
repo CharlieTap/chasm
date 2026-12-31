@@ -11,9 +11,7 @@ import io.github.charlietap.chasm.compiler.backend.analysis.gc.StructStorage
 import io.github.charlietap.chasm.compiler.backend.dex.lower.LowerContext
 import io.github.charlietap.chasm.compiler.backend.dex.lower.Registers
 import io.github.charlietap.chasm.compiler.backend.dex.lower.loadObject
-import io.github.charlietap.chasm.type.FieldType
-import io.github.charlietap.chasm.type.PackedType
-import io.github.charlietap.chasm.type.StorageType
+import io.github.charlietap.chasm.type.table.TypeWord
 import io.github.charlietap.dexter.ArrayKind
 import io.github.charlietap.dexter.BinaryOp
 import io.github.charlietap.dexter.Conversion
@@ -105,30 +103,31 @@ internal fun LowerContext.combineLanes(
 }
 
 internal fun LowerContext.extendPacked(
-    type: FieldType,
+    type: TypeWord,
     register: Int,
     signed: Boolean?,
 ) {
-    when {
-        signed != true -> Unit
-        packedType(type) == PackedType.I8 -> emit.convert(Conversion.IntToByte, register, register)
-        packedType(type) == PackedType.I16 -> emit.convert(Conversion.IntToShort, register, register)
+
+    if (signed != true) {
+        return
+    }
+
+    when (type.storage.bits) {
+        TypeWord.I8 -> emit.convert(Conversion.IntToByte, register, register)
+        TypeWord.I16 -> emit.convert(Conversion.IntToShort, register, register)
+        else -> Unit
     }
 }
 
 internal fun LowerContext.maskPacked(
-    type: FieldType,
+    type: TypeWord,
     register: Int,
 ) {
-    when (packedType(type)) {
-        PackedType.I8 -> emit.literal(LiteralOp.AndInt, register, register, BYTE_MASK)
-        PackedType.I16 -> emit.convert(Conversion.IntToChar, register, register)
-        null -> Unit
+    when (type.storage.bits) {
+        TypeWord.I8 -> emit.literal(LiteralOp.AndInt, register, register, BYTE_MASK)
+        TypeWord.I16 -> emit.convert(Conversion.IntToChar, register, register)
+        else -> Unit
     }
-}
-
-private fun packedType(type: FieldType): PackedType? {
-    return (type.storageType as? StorageType.Packed)?.type
 }
 
 internal const val SPILLED_INTS_TYPE = "[I"

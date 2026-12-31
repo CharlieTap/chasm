@@ -8,10 +8,7 @@ import io.github.charlietap.chasm.runtime.compiled.gc.storage.I32Array
 import io.github.charlietap.chasm.runtime.compiled.gc.storage.I64Array
 import io.github.charlietap.chasm.runtime.compiled.gc.storage.I8Array
 import io.github.charlietap.chasm.runtime.compiled.gc.storage.RefArray
-import io.github.charlietap.chasm.type.FieldType
-import io.github.charlietap.chasm.type.PackedType
-import io.github.charlietap.chasm.type.StorageType
-import io.github.charlietap.chasm.type.ValueType
+import io.github.charlietap.chasm.type.table.TypeWord
 
 @InternalChasmApi
 sealed interface StorageLayout
@@ -22,7 +19,7 @@ internal data class StorageLane(
 )
 
 internal data class StorageField(
-    val type: FieldType,
+    val type: TypeWord,
     val lanes: List<StorageLane>,
 )
 
@@ -39,7 +36,7 @@ internal class StructStorageLayout(
 
     private val fieldLanes: Array<Array<StorageLane>> = Array(fields.size) { index -> fields[index].lanes.toTypedArray() }
 
-    private val isReferenceField = BooleanArray(fields.size) { index -> holdsReference(fields[index].type) }
+    private val isReferenceField = BooleanArray(fields.size) { index -> fields[index].type.isReference }
 
     private val packedMasks = IntArray(fields.size) { index -> packedMask(fields[index].type) }
 
@@ -213,15 +210,11 @@ internal class StructStorageLayout(
         }
     }
 
-    private fun holdsReference(type: FieldType): Boolean {
-        return (type.storageType as? StorageType.Value)?.type is ValueType.Reference
-    }
-
-    private fun packedMask(type: FieldType): Int {
-        return when ((type.storageType as? StorageType.Packed)?.type) {
-            PackedType.I8 -> I8_MASK
-            PackedType.I16 -> I16_MASK
-            null -> ALL_BITS
+    private fun packedMask(type: TypeWord): Int {
+        return when (type.storage.bits) {
+            TypeWord.I8 -> I8_MASK
+            TypeWord.I16 -> I16_MASK
+            else -> ALL_BITS
         }
     }
 
@@ -237,7 +230,7 @@ internal const val MAX_INLINE_INT_LANES = 23
 internal const val MIN_BULK_READ_FIELDS = 2
 
 internal class ArrayStorageLayout(
-    val type: FieldType,
+    val type: TypeWord,
     val element: ArrayElement,
 ) : StorageLayout {
 

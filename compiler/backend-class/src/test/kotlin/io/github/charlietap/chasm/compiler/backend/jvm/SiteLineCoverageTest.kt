@@ -1,7 +1,6 @@
 package io.github.charlietap.chasm.compiler.backend.jvm
 
 import com.github.michaelbull.result.getOrThrow
-import io.github.charlietap.chasm.ast.module.typeResolver
 import io.github.charlietap.chasm.compiled.format.TRAP_SITES_EXTENSION
 import io.github.charlietap.chasm.compiled.format.TrapSitesOpener
 import io.github.charlietap.chasm.compiler.backend.abi.DIVIDE_BY_ZERO
@@ -79,7 +78,7 @@ class SiteLineCoverageTest {
 
         listOf("2.0/sqlite3.wasm", "3.0/kotlinx_serialization_json.wasm").forEach { path ->
             val module = decodeModule(File(root, path).readBytes())
-            val code = ModuleCompiler(module, module.typeResolver(), recordProvenance = true, devirtualiseIndirectCalls = false)
+            val code = ModuleCompiler(module, recordProvenance = true, devirtualiseIndirectCalls = false)
                 .getOrThrow { error -> IllegalStateException(error.toString()) }
             val options = JvmOptions(entryClass = "chasm.sites.WasmModule", runtime = RuntimeConfig(stacktraces = true))
             val methodSites = ConcurrentHashMap<String, MethodSites>()
@@ -128,7 +127,7 @@ class SiteLineCoverageTest {
 
         val bytes = fixture("two_sites")
         val module = decodeModule(bytes)
-        val code = ModuleCompiler(module, module.typeResolver(), recordProvenance = true, devirtualiseIndirectCalls = false)
+        val code = ModuleCompiler(module, recordProvenance = true, devirtualiseIndirectCalls = false)
             .getOrThrow { error -> IllegalStateException(error.toString()) }
         val offsets = WasmFunctionBodyOffsets(ModuleConfig(), bytes).map { functionOffsets -> checkNotNull(functionOffsets) }
         val options = JvmOptions(entryClass = "chasm.sites.WasmModule", runtime = RuntimeConfig(stacktraces = true))

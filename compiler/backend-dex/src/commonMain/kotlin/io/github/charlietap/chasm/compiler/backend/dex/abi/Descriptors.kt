@@ -8,7 +8,7 @@ import io.github.charlietap.chasm.compiler.backend.abi.returnDescriptor
 import io.github.charlietap.chasm.compiler.backend.abi.signatureKey
 import io.github.charlietap.chasm.compiler.backend.abi.takesArgumentArray
 import io.github.charlietap.chasm.compiler.backend.abi.valueDescriptor
-import io.github.charlietap.chasm.type.FunctionType
+import io.github.charlietap.chasm.type.table.CanonicalFunctionType
 import io.github.charlietap.dexter.ClassType
 import io.github.charlietap.dexter.DexField
 import io.github.charlietap.dexter.DexMethod
@@ -26,10 +26,10 @@ internal data class Invocation(
 )
 
 internal class FunctionSignature(
-    type: FunctionType,
+    type: CanonicalFunctionType,
     reference: String,
 ) {
-    val parameterDescriptors: List<String> = type.params.types.map { parameter -> valueDescriptor(parameter, reference) }
+    val parameterDescriptors: List<String> = type.parameters.map { parameter -> valueDescriptor(parameter, reference) }
 
     val parameterOffsets: IntArray = descriptorOffsets(parameterDescriptors)
 

@@ -11,7 +11,6 @@ import io.github.charlietap.chasm.compiler.backend.abi.OPEN_FRAME
 import io.github.charlietap.chasm.compiler.backend.abi.RESULT_REFERENCES
 import io.github.charlietap.chasm.compiler.backend.abi.UNREACHABLE
 import io.github.charlietap.chasm.compiler.backend.abi.takesReferenceArray
-import io.github.charlietap.chasm.type.ValueType
 import io.github.charlietap.dexter.ArrayKind
 import io.github.charlietap.dexter.BinaryOp
 import io.github.charlietap.dexter.Cond
@@ -96,8 +95,8 @@ private fun LowerContext.storeParameters() {
         if (!takesReferenceArray(facts.plan.frame.type, worker.referenceDescriptor)) return
         emit.moveObject(Registers.W1, registers.parameter(1))
         emit.moveObject(Registers.SECOND_OBJECT, registers.objectFrame)
-        facts.plan.frame.type.params.types.forEachIndexed { index, type ->
-            if (type !is ValueType.Reference) return@forEachIndexed
+        facts.plan.frame.type.parameters.forEachIndexed { index, type ->
+            if (!type.isReference) return@forEachIndexed
             emit.const(Registers.I1, index)
             emit.arrayGet(ArrayKind.Object, Registers.THIRD_OBJECT, Registers.W1, Registers.I1)
             emit.arrayPut(ArrayKind.Object, Registers.THIRD_OBJECT, Registers.SECOND_OBJECT, Registers.I1)
@@ -160,14 +159,14 @@ private fun LowerContext.returnFromFrame() {
     emit.newArray(Registers.W2, Registers.I3, "[J")
     emit.const(Registers.I0, 0)
     emit.invoke(ARRAYCOPY, Registers.OBJECT, Registers.I2, Registers.W2, Registers.I0, Registers.I3)
-    val types = facts.plan.frame.type.results.types
-    if (types.any { type -> type is ValueType.Reference }) {
+    val types = facts.plan.frame.type.results
+    if (types.any { type -> type.isReference }) {
         emit.const(Registers.I0, resultCount)
         emit.invoke(RESULT_REFERENCES, Registers.CONTEXT, Registers.I0)
         emit.moveResultObject(Registers.THIRD_OBJECT)
         emit.moveObject(Registers.SECOND_OBJECT, registers.objectFrame)
         types.forEachIndexed { index, type ->
-            if (type !is ValueType.Reference) return@forEachIndexed
+            if (!type.isReference) return@forEachIndexed
             emit.const(Registers.I1, index)
             emit.arrayGet(ArrayKind.Object, Registers.OBJECT, Registers.SECOND_OBJECT, Registers.I1)
             emit.arrayPut(ArrayKind.Object, Registers.OBJECT, Registers.THIRD_OBJECT, Registers.I1)

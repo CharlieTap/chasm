@@ -1,15 +1,15 @@
 package io.github.charlietap.chasm.runtime.compiled.gc
 
 import io.github.charlietap.chasm.embedding.reference.readStructFields
+import io.github.charlietap.chasm.fixture.type.table.abstractTypeWord
+import io.github.charlietap.chasm.fixture.type.table.f32TypeWord
+import io.github.charlietap.chasm.fixture.type.table.f64TypeWord
+import io.github.charlietap.chasm.fixture.type.table.i16TypeWord
+import io.github.charlietap.chasm.fixture.type.table.i32TypeWord
+import io.github.charlietap.chasm.fixture.type.table.i64TypeWord
+import io.github.charlietap.chasm.fixture.type.table.i8TypeWord
 import io.github.charlietap.chasm.runtime.compiled.gc.storage.Struct_I23_R18__I_II_II_IRx18_Spill
-import io.github.charlietap.chasm.type.AbstractHeapType
-import io.github.charlietap.chasm.type.FieldType
-import io.github.charlietap.chasm.type.Mutability
-import io.github.charlietap.chasm.type.NumberType
-import io.github.charlietap.chasm.type.PackedType
-import io.github.charlietap.chasm.type.ReferenceType
-import io.github.charlietap.chasm.type.StorageType
-import io.github.charlietap.chasm.type.ValueType
+import io.github.charlietap.chasm.type.table.TypeWord
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -18,7 +18,7 @@ import kotlin.test.assertFailsWith
 class StructStorageLayoutTest {
 
     private val layout = StructStorageLayout(FIELDS, bytes = 0) { rtt -> Struct_I23_R18__I_II_II_IRx18_Spill(rtt) }
-    private val rtt = Rtt(0, "layout", fakeEngine(), null, layout)
+    private val rtt = describedRtt(0, layout)
 
     @Test
     fun `reading a range of fields returns what reading each field returns`() {
@@ -138,18 +138,18 @@ class StructStorageLayoutTest {
         const val STALE = -1L
 
         val FIELDS = listOf(
-            field(StorageType.Value(ValueType.Number(NumberType.I32)), lane(0)),
-            field(StorageType.Packed(PackedType.I8), lane(1)),
-            field(StorageType.Packed(PackedType.I16), lane(2)),
-            field(StorageType.Value(ValueType.Number(NumberType.I64)), lane(3), lane(4)),
-            field(StorageType.Value(ValueType.Number(NumberType.F32)), lane(5)),
-            field(StorageType.Value(ValueType.Number(NumberType.F64)), lane(6), lane(7)),
-            field(StorageType.Value(ValueType.Reference(ReferenceType.RefNull(AbstractHeapType.Any))), lane(0)),
-            field(StorageType.Value(ValueType.Number(NumberType.I32)), lane(8)),
-            field(StorageType.Value(ValueType.Number(NumberType.I32)), lane(22)),
-            field(StorageType.Value(ValueType.Number(NumberType.I32)), spilled(0)),
-            field(StorageType.Value(ValueType.Number(NumberType.I64)), spilled(1), spilled(2)),
-            field(StorageType.Value(ValueType.Number(NumberType.I64)), lane(21), spilled(3)),
+            field(i32TypeWord(), lane(0)),
+            field(i8TypeWord(), lane(1)),
+            field(i16TypeWord(), lane(2)),
+            field(i64TypeWord(), lane(3), lane(4)),
+            field(f32TypeWord(), lane(5)),
+            field(f64TypeWord(), lane(6), lane(7)),
+            field(abstractTypeWord(TypeWord.ANY, nullable = true), lane(0)),
+            field(i32TypeWord(), lane(8)),
+            field(i32TypeWord(), lane(22)),
+            field(i32TypeWord(), spilled(0)),
+            field(i64TypeWord(), spilled(1), spilled(2)),
+            field(i64TypeWord(), lane(21), spilled(3)),
         )
 
         val NUMBER_FIELDS = FIELDS.indices.filter { index -> index != REFERENCE_FIELD }
@@ -180,10 +180,10 @@ class StructStorageLayoutTest {
         }
 
         fun field(
-            storage: StorageType,
+            type: TypeWord,
             vararg lanes: StorageLane,
         ): StorageField {
-            return StorageField(FieldType(storage, Mutability.Var), lanes.toList())
+            return StorageField(type.mutable(), lanes.toList())
         }
     }
 }

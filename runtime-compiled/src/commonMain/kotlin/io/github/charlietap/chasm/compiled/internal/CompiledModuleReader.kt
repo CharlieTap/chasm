@@ -4,7 +4,6 @@ import io.github.charlietap.chasm.compiled.CompiledModule
 import io.github.charlietap.chasm.compiled.CompiledModuleError
 import io.github.charlietap.chasm.compiled.format.ArtifactTarget
 import io.github.charlietap.chasm.compiled.format.COMPILED_RUNTIME_ABI
-import io.github.charlietap.chasm.compiled.format.HeapTypeDecoder
 import io.github.charlietap.chasm.compiled.format.ModuleTableReader
 import io.github.charlietap.chasm.compiled.format.TrapSitesOpener
 import io.github.charlietap.chasm.compiled.format.TrapSitesStamper
@@ -24,9 +23,9 @@ internal fun compiledModuleReader(): CompiledModuleReader {
         initializer = SharedCodeClassInitializer(),
         ownedClasses = OwnedClassResolver(),
         loaderClasses = LoaderClassResolver(),
-        tables = ModuleTableOpener(ModuleTableReader(HeapTypeDecoder())),
+        tables = ModuleTableOpener(ModuleTableReader()),
         definitions = ModuleDefinitions(),
-        plans = InstantiationPlanReader(ProgramDecoder(HeapTypeDecoder())),
+        plans = InstantiationPlanReader(ProgramDecoder()),
     )
 }
 

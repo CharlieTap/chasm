@@ -37,7 +37,6 @@ import io.github.charlietap.chasm.compiler.backend.module.ClassPlan
 import io.github.charlietap.chasm.compiler.backend.module.ModulePlan
 import io.github.charlietap.chasm.compiler.backend.shape.TargetProfile
 import io.github.charlietap.chasm.declarations.ModuleDeclarations
-import io.github.charlietap.chasm.type.DefinedType
 import io.github.charlietap.klaas.ClassAccess
 import io.github.charlietap.klaas.ClassBuilder
 import io.github.charlietap.klaas.Klaas
@@ -55,7 +54,6 @@ internal class ClassModuleContext(
     val referenceTests: ReferenceTests = plan.types.referenceTests
     val effects: CallEffects = plan.effects
 
-    val definedTypes: List<DefinedType> = declarations.definedTypes
     val storagePlans: StoragePlans = plan.types.storage
     val structSizes: StructSizes = plan.types.sizes
     val gcHeapLimit: Long? = options.runtime.limits.memory.gcHeap?.value
@@ -123,7 +121,7 @@ internal fun classModuleContext(
 
     val backend = ClassBackend(options)
     val spaces = ModuleIndexSpaces(module)
-    val referenceTests = ReferenceTests(module.definedTypes)
+    val referenceTests = ReferenceTests(module.types)
     val summaries = code.functions.map(FunctionSummarizer(spaces, referenceTests)::summarize)
     val types = backend.typePlanner().plan(module, declarations, spaces, referenceTests)
     val plan = backend.linkPlanner(processors).link(types, code, summaries)

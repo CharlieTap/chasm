@@ -4,32 +4,28 @@ import io.github.charlietap.chasm.fixture.runtime.instance.elementInstance
 import io.github.charlietap.chasm.fixture.runtime.instance.hostFunctionInstance
 import io.github.charlietap.chasm.fixture.runtime.instance.tableInstance
 import io.github.charlietap.chasm.fixture.runtime.store
+import io.github.charlietap.chasm.fixture.type.table.abstractTypeWord
+import io.github.charlietap.chasm.fixture.type.table.i64TypeWord
+import io.github.charlietap.chasm.fixture.type.table.i8TypeWord
 import io.github.charlietap.chasm.reference.I31Reference
 import io.github.charlietap.chasm.runtime.compiled.gc.storage.I64Array
 import io.github.charlietap.chasm.runtime.compiled.gc.storage.I8Array
 import io.github.charlietap.chasm.runtime.compiled.gc.storage.RefArray
 import io.github.charlietap.chasm.runtime.compiled.gc.storage.Struct_I0_R1__R
 import io.github.charlietap.chasm.runtime.compiled.gc.storage.Struct_I23_R18__I_II_II_IRx18_Spill
-import io.github.charlietap.chasm.type.AbstractHeapType
-import io.github.charlietap.chasm.type.FieldType
-import io.github.charlietap.chasm.type.Mutability
-import io.github.charlietap.chasm.type.NumberType
-import io.github.charlietap.chasm.type.PackedType
-import io.github.charlietap.chasm.type.ReferenceType
-import io.github.charlietap.chasm.type.StorageType
-import io.github.charlietap.chasm.type.ValueType
+import io.github.charlietap.chasm.type.table.TypeWord
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class LiveHeapWalkTest {
 
     private val nodeLayout = StructStorageLayout(listOf(StorageField(NEXT, listOf(StorageLane(0, false)))), bytes = NODE_BYTES) { rtt -> Struct_I0_R1__R(rtt) }
-    private val nodeRtt = Rtt(0, "node", fakeEngine(), null, nodeLayout)
-    private val bytesRtt = Rtt(1, "bytes", fakeEngine(), null, ArrayStorageLayout(I8_ELEMENT, ArrayElement.I8))
-    private val longsRtt = Rtt(2, "longs", fakeEngine(), null, ArrayStorageLayout(I64_ELEMENT, ArrayElement.I64))
-    private val referencesRtt = Rtt(3, "references", fakeEngine(), null, ArrayStorageLayout(NEXT, ArrayElement.REFERENCE))
+    private val nodeRtt = describedRtt(0, nodeLayout)
+    private val bytesRtt = describedRtt(1, ArrayStorageLayout(I8_ELEMENT, ArrayElement.I8))
+    private val longsRtt = describedRtt(2, ArrayStorageLayout(I64_ELEMENT, ArrayElement.I64))
+    private val referencesRtt = describedRtt(3, ArrayStorageLayout(NEXT, ArrayElement.REFERENCE))
     private val spilledLayout = StructStorageLayout(listOf(StorageField(NEXT, listOf(StorageLane(0, true)))), bytes = SPILLED_BYTES) { rtt -> Struct_I23_R18__I_II_II_IRx18_Spill(rtt) }
-    private val spilledRtt = Rtt(4, "spilled", fakeEngine(), null, spilledLayout)
+    private val spilledRtt = describedRtt(4, spilledLayout)
 
     @Test
     fun `a cycle is counted once and the walk ends`() {
@@ -171,8 +167,8 @@ class LiveHeapWalkTest {
     private companion object {
         const val NODE_BYTES = 16
         const val SPILLED_BYTES = 200
-        val NEXT = FieldType(StorageType.Value(ValueType.Reference(ReferenceType.RefNull(AbstractHeapType.Any))), Mutability.Var)
-        val I8_ELEMENT = FieldType(StorageType.Packed(PackedType.I8), Mutability.Var)
-        val I64_ELEMENT = FieldType(StorageType.Value(ValueType.Number(NumberType.I64)), Mutability.Var)
+        val NEXT = abstractTypeWord(TypeWord.ANY, nullable = true).mutable()
+        val I8_ELEMENT = i8TypeWord().mutable()
+        val I64_ELEMENT = i64TypeWord().mutable()
     }
 }

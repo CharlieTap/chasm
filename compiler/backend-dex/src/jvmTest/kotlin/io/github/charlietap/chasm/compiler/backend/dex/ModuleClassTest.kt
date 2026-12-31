@@ -10,7 +10,6 @@ import com.android.tools.smali.dexlib2.iface.reference.StringReference
 import com.github.michaelbull.result.getError
 import com.github.michaelbull.result.getOrThrow
 import io.github.charlietap.chasm.compiled.format.ArtifactTarget
-import io.github.charlietap.chasm.compiled.format.HeapTypeDecoder
 import io.github.charlietap.chasm.compiled.format.MODULE_TABLE_HEADER_BYTES
 import io.github.charlietap.chasm.compiled.format.ModuleTableReader
 import io.github.charlietap.chasm.compiled.format.TrapSitesStamper
@@ -22,7 +21,6 @@ import io.github.charlietap.chasm.compiler.backend.abi.COMPILED_MODULE
 import io.github.charlietap.chasm.compiler.backend.abi.ModuleSetting
 import io.github.charlietap.chasm.compiler.backend.abi.ModuleSettings
 import io.github.charlietap.chasm.compiler.backend.abi.binaryName
-import io.github.charlietap.chasm.compiler.backend.analysis.gc.RttKeys
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.STORAGE_FAMILY
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.StoragePlans
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.StructLanes
@@ -103,7 +101,7 @@ class ModuleClassTest {
         val generated = generate(decodeModule(fixture("memory")), OPTIONS)
         val entry = classes(generated.dex).getValue(ENTRY)
         val resource = checkNotNull(generated.resource(moduleResource("chasm/dex/WasmModule")))
-        val moduleKey = ModuleTableReader(HeapTypeDecoder()).header(resource.copyOf(MODULE_TABLE_HEADER_BYTES)).key
+        val moduleKey = ModuleTableReader().header(resource.copyOf(MODULE_TABLE_HEADER_BYTES)).key
         val sites = checkNotNull(generated.resource(trapSitesResource("chasm/dex/WasmModule")))
         val expected = ModuleSettings(OPTIONS.runtime, ArtifactTarget.ART, BYTE_ARRAY_BASE, mapsFaults = true, TrapSitesStamper().stamp(sites))
             .constants(moduleKey)
@@ -156,10 +154,10 @@ class ModuleClassTest {
 
         val module = decodeModule(fixture("gc"))
         val resource = checkNotNull(generate(module, OPTIONS).resource(moduleResource("chasm/dex/WasmModule")))
-        val reader = ModuleTableReader(HeapTypeDecoder())
+        val reader = ModuleTableReader()
         val header = reader.header(resource.copyOf(MODULE_TABLE_HEADER_BYTES))
         val lanes = reader.table(resource.copyOf(header.tableLength)).structLanes()
-        val expected = StructLanes(StoragePlans(module.definedTypes, RttKeys(module.definedTypes), STORAGE_FAMILY), module.definedTypes, StructSizes(ArtifactTarget.ART)).encode()
+        val expected = StructLanes(StoragePlans(module.types, STORAGE_FAMILY), module.types, StructSizes(ArtifactTarget.ART)).encode()
 
         assertTrue(expected.isNotEmpty())
         assertContentEquals(expected, lanes)

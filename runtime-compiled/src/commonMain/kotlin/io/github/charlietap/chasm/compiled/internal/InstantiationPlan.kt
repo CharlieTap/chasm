@@ -40,7 +40,7 @@ internal class InstantiationPlanReader(
         payloadLength: Long,
     ): InstantiationPlan {
 
-        val types = declared.types.definedTypes
+        val types = declared.types.moduleTypes.types
         val functions = table.functions()
         val importedTypes = declared.imports.mapNotNull { import -> (import as? ImportRow.Function)?.type }
         val elements = table.elements(types)
@@ -61,7 +61,7 @@ internal class InstantiationPlanReader(
             data = data,
             tableSteps = table.tableSteps(),
             memorySteps = memorySteps,
-            programs = table.programs().map { program -> programs.expression(program, types) },
+            programs = table.programs().map { program -> programs.expression(program) },
             elementSegments = IntArray(elements.size) { ordinal -> elements[ordinal].segment },
             dataSegments = IntArray(data.size) { ordinal -> data[ordinal].segment },
             payloadStart = table.payloadStart,

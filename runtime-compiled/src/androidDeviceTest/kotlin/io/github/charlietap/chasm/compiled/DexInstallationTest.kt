@@ -1,7 +1,6 @@
 package io.github.charlietap.chasm.compiled
 
 import com.github.michaelbull.result.getOrElse
-import io.github.charlietap.chasm.ast.module.typeResolver
 import io.github.charlietap.chasm.compiler.backend.dex.DexOptions
 import io.github.charlietap.chasm.compiler.backend.dex.abi.ART_BYTE_ARRAY_BASE_OFFSET
 import io.github.charlietap.chasm.compiler.backend.module.BindingLimits
@@ -58,7 +57,7 @@ class DexInstallationTest {
         val config = ModuleConfig()
         val decoded = WasmModuleDecoder(config, bytes).getOrElse { failure -> error("$failure") }
         val module = WasmModuleValidator(config, decoded).getOrElse { failure -> error("$failure") }
-        val code = ModuleCompiler(module, module.typeResolver(), recordProvenance = false, devirtualiseIndirectCalls = false)
+        val code = ModuleCompiler(module, recordProvenance = false, devirtualiseIndirectCalls = false)
             .getOrElse { failure -> error("$failure") }
         val executor = CallerParticipatingParallelTaskExecutor(Dispatchers.Default, LOWERING_WORKERS)
 

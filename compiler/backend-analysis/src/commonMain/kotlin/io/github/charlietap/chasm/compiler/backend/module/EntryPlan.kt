@@ -5,12 +5,10 @@ import io.github.charlietap.chasm.cir.CirModule
 import io.github.charlietap.chasm.cir.FunctionIndex
 import io.github.charlietap.chasm.compiler.backend.abi.EntryShape
 import io.github.charlietap.chasm.compiler.backend.analysis.FunctionSummary
-import io.github.charlietap.chasm.compiler.backend.analysis.gc.CanonicalFunctionTypes
-import io.github.charlietap.chasm.compiler.backend.analysis.gc.resolveDefinedType
-import io.github.charlietap.chasm.compiler.backend.analysis.gc.subType
 import io.github.charlietap.chasm.compiler.backend.function.SignatureId
-import io.github.charlietap.chasm.type.DefinedType
 import io.github.charlietap.chasm.type.ext.functionType
+import io.github.charlietap.chasm.type.table.ModuleTypes
+import io.github.charlietap.chasm.type.table.Types
 
 @InternalChasmApi
 enum class EntryGrouping {
@@ -71,15 +69,14 @@ class EntryPlanner(
 
         val spaces = types.spaces
         val buckets = LinkedHashMap<EntryBucket, MutableList<Int>>()
-        val keys = FunctionTypeKeys(spaces.definedTypes, CanonicalFunctionTypes(types.rttKeys))
-        val named = namedKeys(summaries, keys)
+        val named = namedTypes(summaries, spaces.types)
         val referenced = referencedFunctions(spaces.declaredReferences, summaries)
         val shapes = arrayOfNulls<EntryShape>(spaces.typeCount)
 
         for (function in code.functions) {
             val type = function.type.index
             val shape = shapes[type] ?: EntryShape(spaces.functionType(function.type), reference).also { created -> shapes[type] = created }
-            val bucket = bucket(function.index.index, type, shape, keys, named, referenced)
+            val bucket = bucket(function.index.index, type, shape, spaces.types, named, referenced)
             buckets.getOrPut(bucket, ::ArrayList) += function.index.index
         }
 
@@ -106,45 +103,55 @@ class EntryPlanner(
         function: Int,
         type: Int,
         shape: EntryShape,
-        keys: FunctionTypeKeys,
-        named: Set<String>,
+        types: ModuleTypes,
+        named: BooleanArray,
         referenced: BooleanArray,
     ): EntryBucket {
 
         if (limits.grouping == EntryGrouping.Shape || (limits.referencedOnly && !referenced[function])) {
-            return EntryBucket(shape, BucketKind.Residual, RESIDUAL_KEY)
+            return EntryBucket(shape, BucketKind.Residual, Types.NO_TYPE)
         }
 
-        val key = keys.key(type)
-        if (key in named) {
-            return EntryBucket(shape, BucketKind.NamedType, key)
+        val id = types.id(type)
+        if (named[id]) {
+            return EntryBucket(shape, BucketKind.NamedType, id)
         }
 
-        val ancestor = keys.nearestAncestor(type, named)
-        if (ancestor != null) {
+        val ancestor = nearestAncestor(id, types.types, named)
+        if (ancestor != Types.NO_SUPER_TYPE) {
             return EntryBucket(shape, BucketKind.NamedAncestor, ancestor)
         }
 
-        return EntryBucket(shape, BucketKind.Residual, RESIDUAL_KEY)
+        return EntryBucket(shape, BucketKind.Residual, Types.NO_TYPE)
     }
 
-    private fun namedKeys(
+    private fun namedTypes(
         summaries: List<FunctionSummary>,
-        keys: FunctionTypeKeys,
-    ): Set<String> {
+        types: ModuleTypes,
+    ): BooleanArray {
 
-        if (limits.grouping == EntryGrouping.Shape) {
-            return emptySet()
-        }
-
-        val named = HashSet<String>()
+        val named = BooleanArray(types.types.size)
         for (summary in summaries) {
             for (type in summary.indirectTypes) {
-                named += keys.key(type)
+                named[types.id(type)] = true
             }
         }
 
         return named
+    }
+
+    private fun nearestAncestor(
+        id: Int,
+        types: Types,
+        named: BooleanArray,
+    ): Int {
+
+        var ancestor = types.superType(id)
+        while (ancestor != Types.NO_SUPER_TYPE && !named[ancestor]) {
+            ancestor = types.superType(ancestor)
+        }
+
+        return ancestor
     }
 
     private fun referencedFunctions(
@@ -171,40 +178,10 @@ class EntryPlanner(
     private data class EntryBucket(
         val shape: EntryShape,
         val kind: BucketKind,
-        val key: String,
+        val type: Int,
     )
-
-    private class FunctionTypeKeys(
-        private val types: List<DefinedType>,
-        private val canonical: CanonicalFunctionTypes,
-    ) {
-
-        private val keys = arrayOfNulls<String>(types.size)
-
-        fun key(type: Int): String {
-            return keys[type] ?: canonical.key(checkNotNull(types[type].functionType()) { "type $type is not a function type" })
-                .also { key -> keys[type] = key }
-        }
-
-        fun nearestAncestor(
-            type: Int,
-            named: Set<String>,
-        ): String? {
-
-            var current = types[type]
-            while (true) {
-                val parent = current.subType().superTypes.singleOrNull() ?: return null
-                current = resolveDefinedType(parent, types, current)
-                val key = key(current.typeIndex)
-                if (key in named) {
-                    return key
-                }
-            }
-        }
-    }
 
     private companion object {
         const val NO_GROUP = -1
-        const val RESIDUAL_KEY = ""
     }
 }

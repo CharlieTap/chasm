@@ -1,8 +1,6 @@
 package io.github.charlietap.chasm.compiler.backend.analysis.declarations
 
-import io.github.charlietap.chasm.compiled.format.DefinedTypeIndices
 import io.github.charlietap.chasm.compiled.format.ElementRow
-import io.github.charlietap.chasm.compiled.format.HeapTypeEncoder
 import io.github.charlietap.chasm.compiled.format.TableStep
 import io.github.charlietap.chasm.compiled.format.ValueSource
 import io.github.charlietap.chasm.compiler.backend.abi.Resource
@@ -22,8 +20,8 @@ import io.github.charlietap.chasm.fixture.ast.module.tableIndex
 import io.github.charlietap.chasm.fixture.ast.module.typeIndex
 import io.github.charlietap.chasm.fixture.executor.instantiator.constantExpression
 import io.github.charlietap.chasm.fixture.executor.instantiator.elementSegmentDeclaration
-import io.github.charlietap.chasm.fixture.type.refNullReferenceType
-import io.github.charlietap.chasm.type.AbstractHeapType
+import io.github.charlietap.chasm.fixture.type.table.abstractTypeWord
+import io.github.charlietap.chasm.type.table.TypeWord
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -35,7 +33,7 @@ class TableStepPlannerTest {
     fun `an active segment of ref func items that nothing refers to is a function fill`() {
 
         val planner = TableStepPlanner(
-            ValueSourcePlanner(NumberFolder(emptyList(), 0), ProgramPool(HeapTypeEncoder(DefinedTypeIndices(emptyList())))),
+            ValueSourcePlanner(NumberFolder(emptyList(), 0), ProgramPool()),
             ReferencedSegments(
                 BindingPlan(ModuleIndexSpaces(module()), FunctionCensus(booleanArrayOf()), FunctionCensus(booleanArrayOf()), BindingLimits(8_000, 200)),
                 UsedBindings(0),
@@ -46,7 +44,7 @@ class TableStepPlannerTest {
         val plan = planner.plan(
             listOf(
                 elementSegmentDeclaration(
-                    refNullReferenceType(AbstractHeapType.Func),
+                    abstractTypeWord(TypeWord.FUNC, nullable = true),
                     listOf(constantExpression(ConstantInstruction.RefFunc(functionIndex(1u))), constantExpression(ConstantInstruction.RefFunc(functionIndex(2u)))),
                     ElementSegmentDeclaration.Mode.Active(tableIndex(0u), constantExpression(ConstantInstruction.I32Const(3))),
                 ),
@@ -64,7 +62,7 @@ class TableStepPlannerTest {
     fun `a ref null item is -1`() {
 
         val planner = TableStepPlanner(
-            ValueSourcePlanner(NumberFolder(emptyList(), 0), ProgramPool(HeapTypeEncoder(DefinedTypeIndices(emptyList())))),
+            ValueSourcePlanner(NumberFolder(emptyList(), 0), ProgramPool()),
             ReferencedSegments(
                 BindingPlan(ModuleIndexSpaces(module()), FunctionCensus(booleanArrayOf()), FunctionCensus(booleanArrayOf()), BindingLimits(8_000, 200)),
                 UsedBindings(0),
@@ -75,8 +73,8 @@ class TableStepPlannerTest {
         val plan = planner.plan(
             listOf(
                 elementSegmentDeclaration(
-                    refNullReferenceType(AbstractHeapType.Func),
-                    listOf(constantExpression(ConstantInstruction.RefFunc(functionIndex(1u))), constantExpression(ConstantInstruction.RefNull(AbstractHeapType.Func))),
+                    abstractTypeWord(TypeWord.FUNC, nullable = true),
+                    listOf(constantExpression(ConstantInstruction.RefFunc(functionIndex(1u))), constantExpression(ConstantInstruction.RefNull)),
                     ElementSegmentDeclaration.Mode.Active(tableIndex(0u), constantExpression(ConstantInstruction.I32Const(0))),
                 ),
             ),
@@ -94,21 +92,21 @@ class TableStepPlannerTest {
         val used = UsedBindings(binding.fieldCount)
         used.use(binding.field(Resource.Element(0)))
         val planner = TableStepPlanner(
-            ValueSourcePlanner(NumberFolder(emptyList(), 0), ProgramPool(HeapTypeEncoder(DefinedTypeIndices(emptyList())))),
+            ValueSourcePlanner(NumberFolder(emptyList(), 0), ProgramPool()),
             ReferencedSegments(binding, used, ConstantExpressions(module)),
         )
 
         val plan = planner.plan(
             listOf(
                 elementSegmentDeclaration(
-                    refNullReferenceType(AbstractHeapType.Func),
+                    abstractTypeWord(TypeWord.FUNC, nullable = true),
                     listOf(constantExpression(ConstantInstruction.RefFunc(functionIndex(1u)))),
                     ElementSegmentDeclaration.Mode.Active(tableIndex(0u), constantExpression(ConstantInstruction.I32Const(3))),
                 ),
             ),
         )
 
-        assertEquals(listOf(ElementRow(0, refNullReferenceType(AbstractHeapType.Func), listOf(ValueSource.Function(1)))), plan.rows)
+        assertEquals(listOf(ElementRow(0, abstractTypeWord(TypeWord.FUNC, nullable = true), listOf(ValueSource.Function(1)))), plan.rows)
         assertEquals(listOf(TableStep.CopyElement(0, ValueSource.Bits(3L), 0)), plan.steps)
     }
 
@@ -116,7 +114,7 @@ class TableStepPlannerTest {
     fun `an active segment with a global get item is a row plus a copy`() {
 
         val planner = TableStepPlanner(
-            ValueSourcePlanner(NumberFolder(emptyList(), 1), ProgramPool(HeapTypeEncoder(DefinedTypeIndices(emptyList())))),
+            ValueSourcePlanner(NumberFolder(emptyList(), 1), ProgramPool()),
             ReferencedSegments(
                 BindingPlan(ModuleIndexSpaces(module()), FunctionCensus(booleanArrayOf()), FunctionCensus(booleanArrayOf()), BindingLimits(8_000, 200)),
                 UsedBindings(0),
@@ -127,14 +125,14 @@ class TableStepPlannerTest {
         val plan = planner.plan(
             listOf(
                 elementSegmentDeclaration(
-                    refNullReferenceType(AbstractHeapType.Func),
+                    abstractTypeWord(TypeWord.FUNC, nullable = true),
                     listOf(constantExpression(ConstantInstruction.GlobalGet(globalIndex(0u)))),
                     ElementSegmentDeclaration.Mode.Active(tableIndex(0u), constantExpression(ConstantInstruction.I32Const(3))),
                 ),
             ),
         )
 
-        assertEquals(listOf(ElementRow(0, refNullReferenceType(AbstractHeapType.Func), listOf(ValueSource.Global(0)))), plan.rows)
+        assertEquals(listOf(ElementRow(0, abstractTypeWord(TypeWord.FUNC, nullable = true), listOf(ValueSource.Global(0)))), plan.rows)
         assertEquals(listOf(TableStep.CopyElement(0, ValueSource.Bits(3L), 0)), plan.steps)
     }
 
@@ -142,7 +140,7 @@ class TableStepPlannerTest {
     fun `a passive segment of ref func items that nothing refers to emits nothing`() {
 
         val planner = TableStepPlanner(
-            ValueSourcePlanner(NumberFolder(emptyList(), 0), ProgramPool(HeapTypeEncoder(DefinedTypeIndices(emptyList())))),
+            ValueSourcePlanner(NumberFolder(emptyList(), 0), ProgramPool()),
             ReferencedSegments(
                 BindingPlan(ModuleIndexSpaces(module()), FunctionCensus(booleanArrayOf()), FunctionCensus(booleanArrayOf()), BindingLimits(8_000, 200)),
                 UsedBindings(0),
@@ -153,7 +151,7 @@ class TableStepPlannerTest {
         val plan = planner.plan(
             listOf(
                 elementSegmentDeclaration(
-                    refNullReferenceType(AbstractHeapType.Func),
+                    abstractTypeWord(TypeWord.FUNC, nullable = true),
                     listOf(constantExpression(ConstantInstruction.RefFunc(functionIndex(1u)))),
                     ElementSegmentDeclaration.Mode.Passive,
                 ),
@@ -168,7 +166,7 @@ class TableStepPlannerTest {
     fun `a passive segment with a struct new item that nothing refers to still gets a row`() {
 
         val planner = TableStepPlanner(
-            ValueSourcePlanner(NumberFolder(emptyList(), 0), ProgramPool(HeapTypeEncoder(DefinedTypeIndices(emptyList())))),
+            ValueSourcePlanner(NumberFolder(emptyList(), 0), ProgramPool()),
             ReferencedSegments(
                 BindingPlan(ModuleIndexSpaces(module()), FunctionCensus(booleanArrayOf()), FunctionCensus(booleanArrayOf()), BindingLimits(8_000, 200)),
                 UsedBindings(0),
@@ -179,14 +177,14 @@ class TableStepPlannerTest {
         val plan = planner.plan(
             listOf(
                 elementSegmentDeclaration(
-                    refNullReferenceType(AbstractHeapType.Struct),
+                    abstractTypeWord(TypeWord.STRUCT, nullable = true),
                     listOf(constantExpression(ConstantInstruction.StructNew(typeIndex(0u)))),
                     ElementSegmentDeclaration.Mode.Passive,
                 ),
             ),
         )
 
-        assertEquals(listOf(ElementRow(0, refNullReferenceType(AbstractHeapType.Struct), listOf(ValueSource.Program(0)))), plan.rows)
+        assertEquals(listOf(ElementRow(0, abstractTypeWord(TypeWord.STRUCT, nullable = true), listOf(ValueSource.Program(0)))), plan.rows)
         assertEquals(emptyList(), plan.steps)
     }
 
@@ -198,21 +196,21 @@ class TableStepPlannerTest {
         val used = UsedBindings(binding.fieldCount)
         used.use(binding.field(Resource.Element(0)))
         val planner = TableStepPlanner(
-            ValueSourcePlanner(NumberFolder(emptyList(), 0), ProgramPool(HeapTypeEncoder(DefinedTypeIndices(emptyList())))),
+            ValueSourcePlanner(NumberFolder(emptyList(), 0), ProgramPool()),
             ReferencedSegments(binding, used, ConstantExpressions(module)),
         )
 
         val plan = planner.plan(
             listOf(
                 elementSegmentDeclaration(
-                    refNullReferenceType(AbstractHeapType.Func),
+                    abstractTypeWord(TypeWord.FUNC, nullable = true),
                     listOf(constantExpression(ConstantInstruction.RefFunc(functionIndex(1u)))),
                     ElementSegmentDeclaration.Mode.Declarative,
                 ),
             ),
         )
 
-        assertEquals(listOf(ElementRow(0, refNullReferenceType(AbstractHeapType.Func), listOf(ValueSource.Function(1)))), plan.rows)
+        assertEquals(listOf(ElementRow(0, abstractTypeWord(TypeWord.FUNC, nullable = true), listOf(ValueSource.Function(1)))), plan.rows)
         assertEquals(listOf(TableStep.DropElement(0)), plan.steps)
     }
 
@@ -220,7 +218,7 @@ class TableStepPlannerTest {
     fun `a declarative segment that nothing refers to emits nothing`() {
 
         val planner = TableStepPlanner(
-            ValueSourcePlanner(NumberFolder(emptyList(), 0), ProgramPool(HeapTypeEncoder(DefinedTypeIndices(emptyList())))),
+            ValueSourcePlanner(NumberFolder(emptyList(), 0), ProgramPool()),
             ReferencedSegments(
                 BindingPlan(ModuleIndexSpaces(module()), FunctionCensus(booleanArrayOf()), FunctionCensus(booleanArrayOf()), BindingLimits(8_000, 200)),
                 UsedBindings(0),
@@ -231,7 +229,7 @@ class TableStepPlannerTest {
         val plan = planner.plan(
             listOf(
                 elementSegmentDeclaration(
-                    refNullReferenceType(AbstractHeapType.Func),
+                    abstractTypeWord(TypeWord.FUNC, nullable = true),
                     listOf(constantExpression(ConstantInstruction.RefFunc(functionIndex(1u)))),
                     ElementSegmentDeclaration.Mode.Declarative,
                 ),
@@ -252,24 +250,24 @@ class TableStepPlannerTest {
         used.use(binding.field(Resource.Element(1)))
         used.use(binding.field(Resource.Element(2)))
         val planner = TableStepPlanner(
-            ValueSourcePlanner(NumberFolder(emptyList(), 0), ProgramPool(HeapTypeEncoder(DefinedTypeIndices(emptyList())))),
+            ValueSourcePlanner(NumberFolder(emptyList(), 0), ProgramPool()),
             ReferencedSegments(binding, used, ConstantExpressions(module)),
         )
 
         val plan = planner.plan(
             listOf(
                 elementSegmentDeclaration(
-                    refNullReferenceType(AbstractHeapType.Func),
+                    abstractTypeWord(TypeWord.FUNC, nullable = true),
                     listOf(constantExpression(ConstantInstruction.RefFunc(functionIndex(1u)))),
                     ElementSegmentDeclaration.Mode.Declarative,
                 ),
                 elementSegmentDeclaration(
-                    refNullReferenceType(AbstractHeapType.Func),
+                    abstractTypeWord(TypeWord.FUNC, nullable = true),
                     listOf(constantExpression(ConstantInstruction.RefFunc(functionIndex(2u)))),
                     ElementSegmentDeclaration.Mode.Active(tableIndex(0u), constantExpression(ConstantInstruction.I32Const(0))),
                 ),
                 elementSegmentDeclaration(
-                    refNullReferenceType(AbstractHeapType.Func),
+                    abstractTypeWord(TypeWord.FUNC, nullable = true),
                     listOf(constantExpression(ConstantInstruction.RefFunc(functionIndex(3u)))),
                     ElementSegmentDeclaration.Mode.Declarative,
                 ),

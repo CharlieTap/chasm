@@ -11,12 +11,12 @@ import io.github.charlietap.chasm.compiler.backend.analysis.FunctionSummary
 import io.github.charlietap.chasm.compiler.backend.analysis.ModuleIndexSpaces
 import io.github.charlietap.chasm.compiler.backend.function.SignatureId
 import io.github.charlietap.chasm.compiler.backend.function.SignatureIds
-import io.github.charlietap.chasm.type.FunctionType
+import io.github.charlietap.chasm.type.table.CanonicalFunctionType
 
 @InternalChasmApi
 class SignaturePlan internal constructor(
     private val classes: List<String>,
-    private val types: List<FunctionType>,
+    private val types: List<CanonicalFunctionType>,
     private val byType: IntArray,
     private val reference: String,
 ) {
@@ -33,7 +33,7 @@ class SignaturePlan internal constructor(
         return classes[id.index]
     }
 
-    fun type(id: SignatureId): FunctionType {
+    fun type(id: SignatureId): CanonicalFunctionType {
         return types[id.index]
     }
 
@@ -54,7 +54,7 @@ class SignaturePlanner(
     ): SignaturePlan {
 
         val idsByKey = LinkedHashMap<String, Int>()
-        val types = ArrayList<FunctionType>()
+        val types = ArrayList<CanonicalFunctionType>()
         val seen = BooleanArray(spaces.typeCount)
         for (summary in summaries) {
             for (typeIndex in summary.indirectTypes) {
@@ -63,7 +63,7 @@ class SignaturePlanner(
                 }
                 seen[typeIndex] = true
                 val type = spaces.functionType(TypeIndex(typeIndex))
-                if (type.params.types.size > MAX_PARAMETERS) {
+                if (type.parameters.size > MAX_PARAMETERS) {
                     continue
                 }
                 idsByKey.getOrPut(signatureKey(type, reference)) { types.size.also { types += type } }

@@ -1,8 +1,6 @@
 package io.github.charlietap.chasm.compiler.backend.analysis.declarations
 
 import io.github.charlietap.chasm.compiled.format.DataRow
-import io.github.charlietap.chasm.compiled.format.DefinedTypeIndices
-import io.github.charlietap.chasm.compiled.format.HeapTypeEncoder
 import io.github.charlietap.chasm.compiled.format.MemoryStep
 import io.github.charlietap.chasm.compiled.format.ValueSource
 import io.github.charlietap.chasm.compiler.backend.abi.Resource
@@ -41,7 +39,7 @@ class MemoryStepPlannerTest {
         val planner = MemoryStepPlanner(
             listOf(memoryType(i32AddressType(), limits(1u))),
             0,
-            ValueSourcePlanner(NumberFolder(emptyList(), 0), ProgramPool(HeapTypeEncoder(DefinedTypeIndices(emptyList())))),
+            ValueSourcePlanner(NumberFolder(emptyList(), 0), ProgramPool()),
             payload,
             referenced,
         )
@@ -69,7 +67,7 @@ class MemoryStepPlannerTest {
         val planner = MemoryStepPlanner(
             listOf(memoryType(i32AddressType(), limits(1u))),
             0,
-            ValueSourcePlanner(NumberFolder(emptyList(), 0), ProgramPool(HeapTypeEncoder(DefinedTypeIndices(emptyList())))),
+            ValueSourcePlanner(NumberFolder(emptyList(), 0), ProgramPool()),
             payload,
             referenced,
         )
@@ -97,7 +95,7 @@ class MemoryStepPlannerTest {
         val planner = MemoryStepPlanner(
             listOf(memoryType(i32AddressType(), limits(1u))),
             0,
-            ValueSourcePlanner(NumberFolder(emptyList(), 0), ProgramPool(HeapTypeEncoder(DefinedTypeIndices(emptyList())))),
+            ValueSourcePlanner(NumberFolder(emptyList(), 0), ProgramPool()),
             payload,
             referenced,
         )
@@ -131,7 +129,7 @@ class MemoryStepPlannerTest {
         val planner = MemoryStepPlanner(
             listOf(memoryType(i32AddressType(), limits(1u))),
             0,
-            ValueSourcePlanner(NumberFolder(emptyList(), 0), ProgramPool(HeapTypeEncoder(DefinedTypeIndices(emptyList())))),
+            ValueSourcePlanner(NumberFolder(emptyList(), 0), ProgramPool()),
             payload,
             referenced,
         )
@@ -164,7 +162,7 @@ class MemoryStepPlannerTest {
         val planner = MemoryStepPlanner(
             listOf(memoryType(i32AddressType(), limits(1u))),
             0,
-            ValueSourcePlanner(NumberFolder(emptyList(), 0), ProgramPool(HeapTypeEncoder(DefinedTypeIndices(emptyList())))),
+            ValueSourcePlanner(NumberFolder(emptyList(), 0), ProgramPool()),
             payload,
             referenced,
         )
@@ -202,7 +200,7 @@ class MemoryStepPlannerTest {
         val planner = MemoryStepPlanner(
             listOf(memoryType(i32AddressType(), limits(1u)), memoryType(i32AddressType(), limits(1u))),
             0,
-            ValueSourcePlanner(NumberFolder(emptyList(), 0), ProgramPool(HeapTypeEncoder(DefinedTypeIndices(emptyList())))),
+            ValueSourcePlanner(NumberFolder(emptyList(), 0), ProgramPool()),
             payload,
             referenced,
         )
@@ -235,7 +233,7 @@ class MemoryStepPlannerTest {
         val planner = MemoryStepPlanner(
             listOf(memoryType(i32AddressType(), limits(1u))),
             0,
-            ValueSourcePlanner(NumberFolder(emptyList(), 1), ProgramPool(HeapTypeEncoder(DefinedTypeIndices(emptyList())))),
+            ValueSourcePlanner(NumberFolder(emptyList(), 1), ProgramPool()),
             payload,
             referenced,
         )
@@ -272,7 +270,7 @@ class MemoryStepPlannerTest {
         val planner = MemoryStepPlanner(
             listOf(memoryType(i32AddressType(), limits(1u))),
             1,
-            ValueSourcePlanner(NumberFolder(emptyList(), 0), ProgramPool(HeapTypeEncoder(DefinedTypeIndices(emptyList())))),
+            ValueSourcePlanner(NumberFolder(emptyList(), 0), ProgramPool()),
             payload,
             referenced,
         )
@@ -305,7 +303,7 @@ class MemoryStepPlannerTest {
         val planner = MemoryStepPlanner(
             listOf(memoryType(i32AddressType(), limits(1u))),
             0,
-            ValueSourcePlanner(NumberFolder(emptyList(), 0), ProgramPool(HeapTypeEncoder(DefinedTypeIndices(emptyList())))),
+            ValueSourcePlanner(NumberFolder(emptyList(), 0), ProgramPool()),
             payload,
             referenced,
         )
@@ -338,7 +336,7 @@ class MemoryStepPlannerTest {
         val planner = MemoryStepPlanner(
             listOf(memoryType(i32AddressType(), limits(1u))),
             0,
-            ValueSourcePlanner(NumberFolder(emptyList(), 0), ProgramPool(HeapTypeEncoder(DefinedTypeIndices(emptyList())))),
+            ValueSourcePlanner(NumberFolder(emptyList(), 0), ProgramPool()),
             payload,
             referenced,
         )
@@ -364,7 +362,7 @@ class MemoryStepPlannerTest {
         val planner = MemoryStepPlanner(
             listOf(memoryType(i32AddressType(), limits(1u))),
             0,
-            ValueSourcePlanner(NumberFolder(emptyList(), 0), ProgramPool(HeapTypeEncoder(DefinedTypeIndices(emptyList())))),
+            ValueSourcePlanner(NumberFolder(emptyList(), 0), ProgramPool()),
             payload,
             referenced,
         )
@@ -389,7 +387,7 @@ class MemoryStepPlannerTest {
         val planner = MemoryStepPlanner(
             listOf(memoryType(i32AddressType(), limits(1u))),
             0,
-            ValueSourcePlanner(NumberFolder(emptyList(), 0), ProgramPool(HeapTypeEncoder(DefinedTypeIndices(emptyList())))),
+            ValueSourcePlanner(NumberFolder(emptyList(), 0), ProgramPool()),
             payload,
             ReferencedSegments(binding, used, ConstantExpressions(module)),
         )
@@ -419,7 +417,7 @@ class MemoryStepPlannerTest {
         val planner = MemoryStepPlanner(
             listOf(memoryType(i32AddressType(), limits(1u))),
             0,
-            ValueSourcePlanner(NumberFolder(emptyList(), 0), ProgramPool(HeapTypeEncoder(DefinedTypeIndices(emptyList())))),
+            ValueSourcePlanner(NumberFolder(emptyList(), 0), ProgramPool()),
             payload,
             ReferencedSegments(binding, used, ConstantExpressions(module)),
         )
@@ -454,7 +452,7 @@ class MemoryStepPlannerTest {
         val planner = MemoryStepPlanner(
             listOf(memoryType(i32AddressType(), limits(1u))),
             0,
-            ValueSourcePlanner(NumberFolder(emptyList(), 1), ProgramPool(HeapTypeEncoder(DefinedTypeIndices(emptyList())))),
+            ValueSourcePlanner(NumberFolder(emptyList(), 1), ProgramPool()),
             payload,
             ReferencedSegments(binding, used, ConstantExpressions(module)),
         )
@@ -487,7 +485,7 @@ class MemoryStepPlannerTest {
         val planner = MemoryStepPlanner(
             listOf(memoryType(i32AddressType(), limits(1u))),
             0,
-            ValueSourcePlanner(NumberFolder(emptyList(), 0), ProgramPool(HeapTypeEncoder(DefinedTypeIndices(emptyList())))),
+            ValueSourcePlanner(NumberFolder(emptyList(), 0), ProgramPool()),
             payload,
             ReferencedSegments(binding, used, ConstantExpressions(module)),
         )
@@ -522,7 +520,7 @@ class MemoryStepPlannerTest {
         val planner = MemoryStepPlanner(
             listOf(memoryType(i32AddressType(), limits(1u))),
             0,
-            ValueSourcePlanner(NumberFolder(emptyList(), 0), ProgramPool(HeapTypeEncoder(DefinedTypeIndices(emptyList())))),
+            ValueSourcePlanner(NumberFolder(emptyList(), 0), ProgramPool()),
             payload,
             referenced,
         )

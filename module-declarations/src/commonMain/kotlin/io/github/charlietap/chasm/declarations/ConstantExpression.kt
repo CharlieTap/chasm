@@ -2,7 +2,6 @@ package io.github.charlietap.chasm.declarations
 
 import io.github.charlietap.chasm.InternalChasmApi
 import io.github.charlietap.chasm.ast.module.Index
-import io.github.charlietap.chasm.type.table.TypeWord
 
 @InternalChasmApi
 data class ConstantExpression(
@@ -49,9 +48,7 @@ sealed interface ConstantInstruction {
         val globalIdx: Index.GlobalIndex,
     ) : ConstantInstruction
 
-    data class RefNull(
-        val type: TypeWord,
-    ) : ConstantInstruction
+    data object RefNull : ConstantInstruction
 
     data class RefFunc(
         val funcIdx: Index.FunctionIndex,

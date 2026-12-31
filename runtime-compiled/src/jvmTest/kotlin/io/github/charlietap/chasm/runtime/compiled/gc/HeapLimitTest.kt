@@ -1,12 +1,9 @@
 package io.github.charlietap.chasm.runtime.compiled.gc
 
 import io.github.charlietap.chasm.fixture.runtime.store
+import io.github.charlietap.chasm.fixture.type.table.i8TypeWord
 import io.github.charlietap.chasm.runtime.compiled.gc.storage.I8Array
 import io.github.charlietap.chasm.runtime.execution.AllocationMeter
-import io.github.charlietap.chasm.type.FieldType
-import io.github.charlietap.chasm.type.Mutability
-import io.github.charlietap.chasm.type.PackedType
-import io.github.charlietap.chasm.type.StorageType
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -14,7 +11,7 @@ import kotlin.test.assertTrue
 
 class HeapLimitTest {
 
-    private val bytesRtt = Rtt(0, "bytes", fakeEngine(), null, ArrayStorageLayout(I8_ELEMENT, ArrayElement.I8))
+    private val bytesRtt = describedRtt(0, ArrayStorageLayout(I8_ELEMENT, ArrayElement.I8))
     private val roots = ListedRoots()
 
     @Test
@@ -217,6 +214,6 @@ class HeapLimitTest {
         const val GIBIBYTE = 1L shl 30
         val NO_REFERENCES = arrayOfNulls<Any>(0)
         val NO_SLOTS = IntArray(0)
-        val I8_ELEMENT = FieldType(StorageType.Packed(PackedType.I8), Mutability.Var)
+        val I8_ELEMENT = i8TypeWord().mutable()
     }
 }

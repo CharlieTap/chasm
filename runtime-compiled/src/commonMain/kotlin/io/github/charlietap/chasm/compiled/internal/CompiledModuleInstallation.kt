@@ -16,19 +16,17 @@ import io.github.charlietap.chasm.reference.ExceptionReference
 import io.github.charlietap.chasm.runtime.compiled.ModuleCodeInstallation
 import io.github.charlietap.chasm.runtime.compiled.ModuleCompiledFrames
 import io.github.charlietap.chasm.runtime.compiled.gc.ManagedStore
-import io.github.charlietap.chasm.runtime.compiled.gc.RttRegistry
 import io.github.charlietap.chasm.runtime.compiled.gc.managedEntryClass
 import io.github.charlietap.chasm.runtime.error.ModuleTrapError
 import io.github.charlietap.chasm.runtime.instance.ExternalValue
 import io.github.charlietap.chasm.runtime.instance.ModuleInstance
-import io.github.charlietap.chasm.runtime.type.RuntimeTypeMap
+import io.github.charlietap.chasm.type.table.InstanceTypes
 import io.github.charlietap.chasm.runtime.instance.Import as RuntimeImport
 import io.github.charlietap.chasm.runtime.store.Store as RuntimeStore
 
 internal class CompiledModuleInstallation(
     private val payload: CompiledModulePayload,
     private val managedStore: ManagedStore,
-    private val registry: RttRegistry,
     private val instances: ManagedInstances,
     private val instantiator: CompiledModuleInstantiator,
 ) : ModuleInstallation {
@@ -61,8 +59,8 @@ internal class CompiledModuleInstallation(
         runtime: RuntimeStore,
         imports: List<RuntimeImport>,
     ): Result<ModuleInstance, ModuleTrapError> {
-        return instantiator.instantiate(config, runtime, managedStore, payload, imports) { instance, runtimeTypes ->
-            installCode(config, runtime, instance, runtimeTypes)
+        return instantiator.instantiate(config, runtime, managedStore, payload, imports) { instance ->
+            installCode(config, runtime, instance)
         }
     }
 
@@ -70,10 +68,7 @@ internal class CompiledModuleInstallation(
         config: RuntimeConfig,
         store: RuntimeStore,
         instance: ModuleInstance,
-        runtimeTypes: RuntimeTypeMap,
     ): Result<Unit, ModuleTrapError> {
-
-        val definedTypes = payload.declared.types.definedTypes
 
         instance.compiledFrames = ModuleCompiledFrames(
             classPrefix = payload.classPrefix,
@@ -85,13 +80,7 @@ internal class CompiledModuleInstallation(
             mapsFaults = payload.compiled.mapsFaults(),
         )
 
-        definedTypes.forEachIndexed { index, definedType ->
-            managedStore.register(runtimeTypes[index].value, definedType)
-        }
-
-        val rtts = registry.register(definedTypes, payload.rttKeys, runtimeTypes) { index ->
-            payload.structLayouts.layout(index)
-        }
+        managedStore.withTypes { describeTypes(instance.types) }
 
         return ModuleCodeInstallation(
             install = { installation ->
@@ -101,10 +90,17 @@ internal class CompiledModuleInstallation(
             store = store,
             definedFunctions = payload.plan.definedFunctionCount,
             instance = instance,
-            runtimeTypes = runtimeTypes,
-            rtts = rtts,
             elementSegments = payload.plan.elementSegments,
             dataSegments = payload.plan.dataSegments,
         )
+    }
+
+    private fun describeTypes(types: InstanceTypes) {
+        for (typeIndex in 0 until types.count) {
+            val rtt = managedStore.rtts.rtt(types.rtt(typeIndex).value)
+            if (rtt.description == null) {
+                rtt.description = CompiledTypeDescription(payload, types, typeIndex)
+            }
+        }
     }
 }

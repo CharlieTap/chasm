@@ -3,9 +3,8 @@ package io.github.charlietap.chasm.compiler.backend.analysis.gc
 import io.github.charlietap.chasm.InternalChasmApi
 import io.github.charlietap.chasm.compiler.backend.abi.COMPILED_ARRAY
 import io.github.charlietap.chasm.compiler.backend.abi.COMPILED_STRUCT
-import io.github.charlietap.chasm.type.CompositeType
-import io.github.charlietap.chasm.type.DefinedType
-import io.github.charlietap.chasm.type.SubType
+import io.github.charlietap.chasm.type.table.CompositeKind
+import io.github.charlietap.chasm.type.table.ModuleTypes
 
 @InternalChasmApi
 data class RttTest(
@@ -16,26 +15,15 @@ data class RttTest(
 
 @InternalChasmApi
 class RttTests(
-    private val types: List<DefinedType>,
+    private val moduleTypes: ModuleTypes,
 ) {
-    private val tests = types.map { type ->
-        val subType = type.subType()
-        val baseClass = if (subType.compositeType is CompositeType.Array) COMPILED_ARRAY else COMPILED_STRUCT
-        RttTest(baseClass, depth(type), subType is SubType.Final)
-    }
 
-    fun test(index: Int): RttTest {
-        return tests[index]
-    }
+    fun test(typeIndex: Int): RttTest {
 
-    private fun depth(type: DefinedType): Int {
+        val types = moduleTypes.types
+        val id = moduleTypes.id(typeIndex)
+        val baseClass = if (types.compositeKind(id) == CompositeKind.Array) COMPILED_ARRAY else COMPILED_STRUCT
 
-        var depth = 0
-        var current = type
-        while (true) {
-            val supertype = current.subType().superTypes.singleOrNull() ?: return depth
-            current = resolveDefinedType(supertype, types, current)
-            depth++
-        }
+        return RttTest(baseClass, types.depth(id), types.isFinal(id))
     }
 }

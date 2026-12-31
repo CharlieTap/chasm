@@ -11,6 +11,7 @@ import io.github.charlietap.chasm.type.NumberType
 import io.github.charlietap.chasm.type.ResultType
 import io.github.charlietap.chasm.type.TagType
 import io.github.charlietap.chasm.type.ValueType
+import io.github.charlietap.chasm.type.ext.definedType
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -45,7 +46,7 @@ class LocalCatchTest {
     fun `two imported tags bound to one tag are caught by the earlier handler`() = integrationTest(ALIASED) {
 
         val runner = runner { store ->
-            val shared = tag(store, TagType(TagType.Attribute.Exception, 0, FunctionType(ResultType(listOf(I32)), ResultType(emptyList()))))
+            val shared = tag(store, TagType(TagType.Attribute.Exception, FunctionType(ResultType(listOf(I32)), ResultType(emptyList())).definedType()))
             listOf(Import("env", "first", shared), Import("env", "second", shared))
         }
 

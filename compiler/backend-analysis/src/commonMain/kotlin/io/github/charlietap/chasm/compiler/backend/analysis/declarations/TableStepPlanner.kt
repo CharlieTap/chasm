@@ -64,7 +64,7 @@ internal class TableStepPlanner(
         segment.initExpressions.forEachIndexed { position, expression ->
             functions[position] = when (val singleInstruction = expression.instructions.singleOrNull()) {
                 is ConstantInstruction.RefFunc -> singleInstruction.funcIdx.idx.toInt()
-                is ConstantInstruction.RefNull -> NULL_FUNCTION
+                ConstantInstruction.RefNull -> NULL_FUNCTION
                 else -> return null
             }
         }

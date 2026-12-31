@@ -24,10 +24,7 @@ import io.github.charlietap.chasm.runtime.instance.GlobalInstance
 import io.github.charlietap.chasm.runtime.instance.MemoryInstance
 import io.github.charlietap.chasm.runtime.instance.ModuleInstance
 import io.github.charlietap.chasm.runtime.instance.TableInstance
-import io.github.charlietap.chasm.type.GlobalType
-import io.github.charlietap.chasm.type.Mutability
-import io.github.charlietap.chasm.type.NumberType
-import io.github.charlietap.chasm.type.ValueType
+import io.github.charlietap.chasm.type.table.TypeWord
 import org.objectweb.asm.ClassReader
 import org.objectweb.asm.tree.ClassNode
 import org.objectweb.asm.tree.MethodInsnNode
@@ -116,11 +113,11 @@ class ConstantsLowererTest {
 
     private class ConstantsInstallation : CodeInstallation() {
 
-        private val plain = GlobalInstance(GlobalType(ValueType.Number(NumberType.I32), Mutability.Const), 7L)
+        private val plain = GlobalInstance(TypeWord.number(TypeWord.I32), 7L)
 
-        val numbers = Rtt(0, "numbers", unusedEngine(), null, null)
+        val numbers = Rtt(0, unusedEngine(), null)
 
-        val built = ReferenceGlobal(null, GlobalInstance(GlobalType(ValueType.Number(NumberType.I32), Mutability.Const), 0L))
+        val built = ReferenceGlobal(null, GlobalInstance(TypeWord.number(TypeWord.I32), 0L))
 
         override val instance: ModuleInstance
             get() {

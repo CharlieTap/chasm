@@ -12,7 +12,7 @@ import kotlin.test.assertEquals
 
 class RttTestsTest {
 
-    private val tests = RttTests(module("storage_plans").definedTypes)
+    private val tests = RttTests(module("storage_plans").types)
 
     @Test
     fun `a struct two subtypes below its root sits at depth two`() {

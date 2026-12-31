@@ -2,7 +2,6 @@ package io.github.charlietap.chasm.compiler.backend.dex.lower
 
 import io.github.charlietap.chasm.cir.AggregateInstruction
 import io.github.charlietap.chasm.cir.ArrayElement
-import io.github.charlietap.chasm.cir.ReferenceType
 import io.github.charlietap.chasm.cir.TypeIndex
 import io.github.charlietap.chasm.compiler.backend.abi.ALLOCATION_FIELD
 import io.github.charlietap.chasm.compiler.backend.abi.ALLOCATION_METER
@@ -57,6 +56,7 @@ import io.github.charlietap.chasm.runtime.execution.ARRAY_OVERHEAD
 import io.github.charlietap.chasm.runtime.execution.I31_BYTES
 import io.github.charlietap.chasm.runtime.execution.arrayBytes
 import io.github.charlietap.chasm.runtime.execution.maximumArrayLength
+import io.github.charlietap.chasm.type.table.TypeWord
 import io.github.charlietap.dexter.ArrayKind
 import io.github.charlietap.dexter.BinaryOp
 import io.github.charlietap.dexter.Cond
@@ -139,7 +139,7 @@ private fun LowerContext.structSet(
 
 private fun LowerContext.refCastStructGet(
     referenceSlot: Int,
-    typeTest: ReferenceType,
+    typeTest: TypeWord,
     type: TypeIndex,
     fieldIndex: Int,
     destination: Int,

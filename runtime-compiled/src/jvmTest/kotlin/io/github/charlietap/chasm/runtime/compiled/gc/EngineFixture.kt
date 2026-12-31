@@ -8,3 +8,18 @@ fun fakeEngine(): Engine {
         throw UnsupportedOperationException("${method.name} is not used by these tests")
     } as Engine
 }
+
+internal fun describedRtt(
+    id: Int,
+    layout: StorageLayout,
+): Rtt {
+    return Rtt(id, fakeEngine(), null).apply { description = FakeTypeDescription(layout) }
+}
+
+private class FakeTypeDescription(
+    override val layout: StorageLayout,
+) : TypeDescription {
+
+    override val key: String
+        get() = error("the test needs no type key")
+}

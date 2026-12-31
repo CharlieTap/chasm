@@ -95,7 +95,7 @@ internal fun ConstantExpressionEvaluator(
                 stack.pushI64(a * b)
             }
             is ConstantInstruction.V128Const -> stack.push(0L)
-            is ConstantInstruction.RefNull -> stack.push(RV_NULL)
+            ConstantInstruction.RefNull -> stack.push(RV_NULL)
             is ConstantInstruction.RefFunc -> {
                 val address = instance.functionAddress(instruction.funcIdx.toInt()).getOrElse { return Err(it) }
                 val encoded = (address.address.toLong() shl RV_SHIFT_BITS) or RV_TYPE_FUNCTION

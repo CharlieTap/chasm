@@ -9,7 +9,6 @@ import io.github.charlietap.chasm.compiler.backend.abi.STACK_LIMIT_FIELD
 import io.github.charlietap.chasm.compiler.backend.abi.takesReferenceArray
 import io.github.charlietap.chasm.compiler.backend.function.FrameEntry
 import io.github.charlietap.chasm.compiler.backend.function.SlotKindFlow
-import io.github.charlietap.chasm.type.ValueType
 import io.github.charlietap.dexter.ArrayKind
 import io.github.charlietap.dexter.BinaryOp
 import io.github.charlietap.dexter.Cond
@@ -74,10 +73,10 @@ internal fun LowerContext.chargeStackBudget(
 
 private fun LowerContext.receiveParameters() {
     if (argumentArray) {
-        val types = facts.plan.frame.type.params.types
+        val types = facts.plan.frame.type.parameters
         val referenceArray = takesReferenceArray(facts.plan.frame.type, worker.referenceDescriptor)
         for (index in 0 until parameterCount) {
-            if (referenceArray && types[index] is ValueType.Reference) {
+            if (referenceArray && types[index].isReference) {
                 emit.moveObject(Registers.SECOND_OBJECT, registers.parameter(1))
                 emit.const(Registers.I1, index)
                 emit.arrayGet(ArrayKind.Object, Registers.OBJECT, Registers.SECOND_OBJECT, Registers.I1)

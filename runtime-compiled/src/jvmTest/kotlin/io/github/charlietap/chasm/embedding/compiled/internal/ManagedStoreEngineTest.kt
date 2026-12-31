@@ -12,6 +12,7 @@ import io.github.charlietap.chasm.fixture.runtime.instance.functionAddress
 import io.github.charlietap.chasm.fixture.runtime.instance.functionExternalValue
 import io.github.charlietap.chasm.fixture.runtime.instance.hostFunctionInstance
 import io.github.charlietap.chasm.fixture.runtime.instance.moduleInstance
+import io.github.charlietap.chasm.fixture.type.definedType
 import io.github.charlietap.chasm.runtime.compiled.gc.ManagedStore
 import io.github.charlietap.chasm.runtime.store.Store
 import kotlinx.coroutines.test.runTest
@@ -27,7 +28,7 @@ class ManagedStoreEngineTest {
         runTest {
 
             val store = Store()
-            store.functions.add(hostFunctionInstance())
+            store.functions.add(hostFunctionInstance(store.types.rtt(definedType())))
             val export = exportInstance(nameValue("run"), functionExternalValue(functionAddress(0)))
             val moduleInstance = moduleInstance(functionAddresses = mutableListOf(functionAddress(0)), exports = mutableListOf(export))
             val module = _module(emptyList(), emptyList(), Any())

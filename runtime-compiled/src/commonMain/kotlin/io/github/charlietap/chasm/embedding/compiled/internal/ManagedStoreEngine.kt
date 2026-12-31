@@ -42,8 +42,8 @@ import io.github.charlietap.chasm.runtime.compiled.gc.ManagedFunction
 import io.github.charlietap.chasm.runtime.compiled.gc.ManagedStore
 import io.github.charlietap.chasm.runtime.compiled.gc.ReferenceGlobal
 import io.github.charlietap.chasm.runtime.compiled.gc.ReferenceTable
+import io.github.charlietap.chasm.runtime.encoder.RV_NULL
 import io.github.charlietap.chasm.runtime.exception.HostRaisedWasmException
-import io.github.charlietap.chasm.runtime.ext.toLongFromBoxed
 import io.github.charlietap.chasm.runtime.host.HostMemory
 import io.github.charlietap.chasm.runtime.host.readNullTerminatedUtf8String
 import io.github.charlietap.chasm.runtime.host.readUtf8String
@@ -52,14 +52,13 @@ import io.github.charlietap.chasm.runtime.instance.ExternalValue
 import io.github.charlietap.chasm.runtime.instance.GlobalInstance
 import io.github.charlietap.chasm.runtime.instance.MemoryInstance
 import io.github.charlietap.chasm.runtime.instance.ModuleInstance
-import io.github.charlietap.chasm.runtime.value.ReferenceValue
-import io.github.charlietap.chasm.type.AbstractHeapType
 import io.github.charlietap.chasm.type.FunctionType
 import io.github.charlietap.chasm.type.GlobalType
 import io.github.charlietap.chasm.type.MemoryType
 import io.github.charlietap.chasm.type.TableType
 import io.github.charlietap.chasm.type.TagType
 import io.github.charlietap.chasm.type.ValueType
+import io.github.charlietap.chasm.type.ext.definedType
 
 internal class ManagedStoreEngine(
     private val storeRuntime: StoreRuntime,
@@ -118,7 +117,11 @@ internal class ManagedStoreEngine(
         type: FunctionType,
         function: HostFunction,
     ): Function {
-        return _function(this, storeRuntime.function(type, ManagedHostFunction(type, function, this, resources)), type, null)
+
+        val rtt = managedStore.withTypes { types -> types.rtt(type.definedType()) }
+        val host = ManagedHostFunction(type, managedStore.checks.results(rtt), function, this, resources)
+
+        return _function(this, managedStore.withTypes { storeRuntime.function(rtt, host) }, type, null)
     }
 
     override fun memory(type: MemoryType): Memory {
@@ -132,14 +135,15 @@ internal class ManagedStoreEngine(
 
         val reference = type.valueType as? ValueType.Reference
         if (reference == null) {
-            return globalAt(storeRuntime.global(type, values.number(type.valueType, value)).address)
+            return globalAt(allocateGlobal(type, values.number(type.valueType, value)))
         }
 
         val initial = values.reference(value)
 
-        require(managedStore.checks.check(reference.referenceType, null).accepts(initial)) { "the value does not match the global's type" }
+        val word = managedStore.withTypes { types -> types.word(reference.referenceType) }
+        require(managedStore.checks.check(word).accepts(initial)) { "the value does not match the global's type" }
 
-        val global = globalAt(storeRuntime.global(type, NULL_REFERENCE_WORD).address)
+        val global = globalAt(allocateGlobal(type, RV_NULL))
         managedStore.objects.globals.unsafeWriteGlobalReference(referenceGlobal(global), initial)
 
         return global
@@ -150,7 +154,7 @@ internal class ManagedStoreEngine(
         initial: Any?,
     ): Table {
 
-        val table = tableAt(storeRuntime.table(type, NULL_REFERENCE_WORD).address)
+        val table = tableAt(managedStore.withTypes { storeRuntime.table(type, RV_NULL) }.address)
         val storage = referenceTable(table)
 
         managedStore.objects.tables.fillTable(storage, 0, initial, managedStore.objects.tables.sizeTable(storage))
@@ -159,7 +163,7 @@ internal class ManagedStoreEngine(
     }
 
     override fun tag(type: TagType): Tag {
-        return _tag(this, storeRuntime.tag(type), type)
+        return _tag(this, managedStore.withTypes { storeRuntime.tag(type) }, type)
     }
 
     override fun functionReference(function: Function): FunctionReference {
@@ -634,25 +638,25 @@ internal class ManagedStoreEngine(
     }
 
     override fun structFieldCount(type: HostGcType): Int {
-        return runtime.heap.structFieldCount(type)
+        return managedStore.withTypes { runtime.heap.structFieldCount(type) }
     }
 
     override fun structFieldInfo(
         type: HostGcType,
         fieldIndex: Int,
     ): HostGcFieldInfo {
-        return runtime.heap.structFieldInfo(type, fieldIndex)
+        return managedStore.withTypes { runtime.heap.structFieldInfo(type, fieldIndex) }
     }
 
     override fun arrayElementInfo(type: HostGcType): HostGcFieldInfo {
-        return runtime.heap.arrayElementInfo(type)
+        return managedStore.withTypes { runtime.heap.arrayElementInfo(type) }
     }
 
     override fun isSubtype(
         actual: HostGcType,
         expected: HostGcType,
     ): Boolean {
-        return runtime.heap.isSubtype(actual, expected)
+        return managedStore.rtts.isSubType(actual.id, expected.id)
     }
 
     override fun allocateStruct(
@@ -805,23 +809,36 @@ internal class ManagedStoreEngine(
     override fun tableAt(address: Address.Table): Table {
 
         val instance = runtime.tables[address.address]
+        val type = managedStore.withTypes { types -> types.publicTypes.tableType(instance.type) }
 
-        return _table(this, ManagedTable(address, managedStore.referenceTable(instance)), instance.type)
+        return _table(this, ManagedTable(address, managedStore.referenceTable(instance)), type)
     }
 
     override fun globalAt(address: Address.Global): Global {
 
         val instance = runtime.globals[address.address]
-        val payload = when (instance.type.valueType) {
-            is ValueType.Reference -> ReferenceManagedGlobal(address, managedStore.referenceGlobal(instance))
-            else -> NumberManagedGlobal(address, instance)
+        val payload = if (instance.type.isReference) {
+            ReferenceManagedGlobal(address, managedStore.referenceGlobal(instance))
+        } else {
+            NumberManagedGlobal(address, instance)
         }
 
-        return _global(this, payload, instance.type)
+        return _global(this, payload, managedStore.withTypes { types -> types.publicTypes.globalType(instance.type) })
     }
 
     override fun tagAt(address: Address.Tag): Tag {
-        return _tag(this, ExternalValue.Tag(address), runtime.heap.tag(address).type)
+
+        val rtt = runtime.heap.tag(address).rtt
+        val type = managedStore.withTypes { types -> types.publicTypes.definedType(rtt.value) }
+
+        return _tag(this, ExternalValue.Tag(address), TagType(TagType.Attribute.Exception, type))
+    }
+
+    private fun allocateGlobal(
+        type: GlobalType,
+        value: Long,
+    ): Address.Global {
+        return managedStore.withTypes { storeRuntime.global(type, value) }.address
     }
 
     private fun exported(
@@ -903,9 +920,5 @@ internal class ManagedStoreEngine(
         require(tag._engine() === this) { "the tag belongs to a different store" }
 
         return (tag._payload() as ExternalValue.Tag).address
-    }
-
-    private companion object {
-        val NULL_REFERENCE_WORD = ReferenceValue.Null(AbstractHeapType.None).toLongFromBoxed()
     }
 }

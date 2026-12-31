@@ -6,6 +6,7 @@ import io.github.charlietap.chasm.fixture.runtime.type.functionExternalType
 import io.github.charlietap.chasm.fixture.type.functionType
 import io.github.charlietap.chasm.fixture.type.resultType
 import io.github.charlietap.chasm.type.ValueType
+import io.github.charlietap.chasm.type.ext.definedType
 
 internal fun functionImport(
     moduleName: String = "",
@@ -16,6 +17,6 @@ internal fun functionImport(
     return importDefinition(
         moduleName = moduleName,
         entityName = entityName,
-        type = functionExternalType(functionType(params = resultType(params), results = resultType(results))),
+        type = functionExternalType(functionType(params = resultType(params), results = resultType(results)).definedType()),
     )
 }

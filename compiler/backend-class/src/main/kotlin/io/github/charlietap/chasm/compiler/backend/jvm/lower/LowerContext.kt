@@ -23,7 +23,7 @@ import io.github.charlietap.chasm.compiler.backend.jvm.abi.functionName
 import io.github.charlietap.chasm.compiler.backend.jvm.binding.FunctionConstants
 import io.github.charlietap.chasm.compiler.backend.jvm.binding.LongsField
 import io.github.charlietap.chasm.compiler.backend.module.BoundField
-import io.github.charlietap.chasm.type.FunctionType
+import io.github.charlietap.chasm.type.table.CanonicalFunctionType
 import io.github.charlietap.klaas.IntPatch
 import io.github.charlietap.klaas.Label
 import io.github.charlietap.klaas.LabelTable
@@ -52,7 +52,7 @@ internal class FunctionFacts(
 
     val constants = FunctionConstants(functionName(plan.function.index.index), owner)
 
-    val parameterDescriptors = plan.frame.type.params.types.map { parameter -> valueDescriptor(parameter, OBJECT_TYPE) }
+    val parameterDescriptors = plan.frame.type.parameters.map { parameter -> valueDescriptor(parameter, OBJECT_TYPE) }
 
     val argumentArray = takesArgumentArray(plan.frame.type)
 
@@ -85,9 +85,9 @@ internal class LowerContext(
     val slotKindFlow: SlotKindFlow = facts.plan.kinds(FrameEntry.Restored)
     val declarations: ModuleIndexSpaces = module.declarations
     val forms: InstructionForms = facts.plan.table.forms
-    val type: FunctionType = frame.type
-    val parameterCount = type.params.types.size
-    val resultCount = type.results.types.size
+    val type: CanonicalFunctionType = frame.type
+    val parameterCount = type.parameters.size
+    val resultCount = type.results.size
     val parameterDescriptors: List<String> = facts.parameterDescriptors
 
     val argumentArray: Boolean = facts.argumentArray

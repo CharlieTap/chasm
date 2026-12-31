@@ -5,7 +5,6 @@ import io.github.charlietap.chasm.embedding.error.ExecutionError
 import io.github.charlietap.chasm.embedding.error.InvocationError
 import io.github.charlietap.chasm.embedding.internal.StoreRuntime
 import io.github.charlietap.chasm.embedding.shapes.ChasmResult
-import io.github.charlietap.chasm.host.HostGcType
 import io.github.charlietap.chasm.runtime.address.Address
 import io.github.charlietap.chasm.runtime.compiled.gc.HeapLimit
 import io.github.charlietap.chasm.runtime.compiled.gc.ManagedStore
@@ -30,6 +29,7 @@ internal class ObjectCall(
     private val instance: ModuleInstance,
     private val config: RuntimeConfig,
     private val function: FunctionInstance,
+    val type: FunctionType,
     private val referenceParameters: IntArray,
     private val parameterChecks: Array<ReferenceCheck>,
     private val pending: PendingExceptions,
@@ -37,9 +37,7 @@ internal class ObjectCall(
     private val referenceResults: IntArray,
 ) {
 
-    val type: FunctionType = function.functionType
-
-    private val slots = maxOf(type.params.types.size, type.results.types.size)
+    private val slots = maxOf(function.parameterCount, function.resultCount)
 
     private val idle = AtomicReference<ExecutionContext?>()
 
@@ -163,27 +161,25 @@ internal class ObjectCall(
             val runtime = store.store
             val function = runtime.functions[address.address]
 
+            val type = managedStore.withTypes { types -> types.publicTypes.functionType(function.rtt.value) }
+
             val heapLimit = managedStore.heapLimit
-            val results = function.functionType.results.types
+            val results = type.results.types
             val referenceResults = if (heapLimit == null) {
                 NO_REFERENCE_SLOTS
             } else {
                 results.indices.filter { index -> results[index] is ValueType.Reference }.toIntArray()
             }
 
-            val parameters = function.functionType.params.types
+            val parameters = type.params.types
             val referenceParameters = parameters.indices.filter { index -> parameters[index] is ValueType.Reference }.toIntArray()
             if (referenceParameters.isEmpty()) {
-                return ObjectCall(store, runtime, instance, config, function, referenceParameters, NO_PARAMETER_CHECKS, managedStore.pending, heapLimit, referenceResults)
+                return ObjectCall(store, runtime, instance, config, function, type, referenceParameters, NO_PARAMETER_CHECKS, managedStore.pending, heapLimit, referenceResults)
             }
 
-            val owner = managedStore.definedType(HostGcType(function.rtt.value))
+            val parameterChecks = managedStore.checks.parameters(function.rtt).filterNotNull().toTypedArray()
 
-            val parameterChecks = Array(referenceParameters.size) { position ->
-                managedStore.checks.check((parameters[referenceParameters[position]] as ValueType.Reference).referenceType, owner)
-            }
-
-            return ObjectCall(store, runtime, instance, config, function, referenceParameters, parameterChecks, managedStore.pending, heapLimit, referenceResults)
+            return ObjectCall(store, runtime, instance, config, function, type, referenceParameters, parameterChecks, managedStore.pending, heapLimit, referenceResults)
         }
     }
 }

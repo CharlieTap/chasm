@@ -5,7 +5,6 @@ import io.github.charlietap.chasm.compiler.backend.abi.MethodRef
 import io.github.charlietap.chasm.compiler.backend.abi.OBJECT_TYPE
 import io.github.charlietap.chasm.compiler.backend.abi.RESULT_REFERENCES
 import io.github.charlietap.chasm.compiler.backend.analysis.form.Operand
-import io.github.charlietap.chasm.type.ValueType
 import io.github.charlietap.klaas.Instruction
 import io.github.charlietap.klaas.Label
 import io.github.charlietap.klaas.LocalKind
@@ -37,13 +36,13 @@ internal fun LowerContext.ret(
             emit.returnValue(LocalKind.Reference)
         }
         else -> {
-            val types = type.results.types
-            if (types.any { result -> result is ValueType.Reference }) {
+            val types = type.results
+            if (types.any { result -> result.isReference }) {
                 pushContext()
                 emit.int(resultCount)
                 emit.invokeStatic(RESULT_REFERENCES)
                 types.forEachIndexed { index, result ->
-                    if (result is ValueType.Reference) {
+                    if (result.isReference) {
                         emit.insn(Instruction.Dup)
                         emit.int(index)
                         pushObject(results[index])
@@ -55,7 +54,7 @@ internal fun LowerContext.ret(
             emit.int(resultCount)
             emit.newLongArray()
             types.forEachIndexed { index, result ->
-                if (result !is ValueType.Reference) {
+                if (!result.isReference) {
                     emit.insn(Instruction.Dup)
                     emit.int(index)
                     pushLong(results[index])
@@ -70,14 +69,14 @@ internal fun LowerContext.ret(
 private fun LowerContext.chunkReturn(
     results: List<Operand>,
 ) {
-    val types = type.results.types
-    if (types.any { result -> result !is ValueType.Reference }) {
+    val types = type.results
+    if (types.any { result -> !result.isReference }) {
         pushContext()
         emit.invokeStatic(FRAME)
         emit.store(LocalKind.Reference, locals.scratchValues)
     }
     results.forEachIndexed { index, result ->
-        if (types[index] is ValueType.Reference) {
+        if (types[index].isReference) {
             emit.load(LocalKind.Reference, locals.objectFrame)
             emit.int(index)
             pushObject(result)

@@ -6,18 +6,17 @@ import io.github.charlietap.chasm.ast.instruction.Expression
 import io.github.charlietap.chasm.ast.instruction.VariableInstruction
 import io.github.charlietap.chasm.ast.module.Import
 import io.github.charlietap.chasm.ast.module.Module
-import io.github.charlietap.chasm.type.ValueType
 
 @InternalChasmApi
 class ConstantExpressions(
     private val module: Module,
 ) {
-    private val globalTypes = module.imports.mapNotNull { import -> (import.descriptor as? Import.Descriptor.Global)?.type?.valueType } +
-        module.globals.map { global -> global.type.valueType }
+    private val globalTypes = module.imports.mapNotNull { import -> (import.descriptor as? Import.Descriptor.Global)?.type } +
+        module.globals.map { global -> global.type }
 
     val globals: List<Int> = module.globals.indices.filter { index ->
         val global = module.globals[index]
-        global.type.valueType is ValueType.Reference && needsCode(global.initExpression)
+        global.type.isReference && needsCode(global.initExpression)
     }
 
     val tables: List<Int> = module.tables.indices.filter { index -> needsCode(module.tables[index].initExpression) }
@@ -36,7 +35,7 @@ class ConstantExpressions(
                 is AggregateInstruction.ArrayNewFixed,
                 AggregateInstruction.RefI31,
                 -> true
-                is VariableInstruction.GlobalGet -> globalTypes[instruction.globalIdx.idx.toInt()] is ValueType.Reference
+                is VariableInstruction.GlobalGet -> globalTypes[instruction.globalIdx.idx.toInt()].isReference
                 else -> false
             }
         }

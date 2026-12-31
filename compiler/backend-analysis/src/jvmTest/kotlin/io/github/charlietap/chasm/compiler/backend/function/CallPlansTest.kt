@@ -24,7 +24,7 @@ class CallPlansTest {
 
     private val code = ModuleCompiler(module).getOrThrow { error -> IllegalStateException(error.toString()) }
 
-    private val analysis = CallEffects(code, spaces, code.functions.map(FunctionSummarizer(spaces, ReferenceTests(module.definedTypes))::summarize))
+    private val analysis = CallEffects(code, spaces, code.functions.map(FunctionSummarizer(spaces, ReferenceTests(module.types))::summarize))
 
     private val planner = FunctionPlanner(
         spaces = spaces,

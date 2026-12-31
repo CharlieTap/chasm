@@ -8,7 +8,6 @@ import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.github.michaelbull.result.getError
 import com.github.michaelbull.result.getOrElse
 import io.github.charlietap.chasm.ast.module.Module
-import io.github.charlietap.chasm.ast.module.typeResolver
 import io.github.charlietap.chasm.cir.CirFunction
 import io.github.charlietap.chasm.cir.FunctionIndex
 import io.github.charlietap.chasm.compiler.backend.abi.MethodRef
@@ -167,7 +166,7 @@ private class ShapeCensus(
     ): List<String> {
 
         val devirtualise = runtime.limits.cpu !is CpuLimits.Metered && !runtime.interrupts
-        val code = ModuleCompiler(module, module.typeResolver(), recordProvenance = runtime.stacktraces, devirtualiseIndirectCalls = devirtualise)
+        val code = ModuleCompiler(module, recordProvenance = runtime.stacktraces, devirtualiseIndirectCalls = devirtualise)
             .getOrElse { failure -> return listOf("$moduleName\t$configuration\t-\tuncompilable\t0\t${oneLine(failure.toString())}") }
         val options = DexOptions(entryClass = CENSUS_CLASS, runtime = runtime, byteArrayBaseOffset = ART_BYTE_ARRAY_BASE_OFFSET)
 

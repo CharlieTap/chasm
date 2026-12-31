@@ -23,7 +23,7 @@ internal fun slotUses(plan: FunctionPlan): SlotUses {
 
     val table = plan.table
     val frameSlots = plan.frame.frameSlots
-    val parameterCount = plan.frame.type.params.types.size
+    val parameterCount = plan.frame.type.parameters.size
     val depths = loopCrossings(table.jumps)
     val weights = IntArray(frameSlots)
     val reads = table.reads

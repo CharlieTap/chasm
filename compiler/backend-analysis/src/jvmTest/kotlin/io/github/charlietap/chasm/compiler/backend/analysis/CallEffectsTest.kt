@@ -17,7 +17,7 @@ class CallEffectsTest {
     private val code = ModuleCompiler(module).getOrThrow { IllegalStateException(it.toString()) }
     private val spaces = ModuleIndexSpaces(module)
 
-    private val analysis = CallEffects(code, spaces, code.functions.map(FunctionSummarizer(spaces, ReferenceTests(module.definedTypes))::summarize))
+    private val analysis = CallEffects(code, spaces, code.functions.map(FunctionSummarizer(spaces, ReferenceTests(module.types))::summarize))
 
     @Test
     fun `allocating, reading and rethrowing never grow memory`() {

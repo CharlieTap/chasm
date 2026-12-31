@@ -1,24 +1,22 @@
 package io.github.charlietap.chasm.compiler.backend.analysis.declarations
 
 import io.github.charlietap.chasm.ast.module.Import
-import io.github.charlietap.chasm.compiled.format.DefinedTypeIndices
+import io.github.charlietap.chasm.ast.module.toInt
 import io.github.charlietap.chasm.compiled.format.FunctionSection
 import io.github.charlietap.chasm.compiled.format.GlobalRow
 import io.github.charlietap.chasm.compiled.format.GlobalSection
-import io.github.charlietap.chasm.compiled.format.HeapTypeEncoder
 import io.github.charlietap.chasm.compiled.format.ModuleTableContent
 import io.github.charlietap.chasm.compiled.format.NameSection
 import io.github.charlietap.chasm.compiled.format.TableRow
-import io.github.charlietap.chasm.compiled.format.TypeGroupKey
 import io.github.charlietap.chasm.compiled.format.TypeSection
-import io.github.charlietap.chasm.compiler.backend.analysis.gc.RttKeys
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.StructLanes
+import io.github.charlietap.chasm.compiler.backend.analysis.gc.TypeNames
 import io.github.charlietap.chasm.declarations.ModuleDeclarations
-import io.github.charlietap.chasm.type.GlobalType
+import io.github.charlietap.chasm.type.table.TypeWord
 
 internal fun moduleTablePlanner(
     declarations: ModuleDeclarations,
-    keys: RttKeys,
+    names: TypeNames,
     lanes: StructLanes,
     referenced: ReferencedSegments,
 ): ModuleTablePlanner {
@@ -27,13 +25,13 @@ internal fun moduleTablePlanner(
     val importedMemoryCount = declarations.imports.count { import -> import.descriptor is Import.Descriptor.Memory }
     val values = ValueSourcePlanner(
         numbers = NumberFolder(declarations.globals, importedGlobalCount),
-        programs = ProgramPool(HeapTypeEncoder(DefinedTypeIndices(declarations.definedTypes))),
+        programs = ProgramPool(),
     )
     val payload = PayloadWriter()
 
     return ModuleTablePlanner(
         declarations = declarations,
-        keys = keys,
+        typeNames = names,
         lanes = lanes,
         values = values,
         payload = payload,
@@ -45,7 +43,7 @@ internal fun moduleTablePlanner(
 
 internal class ModuleTablePlanner(
     private val declarations: ModuleDeclarations,
-    private val keys: RttKeys,
+    private val typeNames: TypeNames,
     private val lanes: StructLanes,
     private val values: ValueSourcePlanner,
     private val payload: PayloadWriter,
@@ -62,13 +60,13 @@ internal class ModuleTablePlanner(
         val memoryPlan = memorySteps.plan(declarations.dataSegments)
 
         val content = ModuleTableContent(
-            types = types(),
+            types = TypeSection(declarations.types, typeNames.groupKeys()),
             imports = rows.imports(),
             exports = rows.exports(),
             functions = FunctionSection(declarations.startFunction?.idx?.toInt(), declarations.functionTypeIndices),
             tables = tables,
             memories = declarations.memories,
-            tags = IntArray(declarations.tags.size) { index -> declarations.tags[index].typeIndex },
+            tags = IntArray(declarations.tags.size) { index -> declarations.tags[index].typeIndex.toInt() },
             globals = globals,
             elements = tablePlan.rows,
             data = memoryPlan.rows,
@@ -82,23 +80,9 @@ internal class ModuleTablePlanner(
         return PlannedModuleTable(content, payload.toByteArray())
     }
 
-    private fun types(): TypeSection {
-
-        val groupKeys = ArrayList<TypeGroupKey>()
-        var first = 0
-
-        while (first < declarations.definedTypes.size) {
-            val group = declarations.definedTypes[first].recursiveType
-            groupKeys += keys.typeGroupKey(group)
-            first += group.subTypes.size
-        }
-
-        return TypeSection(declarations.definedTypes, groupKeys)
-    }
-
     private fun globals(): GlobalSection {
 
-        val pool = LinkedHashMap<GlobalType, Int>()
+        val pool = LinkedHashMap<TypeWord, Int>()
         val rows = declarations.globals.map { global ->
             GlobalRow(pool.getOrPut(global.type) { pool.size }, values.source(global.initExpression))
         }

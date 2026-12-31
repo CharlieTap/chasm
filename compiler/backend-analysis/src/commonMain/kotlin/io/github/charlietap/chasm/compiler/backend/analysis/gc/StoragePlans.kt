@@ -1,16 +1,15 @@
 package io.github.charlietap.chasm.compiler.backend.analysis.gc
 
 import io.github.charlietap.chasm.InternalChasmApi
-import io.github.charlietap.chasm.type.CompositeType
-import io.github.charlietap.chasm.type.DefinedType
-import io.github.charlietap.chasm.type.FieldType
-import io.github.charlietap.chasm.type.NumberType
-import io.github.charlietap.chasm.type.StorageType
-import io.github.charlietap.chasm.type.ValueType
+import io.github.charlietap.chasm.type.table.CompositeKind
+import io.github.charlietap.chasm.type.table.ModuleTypes
+import io.github.charlietap.chasm.type.table.TypeWord
+import io.github.charlietap.chasm.type.table.Types
+import io.github.charlietap.chasm.type.table.WordKind
 
 @InternalChasmApi
 data class FieldStorage(
-    val type: FieldType,
+    val type: TypeWord,
     val lanes: List<Lane>,
 )
 
@@ -39,14 +38,13 @@ data class ArrayStorage(
 
 @InternalChasmApi
 class StoragePlans(
-    private val types: List<DefinedType>,
-    private val keys: RttKeys,
+    private val moduleTypes: ModuleTypes,
     private val family: StorageFamily,
 ) {
-    private val structsByKey = HashMap<String, StructStorage>()
-    private val structsByIndex = arrayOfNulls<StructStorage>(types.size)
-    private val arraysByIndex = arrayOfNulls<ArrayStorage>(types.size)
-    private val unsupportedByIndex = arrayOfNulls<String>(types.size)
+    private val types = moduleTypes.types
+    private val structs = arrayOfNulls<StructStorage>(types.size)
+    private val arrays = arrayOfNulls<ArrayStorage>(types.size)
+    private val unsupported = arrayOfNulls<String>(types.size)
     private val emptyStructClass = family.roots.first { root -> root.intLanes == 1 && root.referenceLanes == 0 }
     private val ranking = compareBy<Placement> { placement -> placement.unpaddedBytes }
         .thenByDescending { placement -> placement.inlineFields }
@@ -55,27 +53,25 @@ class StoragePlans(
         .thenBy { placement -> placement.superclasses }
 
     init {
-        types.forEachIndexed { index, type ->
+        for (id in 0 until types.size) {
             try {
-                when (val composite = type.subType().compositeType) {
-                    is CompositeType.Struct -> structsByIndex[index] = struct(type)
-                    is CompositeType.Array -> arraysByIndex[index] = array(composite)
-                    is CompositeType.Function -> Unit
+                when (types.compositeKind(id)) {
+                    CompositeKind.Struct -> structs[id] = structStorage(id)
+                    CompositeKind.Array -> arrays[id] = arrayStorage(id)
+                    CompositeKind.Function -> Unit
                 }
-            } catch (unsupported: UnsupportedShape) {
-                unsupportedByIndex[index] = unsupported.message.orEmpty()
+            } catch (shape: UnsupportedShape) {
+                unsupported[id] = shape.message.orEmpty()
             }
         }
     }
 
-    fun struct(index: Int): StructStorage {
-        requireSupported(index)
-        return structsByIndex[index] ?: error("type $index is not a struct type")
+    fun struct(typeIndex: Int): StructStorage {
+        return structs[supported(typeIndex)] ?: error("type $typeIndex is not a struct type")
     }
 
-    fun array(index: Int): ArrayStorage {
-        requireSupported(index)
-        return arraysByIndex[index] ?: error("type $index is not an array type")
+    fun array(typeIndex: Int): ArrayStorage {
+        return arrays[supported(typeIndex)] ?: error("type $typeIndex is not an array type")
     }
 
     fun laneOwner(
@@ -85,34 +81,34 @@ class StoragePlans(
         return family.storageClass(storage.className).declaringClass(lane).name
     }
 
-    private fun requireSupported(index: Int) {
-        val reason = unsupportedByIndex[index]
+    private fun supported(typeIndex: Int): Int {
+
+        val id = moduleTypes.id(typeIndex)
+        val reason = unsupported[id]
         if (reason != null) {
             throw UnsupportedShape(reason)
         }
+
+        return id
     }
 
-    private fun struct(type: DefinedType): StructStorage {
+    private fun structStorage(id: Int): StructStorage {
 
-        val key = keys.key(type)
-        structsByKey[key]?.let { storage -> return storage }
-
-        val fields = (type.subType().compositeType as CompositeType.Struct).structType.fields
+        val fields = List(types.fieldCount(id)) { index -> types.field(id, index) }
         val kinds = fields.map(::laneKinds)
-        val parent = supertype(type)?.let(::struct)
-        val storage = if (parent == null && fields.isEmpty()) {
+        val superType = types.superType(id)
+        val parent = if (superType == Types.NO_SUPER_TYPE) null else structs[superType]
+
+        return if (parent == null && fields.isEmpty()) {
             StructStorage(emptyStructClass.name, emptyList(), inlineLanes(emptyStructClass), emptyStructClass.final)
         } else {
             place(parent, fields, kinds)
         }
-        structsByKey[key] = storage
-
-        return storage
     }
 
     private fun place(
         parent: StructStorage?,
-        fields: List<FieldType>,
+        fields: List<TypeWord>,
         kinds: List<List<LaneKind>>,
     ): StructStorage {
 
@@ -183,14 +179,12 @@ class StoragePlans(
         return generateSequence(storageClass.superclass) { superclass -> superclass.superclass }.count()
     }
 
-    private fun laneKinds(field: FieldType): List<LaneKind> {
-        return when (val storage = field.storageType) {
-            is StorageType.Packed -> ONE_INT
-            is StorageType.Value -> when (val value = storage.type) {
-                is ValueType.Number -> if (value.numberType == NumberType.I64 || value.numberType == NumberType.F64) TWO_INTS else ONE_INT
-                is ValueType.Reference, is ValueType.Bottom -> ONE_REFERENCE
-                is ValueType.Vector -> throw UnsupportedShape("v128 fields cannot be stored in a struct")
-            }
+    private fun laneKinds(field: TypeWord): List<LaneKind> {
+        return when {
+            field.isReference -> ONE_REFERENCE
+            field.code == TypeWord.I64 || field.code == TypeWord.F64 -> TWO_INTS
+            field.code == TypeWord.V128 -> throw UnsupportedShape("v128 fields cannot be stored in a struct")
+            else -> ONE_INT
         }
     }
 
@@ -206,22 +200,14 @@ class StoragePlans(
         }
     }
 
-    private fun array(composite: CompositeType.Array): ArrayStorage {
+    private fun arrayStorage(id: Int): ArrayStorage {
 
-        val fieldType = composite.arrayType.fieldType
-
-        if ((fieldType.storageType as? StorageType.Value)?.type is ValueType.Vector) {
+        val element = types.field(id, 0)
+        if (element.kind == WordKind.Vector) {
             throw UnsupportedShape("v128 elements cannot be stored in an array")
         }
 
-        return array(arrayElementKind(fieldType))
-    }
-
-    private fun supertype(type: DefinedType): DefinedType? {
-
-        val supertype = type.subType().superTypes.singleOrNull() ?: return null
-
-        return resolveDefinedType(supertype, types, type)
+        return array(arrayElementKind(element))
     }
 
     private inner class PlacementSearch(

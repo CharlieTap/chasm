@@ -8,7 +8,7 @@ import io.github.charlietap.chasm.compiler.backend.module.BoundField
 import io.github.charlietap.chasm.runtime.compiled.CHUNK_METHOD_SEPARATOR
 import io.github.charlietap.chasm.runtime.compiled.FUNCTION_METHOD_PREFIX
 import io.github.charlietap.chasm.runtime.compiled.TRAP_DIAGNOSTICS_SOURCE_FILE
-import io.github.charlietap.chasm.type.FunctionType
+import io.github.charlietap.chasm.type.table.CanonicalFunctionType
 import io.github.charlietap.dexter.ClassType
 import io.github.charlietap.dexter.DexField
 
@@ -50,7 +50,7 @@ internal fun functionMethod(
     owner: String,
     binding: String,
     index: Int,
-    type: FunctionType,
+    type: CanonicalFunctionType,
     reference: String,
 ) =
     MethodRef(owner, functionName(index), staticParameters(type, binding, reference), returnDescriptor(type, reference))

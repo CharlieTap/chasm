@@ -27,7 +27,7 @@ internal class InstantiationValueResolver(
                 val address = scope.instance.globalAddresses[source.index]
                 Ok(scope.store.global(address).value)
             }
-            is ValueSource.Program -> evaluator(scope.store, scope.instance, scope.types, scope.plan.programs[source.index])
+            is ValueSource.Program -> evaluator(scope.store, scope.instance, scope.plan.programs[source.index])
         }
     }
 }

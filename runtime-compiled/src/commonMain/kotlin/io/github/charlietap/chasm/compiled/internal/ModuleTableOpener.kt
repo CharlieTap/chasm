@@ -61,8 +61,9 @@ internal class ModuleTableOpener(
         }
 
         val table = reader.table(opened.read(0, header.tableLength))
-        val types = table.types()
-        val declared = ModuleInterface(types, table.imports(types.definedTypes), table.exports(types.definedTypes))
+        val section = table.types()
+        val types = section.moduleTypes.types
+        val declared = ModuleInterface(section, table.imports(types), table.exports(types))
         table.checkNames()
 
         return ChasmResult.Success(OpenedTable(table, declared, source, header.resourceLength - header.tableLength))

@@ -3,7 +3,6 @@ package io.github.charlietap.chasm.compiled
 import android.os.Build
 import com.github.michaelbull.result.getOrElse
 import dalvik.system.InMemoryDexClassLoader
-import io.github.charlietap.chasm.ast.module.typeResolver
 import io.github.charlietap.chasm.cir.CirModule
 import io.github.charlietap.chasm.compiled.format.moduleResource
 import io.github.charlietap.chasm.compiled.internal.AttributeFileKeyReader
@@ -440,7 +439,7 @@ class DexInputTest {
     }
 
     private fun frontend(module: WasmModule): CirModule {
-        return ModuleCompiler(module, module.typeResolver(), recordProvenance = false, devirtualiseIndirectCalls = false)
+        return ModuleCompiler(module, recordProvenance = false, devirtualiseIndirectCalls = false)
             .getOrElse { failure -> error("$failure") }
     }
 

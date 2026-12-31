@@ -4,6 +4,7 @@ import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.Result
 import io.github.charlietap.chasm.ast.module.Index
+import io.github.charlietap.chasm.ast.module.ModuleTagType
 import io.github.charlietap.chasm.ast.value.NameValue
 import io.github.charlietap.chasm.compiled.format.ImportRow
 import io.github.charlietap.chasm.runtime.error.InstantiationError
@@ -19,11 +20,7 @@ import io.github.charlietap.chasm.runtime.ext.memory
 import io.github.charlietap.chasm.runtime.ext.table
 import io.github.charlietap.chasm.runtime.instance.ExternalValue
 import io.github.charlietap.chasm.type.TagType
-import io.github.charlietap.chasm.type.ext.functionType
-import io.github.charlietap.chasm.type.matching.EmptyTypeMatcherContext
-import io.github.charlietap.chasm.type.matching.GlobalTypeMatcher
-import io.github.charlietap.chasm.type.matching.MemoryTypeMatcher
-import io.github.charlietap.chasm.type.matching.TableTypeMatcher
+import io.github.charlietap.chasm.type.table.ImportTypeMatcher
 import io.github.charlietap.chasm.ast.module.Import as ModuleImport
 import io.github.charlietap.chasm.runtime.instance.Import as RuntimeImport
 
@@ -47,7 +44,7 @@ internal class ImportLinker {
             val match = candidates.firstOrNull { candidate -> matches(scope, required, candidate.externalValue) }?.externalValue
 
             if (match == null) {
-                missing += missingImport(scope, required)
+                missing += missingImport(required)
             } else {
                 matched += match
             }
@@ -77,45 +74,41 @@ internal class ImportLinker {
     ): Boolean {
 
         val store = scope.store
+        val types = scope.instance.types
+        val matcher = ImportTypeMatcher(store.types)
 
         return when (required) {
             is ImportRow.Function -> {
                 value is ExternalValue.Function &&
-                    store.heap.matchesRuntimeType(store.function(value.address).rtt, scope.runtimeTypes[required.type])
+                    matcher.function(store.function(value.address).rtt, types.rtt(required.type))
             }
             is ImportRow.Table -> {
                 value is ExternalValue.Table &&
-                    TableTypeMatcher(store.table(value.address).type, scope.types.resolve(required.type), EmptyTypeMatcherContext)
+                    matcher.table(store.table(value.address).type, types.instantiate(required.type))
             }
             is ImportRow.Memory -> {
                 value is ExternalValue.Memory &&
-                    MemoryTypeMatcher(store.memory(value.address).type, required.type, EmptyTypeMatcherContext)
+                    matcher.memory(store.memory(value.address).type, required.type)
             }
             is ImportRow.Global -> {
                 value is ExternalValue.Global &&
-                    GlobalTypeMatcher(store.global(value.address).type, scope.types.resolve(required.type), EmptyTypeMatcherContext)
+                    matcher.global(store.global(value.address).type, types.instantiate(required.type))
             }
             is ImportRow.Tag -> {
                 value is ExternalValue.Tag &&
-                    store.heap.matchesRuntimeType(store.heap.tag(value.address).rtt, scope.runtimeTypes[required.type])
+                    matcher.tag(store.heap.tag(value.address).rtt, types.rtt(required.type))
             }
         }
     }
 
-    private fun missingImport(
-        scope: InstantiationScope,
-        required: ImportRow,
-    ): ModuleImport {
+    private fun missingImport(required: ImportRow): ModuleImport {
 
         val descriptor = when (required) {
             is ImportRow.Function -> ModuleImport.Descriptor.Function(Index.TypeIndex(required.type.toUInt()))
             is ImportRow.Table -> ModuleImport.Descriptor.Table(required.type)
             is ImportRow.Memory -> ModuleImport.Descriptor.Memory(required.type)
             is ImportRow.Global -> ModuleImport.Descriptor.Global(required.type)
-            is ImportRow.Tag -> {
-                val functionType = scope.declared.types.definedTypes[required.type].functionType()
-                ModuleImport.Descriptor.Tag(TagType(TagType.Attribute.Exception, required.type, checkNotNull(functionType)))
-            }
+            is ImportRow.Tag -> ModuleImport.Descriptor.Tag(ModuleTagType(TagType.Attribute.Exception, Index.TypeIndex(required.type.toUInt())))
         }
 
         return ModuleImport(NameValue(required.moduleName), NameValue(required.entityName), descriptor)

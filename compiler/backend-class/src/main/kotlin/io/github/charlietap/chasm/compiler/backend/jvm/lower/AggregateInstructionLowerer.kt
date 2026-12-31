@@ -2,7 +2,6 @@ package io.github.charlietap.chasm.compiler.backend.jvm.lower
 
 import io.github.charlietap.chasm.cir.AggregateInstruction
 import io.github.charlietap.chasm.cir.ArrayElement
-import io.github.charlietap.chasm.cir.ReferenceType
 import io.github.charlietap.chasm.cir.TypeIndex
 import io.github.charlietap.chasm.compiler.backend.abi.ALLOCATION_REMAINING
 import io.github.charlietap.chasm.compiler.backend.abi.ARRAY_LENGTH
@@ -47,8 +46,7 @@ import io.github.charlietap.chasm.runtime.execution.ARRAY_OVERHEAD
 import io.github.charlietap.chasm.runtime.execution.I31_BYTES
 import io.github.charlietap.chasm.runtime.execution.arrayBytes
 import io.github.charlietap.chasm.runtime.execution.maximumArrayLength
-import io.github.charlietap.chasm.type.PackedType
-import io.github.charlietap.chasm.type.StorageType
+import io.github.charlietap.chasm.type.table.TypeWord
 import io.github.charlietap.klaas.Condition
 import io.github.charlietap.klaas.Instruction
 import io.github.charlietap.klaas.LocalKind
@@ -145,7 +143,7 @@ private fun LowerContext.structSet(
 
 private fun LowerContext.refCastStructGet(
     referenceSlot: Int,
-    typeTest: ReferenceType,
+    typeTest: TypeWord,
     type: TypeIndex,
     fieldIndex: Int,
     destination: Int,
@@ -209,12 +207,11 @@ private fun LowerContext.readField(
         return
     }
 
-    val packed = (field.type.storageType as? StorageType.Packed)?.type
     if (extension == Extension.Signed) {
-        when (packed) {
-            PackedType.I8 -> emit.insn(Instruction.IntToByte)
-            PackedType.I16 -> emit.insn(Instruction.IntToShort)
-            null -> Unit
+        when (field.type.storage.bits) {
+            TypeWord.I8 -> emit.insn(Instruction.IntToByte)
+            TypeWord.I16 -> emit.insn(Instruction.IntToShort)
+            else -> Unit
         }
     }
     storeInt(destination)

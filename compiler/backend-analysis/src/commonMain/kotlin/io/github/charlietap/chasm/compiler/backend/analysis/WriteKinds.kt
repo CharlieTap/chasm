@@ -1,7 +1,6 @@
 package io.github.charlietap.chasm.compiler.backend.analysis
 
-import io.github.charlietap.chasm.type.NumberType
-import io.github.charlietap.chasm.type.ValueType
+import io.github.charlietap.chasm.type.table.TypeWord
 
 internal class WriteKinds private constructor() {
 
@@ -15,27 +14,23 @@ internal class WriteKinds private constructor() {
         const val NARROW_CONSTANT: Byte = 6
         const val WIDE_CONSTANT: Byte = 7
 
-        fun kindOf(type: ValueType): Byte {
+        fun kindOf(type: TypeWord): Byte {
             return kindOf(type, objectReferences = false)
         }
 
         fun kindOf(
-            type: ValueType,
+            type: TypeWord,
             objectReferences: Boolean,
         ): Byte {
 
-            if (objectReferences && type is ValueType.Reference) {
+            if (objectReferences && type.isReference) {
                 return OBJECT
             }
 
-            if (type !is ValueType.Number) {
-                return LONG
-            }
-
-            return when (type.numberType) {
-                NumberType.I32 -> INT
-                NumberType.F32 -> FLOAT
-                NumberType.F64 -> DOUBLE
+            return when (type.bits) {
+                TypeWord.I32 -> INT
+                TypeWord.F32 -> FLOAT
+                TypeWord.F64 -> DOUBLE
                 else -> LONG
             }
         }

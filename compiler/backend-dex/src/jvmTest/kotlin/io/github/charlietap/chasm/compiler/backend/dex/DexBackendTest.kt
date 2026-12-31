@@ -6,7 +6,6 @@ import com.android.tools.smali.dexlib2.iface.instruction.WideLiteralInstruction
 import com.github.michaelbull.result.getError
 import com.github.michaelbull.result.getOrThrow
 import io.github.charlietap.chasm.ast.module.Module
-import io.github.charlietap.chasm.ast.module.typeResolver
 import io.github.charlietap.chasm.compiled.format.UNPINNED_OFFSET
 import io.github.charlietap.chasm.compiler.backend.abi.EntryShape
 import io.github.charlietap.chasm.compiler.backend.abi.GeneratedClassNames
@@ -444,7 +443,7 @@ class DexBackendTest {
     ) {
 
         for (options in OPTIONS) {
-            val code = ModuleCompiler(module, module.typeResolver(), recordProvenance = false, devirtualiseIndirectCalls = true)
+            val code = ModuleCompiler(module, recordProvenance = false, devirtualiseIndirectCalls = true)
                 .getOrThrow { IllegalStateException(it.toString()) }
             val serial = lowerResult(module, code, options)
             val parallel = lowerResult(module, code, options, ThreadTaskExecutor(), WorkerBackend(DexBackend(options)))

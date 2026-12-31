@@ -17,7 +17,6 @@ import io.github.charlietap.chasm.compiler.backend.function.CatchPlans
 import io.github.charlietap.chasm.compiler.backend.function.HandlerEdge
 import io.github.charlietap.chasm.compiler.backend.function.SiteRecorder
 import io.github.charlietap.chasm.compiler.backend.function.SlotKindFlow
-import io.github.charlietap.chasm.type.ValueType
 import io.github.charlietap.dexter.ArrayKind
 import io.github.charlietap.dexter.Cond
 import io.github.charlietap.dexter.Label
@@ -49,13 +48,13 @@ private fun LowerContext.throwManaged(
     }
 
     val fields = declarations.tagFieldTypes(instruction.exceptionTag)
-    val references = fields.any { type -> type is ValueType.Reference }
-    newLanes(fields.size, words = fields.any { type -> type !is ValueType.Reference }, references = references)
+    val references = fields.any { type -> type.isReference }
+    newLanes(fields.size, words = fields.any { type -> !type.isReference }, references = references)
 
     fields.forEachIndexed { index, type ->
         val slot = instruction.firstPayloadSlot + index
         emit.const(Registers.I1, index)
-        if (type is ValueType.Reference) {
+        if (type.isReference) {
             loadReference(Registers.OBJECT, slot)
             emit.arrayPut(ArrayKind.Object, Registers.OBJECT, Registers.THIRD_OBJECT, Registers.I1)
         } else {

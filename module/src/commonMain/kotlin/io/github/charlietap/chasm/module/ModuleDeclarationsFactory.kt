@@ -94,7 +94,7 @@ private fun constantExpression(
             is NumericInstruction.I64Mul -> ConstantInstruction.I64Mul
             is VectorInstruction.V128Const -> v128Const(instruction.bytes)
             is VariableInstruction.GlobalGet -> ConstantInstruction.GlobalGet(instruction.globalIdx)
-            is ReferenceInstruction.RefNull -> ConstantInstruction.RefNull(instruction.type)
+            is ReferenceInstruction.RefNull -> ConstantInstruction.RefNull
             is ReferenceInstruction.RefFunc -> ConstantInstruction.RefFunc(instruction.funcIdx)
             is AggregateInstruction.StructNew -> ConstantInstruction.StructNew(instruction.typeIndex)
             is AggregateInstruction.StructNewDefault -> ConstantInstruction.StructNewDefault(instruction.typeIndex)

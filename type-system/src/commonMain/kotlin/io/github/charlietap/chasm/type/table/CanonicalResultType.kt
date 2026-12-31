@@ -18,6 +18,25 @@ class CanonicalResultType(private val words: IntArray) {
         return CanonicalResultType(words + word.bits)
     }
 
+    inline fun any(predicate: (TypeWord) -> Boolean): Boolean {
+        for (index in 0 until size) {
+            if (predicate(this[index])) {
+                return true
+            }
+        }
+        return false
+    }
+
+    inline fun forEachIndexed(action: (Int, TypeWord) -> Unit) {
+        for (index in 0 until size) {
+            action(index, this[index])
+        }
+    }
+
+    inline fun <T> map(transform: (TypeWord) -> T): List<T> {
+        return List(size) { index -> transform(this[index]) }
+    }
+
     companion object {
         val Empty = CanonicalResultType(IntArray(0))
     }

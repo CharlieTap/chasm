@@ -2,9 +2,6 @@ package io.github.charlietap.chasm.compiler.backend.analysis.gc
 
 import com.github.michaelbull.result.getOrThrow
 import io.github.charlietap.chasm.ast.module.Module
-import io.github.charlietap.chasm.cir.AbstractHeapType
-import io.github.charlietap.chasm.cir.HeapType
-import io.github.charlietap.chasm.cir.TypeIndex
 import io.github.charlietap.chasm.compiler.backend.abi.EQ_REFERENCE
 import io.github.charlietap.chasm.compiler.backend.abi.I31_REFERENCE
 import io.github.charlietap.chasm.compiler.backend.abi.MANAGED_ARRAY
@@ -13,91 +10,113 @@ import io.github.charlietap.chasm.compiler.backend.abi.MANAGED_STRUCT
 import io.github.charlietap.chasm.compiler.backend.abi.WASM_EXCEPTION_TYPE
 import io.github.charlietap.chasm.config.ModuleConfig
 import io.github.charlietap.chasm.decoder.WasmModuleDecoder
+import io.github.charlietap.chasm.fixture.type.finalSubType
+import io.github.charlietap.chasm.fixture.type.recursiveType
+import io.github.charlietap.chasm.fixture.type.structCompositeType
+import io.github.charlietap.chasm.fixture.type.table.abstractTypeWord
+import io.github.charlietap.chasm.fixture.type.table.concreteTypeWord
+import io.github.charlietap.chasm.fixture.type.table.moduleTypes
+import io.github.charlietap.chasm.type.table.TypeWord
 import io.github.charlietap.chasm.validator.WasmModuleValidator
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class ReferenceTestsTest {
 
-    private val referenceTests = ReferenceTests(module("reference_tests").definedTypes)
+    private val types = module("reference_tests").types
+
+    private val referenceTests = ReferenceTests(types)
 
     @Test
     fun `any matches everything but functions`() {
-        assertEquals(ReferenceTest.NotFunction, abstractTest(AbstractHeapType.Any))
+        assertEquals(ReferenceTest.NotFunction, abstractTest(TypeWord.ANY))
     }
 
     @Test
     fun `extern matches every reference`() {
-        assertEquals(ReferenceTest.Always, abstractTest(AbstractHeapType.Extern))
+        assertEquals(ReferenceTest.Always, abstractTest(TypeWord.EXTERN))
     }
 
     @Test
     fun `eq tests against the eq base class`() {
-        assertEquals(ReferenceTest.InstanceOf(EQ_REFERENCE), abstractTest(AbstractHeapType.Eq))
+        assertEquals(ReferenceTest.InstanceOf(EQ_REFERENCE), abstractTest(TypeWord.EQ))
     }
 
     @Test
     fun `struct tests against the struct base class`() {
-        assertEquals(ReferenceTest.InstanceOf(MANAGED_STRUCT), abstractTest(AbstractHeapType.Struct))
+        assertEquals(ReferenceTest.InstanceOf(MANAGED_STRUCT), abstractTest(TypeWord.STRUCT))
     }
 
     @Test
     fun `array tests against the array base class`() {
-        assertEquals(ReferenceTest.InstanceOf(MANAGED_ARRAY), abstractTest(AbstractHeapType.Array))
+        assertEquals(ReferenceTest.InstanceOf(MANAGED_ARRAY), abstractTest(TypeWord.ARRAY))
     }
 
     @Test
     fun `i31 tests against the i31 class`() {
-        assertEquals(ReferenceTest.InstanceOf(I31_REFERENCE), abstractTest(AbstractHeapType.I31))
+        assertEquals(ReferenceTest.InstanceOf(I31_REFERENCE), abstractTest(TypeWord.I31))
     }
 
     @Test
     fun `func tests against the function base class`() {
-        assertEquals(ReferenceTest.InstanceOf(MANAGED_FUNCTION), abstractTest(AbstractHeapType.Func))
+        assertEquals(ReferenceTest.InstanceOf(MANAGED_FUNCTION), abstractTest(TypeWord.FUNC))
     }
 
     @Test
     fun `exn tests against the exception class`() {
-        assertEquals(ReferenceTest.InstanceOf(WASM_EXCEPTION_TYPE), abstractTest(AbstractHeapType.Exception))
+        assertEquals(ReferenceTest.InstanceOf(WASM_EXCEPTION_TYPE), abstractTest(TypeWord.EXN))
     }
 
     @Test
     fun `none matches no reference`() {
-        assertEquals(ReferenceTest.Never, abstractTest(AbstractHeapType.None))
+        assertEquals(ReferenceTest.Never, abstractTest(TypeWord.NONE))
     }
 
     @Test
     fun `nofunc matches no reference`() {
-        assertEquals(ReferenceTest.Never, abstractTest(AbstractHeapType.NoFunc))
+        assertEquals(ReferenceTest.Never, abstractTest(TypeWord.NO_FUNC))
     }
 
     @Test
     fun `noextern matches no reference`() {
-        assertEquals(ReferenceTest.Never, abstractTest(AbstractHeapType.NoExtern))
+        assertEquals(ReferenceTest.Never, abstractTest(TypeWord.NO_EXTERN))
     }
 
     @Test
     fun `noexn matches no reference`() {
-        assertEquals(ReferenceTest.Never, abstractTest(AbstractHeapType.NoException))
+        assertEquals(ReferenceTest.Never, abstractTest(TypeWord.NO_EXN))
     }
 
     @Test
     fun `a concrete struct type tests against its defined type`() {
-        assertEquals(ReferenceTest.Defined(POINT), referenceTests.test(HeapType.Concrete(TypeIndex(POINT))))
+        assertEquals(ReferenceTest.Defined(POINT), concreteTest(POINT))
     }
 
     @Test
     fun `a concrete array type tests against its defined type`() {
-        assertEquals(ReferenceTest.Defined(POINTS), referenceTests.test(HeapType.Concrete(TypeIndex(POINTS))))
+        assertEquals(ReferenceTest.Defined(POINTS), concreteTest(POINTS))
     }
 
     @Test
     fun `a function type tests by runtime type`() {
-        assertEquals(ReferenceTest.FunctionType(CALLBACK), referenceTests.test(HeapType.Concrete(TypeIndex(CALLBACK))))
+        assertEquals(ReferenceTest.FunctionType(CALLBACK), concreteTest(CALLBACK))
     }
 
-    private fun abstractTest(type: AbstractHeapType): ReferenceTest {
-        return referenceTests.test(HeapType.Abstract(type))
+    @Test
+    fun `a concrete type repeated in a module tests as its first declaration`() {
+
+        val point = finalSubType(compositeType = structCompositeType())
+        val repeated = moduleTypes(listOf(recursiveType(listOf(point)), recursiveType(listOf(point))))
+
+        assertEquals(ReferenceTest.Defined(0), ReferenceTests(repeated).test(concreteTypeWord(repeated.id(1))))
+    }
+
+    private fun abstractTest(code: Int): ReferenceTest {
+        return referenceTests.test(abstractTypeWord(code))
+    }
+
+    private fun concreteTest(typeIndex: Int): ReferenceTest {
+        return referenceTests.test(concreteTypeWord(types.id(typeIndex)))
     }
 
     private fun module(name: String): Module {

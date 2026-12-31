@@ -5,9 +5,7 @@ import io.github.charlietap.chasm.cir.CirFunction
 import io.github.charlietap.chasm.cir.ControlInstruction
 import io.github.charlietap.chasm.cir.Instruction
 import io.github.charlietap.chasm.cir.TypeIndex
-import io.github.charlietap.chasm.type.AbstractHeapType
-import io.github.charlietap.chasm.type.ReferenceType
-import io.github.charlietap.chasm.type.ValueType
+import io.github.charlietap.chasm.type.table.TypeWord
 
 @InternalChasmApi
 class FunctionCensus(
@@ -94,10 +92,5 @@ fun CirFunction.isLeaf(): Boolean {
 internal fun Instruction.raisesException(): Boolean = this is ControlInstruction.Throw || this is ControlInstruction.ThrowRefS
 
 internal fun collectable(
-    type: ValueType,
-): Boolean = type is ValueType.Reference && collectable(type.referenceType)
-
-private fun collectable(
-    type: ReferenceType,
-): Boolean =
-    type.heapType != AbstractHeapType.Func && type.heapType != AbstractHeapType.NoFunc
+    type: TypeWord,
+): Boolean = type.isReference && (type.isConcrete || type.code != TypeWord.FUNC && type.code != TypeWord.NO_FUNC)

@@ -12,9 +12,7 @@ import io.github.charlietap.chasm.compiler.backend.analysis.gc.LaneKind
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.StoragePlans
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.StructStorage
 import io.github.charlietap.chasm.compiler.backend.jvm.lower.Emitter
-import io.github.charlietap.chasm.type.FieldType
-import io.github.charlietap.chasm.type.PackedType
-import io.github.charlietap.chasm.type.StorageType
+import io.github.charlietap.chasm.type.table.TypeWord
 import io.github.charlietap.klaas.Instruction
 import io.github.charlietap.klaas.JvmType
 import io.github.charlietap.klaas.LocalKind
@@ -138,17 +136,17 @@ internal fun Emitter.getLane(
     }
 }
 
-internal fun Emitter.maskPacked(type: FieldType) {
-    when ((type.storageType as? StorageType.Packed)?.type) {
-        PackedType.I8 -> {
+internal fun Emitter.maskPacked(type: TypeWord) {
+    when (type.storage.bits) {
+        TypeWord.I8 -> {
             int(BYTE_MASK)
             insn(Instruction.AndInt)
         }
-        PackedType.I16 -> {
+        TypeWord.I16 -> {
             int(CHAR_MASK)
             insn(Instruction.AndInt)
         }
-        null -> Unit
+        else -> Unit
     }
 }
 

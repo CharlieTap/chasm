@@ -28,7 +28,7 @@ class TypePlannerTest {
             module = module,
             moduleDeclarations = ModuleDeclarationsFactory(module),
             spaces = ModuleIndexSpaces(module),
-            referenceTests = ReferenceTests(module.definedTypes),
+            referenceTests = ReferenceTests(module.types),
         )
     }
 

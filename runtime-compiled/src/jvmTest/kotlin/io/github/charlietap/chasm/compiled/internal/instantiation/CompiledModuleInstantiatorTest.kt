@@ -6,7 +6,6 @@ import io.github.charlietap.chasm.compiled.format.ConstantProgram
 import io.github.charlietap.chasm.compiled.format.DataRow
 import io.github.charlietap.chasm.compiled.format.FunctionSection
 import io.github.charlietap.chasm.compiled.format.GlobalSection
-import io.github.charlietap.chasm.compiled.format.HeapTypeDecoder
 import io.github.charlietap.chasm.compiled.format.MemoryStep
 import io.github.charlietap.chasm.compiled.format.ModuleTableContent
 import io.github.charlietap.chasm.compiled.format.ModuleTableReader
@@ -32,7 +31,9 @@ import io.github.charlietap.chasm.fixture.type.i32AddressType
 import io.github.charlietap.chasm.fixture.type.limits
 import io.github.charlietap.chasm.fixture.type.memoryType
 import io.github.charlietap.chasm.runtime.compiled.gc.ManagedStore
+import io.github.charlietap.chasm.runtime.compiled.gc.fakeEngine
 import io.github.charlietap.chasm.runtime.error.InstantiationError
+import io.github.charlietap.chasm.type.table.ModuleTypes
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -45,7 +46,7 @@ class CompiledModuleInstantiatorTest {
 
         val resource = ModuleTableWriter().write(
             ModuleTableContent(
-                types = TypeSection(emptyList(), emptyList()),
+                types = TypeSection(ModuleTypes.Empty, emptyList()),
                 imports = emptyList(),
                 exports = emptyList(),
                 functions = FunctionSection(null, intArrayOf()),
@@ -65,7 +66,7 @@ class CompiledModuleInstantiatorTest {
         )
         val resources = MemoryResources(mapOf(moduleResource(FakeCompiledModule.RESOURCE_ROOT) to resource.bytes))
         val opened = assertIs<ChasmResult.Success<OpenedTable>>(
-            ModuleTableOpener(ModuleTableReader(HeapTypeDecoder())).open(resources, FakeCompiledModule.RESOURCE_ROOT, resource.key),
+            ModuleTableOpener(ModuleTableReader()).open(resources, FakeCompiledModule.RESOURCE_ROOT, resource.key),
         ).result
         val payload = CompiledModulePayload(
             compiled = FakeCompiledModule(moduleKey = resource.key),
@@ -78,11 +79,11 @@ class CompiledModuleInstantiatorTest {
             resources = resources,
             trapSites = null,
             eagerClasses = EagerClasses(null, emptyList(), LoaderClassResolver(), SharedCodeClassInitializer()),
-            plans = InstantiationPlanReader(ProgramDecoder(HeapTypeDecoder())),
+            plans = InstantiationPlanReader(ProgramDecoder()),
         )
         val store = store()
 
-        val result = compiledModuleInstantiator().instantiate(RuntimeConfig(), store, ManagedStore(store), payload, emptyList()) { _, _ ->
+        val result = compiledModuleInstantiator().instantiate(RuntimeConfig(), store, ManagedStore(store).apply { engine = fakeEngine() }, payload, emptyList()) {
             Ok(Unit)
         }
 
@@ -94,7 +95,7 @@ class CompiledModuleInstantiatorTest {
 
         val resource = ModuleTableWriter().write(
             ModuleTableContent(
-                types = TypeSection(emptyList(), emptyList()),
+                types = TypeSection(ModuleTypes.Empty, emptyList()),
                 imports = emptyList(),
                 exports = emptyList(),
                 functions = FunctionSection(null, intArrayOf()),
@@ -114,7 +115,7 @@ class CompiledModuleInstantiatorTest {
         )
         val resources = MemoryResources(mapOf(moduleResource(FakeCompiledModule.RESOURCE_ROOT) to resource.bytes))
         val opened = assertIs<ChasmResult.Success<OpenedTable>>(
-            ModuleTableOpener(ModuleTableReader(HeapTypeDecoder())).open(resources, FakeCompiledModule.RESOURCE_ROOT, resource.key),
+            ModuleTableOpener(ModuleTableReader()).open(resources, FakeCompiledModule.RESOURCE_ROOT, resource.key),
         ).result
         val payload = CompiledModulePayload(
             compiled = FakeCompiledModule(moduleKey = resource.key),
@@ -127,11 +128,11 @@ class CompiledModuleInstantiatorTest {
             resources = resources,
             trapSites = null,
             eagerClasses = EagerClasses(null, emptyList(), LoaderClassResolver(), SharedCodeClassInitializer()),
-            plans = InstantiationPlanReader(ProgramDecoder(HeapTypeDecoder())),
+            plans = InstantiationPlanReader(ProgramDecoder()),
         )
         val store = store()
 
-        val result = compiledModuleInstantiator().instantiate(RuntimeConfig(), store, ManagedStore(store), payload, emptyList()) { _, _ ->
+        val result = compiledModuleInstantiator().instantiate(RuntimeConfig(), store, ManagedStore(store).apply { engine = fakeEngine() }, payload, emptyList()) {
             Ok(Unit)
         }
 
@@ -143,7 +144,7 @@ class CompiledModuleInstantiatorTest {
 
         val resource = ModuleTableWriter().write(
             ModuleTableContent(
-                types = TypeSection(emptyList(), emptyList()),
+                types = TypeSection(ModuleTypes.Empty, emptyList()),
                 imports = emptyList(),
                 exports = emptyList(),
                 functions = FunctionSection(null, intArrayOf()),
@@ -163,7 +164,7 @@ class CompiledModuleInstantiatorTest {
         )
         val resources = MemoryResources(mapOf(moduleResource(FakeCompiledModule.RESOURCE_ROOT) to resource.bytes))
         val opened = assertIs<ChasmResult.Success<OpenedTable>>(
-            ModuleTableOpener(ModuleTableReader(HeapTypeDecoder())).open(resources, FakeCompiledModule.RESOURCE_ROOT, resource.key),
+            ModuleTableOpener(ModuleTableReader()).open(resources, FakeCompiledModule.RESOURCE_ROOT, resource.key),
         ).result
         val payload = CompiledModulePayload(
             compiled = FakeCompiledModule(moduleKey = resource.key),
@@ -176,11 +177,11 @@ class CompiledModuleInstantiatorTest {
             resources = resources,
             trapSites = null,
             eagerClasses = EagerClasses(null, emptyList(), LoaderClassResolver(), SharedCodeClassInitializer()),
-            plans = InstantiationPlanReader(ProgramDecoder(HeapTypeDecoder())),
+            plans = InstantiationPlanReader(ProgramDecoder()),
         )
         val store = store()
 
-        val result = compiledModuleInstantiator().instantiate(RuntimeConfig(), store, ManagedStore(store), payload, emptyList()) { _, _ ->
+        val result = compiledModuleInstantiator().instantiate(RuntimeConfig(), store, ManagedStore(store).apply { engine = fakeEngine() }, payload, emptyList()) {
             Ok(Unit)
         }
 
@@ -192,7 +193,7 @@ class CompiledModuleInstantiatorTest {
 
         val resource = ModuleTableWriter().write(
             ModuleTableContent(
-                types = TypeSection(emptyList(), emptyList()),
+                types = TypeSection(ModuleTypes.Empty, emptyList()),
                 imports = emptyList(),
                 exports = emptyList(),
                 functions = FunctionSection(null, intArrayOf()),
@@ -212,7 +213,7 @@ class CompiledModuleInstantiatorTest {
         )
         val resources = MemoryResources(mapOf(moduleResource(FakeCompiledModule.RESOURCE_ROOT) to resource.bytes))
         val opened = assertIs<ChasmResult.Success<OpenedTable>>(
-            ModuleTableOpener(ModuleTableReader(HeapTypeDecoder())).open(resources, FakeCompiledModule.RESOURCE_ROOT, resource.key),
+            ModuleTableOpener(ModuleTableReader()).open(resources, FakeCompiledModule.RESOURCE_ROOT, resource.key),
         ).result
         val payload = CompiledModulePayload(
             compiled = FakeCompiledModule(moduleKey = resource.key),
@@ -225,11 +226,11 @@ class CompiledModuleInstantiatorTest {
             resources = resources,
             trapSites = null,
             eagerClasses = EagerClasses(null, emptyList(), LoaderClassResolver(), SharedCodeClassInitializer()),
-            plans = InstantiationPlanReader(ProgramDecoder(HeapTypeDecoder())),
+            plans = InstantiationPlanReader(ProgramDecoder()),
         )
         val store = store()
 
-        val result = compiledModuleInstantiator().instantiate(RuntimeConfig(), store, ManagedStore(store), payload, emptyList()) { _, _ ->
+        val result = compiledModuleInstantiator().instantiate(RuntimeConfig(), store, ManagedStore(store).apply { engine = fakeEngine() }, payload, emptyList()) {
             Ok(Unit)
         }
 
@@ -241,7 +242,7 @@ class CompiledModuleInstantiatorTest {
 
         val resource = ModuleTableWriter().write(
             ModuleTableContent(
-                types = TypeSection(emptyList(), emptyList()),
+                types = TypeSection(ModuleTypes.Empty, emptyList()),
                 imports = emptyList(),
                 exports = emptyList(),
                 functions = FunctionSection(null, intArrayOf()),
@@ -261,7 +262,7 @@ class CompiledModuleInstantiatorTest {
         )
         val resources = MemoryResources(mapOf(moduleResource(FakeCompiledModule.RESOURCE_ROOT) to resource.bytes))
         val opened = assertIs<ChasmResult.Success<OpenedTable>>(
-            ModuleTableOpener(ModuleTableReader(HeapTypeDecoder())).open(resources, FakeCompiledModule.RESOURCE_ROOT, resource.key),
+            ModuleTableOpener(ModuleTableReader()).open(resources, FakeCompiledModule.RESOURCE_ROOT, resource.key),
         ).result
         val payload = CompiledModulePayload(
             compiled = FakeCompiledModule(moduleKey = resource.key),
@@ -274,11 +275,11 @@ class CompiledModuleInstantiatorTest {
             resources = resources,
             trapSites = null,
             eagerClasses = EagerClasses(null, emptyList(), LoaderClassResolver(), SharedCodeClassInitializer()),
-            plans = InstantiationPlanReader(ProgramDecoder(HeapTypeDecoder())),
+            plans = InstantiationPlanReader(ProgramDecoder()),
         )
         val store = store()
 
-        val result = compiledModuleInstantiator().instantiate(RuntimeConfig(), store, ManagedStore(store), payload, emptyList()) { _, _ ->
+        val result = compiledModuleInstantiator().instantiate(RuntimeConfig(), store, ManagedStore(store).apply { engine = fakeEngine() }, payload, emptyList()) {
             Ok(Unit)
         }
 
@@ -290,7 +291,7 @@ class CompiledModuleInstantiatorTest {
 
         val resource = ModuleTableWriter().write(
             ModuleTableContent(
-                types = TypeSection(emptyList(), emptyList()),
+                types = TypeSection(ModuleTypes.Empty, emptyList()),
                 imports = emptyList(),
                 exports = emptyList(),
                 functions = FunctionSection(null, intArrayOf()),
@@ -310,7 +311,7 @@ class CompiledModuleInstantiatorTest {
         )
         val resources = MemoryResources(mapOf(moduleResource(FakeCompiledModule.RESOURCE_ROOT) to resource.bytes))
         val opened = assertIs<ChasmResult.Success<OpenedTable>>(
-            ModuleTableOpener(ModuleTableReader(HeapTypeDecoder())).open(resources, FakeCompiledModule.RESOURCE_ROOT, resource.key),
+            ModuleTableOpener(ModuleTableReader()).open(resources, FakeCompiledModule.RESOURCE_ROOT, resource.key),
         ).result
         val payload = CompiledModulePayload(
             compiled = FakeCompiledModule(moduleKey = resource.key),
@@ -323,11 +324,11 @@ class CompiledModuleInstantiatorTest {
             resources = resources,
             trapSites = null,
             eagerClasses = EagerClasses(null, emptyList(), LoaderClassResolver(), SharedCodeClassInitializer()),
-            plans = InstantiationPlanReader(ProgramDecoder(HeapTypeDecoder())),
+            plans = InstantiationPlanReader(ProgramDecoder()),
         )
         val store = store()
 
-        val result = compiledModuleInstantiator().instantiate(RuntimeConfig(), store, ManagedStore(store), payload, emptyList()) { _, _ ->
+        val result = compiledModuleInstantiator().instantiate(RuntimeConfig(), store, ManagedStore(store).apply { engine = fakeEngine() }, payload, emptyList()) {
             Ok(Unit)
         }
 

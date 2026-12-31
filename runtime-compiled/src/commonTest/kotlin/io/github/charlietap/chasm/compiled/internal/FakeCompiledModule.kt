@@ -13,6 +13,7 @@ import io.github.charlietap.chasm.compiled.format.UNPINNED_OFFSET
 import io.github.charlietap.chasm.compiled.format.UNSET_LONG
 import io.github.charlietap.chasm.compiled.format.moduleResource
 import io.github.charlietap.chasm.runtime.compiled.CodeInstallation
+import io.github.charlietap.chasm.type.table.ModuleTypes
 
 internal class FakeCompiledModule(
     private val abi: Int = COMPILED_RUNTIME_ABI,
@@ -111,7 +112,7 @@ internal class FakeCompiledModule(
 
         val EMPTY_MODULE: ModuleResourceBytes = ModuleTableWriter().write(
             ModuleTableContent(
-                types = TypeSection(emptyList(), emptyList()),
+                types = TypeSection(ModuleTypes.Empty, emptyList()),
                 imports = emptyList(),
                 exports = emptyList(),
                 functions = FunctionSection(null, intArrayOf()),

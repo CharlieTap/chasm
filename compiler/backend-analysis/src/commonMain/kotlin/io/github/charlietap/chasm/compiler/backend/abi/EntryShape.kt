@@ -1,8 +1,7 @@
 package io.github.charlietap.chasm.compiler.backend.abi
 
 import io.github.charlietap.chasm.InternalChasmApi
-import io.github.charlietap.chasm.type.FunctionType
-import io.github.charlietap.chasm.type.ValueType
+import io.github.charlietap.chasm.type.table.CanonicalFunctionType
 
 @InternalChasmApi
 enum class ArgumentPassing {
@@ -19,7 +18,7 @@ data class EntryShape(
     val referenceResults: List<Boolean>,
 ) {
     constructor(
-        type: FunctionType,
+        type: CanonicalFunctionType,
         reference: String,
     ) : this(
         passing = argumentPassing(type, reference),
@@ -38,7 +37,7 @@ internal const val TYPED_CALL = "typed"
 @InternalChasmApi
 fun typedCall(
     owner: String,
-    type: FunctionType,
+    type: CanonicalFunctionType,
     reference: String,
 ): MethodRef {
     return MethodRef(owner, TYPED_CALL, staticParameters(type, "", reference).drop(1), returnDescriptor(type, reference))
@@ -47,7 +46,7 @@ fun typedCall(
 private const val LEADING_PARAMETERS = 3
 
 private fun argumentPassing(
-    type: FunctionType,
+    type: CanonicalFunctionType,
     reference: String,
 ): ArgumentPassing {
     return when {
@@ -57,12 +56,12 @@ private fun argumentPassing(
     }
 }
 
-private fun referenceResults(type: FunctionType): List<Boolean> {
+private fun referenceResults(type: CanonicalFunctionType): List<Boolean> {
 
-    val results = type.results.types
+    val results = type.results
     if (results.size < 2) {
         return emptyList()
     }
 
-    return results.map { result -> result is ValueType.Reference }
+    return results.map { result -> result.isReference }
 }

@@ -28,8 +28,7 @@ import io.github.charlietap.chasm.compiler.backend.analysis.form.operand
 import io.github.charlietap.chasm.compiler.backend.dex.abi.FunctionSignature
 import io.github.charlietap.chasm.compiler.backend.function.CallKind
 import io.github.charlietap.chasm.compiler.backend.function.SlotKindFlow
-import io.github.charlietap.chasm.type.FunctionType
-import io.github.charlietap.chasm.type.ValueType
+import io.github.charlietap.chasm.type.table.CanonicalFunctionType
 import io.github.charlietap.dexter.ArrayKind
 import io.github.charlietap.dexter.Cond
 import io.github.charlietap.dexter.Conversion
@@ -167,7 +166,7 @@ private fun LowerContext.finishCall(
     checksPendingTailCall: Boolean,
 ) {
 
-    val results = call.type.results.types.size
+    val results = call.type.results.size
     if (results == 1 && !restoreBinding && !checksUnwinding && !checksPendingTailCall) {
 
         val slot = call.resultBase
@@ -204,7 +203,7 @@ private fun LowerContext.finishCall(
     if (checksUnwinding) {
         unwindCheck()
     }
-    val referenceResults = results > 1 && call.type.results.types.any { type -> type is ValueType.Reference }
+    val referenceResults = results > 1 && call.type.results.any { type -> type.isReference }
     if (referenceResults) {
         emit.const(Registers.I0, results)
         emit.invoke(RESULT_REFERENCES, Registers.CONTEXT, Registers.I0)
@@ -224,17 +223,17 @@ private fun LowerContext.finishCall(
             else -> store(call.resultBase, Registers.W0)
         }
         else -> {
-            val types = call.type.results.types
+            val types = call.type.results
             if (referenceResults) {
                 types.forEachIndexed { index, type ->
-                    if (type !is ValueType.Reference) return@forEachIndexed
+                    if (!type.isReference) return@forEachIndexed
                     emit.const(Registers.I1, index)
                     emit.arrayGet(ArrayKind.Object, Registers.SECOND_OBJECT, Registers.THIRD_OBJECT, Registers.I1)
                     storeReference(call.resultBase + index, Registers.SECOND_OBJECT)
                 }
             }
             for (index in 0 until results) {
-                if (referenceResults && types[index] is ValueType.Reference) continue
+                if (referenceResults && types[index].isReference) continue
                 emit.const(Registers.I2, index)
                 emit.arrayGet(ArrayKind.Wide, Registers.W0, Registers.OBJECT, Registers.I2)
                 store(call.resultBase + index, Registers.W0)
@@ -244,16 +243,16 @@ private fun LowerContext.finishCall(
 }
 
 private fun LowerContext.completePendingTailObjects(
-    type: FunctionType,
+    type: CanonicalFunctionType,
     returns: String,
 ) {
 
-    val results = type.results.types
+    val results = type.results
 
     val done = emit.freshLabel()
     emit.getField(Registers.I0, Registers.CONTEXT, CONTEXT_TYPE, PENDING_TAIL_FIELD, FUNCTION_INSTANCE)
     emit.branchZero(Cond.Eq, Registers.I0, done)
-    newLanes(maxOf(results.size, 1), words = true, references = results.any { result -> result is ValueType.Reference })
+    newLanes(maxOf(results.size, 1), words = true, references = results.any { result -> result.isReference })
     emit.invoke(COMPLETE_TAIL_OBJECTS, Registers.CONTEXT, Registers.SECOND_OBJECT, Registers.THIRD_OBJECT, Registers.DEPTH)
     unwindCheck()
 
@@ -313,7 +312,7 @@ private fun LowerContext.loadCallBuffer() {
 }
 
 internal fun LowerContext.loadWindow(
-    type: FunctionType,
+    type: CanonicalFunctionType,
     signature: FunctionSignature,
     operands: OperandTransfer,
 ): Int {
@@ -323,7 +322,7 @@ internal fun LowerContext.loadWindow(
         emit.const(Registers.I0, operands.size)
         emit.newArray(Registers.OBJECT, Registers.I0, "[J")
         for (index in 0 until operands.size) {
-            if (referenceArray && type.params.types[index] is ValueType.Reference) continue
+            if (referenceArray && type.parameters[index].isReference) continue
             loadWide(Registers.W0, operands.operand(index))
             emit.const(Registers.I2, index)
             emit.arrayPut(ArrayKind.Wide, Registers.W0, Registers.OBJECT, Registers.I2)
@@ -333,7 +332,7 @@ internal fun LowerContext.loadWindow(
         emit.const(Registers.I0, operands.size)
         emit.newArray(Registers.SECOND_OBJECT, Registers.I0, OBJECT_ARRAY)
         for (index in 0 until operands.size) {
-            if (type.params.types[index] !is ValueType.Reference) continue
+            if (!type.parameters[index].isReference) continue
             loadReference(Registers.OBJECT, operands.operand(index))
             emit.const(Registers.I1, index)
             emit.arrayPut(ArrayKind.Object, Registers.OBJECT, Registers.SECOND_OBJECT, Registers.I1)
@@ -390,11 +389,11 @@ private fun LowerContext.bridgeCall(
     resolved: Boolean = false,
 ) {
 
-    val parameters = call.type.params.types
-    val results = call.type.results.types
+    val parameters = call.type.parameters
+    val results = call.type.results
     loadCallBuffer()
     emit.moveObject(Registers.SECOND_OBJECT, Registers.OBJECT)
-    if ((parameters + results).any { type -> type is ValueType.Reference }) {
+    if (call.type.holdsReferences()) {
         emit.const(Registers.I0, maxOf(parameters.size, results.size, 1))
         emit.newArray(Registers.THIRD_OBJECT, Registers.I0, OBJECT_ARRAY)
     } else {
@@ -403,7 +402,7 @@ private fun LowerContext.bridgeCall(
 
     call.arguments().forEachIndexed { index, argument ->
         emit.const(Registers.I1, index)
-        if (parameters[index] is ValueType.Reference) {
+        if (parameters[index].isReference) {
             loadReference(Registers.OBJECT, argument)
             emit.arrayPut(ArrayKind.Object, Registers.OBJECT, Registers.THIRD_OBJECT, Registers.I1)
         } else {
@@ -452,7 +451,7 @@ private fun LowerContext.bridgeCall(
 
     results.forEachIndexed { index, type ->
         emit.const(Registers.I1, index)
-        if (type is ValueType.Reference) {
+        if (type.isReference) {
             emit.arrayGet(ArrayKind.Object, Registers.OBJECT, Registers.THIRD_OBJECT, Registers.I1)
             storeReference(call.resultBase + index, Registers.OBJECT)
         } else {

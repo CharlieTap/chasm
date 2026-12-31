@@ -5,22 +5,19 @@ import io.github.charlietap.chasm.ast.module.Module
 import io.github.charlietap.chasm.compiled.format.ArtifactTarget
 import io.github.charlietap.chasm.config.ModuleConfig
 import io.github.charlietap.chasm.decoder.WasmModuleDecoder
-import io.github.charlietap.chasm.type.AbstractHeapType
-import io.github.charlietap.chasm.type.ArrayType
-import io.github.charlietap.chasm.type.CompositeType
-import io.github.charlietap.chasm.type.ConcreteHeapType
-import io.github.charlietap.chasm.type.DefinedType
-import io.github.charlietap.chasm.type.FieldType
-import io.github.charlietap.chasm.type.Mutability
-import io.github.charlietap.chasm.type.NumberType
-import io.github.charlietap.chasm.type.PackedType
-import io.github.charlietap.chasm.type.RecursiveType
-import io.github.charlietap.chasm.type.ReferenceType
-import io.github.charlietap.chasm.type.StorageType
-import io.github.charlietap.chasm.type.StructType
-import io.github.charlietap.chasm.type.SubType
-import io.github.charlietap.chasm.type.ValueType
-import io.github.charlietap.chasm.type.VectorType
+import io.github.charlietap.chasm.fixture.type.table.abstractTypeWord
+import io.github.charlietap.chasm.fixture.type.table.f32TypeWord
+import io.github.charlietap.chasm.fixture.type.table.f64TypeWord
+import io.github.charlietap.chasm.fixture.type.table.i16TypeWord
+import io.github.charlietap.chasm.fixture.type.table.i32TypeWord
+import io.github.charlietap.chasm.fixture.type.table.i64TypeWord
+import io.github.charlietap.chasm.fixture.type.table.i8TypeWord
+import io.github.charlietap.chasm.fixture.type.table.v128TypeWord
+import io.github.charlietap.chasm.type.table.CompositeKind
+import io.github.charlietap.chasm.type.table.ModuleTypes
+import io.github.charlietap.chasm.type.table.TypeCanonicalizer
+import io.github.charlietap.chasm.type.table.TypeWord
+import io.github.charlietap.chasm.type.table.Types
 import io.github.charlietap.chasm.validator.WasmModuleValidator
 import kotlin.random.Random
 import kotlin.test.Test
@@ -38,34 +35,35 @@ class StoragePlansTest {
     @Test
     fun `a canonical type gets the same plan in every module`() {
 
-        val types = module("rtt_keys").definedTypes
-        val copyTypes = module("rtt_keys_copy").definedTypes
-        val keys = RttKeys(types)
-        val copyKeys = RttKeys(copyTypes)
-        val plans = StoragePlans(types, keys, STORAGE_FAMILY)
-        val copyPlans = StoragePlans(copyTypes, copyKeys, STORAGE_FAMILY)
+        val types = module("rtt_keys").types
+        val copyTypes = module("rtt_keys_copy").types
+        val names = TypeNames(types.types)
+        val copyNames = TypeNames(copyTypes.types)
+        val plans = StoragePlans(types, STORAGE_FAMILY)
+        val copyPlans = StoragePlans(copyTypes, STORAGE_FAMILY)
 
         for ((index, copyIndex) in listOf(LEAF to COPIED_LEAF, FIRST to COPIED_FIRST, SECOND to COPIED_SECOND)) {
-            assertEquals(keys[index], copyKeys[copyIndex])
+            assertEquals(names.key(types.id(index)), copyNames.key(copyTypes.id(copyIndex)))
             assertEquals(layout(plans.struct(index)), layout(copyPlans.struct(copyIndex)))
         }
     }
 
     @Test
-    fun `module indices and planning order do not change a plan`() {
+    fun `module indices do not change a plan`() {
 
-        val ordered = Types()
+        val ordered = StructTypes()
         val parent = ordered.struct(I32, ANYREF)
         val child = ordered.subtype(parent, I64)
         val grandchild = ordered.subtype(child, ANYREF, F64)
         val orderedPlans = ordered.plans()
 
-        val reordered = Types()
+        val reordered = StructTypes()
         reordered.struct(F32)
-        val reorderedGrandchild = reordered.declare(3, I32, ANYREF, I64, ANYREF, F64)
+        val reorderedParent = reordered.struct(I32, ANYREF)
         reordered.struct(ANYREF)
-        val reorderedChild = reordered.declare(4, I32, ANYREF, I64)
-        val reorderedParent = reordered.declare(null, I32, ANYREF)
+        val reorderedChild = reordered.subtype(reorderedParent, I64)
+        reordered.subtype(reorderedParent, F32)
+        val reorderedGrandchild = reordered.subtype(reorderedChild, ANYREF, F64)
         val reorderedPlans = reordered.plans()
 
         assertEquals(layout(orderedPlans.struct(parent)), layout(reorderedPlans.struct(reorderedParent)))
@@ -76,7 +74,7 @@ class StoragePlansTest {
     @Test
     fun `unrelated types may share a class`() {
 
-        val types = Types()
+        val types = StructTypes()
         val shape = types.struct(I32, ANYREF)
         val other = types.struct(F32, FUNCREF)
         val plans = types.plans()
@@ -89,23 +87,23 @@ class StoragePlansTest {
     @Test
     fun `storage plans match the ABI goldens`() {
 
-        val types = module("storage_plans").definedTypes
+        val types = module("storage_plans").types
 
-        assertEquals(resource("goldens/storage_plans.txt").decodeToString(), goldenLines(types, keys = null))
+        assertEquals(resource("goldens/storage_plans.txt").decodeToString(), goldenLines(types, names = null))
     }
 
     @Test
     fun `storage layout cases match their golden`() {
 
-        val types = module("storage_layout_cases").definedTypes
+        val types = module("storage_layout_cases").types
 
-        assertEquals(resource("goldens/storage_layout_cases.txt").decodeToString(), goldenLines(types, RttKeys(types)))
+        assertEquals(resource("goldens/storage_layout_cases.txt").decodeToString(), goldenLines(types, TypeNames(types.types)))
     }
 
     @Test
     fun `an empty struct uses the int root`() {
 
-        val types = Types()
+        val types = StructTypes()
         val empty = types.struct()
         val plans = types.plans()
 
@@ -115,7 +113,7 @@ class StoragePlansTest {
     @Test
     fun `a subtype of an empty struct can fill i0`() {
 
-        val types = Types()
+        val types = StructTypes()
         val empty = types.struct()
         val child = types.subtype(empty, I32)
         val plans = types.plans()
@@ -126,7 +124,7 @@ class StoragePlansTest {
     @Test
     fun `a subtype of an empty struct stays below the int root`() {
 
-        val types = Types()
+        val types = StructTypes()
         val empty = types.struct()
         val child = types.subtype(empty, ANYREF, ANYREF, ANYREF)
         val plans = types.plans()
@@ -137,7 +135,7 @@ class StoragePlansTest {
     @Test
     fun `a type shaped like the Kotlin header uses the header root`() {
 
-        val types = Types()
+        val types = StructTypes()
         val header = types.struct(I32, ANYREF, ANYREF, ANYREF)
         val plans = types.plans()
 
@@ -147,7 +145,7 @@ class StoragePlansTest {
     @Test
     fun `a subtype of the header picks a single slot step for one added field`() {
 
-        val types = Types()
+        val types = StructTypes()
         val header = types.struct(I32, ANYREF, ANYREF, ANYREF)
         val oneReference = types.subtype(header, ANYREF)
         val oneInt = types.subtype(header, I32)
@@ -160,7 +158,7 @@ class StoragePlansTest {
     @Test
     fun `a subtype of the header picks a pair step for two added fields`() {
 
-        val types = Types()
+        val types = StructTypes()
         val header = types.struct(I32, ANYREF, ANYREF, ANYREF)
         val twoReferences = types.subtype(header, ANYREF, ANYREF)
         val plans = types.plans()
@@ -171,7 +169,7 @@ class StoragePlansTest {
     @Test
     fun `equal capacity prefers fewer superclasses`() {
 
-        val types = Types()
+        val types = StructTypes()
         val struct = types.struct(I32, ANYREF, ANYREF, ANYREF, ANYREF)
         val plans = types.plans()
 
@@ -181,7 +179,7 @@ class StoragePlansTest {
     @Test
     fun `fewest slots wins over search order`() {
 
-        val types = Types()
+        val types = StructTypes()
         val struct = types.struct(I32, ANYREF, ANYREF, ANYREF)
         val plans = types.plans()
 
@@ -193,13 +191,13 @@ class StoragePlansTest {
     @Test
     fun `two declarations of the same subtype chain get the same classes and slots`() {
 
-        val first = Types()
+        val first = StructTypes()
         val header = first.struct(I32, ANYREF, ANYREF, ANYREF)
         val child = first.subtype(header, ANYREF, I32)
         val grandchild = first.subtype(child, I64, ANYREF)
         val firstPlans = first.plans()
 
-        val second = Types()
+        val second = StructTypes()
         second.struct(F64, ANYREF)
         val secondHeader = second.struct(I32, ANYREF, ANYREF, ANYREF)
         second.struct(I32)
@@ -216,22 +214,22 @@ class StoragePlansTest {
     @Test
     fun `a subtype with no new fields keeps its parent's plan`() {
 
-        val types = Types()
+        val types = StructTypes()
         val parent = types.struct(I32, CONST_ANYREF)
         val covariant = types.declare(parent, I32, CONST_EQREF)
-        val spilled = types.struct(*Array(22) { I32 }, I64)
+        val spilled = types.struct(*IntArray(22) { I32 }, I64)
         val spilledChild = types.subtype(spilled)
         val plans = types.plans()
 
         assertEquals(layout(plans.struct(parent)), layout(plans.struct(covariant)))
-        assertEquals(CONST_EQREF, plans.struct(covariant).fields[1].type)
+        assertEquals(CONST_EQREF, plans.struct(covariant).fields[1].type.bits)
         assertEquals(plans.struct(spilled), plans.struct(spilledChild))
     }
 
     @Test
     fun `every ancestor lane and declaring class is preserved`() {
 
-        val types = Types()
+        val types = StructTypes()
         val chains = chains(types)
         val plans = types.plans()
 
@@ -256,7 +254,7 @@ class StoragePlansTest {
     @Test
     fun `a subtype's class is its parent's class or a descendant`() {
 
-        val types = Types()
+        val types = StructTypes()
         val chains = chains(types)
         val plans = types.plans()
 
@@ -270,7 +268,7 @@ class StoragePlansTest {
     @Test
     fun `lane kinds match and addresses are unique`() {
 
-        val types = Types()
+        val types = StructTypes()
         val structs = chains(types).flatten()
         val plans = types.plans()
 
@@ -297,11 +295,11 @@ class StoragePlansTest {
     @Test
     fun `the ranking applies every tie breaker`() {
 
-        val types = Types()
-        val fewestBytes = types.struct(*Array(22) { I32 }, I64)
-        val mostInlineFields = types.struct(*Array(25) { ANYREF })
+        val types = StructTypes()
+        val fewestBytes = types.struct(*IntArray(22) { I32 }, I64)
+        val mostInlineFields = types.struct(*IntArray(25) { ANYREF })
         val header = types.struct(I32, ANYREF, ANYREF, ANYREF)
-        val mostInlineComponents = types.subtype(header, *Array(16) { ANYREF }, *Array(19) { I32 }, I64)
+        val mostInlineComponents = types.subtype(header, *IntArray(16) { ANYREF }, *IntArray(19) { I32 }, I64)
         val fewestUnusedInts = types.struct(I32, ANYREF)
         val smallestPath = types.struct(I32, ANYREF, I32)
         val plans = types.plans()
@@ -322,7 +320,7 @@ class StoragePlansTest {
     @Test
     fun `the first lane may differ from the first field`() {
 
-        val types = Types()
+        val types = StructTypes()
         val struct = types.struct(ANYREF, I32, I32)
         val plans = types.plans()
 
@@ -336,7 +334,7 @@ class StoragePlansTest {
     @Test
     fun `a single leftover lane prefers a reference spare`() {
 
-        val types = Types()
+        val types = StructTypes()
         val ints = types.struct(I32, I32)
         val wide = types.struct(I64)
         val mixed = types.struct(I32, ANYREF)
@@ -350,7 +348,7 @@ class StoragePlansTest {
     @Test
     fun `a type fills an earlier spare with a later field`() {
 
-        val types = Types()
+        val types = StructTypes()
         val struct = types.struct(I32, ANYREF, I32)
         val plans = types.plans()
 
@@ -363,7 +361,7 @@ class StoragePlansTest {
     @Test
     fun `a grandchild fills a spare from an older level`() {
 
-        val types = Types()
+        val types = StructTypes()
         val parent = types.struct(I32, ANYREF)
         val child = types.subtype(parent, I64)
         val grandchild = types.subtype(child, ANYREF)
@@ -380,7 +378,7 @@ class StoragePlansTest {
     @Test
     fun `the lowest matching free lane wins`() {
 
-        val types = Types()
+        val types = StructTypes()
         val empty = types.struct()
         val child = types.subtype(empty, ANYREF, I32, I32)
         val plans = types.plans()
@@ -395,7 +393,7 @@ class StoragePlansTest {
     @Test
     fun `a wide field crosses pair levels`() {
 
-        val types = Types()
+        val types = StructTypes()
         val struct = types.struct(I32, I32, I64)
         val plans = types.plans()
 
@@ -409,8 +407,8 @@ class StoragePlansTest {
     @Test
     fun `a wide field crosses the tree and the tail`() {
 
-        val types = Types()
-        val struct = types.struct(*Array(4) { I32 }, I64)
+        val types = StructTypes()
+        val struct = types.struct(*IntArray(4) { I32 }, I64)
         val plans = types.plans()
 
         val storage = plans.struct(struct)
@@ -423,8 +421,8 @@ class StoragePlansTest {
     @Test
     fun `a wide field crosses tail levels`() {
 
-        val types = Types()
-        val struct = types.struct(*Array(5) { I32 }, I64)
+        val types = StructTypes()
+        val struct = types.struct(*IntArray(5) { I32 }, I64)
         val plans = types.plans()
 
         val storage = plans.struct(struct)
@@ -437,8 +435,8 @@ class StoragePlansTest {
     @Test
     fun `a wide field crosses the tail and spill`() {
 
-        val types = Types()
-        val struct = types.struct(*Array(22) { I32 }, I64)
+        val types = StructTypes()
+        val struct = types.struct(*IntArray(22) { I32 }, I64)
         val plans = types.plans()
 
         val storage = plans.struct(struct)
@@ -451,8 +449,8 @@ class StoragePlansTest {
     @Test
     fun `a 64 bit field that straddles the last inline slot keeps its inline low half`() {
 
-        val types = Types()
-        val struct = types.struct(*Array(22) { I32 }, I64)
+        val types = StructTypes()
+        val struct = types.struct(*IntArray(22) { I32 }, I64)
         val plans = types.plans()
 
         val storage = plans.struct(struct)
@@ -464,7 +462,7 @@ class StoragePlansTest {
     @Test
     fun `the low half of an inline 64 bit field has the lower slot`() {
 
-        val types = Types()
+        val types = StructTypes()
         val structs = chains(types).flatten()
         val plans = types.plans()
 
@@ -478,8 +476,8 @@ class StoragePlansTest {
     @Test
     fun `spilling starts at the first overflowing component and never stops`() {
 
-        val types = Types()
-        val struct = types.struct(*Array(24) { I32 }, ANYREF)
+        val types = StructTypes()
+        val struct = types.struct(*IntArray(24) { I32 }, ANYREF)
         val plans = types.plans()
 
         val storage = plans.struct(struct)
@@ -491,8 +489,8 @@ class StoragePlansTest {
     @Test
     fun `a subtype of a spilled type keeps the terminal class`() {
 
-        val types = Types()
-        val spilled = types.struct(*Array(22) { I32 }, I64)
+        val types = StructTypes()
+        val spilled = types.struct(*IntArray(22) { I32 }, I64)
         val child = types.subtype(spilled, ANYREF, I32)
         val plans = types.plans()
 
@@ -502,8 +500,8 @@ class StoragePlansTest {
     @Test
     fun `spill arrays have independent dense indices and exact lengths`() {
 
-        val types = Types()
-        val spilled = types.struct(*Array(22) { I32 }, I64)
+        val types = StructTypes()
+        val spilled = types.struct(*IntArray(22) { I32 }, I64)
         val child = types.subtype(spilled, ANYREF, I32)
         val grandchild = types.subtype(child, ANYREF, I64)
         val plans = types.plans()
@@ -519,36 +517,36 @@ class StoragePlansTest {
     @Test
     fun `a packed field takes one lane and keeps its storage type`() {
 
-        val types = Types()
+        val types = StructTypes()
         val struct = types.struct(I8, I16, I32)
         val plans = types.plans()
 
         val storage = plans.struct(struct)
 
         assertEquals("Struct_I3_R0__I_II 24 open i0 i1 i2", layout(storage))
-        assertEquals(listOf(I8, I16, I32), storage.fields.map { field -> field.type })
+        assertEquals(listOf(I8, I16, I32), storage.fields.map { field -> field.type.bits })
     }
 
     @Test
     fun `a float field keeps its raw bits`() {
 
-        val types = Types()
+        val types = StructTypes()
         val struct = types.struct(F32, F64)
         val plans = types.plans()
 
         val storage = plans.struct(struct)
 
         assertEquals("Struct_I3_R0__I_II 24 open i0 i1,i2", layout(storage))
-        assertEquals(listOf(F32, F64), storage.fields.map { field -> field.type })
+        assertEquals(listOf(F32, F64), storage.fields.map { field -> field.type.bits })
     }
 
     @Test
     fun `default allocation includes the spill arrays it needs`() {
 
-        val types = Types()
-        val inline = types.struct(*Array(23) { I32 })
-        val intSpill = types.struct(*Array(24) { I32 })
-        val bothSpills = types.struct(*Array(24) { I32 }, ANYREF)
+        val types = StructTypes()
+        val inline = types.struct(*IntArray(23) { I32 })
+        val intSpill = types.struct(*IntArray(24) { I32 })
+        val bothSpills = types.struct(*IntArray(24) { I32 }, ANYREF)
         val plans = types.plans()
 
         assertEquals(DEEPEST_INT_TAIL + " 176 open " + ints(0, 22), layout(plans.struct(inline)))
@@ -560,7 +558,7 @@ class StoragePlansTest {
     @Test
     fun `a v128 field is refused`() {
 
-        val types = Types()
+        val types = StructTypes()
         val vector = types.struct(V128)
         val child = types.subtype(vector, I32)
         val vectors = types.array(V128)
@@ -576,9 +574,9 @@ class StoragePlansTest {
     @Test
     fun `only terminal storage classes are final`() {
 
-        val types = Types()
+        val types = StructTypes()
         val tree = types.struct(I32, ANYREF)
-        val spilled = types.struct(*Array(24) { I32 })
+        val spilled = types.struct(*IntArray(24) { I32 })
         val plans = types.plans()
 
         val classes = STORAGE_FAMILY.classes
@@ -652,32 +650,32 @@ class StoragePlansTest {
         return STORAGE_FAMILY.storageClass("L$STORAGE_PACKAGE$simpleName;")
     }
 
-    private fun chains(types: Types): List<List<Int>> {
+    private fun chains(types: StructTypes): List<List<Int>> {
 
         val random = Random(CHAIN_SEED)
         val kinds = listOf(I32, I64, F32, F64, I8, I16, ANYREF, EQREF)
 
         return List(CHAINS) {
-            val root = types.struct(*Array(random.nextInt(0, 12)) { kinds.random(random) })
+            val root = types.struct(*IntArray(random.nextInt(0, 12)) { kinds.random(random) })
             generateSequence(root) { parent ->
-                types.subtype(parent, *Array(random.nextInt(0, 9)) { kinds.random(random) })
+                types.subtype(parent, *IntArray(random.nextInt(0, 9)) { kinds.random(random) })
             }.take(random.nextInt(2, 8)).toList()
         }
     }
 
     private fun goldenLines(
-        types: List<DefinedType>,
-        keys: RttKeys?,
+        types: ModuleTypes,
+        names: TypeNames?,
     ): String {
 
-        val plans = StoragePlans(types, RttKeys(types), STORAGE_FAMILY)
-        val lines = types.indices.mapNotNull { index ->
-            val label = if (keys == null) "$index" else "$index ${keys.key(types[index])}"
+        val plans = StoragePlans(types, STORAGE_FAMILY)
+        val lines = (0 until types.count).mapNotNull { index ->
+            val label = if (names == null) "$index" else "$index ${names.key(types.id(index))}"
             try {
-                when (types[index].recursiveType.subTypes[types[index].recursiveTypeIndex].compositeType) {
-                    is CompositeType.Struct -> "$label ${layout(plans.struct(index))}"
-                    is CompositeType.Array -> "$label ${simpleName(plans.array(index).className)} ${plans.array(index).elementShift}"
-                    is CompositeType.Function -> if (keys == null) null else "$label function"
+                when (types.types.compositeKind(types.id(index))) {
+                    CompositeKind.Struct -> "$label ${layout(plans.struct(index))}"
+                    CompositeKind.Array -> "$label ${simpleName(plans.array(index).className)} ${plans.array(index).elementShift}"
+                    CompositeKind.Function -> if (names == null) null else "$label function"
                 }
             } catch (unsupported: UnsupportedShape) {
                 "$index unsupported"
@@ -737,8 +735,8 @@ class StoragePlansTest {
             .any { storageClass -> storageClass.name == ancestorName }
     }
 
-    private fun laneKinds(type: FieldType): List<LaneKind> {
-        return when (type) {
+    private fun laneKinds(type: TypeWord): List<LaneKind> {
+        return when (type.bits) {
             I64, F64 -> listOf(LaneKind.INT, LaneKind.INT)
             ANYREF, EQREF -> listOf(LaneKind.REFERENCE)
             else -> listOf(LaneKind.INT)
@@ -763,48 +761,54 @@ class StoragePlansTest {
             .use { stream -> stream.readBytes() }
     }
 
-    private class Types {
-        private val types = ArrayList<DefinedType>()
+    private class StructTypes {
+        private val canonicalizer = TypeCanonicalizer()
+        private val types = canonicalizer.types
+        private val ids = ArrayList<Int>()
 
-        fun struct(vararg fields: FieldType): Int {
+        fun struct(vararg fields: Int): Int {
             return declare(null, *fields)
         }
 
         fun subtype(
             parent: Int,
-            vararg fields: FieldType,
+            vararg fields: Int,
         ): Int {
 
-            val inherited = (types[parent].recursiveType.subTypes.single().compositeType as CompositeType.Struct).structType.fields
+            val inherited = IntArray(types.fieldCount(ids[parent])) { field -> types.field(ids[parent], field).bits }
 
-            return declare(parent, *inherited.toTypedArray(), *fields)
+            return declare(parent, *inherited, *fields)
         }
 
         fun declare(
             parent: Int?,
-            vararg fields: FieldType,
+            vararg fields: Int,
         ): Int {
-
-            val superTypes = listOfNotNull(parent?.let(ConcreteHeapType::TypeIndex))
-            val subType = SubType.Open(superTypes, CompositeType.Struct(StructType(fields.toList())))
-
-            return add(subType)
+            return add(CompositeKind.Struct, final = false, parent, fields)
         }
 
-        fun array(element: FieldType): Int {
-            return add(SubType.Final(emptyList(), CompositeType.Array(ArrayType(element))))
+        fun array(element: Int): Int {
+            return add(CompositeKind.Array, final = true, parent = null, intArrayOf(element))
         }
 
         fun plans(): StoragePlans {
-            return StoragePlans(types, RttKeys(types), STORAGE_FAMILY)
+            return StoragePlans(ModuleTypes(types, ids.toIntArray(), invalid = null), STORAGE_FAMILY)
         }
 
-        private fun add(subType: SubType): Int {
+        private fun add(
+            kind: CompositeKind,
+            final: Boolean,
+            parent: Int?,
+            fields: IntArray,
+        ): Int {
 
-            val index = types.size
-            types.add(DefinedType(RecursiveType(listOf(subType), RecursiveType.State.SYNTAX), 0, index))
+            ids += canonicalizer.recursiveType(1) {
+                subType(kind, final, if (parent == null) Types.NO_SUPER_TYPE else ids[parent])
+                fields.forEach { field -> put(TypeWord(field)) }
+                endSubType()
+            }
 
-            return index
+            return ids.size - 1
         }
     }
 
@@ -822,19 +826,19 @@ class StoragePlansTest {
         const val CHAINS = 200
         const val CHAIN_SEED = 7
 
-        val I64 = FieldType(StorageType.Value(ValueType.Number(NumberType.I64)), Mutability.Var)
-        val F32 = FieldType(StorageType.Value(ValueType.Number(NumberType.F32)), Mutability.Var)
-        val F64 = FieldType(StorageType.Value(ValueType.Number(NumberType.F64)), Mutability.Var)
-        val I8 = FieldType(StorageType.Packed(PackedType.I8), Mutability.Var)
-        val I16 = FieldType(StorageType.Packed(PackedType.I16), Mutability.Var)
-        val V128 = FieldType(StorageType.Value(ValueType.Vector(VectorType.V128)), Mutability.Var)
-        val EQREF = FieldType(StorageType.Value(ValueType.Reference(ReferenceType.RefNull(AbstractHeapType.Eq))), Mutability.Var)
-        val FUNCREF = FieldType(StorageType.Value(ValueType.Reference(ReferenceType.RefNull(AbstractHeapType.Func))), Mutability.Var)
-        val CONST_ANYREF = FieldType(StorageType.Value(ValueType.Reference(ReferenceType.RefNull(AbstractHeapType.Any))), Mutability.Const)
-        val CONST_EQREF = FieldType(StorageType.Value(ValueType.Reference(ReferenceType.RefNull(AbstractHeapType.Eq))), Mutability.Const)
+        val I64 = i64TypeWord().mutable().bits
+        val F32 = f32TypeWord().mutable().bits
+        val F64 = f64TypeWord().mutable().bits
+        val I8 = i8TypeWord().mutable().bits
+        val I16 = i16TypeWord().mutable().bits
+        val V128 = v128TypeWord().mutable().bits
+        val EQREF = abstractTypeWord(TypeWord.EQ, nullable = true).mutable().bits
+        val FUNCREF = abstractTypeWord(TypeWord.FUNC, nullable = true).mutable().bits
+        val CONST_ANYREF = abstractTypeWord(TypeWord.ANY, nullable = true).bits
+        val CONST_EQREF = abstractTypeWord(TypeWord.EQ, nullable = true).bits
     }
 }
 
-internal val I32 = FieldType(StorageType.Value(ValueType.Number(NumberType.I32)), Mutability.Var)
+internal val I32 = i32TypeWord().mutable().bits
 
-internal val ANYREF = FieldType(StorageType.Value(ValueType.Reference(ReferenceType.RefNull(AbstractHeapType.Any))), Mutability.Var)
+internal val ANYREF = abstractTypeWord(TypeWord.ANY, nullable = true).mutable().bits

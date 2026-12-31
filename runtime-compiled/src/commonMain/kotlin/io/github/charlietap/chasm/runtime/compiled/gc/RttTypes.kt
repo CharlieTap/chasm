@@ -2,10 +2,9 @@ package io.github.charlietap.chasm.runtime.compiled.gc
 
 internal class RttTypes(
     private val managedStore: ManagedStore,
-    val registry: RttRegistry,
 ) : GcTypes {
 
-    override val layouts: ShapeLayouts = RttShapeLayouts(managedStore, registry)
+    override val layouts: ShapeLayouts = RttShapeLayouts(managedStore)
 
     override fun type(value: Any): Int {
 

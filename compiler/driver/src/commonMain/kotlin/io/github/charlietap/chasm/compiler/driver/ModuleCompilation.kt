@@ -63,7 +63,7 @@ class ModuleCompilation<F>(
 
         val module = source.module
         val spaces = ModuleIndexSpaces(module)
-        val referenceTests = ReferenceTests(module.definedTypes)
+        val referenceTests = ReferenceTests(module.types)
         val declarations = ModuleDeclarationsFactory(module)
         val prepared = preparation.prepare(
             source = source,

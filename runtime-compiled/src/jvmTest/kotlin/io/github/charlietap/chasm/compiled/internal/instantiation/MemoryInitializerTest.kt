@@ -10,7 +10,6 @@ import io.github.charlietap.chasm.compiled.internal.ByteArrayDataReader
 import io.github.charlietap.chasm.compiled.internal.InstantiationPlan
 import io.github.charlietap.chasm.compiled.internal.ModuleInterface
 import io.github.charlietap.chasm.config.RuntimeConfig
-import io.github.charlietap.chasm.declarations.ModuleTypeResolver
 import io.github.charlietap.chasm.executor.instantiator.ConstantExpressionEvaluator
 import io.github.charlietap.chasm.fixture.runtime.instance.dataAddress
 import io.github.charlietap.chasm.fixture.runtime.instance.dataInstance
@@ -27,7 +26,7 @@ import io.github.charlietap.chasm.runtime.error.InstantiationError
 import io.github.charlietap.chasm.runtime.error.InvocationError
 import io.github.charlietap.chasm.runtime.instance.DataInstance
 import io.github.charlietap.chasm.runtime.memory.LinearMemory
-import io.github.charlietap.chasm.runtime.type.RuntimeTypeMap
+import io.github.charlietap.chasm.type.table.ModuleTypes
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -48,8 +47,7 @@ class MemoryInitializerTest {
             config = RuntimeConfig(),
             store = store,
             instance = instance,
-            runtimeTypes = RuntimeTypeMap.Empty,
-            declared = ModuleInterface(TypeSection(emptyList(), emptyList()), emptyList(), emptyList()),
+            declared = ModuleInterface(TypeSection(ModuleTypes.Empty, emptyList()), emptyList(), emptyList()),
             plan = InstantiationPlan(
                 functionTypes = intArrayOf(),
                 definedFunctionCount = 0,
@@ -67,7 +65,6 @@ class MemoryInitializerTest {
                 dataSegments = intArrayOf(),
                 payloadStart = 2L,
             ),
-            types = ModuleTypeResolver(emptyList(), intArrayOf()),
         )
 
         val result = MemoryInitializer(InstantiationValueResolver(::ConstantExpressionEvaluator), ::LinearMemoryLoader)
@@ -97,8 +94,7 @@ class MemoryInitializerTest {
             config = RuntimeConfig(),
             store = store,
             instance = instance,
-            runtimeTypes = RuntimeTypeMap.Empty,
-            declared = ModuleInterface(TypeSection(emptyList(), emptyList()), emptyList(), emptyList()),
+            declared = ModuleInterface(TypeSection(ModuleTypes.Empty, emptyList()), emptyList(), emptyList()),
             plan = InstantiationPlan(
                 functionTypes = intArrayOf(),
                 definedFunctionCount = 0,
@@ -116,7 +112,6 @@ class MemoryInitializerTest {
                 dataSegments = intArrayOf(),
                 payloadStart = 0L,
             ),
-            types = ModuleTypeResolver(emptyList(), intArrayOf()),
         )
 
         val result = MemoryInitializer(InstantiationValueResolver(::ConstantExpressionEvaluator), ::LinearMemoryLoader)
@@ -149,8 +144,7 @@ class MemoryInitializerTest {
             config = RuntimeConfig(),
             store = store,
             instance = instance,
-            runtimeTypes = RuntimeTypeMap.Empty,
-            declared = ModuleInterface(TypeSection(emptyList(), emptyList()), emptyList(), emptyList()),
+            declared = ModuleInterface(TypeSection(ModuleTypes.Empty, emptyList()), emptyList(), emptyList()),
             plan = InstantiationPlan(
                 functionTypes = intArrayOf(),
                 definedFunctionCount = 0,
@@ -172,7 +166,6 @@ class MemoryInitializerTest {
                 dataSegments = intArrayOf(),
                 payloadStart = 0L,
             ),
-            types = ModuleTypeResolver(emptyList(), intArrayOf()),
         )
 
         val result = MemoryInitializer(InstantiationValueResolver(::ConstantExpressionEvaluator), ::LinearMemoryLoader)
@@ -199,8 +192,7 @@ class MemoryInitializerTest {
             config = RuntimeConfig(),
             store = store,
             instance = instance,
-            runtimeTypes = RuntimeTypeMap.Empty,
-            declared = ModuleInterface(TypeSection(emptyList(), emptyList()), emptyList(), emptyList()),
+            declared = ModuleInterface(TypeSection(ModuleTypes.Empty, emptyList()), emptyList(), emptyList()),
             plan = InstantiationPlan(
                 functionTypes = intArrayOf(),
                 definedFunctionCount = 0,
@@ -218,7 +210,6 @@ class MemoryInitializerTest {
                 dataSegments = intArrayOf(),
                 payloadStart = 0L,
             ),
-            types = ModuleTypeResolver(emptyList(), intArrayOf()),
         )
 
         val result = MemoryInitializer(InstantiationValueResolver(::ConstantExpressionEvaluator), ::LinearMemoryLoader)

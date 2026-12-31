@@ -168,7 +168,7 @@ private fun visitAggregateReads(
         is AggregateInstruction.StructGetStructGetS -> visitor.read(instruction.addressSlot)
         is AggregateInstruction.LocalSetStructGetS -> visitor.read(instruction.sourceSlot)
         is AggregateInstruction.StructNewS -> {
-            val fields = declarations.structFields(instruction.type).size
+            val fields = declarations.structFieldCount(instruction.type)
             for (slot in instruction.firstFieldSlot until instruction.firstFieldSlot + fields) visitor.read(slot)
         }
         is AggregateInstruction.StructNewDefaultS -> Unit

@@ -21,7 +21,7 @@ class LanePlanner {
         for (position in plan.function.instructions.indices) {
             if (plan.calls.bridges(position)) {
                 val call = forms.callSite(position) ?: continue
-                valueWords = maxOf(valueWords, call.operands.values.size, call.type.results.types.size, 1)
+                valueWords = maxOf(valueWords, call.operands.values.size, call.type.results.size, 1)
             }
         }
 

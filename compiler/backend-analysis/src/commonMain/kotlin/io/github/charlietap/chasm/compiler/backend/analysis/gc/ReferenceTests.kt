@@ -1,16 +1,15 @@
 package io.github.charlietap.chasm.compiler.backend.analysis.gc
 
 import io.github.charlietap.chasm.InternalChasmApi
-import io.github.charlietap.chasm.cir.AbstractHeapType
-import io.github.charlietap.chasm.cir.HeapType
 import io.github.charlietap.chasm.compiler.backend.abi.EQ_REFERENCE
 import io.github.charlietap.chasm.compiler.backend.abi.I31_REFERENCE
 import io.github.charlietap.chasm.compiler.backend.abi.MANAGED_ARRAY
 import io.github.charlietap.chasm.compiler.backend.abi.MANAGED_FUNCTION
 import io.github.charlietap.chasm.compiler.backend.abi.MANAGED_STRUCT
 import io.github.charlietap.chasm.compiler.backend.abi.WASM_EXCEPTION_TYPE
-import io.github.charlietap.chasm.type.CompositeType
-import io.github.charlietap.chasm.type.DefinedType
+import io.github.charlietap.chasm.type.table.CompositeKind
+import io.github.charlietap.chasm.type.table.ModuleTypes
+import io.github.charlietap.chasm.type.table.TypeWord
 
 @InternalChasmApi
 sealed interface ReferenceTest {
@@ -30,39 +29,41 @@ sealed interface ReferenceTest {
 
 @InternalChasmApi
 class ReferenceTests(
-    private val types: List<DefinedType>,
+    moduleTypes: ModuleTypes,
 ) {
+    private val types = moduleTypes.types
+    private val typeIndexes = IntArray(types.size)
 
-    fun test(heapType: HeapType): ReferenceTest {
-        return when (heapType) {
-            is HeapType.Abstract -> abstractTest(heapType.type)
-            is HeapType.Concrete -> concreteTest(heapType.type.index)
+    init {
+        for (typeIndex in moduleTypes.count - 1 downTo 0) {
+            typeIndexes[moduleTypes.id(typeIndex)] = typeIndex
         }
     }
 
-    private fun abstractTest(type: AbstractHeapType): ReferenceTest {
-        return when (type) {
-            AbstractHeapType.Any -> ReferenceTest.NotFunction
-            AbstractHeapType.Extern -> ReferenceTest.Always
-            AbstractHeapType.Eq -> ReferenceTest.InstanceOf(EQ_REFERENCE)
-            AbstractHeapType.Struct -> ReferenceTest.InstanceOf(MANAGED_STRUCT)
-            AbstractHeapType.Array -> ReferenceTest.InstanceOf(MANAGED_ARRAY)
-            AbstractHeapType.I31 -> ReferenceTest.InstanceOf(I31_REFERENCE)
-            AbstractHeapType.Func -> ReferenceTest.InstanceOf(MANAGED_FUNCTION)
-            AbstractHeapType.Exception -> ReferenceTest.InstanceOf(WASM_EXCEPTION_TYPE)
-            AbstractHeapType.None, AbstractHeapType.NoFunc, AbstractHeapType.NoExtern, AbstractHeapType.NoException -> ReferenceTest.Never
+    fun test(type: TypeWord): ReferenceTest {
+        return if (type.isConcrete) concreteTest(type.id) else abstractTest(type.code)
+    }
+
+    private fun abstractTest(code: Int): ReferenceTest {
+        return when (code) {
+            TypeWord.ANY -> ReferenceTest.NotFunction
+            TypeWord.EXTERN -> ReferenceTest.Always
+            TypeWord.EQ -> ReferenceTest.InstanceOf(EQ_REFERENCE)
+            TypeWord.STRUCT -> ReferenceTest.InstanceOf(MANAGED_STRUCT)
+            TypeWord.ARRAY -> ReferenceTest.InstanceOf(MANAGED_ARRAY)
+            TypeWord.I31 -> ReferenceTest.InstanceOf(I31_REFERENCE)
+            TypeWord.FUNC -> ReferenceTest.InstanceOf(MANAGED_FUNCTION)
+            TypeWord.EXN -> ReferenceTest.InstanceOf(WASM_EXCEPTION_TYPE)
+            TypeWord.NONE, TypeWord.NO_FUNC, TypeWord.NO_EXTERN, TypeWord.NO_EXN -> ReferenceTest.Never
+            else -> error("no heap type has code $code")
         }
     }
 
-    private fun concreteTest(index: Int): ReferenceTest {
-
-        val type = types[index]
-        val composite = type.recursiveType.subTypes[type.recursiveTypeIndex].compositeType
-
-        return if (composite is CompositeType.Function) {
-            ReferenceTest.FunctionType(index)
+    private fun concreteTest(id: Int): ReferenceTest {
+        return if (types.compositeKind(id) == CompositeKind.Function) {
+            ReferenceTest.FunctionType(typeIndexes[id])
         } else {
-            ReferenceTest.Defined(index)
+            ReferenceTest.Defined(typeIndexes[id])
         }
     }
 }

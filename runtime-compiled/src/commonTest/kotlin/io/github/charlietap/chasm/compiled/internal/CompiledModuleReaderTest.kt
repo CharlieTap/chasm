@@ -9,7 +9,6 @@ import io.github.charlietap.chasm.compiled.code.generate
 import io.github.charlietap.chasm.compiled.code.generateWithTrapSites
 import io.github.charlietap.chasm.compiled.format.ArtifactTarget
 import io.github.charlietap.chasm.compiled.format.COMPILED_RUNTIME_ABI
-import io.github.charlietap.chasm.compiled.format.HeapTypeDecoder
 import io.github.charlietap.chasm.compiled.format.ModuleTableReader
 import io.github.charlietap.chasm.compiled.format.TARGET_ART
 import io.github.charlietap.chasm.compiled.format.TARGET_HOTSPOT
@@ -39,9 +38,9 @@ class CompiledModuleReaderTest {
         initializer = RefusingInitializer(),
         ownedClasses = OwnedClassResolver(),
         loaderClasses = LoaderClassResolver(),
-        tables = ModuleTableOpener(ModuleTableReader(HeapTypeDecoder())),
+        tables = ModuleTableOpener(ModuleTableReader()),
         definitions = ModuleDefinitions(),
-        plans = InstantiationPlanReader(ProgramDecoder(HeapTypeDecoder())),
+        plans = InstantiationPlanReader(ProgramDecoder()),
     )
 
     private val resources = FakeCompiledModule.emptyResources()
@@ -98,9 +97,9 @@ class CompiledModuleReaderTest {
             initializer = RefusingInitializer(),
             ownedClasses = OwnedClassResolver(),
             loaderClasses = LoaderClassResolver(),
-            tables = ModuleTableOpener(ModuleTableReader(HeapTypeDecoder())),
+            tables = ModuleTableOpener(ModuleTableReader()),
             definitions = ModuleDefinitions(),
-            plans = InstantiationPlanReader(ProgramDecoder(HeapTypeDecoder())),
+            plans = InstantiationPlanReader(ProgramDecoder()),
         )
 
         val result = previous.read(FakeCompiledModule(target = TARGET_HOTSPOT), resources, artifact = null)
@@ -123,9 +122,9 @@ class CompiledModuleReaderTest {
             initializer = RefusingInitializer(),
             ownedClasses = OwnedClassResolver(),
             loaderClasses = LoaderClassResolver(),
-            tables = ModuleTableOpener(ModuleTableReader(HeapTypeDecoder())),
+            tables = ModuleTableOpener(ModuleTableReader()),
             definitions = ModuleDefinitions(),
-            plans = InstantiationPlanReader(ProgramDecoder(HeapTypeDecoder())),
+            plans = InstantiationPlanReader(ProgramDecoder()),
         )
 
         val result = previous.read(compiled, resources, artifact = null)
@@ -208,9 +207,9 @@ class CompiledModuleReaderTest {
             initializer = RefusingInitializer(),
             ownedClasses = OwnedClassResolver(),
             loaderClasses = LoaderClassResolver(),
-            tables = ModuleTableOpener(ModuleTableReader(HeapTypeDecoder())),
+            tables = ModuleTableOpener(ModuleTableReader()),
             definitions = ModuleDefinitions(),
-            plans = InstantiationPlanReader(ProgramDecoder(HeapTypeDecoder())),
+            plans = InstantiationPlanReader(ProgramDecoder()),
         )
         val unpinned = FakeCompiledModule(target = TARGET_HOTSPOT, byteArrayBaseOffset = UNPINNED_OFFSET)
 

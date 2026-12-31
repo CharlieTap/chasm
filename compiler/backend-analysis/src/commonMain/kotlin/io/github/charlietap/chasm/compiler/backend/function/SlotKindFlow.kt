@@ -12,7 +12,8 @@ import io.github.charlietap.chasm.compiler.backend.analysis.JumpTable
 import io.github.charlietap.chasm.compiler.backend.analysis.SlotReadTable
 import io.github.charlietap.chasm.compiler.backend.analysis.SlotWriteTable
 import io.github.charlietap.chasm.compiler.backend.analysis.WriteKinds
-import io.github.charlietap.chasm.type.ValueType
+import io.github.charlietap.chasm.type.table.CanonicalResultType
+import io.github.charlietap.chasm.type.table.TypeWord
 
 @InternalChasmApi
 class SlotKindFlow internal constructor(
@@ -238,7 +239,7 @@ class SlotKindFlow internal constructor(
             return kind == LONG || kind == DOUBLE
         }
 
-        fun kindOf(type: ValueType): Byte {
+        fun kindOf(type: TypeWord): Byte {
             return WriteKinds.kindOf(type, objectReferences = true)
         }
     }
@@ -266,7 +267,7 @@ class DataflowSlotKindAnalyzer : SlotKindAnalyzer {
         edges: EdgeTransfers,
     ): SlotKindFlow {
 
-        val parameters = frame.type.params.types
+        val parameters = frame.type.parameters
         val frameSlots = frame.frameSlots
         val size = function.instructions.size
         val writes = table.writes
@@ -279,9 +280,9 @@ class DataflowSlotKindAnalyzer : SlotKindAnalyzer {
         }
 
         val blocks = table.blocks
-        val entry = entryKinds(parameters, frameSlots, frame.initialValues, initialised, frame.localTypes)
+        val entry = entryKinds(frame, initialised)
         val hasCopies = hasCopy(sources, writes.count)
-        val fixed = fixedKinds(table, parameters, frame.localTypes, entry, kinds, sources, hasCopies, edges)
+        val fixed = fixedKinds(table, frame, entry, kinds, sources, hasCopies, edges)
 
         val dense = IntArray(frameSlots)
         var count = 0
@@ -297,7 +298,7 @@ class DataflowSlotKindAnalyzer : SlotKindAnalyzer {
         val dataflow = SlotKindDataflow(table, function, blocks, dense, count, kinds, sources, initial, edges)
         dataflow.solve(entry, tracked, hasCopies, table.hasSelect)
         val states = dataflow.states
-        val homes = homeKinds(table, blocks, states, parameters, frame.localTypes, entry, kinds, edges)
+        val homes = homeKinds(table, blocks, states, frame, entry, kinds, edges)
 
         val conflicted = states.any { reached -> reached != null && reached.any { kind -> kind >= SlotKindFlow.CONFLICT_NARROW } }
         val flow = SlotKindFlow(
@@ -425,7 +426,7 @@ private class BlockExits(
 private fun retypeRestarts(
     table: InstructionTable,
     size: Int,
-    parameters: List<ValueType>,
+    parameters: CanonicalResultType,
     kinds: ByteArray,
     sources: IntArray,
 ) {
@@ -444,23 +445,21 @@ private fun retypeRestarts(
 }
 
 private fun entryKinds(
-    parameters: List<ValueType>,
-    frameSlots: Int,
-    initialValues: LongArray,
+    frame: FrameFacts,
     initialised: BooleanArray,
-    localTypes: Array<ValueType?>,
 ): ByteArray {
 
-    val entry = ByteArray(frameSlots)
+    val parameters = frame.type.parameters
+    val entry = ByteArray(frame.frameSlots)
     parameters.forEachIndexed { index, type -> entry[index] = SlotKindFlow.kindOf(type) }
-    for (slot in parameters.size until frameSlots) {
+    for (slot in parameters.size until frame.frameSlots) {
         if (!initialised[slot]) {
             continue
         }
-        entry[slot] = if (localTypes[slot] is ValueType.Reference) {
+        entry[slot] = if (frame.localType(slot).isReference) {
             SlotKindFlow.OBJECT
         } else {
-            WriteKinds.constantKind(initialValues[slot])
+            WriteKinds.constantKind(frame.initialValues[slot])
         }
     }
 
@@ -469,8 +468,7 @@ private fun entryKinds(
 
 private fun fixedKinds(
     table: InstructionTable,
-    parameters: List<ValueType>,
-    localTypes: Array<ValueType?>,
+    frame: FrameFacts,
     entry: ByteArray,
     kinds: ByteArray,
     sources: IntArray,
@@ -519,7 +517,7 @@ private fun fixedKinds(
             kind == SlotKindFlow.CONFLICT -> false
             kind == SlotKindFlow.OBJECT -> immediates[slot] != SlotKindFlow.UNDEFINED
             kind == SlotKindFlow.UNDEFINED ->
-                immediates[slot] != SlotKindFlow.UNDEFINED && (written[slot] || slot < parameters.size || localTypes[slot] != null)
+                immediates[slot] != SlotKindFlow.UNDEFINED && (written[slot] || slot < frame.type.parameters.size || frame.localType(slot) != TypeWord.Absent)
             else -> immediates[slot] == SlotKindFlow.ANY_WIDE && !SlotKindFlow.wide(kind)
         }
         if (mixed) {
@@ -1004,8 +1002,7 @@ private fun homeKinds(
     table: InstructionTable,
     blocks: BasicBlocks,
     states: Array<ByteArray?>,
-    parameters: List<ValueType>,
-    localTypes: Array<ValueType?>,
+    frame: FrameFacts,
     entry: ByteArray,
     kinds: ByteArray,
     edges: EdgeTransfers,
@@ -1019,7 +1016,7 @@ private fun homeKinds(
     var hasUndecidedKind = false
 
     for (slot in 0 until frameSlots) {
-        if (slot < parameters.size || localTypes[slot] != null) {
+        if (slot < frame.type.parameters.size || frame.localType(slot) != TypeWord.Absent) {
             hasUndecidedKind = noteHomeKind(homes, slot, entry[slot]) || hasUndecidedKind
         }
     }
@@ -1057,13 +1054,18 @@ private fun homeKinds(
 
         var mask = homeBits and HOME_MASK
         if (mask == 0) {
-            val declared = localTypes[slot]?.let { type -> SlotKindFlow.kindOf(type) }
-            mask = SlotKindFlow.homeBit(declared ?: if (anyWide) SlotKindFlow.LONG else SlotKindFlow.INT)
+            val declared = frame.localType(slot)
+            val kind = when {
+                declared != TypeWord.Absent -> SlotKindFlow.kindOf(declared)
+                anyWide -> SlotKindFlow.LONG
+                else -> SlotKindFlow.INT
+            }
+            mask = SlotKindFlow.homeBit(kind)
         }
-        if (anyNarrow && mask == objectHome && localTypes[slot] !is ValueType.Reference) {
+        if (anyNarrow && mask == objectHome && !frame.localType(slot).isReference) {
             mask = mask or SlotKindFlow.homeBit(SlotKindFlow.INT)
         }
-        if (anyWide && mask and wideHomes == 0 && !(mask == objectHome && localTypes[slot] is ValueType.Reference)) {
+        if (anyWide && mask and wideHomes == 0 && !(mask == objectHome && frame.localType(slot).isReference)) {
             mask = mask or SlotKindFlow.homeBit(SlotKindFlow.LONG)
         }
 

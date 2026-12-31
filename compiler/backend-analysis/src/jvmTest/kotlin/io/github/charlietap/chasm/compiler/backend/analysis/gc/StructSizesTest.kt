@@ -1,6 +1,7 @@
 package io.github.charlietap.chasm.compiler.backend.analysis.gc
 
 import io.github.charlietap.chasm.compiled.format.ArtifactTarget
+import io.github.charlietap.chasm.type.table.TypeWord
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -40,9 +41,9 @@ class StructSizesTest {
         references: Int,
     ): StructStorage {
 
-        val intFields = List(ints) { index -> FieldStorage(I32, listOf(Lane(LaneKind.INT, index, spilled = true))) }
+        val intFields = List(ints) { index -> FieldStorage(TypeWord(I32), listOf(Lane(LaneKind.INT, index, spilled = true))) }
         val referenceFields = List(references) { index ->
-            FieldStorage(ANYREF, listOf(Lane(LaneKind.REFERENCE, index, spilled = true)))
+            FieldStorage(TypeWord(ANYREF), listOf(Lane(LaneKind.REFERENCE, index, spilled = true)))
         }
 
         return StructStorage(UNUSED_CLASS, intFields + referenceFields, inlineLanes = 41, final = true)

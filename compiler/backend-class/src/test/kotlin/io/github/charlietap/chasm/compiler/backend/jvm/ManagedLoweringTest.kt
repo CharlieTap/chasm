@@ -27,7 +27,6 @@ import io.github.charlietap.chasm.compiler.backend.abi.internalName
 import io.github.charlietap.chasm.compiler.backend.analysis.ModuleIndexSpaces
 import io.github.charlietap.chasm.compiler.backend.analysis.form.InstructionForms
 import io.github.charlietap.chasm.compiler.backend.analysis.frameFacts
-import io.github.charlietap.chasm.compiler.backend.analysis.gc.RttKeys
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.STORAGE_FAMILY
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.StoragePlans
 import io.github.charlietap.chasm.compiler.backend.analysis.instructionTable
@@ -47,6 +46,7 @@ import io.github.charlietap.chasm.config.MB
 import io.github.charlietap.chasm.config.MemoryLimits
 import io.github.charlietap.chasm.config.RuntimeConfig
 import io.github.charlietap.chasm.runtime.compiled.CHUNK_METHOD_SEPARATOR
+import io.github.charlietap.chasm.type.table.RTT
 import io.github.charlietap.klaas.Klaas
 import org.objectweb.asm.ClassReader
 import org.objectweb.asm.Opcodes
@@ -70,7 +70,7 @@ import kotlin.test.assertTrue
 class ManagedLoweringTest {
 
     private val module = decodeModule(fixture("managed_lowering"))
-    private val plans = StoragePlans(module.definedTypes, RttKeys(module.definedTypes), STORAGE_FAMILY)
+    private val plans = StoragePlans(module.types, STORAGE_FAMILY)
     private val functions = lowerExports(module, JvmOptions())
 
     @Test

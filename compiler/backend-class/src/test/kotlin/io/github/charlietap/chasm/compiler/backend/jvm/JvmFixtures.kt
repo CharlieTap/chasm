@@ -123,7 +123,7 @@ internal fun lowerResult(
 ): Result<SealedModule, CompileFailure> = runBlocking {
     val planning = ClassBackend(options)
     val spaces = ModuleIndexSpaces(module)
-    val referenceTests = ReferenceTests(module.definedTypes)
+    val referenceTests = ReferenceTests(module.types)
     val summaries = code.functions.map(FunctionSummarizer(spaces, referenceTests)::summarize)
     val types = planning.typePlanner().plan(module, ModuleDeclarationsFactory(module), spaces, referenceTests)
     val plan = planning.linkPlanner(executor.parallelism).link(types, code, summaries)

@@ -25,6 +25,7 @@ import io.github.charlietap.chasm.host.HostFunction
 import io.github.charlietap.chasm.integration.integrationTest
 import io.github.charlietap.chasm.integration.runner
 import io.github.charlietap.chasm.type.AbstractHeapType
+import io.github.charlietap.chasm.type.ext.definedType
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -78,7 +79,7 @@ class ImportTest {
             val tagFunctionType = functionType(
                 params = resultType(listOf(i32ValueType())),
             )
-            val tagType = tagType(exceptionAttribute(), 0, tagFunctionType)
+            val tagType = tagType(exceptionAttribute(), tagFunctionType.definedType())
             val tagExternal = tag(store, tagType)
             val tagImport = Import(
                 "env",

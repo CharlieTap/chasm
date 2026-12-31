@@ -13,7 +13,7 @@ internal fun untypedCallPlanner(
 ): CallPlanner {
 
     val spaces = ModuleIndexSpaces(module)
-    val analysis = CallEffects(code, spaces, code.functions.map(FunctionSummarizer(spaces, ReferenceTests(module.definedTypes))::summarize))
+    val analysis = CallEffects(code, spaces, code.functions.map(FunctionSummarizer(spaces, ReferenceTests(module.types))::summarize))
 
     return CallPlanner(spaces, analysis, SignatureIds(IntArray(spaces.typeCount) { SignatureId.NONE }), elidesDeadRefresh = false)
 }

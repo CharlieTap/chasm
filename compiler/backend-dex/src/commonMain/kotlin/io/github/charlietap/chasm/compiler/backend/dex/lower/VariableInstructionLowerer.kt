@@ -5,7 +5,6 @@ import io.github.charlietap.chasm.cir.VariableInstruction
 import io.github.charlietap.chasm.compiler.backend.abi.GLOBAL_VALUE
 import io.github.charlietap.chasm.compiler.backend.abi.REFERENCE_GLOBAL_VALUE
 import io.github.charlietap.chasm.compiler.backend.abi.Resource
-import io.github.charlietap.chasm.type.ValueType
 
 internal fun lowerVariableInstruction(
     instruction: VariableInstruction,
@@ -39,7 +38,7 @@ private fun LowerContext.holdsReference(instruction: VariableInstruction): Boole
         is VariableInstruction.GlobalSetI -> instruction.global
         is VariableInstruction.GlobalSetS -> instruction.global
     }
-    return declarations.globalType(global) is ValueType.Reference
+    return declarations.globalType(global).isReference
 }
 
 private fun LowerContext.lowerReferenceGlobal(instruction: VariableInstruction) {

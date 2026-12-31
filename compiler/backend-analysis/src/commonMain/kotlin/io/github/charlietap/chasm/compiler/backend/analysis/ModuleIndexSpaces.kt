@@ -11,35 +11,35 @@ import io.github.charlietap.chasm.cir.GlobalIndex
 import io.github.charlietap.chasm.cir.MemoryIndex
 import io.github.charlietap.chasm.cir.TagIndex
 import io.github.charlietap.chasm.cir.TypeIndex
-import io.github.charlietap.chasm.runtime.ext.defaultBits
-import io.github.charlietap.chasm.type.DefinedType
-import io.github.charlietap.chasm.type.FieldType
-import io.github.charlietap.chasm.type.FunctionType
-import io.github.charlietap.chasm.type.NumberType
-import io.github.charlietap.chasm.type.StorageType
-import io.github.charlietap.chasm.type.ValueType
-import io.github.charlietap.chasm.type.ext.arrayType
 import io.github.charlietap.chasm.type.ext.functionType
-import io.github.charlietap.chasm.type.ext.structType
+import io.github.charlietap.chasm.type.table.CanonicalFunctionType
+import io.github.charlietap.chasm.type.table.CanonicalResultType
+import io.github.charlietap.chasm.type.table.CompositeKind
+import io.github.charlietap.chasm.type.table.ModuleTypes
+import io.github.charlietap.chasm.type.table.TypeWord
 
 @InternalChasmApi
 class ModuleIndexSpaces(
     module: Module,
 ) {
 
-    val definedTypes: List<DefinedType> = module.definedTypes
+    val types: ModuleTypes = module.types
+
+    private val functionTypes: Array<CanonicalFunctionType?> = Array(types.types.size) { id ->
+        if (types.types.compositeKind(id) == CompositeKind.Function) types.types.functionType(id) else null
+    }
 
     private val functionTypeIndices: List<Int> = module.imports.mapNotNull { import ->
         (import.descriptor as? Import.Descriptor.Function)?.typeIndex?.toInt()
     } + module.functions.map { function -> function.typeIndex.toInt() }
 
-    private val globalTypes: List<ValueType> = module.imports.mapNotNull { import ->
-        (import.descriptor as? Import.Descriptor.Global)?.type?.valueType
-    } + module.globals.map { global -> global.type.valueType }
+    private val globalTypes: List<TypeWord> = module.imports.mapNotNull { import ->
+        (import.descriptor as? Import.Descriptor.Global)?.type?.storage
+    } + module.globals.map { global -> global.type.storage }
 
-    private val tagTypes: List<FunctionType> = module.imports.mapNotNull { import ->
-        (import.descriptor as? Import.Descriptor.Tag)?.type?.functionType
-    } + module.tags.map { tag -> tag.type.functionType }
+    private val tagTypes: List<CanonicalFunctionType> = module.imports.mapNotNull { import ->
+        (import.descriptor as? Import.Descriptor.Tag)?.type?.let { type -> functionType(TypeIndex(type.typeIndex.toInt())) }
+    } + module.tags.map { tag -> functionType(TypeIndex(tag.type.typeIndex.toInt())) }
 
     val importedFunctionCount: Int = module.imports.count { import -> import.descriptor is Import.Descriptor.Function }
 
@@ -86,7 +86,7 @@ class ModuleIndexSpaces(
         index: FunctionIndex,
     ): Boolean = index.index < importedFunctionCount
 
-    val typeCount: Int = definedTypes.size
+    val typeCount: Int = types.count
 
     fun functionTypeIndex(index: FunctionIndex): TypeIndex {
         return TypeIndex(functionTypeIndices[index.index])
@@ -94,20 +94,20 @@ class ModuleIndexSpaces(
 
     fun functionType(
         index: FunctionIndex,
-    ): FunctionType = functionType(TypeIndex(functionTypeIndices[index.index]))
+    ): CanonicalFunctionType = functionType(TypeIndex(functionTypeIndices[index.index]))
 
     fun isFunctionType(index: TypeIndex): Boolean {
-        return definedTypes[index.index].functionType() != null
+        return functionTypes[types.id(index.index)] != null
     }
 
     fun functionType(
         index: TypeIndex,
-    ): FunctionType =
-        checkNotNull(definedTypes[index.index].functionType()) { "type ${index.index} is not a function type" }
+    ): CanonicalFunctionType =
+        checkNotNull(functionTypes[types.id(index.index)]) { "type ${index.index} is not a function type" }
 
     fun globalType(
         index: GlobalIndex,
-    ): ValueType = globalTypes[index.index]
+    ): TypeWord = globalTypes[index.index]
 
     fun isImported(
         index: TagIndex,
@@ -115,46 +115,28 @@ class ModuleIndexSpaces(
 
     fun tagFieldTypes(
         index: TagIndex,
-    ): List<ValueType> = tagTypes[index.index].params.types
+    ): CanonicalResultType = tagTypes[index.index].parameters
 
     fun tagFieldCount(
         index: TagIndex,
-    ): Int = tagTypes[index.index].params.types.size
+    ): Int = tagTypes[index.index].parameters.size
 
-    fun structFields(
-        index: TypeIndex,
-    ): List<FieldType> =
-        checkNotNull(definedTypes[index.index].structType()) { "type ${index.index} is not a struct type" }.fields
+    fun structFieldCount(index: TypeIndex): Int {
+        return types.types.fieldCount(types.id(index.index))
+    }
 
     fun structFieldType(
         index: TypeIndex,
         field: Int,
-    ): ValueType = structFields(index)[field].valueType()
-
-    fun structDefaultValues(index: TypeIndex): LongArray {
-        val fields = structFields(index)
-        return LongArray(fields.size) { field -> fields[field].requireDefault() }
-    }
+    ): TypeWord = types.types.field(types.id(index.index), field).unpacked
 
     fun arrayElement(
         index: TypeIndex,
-    ): FieldType =
-        checkNotNull(definedTypes[index.index].arrayType()) { "type ${index.index} is not an array type" }.fieldType
+    ): TypeWord = types.types.field(types.id(index.index), 0)
 
     fun arrayElementType(
         index: TypeIndex,
-    ): ValueType = arrayElement(index).valueType()
-
-    fun arrayDefault(
-        index: TypeIndex,
-    ): Long = arrayElement(index).requireDefault()
-
-    private fun FieldType.requireDefault(): Long = checkNotNull(defaultBits()) { "field type $this has no default value" }
-
-    private fun FieldType.valueType(): ValueType = when (val storage = storageType) {
-        is StorageType.Packed -> ValueType.Number(NumberType.I32)
-        is StorageType.Value -> storage.type
-    }
+    ): TypeWord = arrayElement(index).unpacked
 }
 
 private const val MAX_PAGES = 65_536uL
