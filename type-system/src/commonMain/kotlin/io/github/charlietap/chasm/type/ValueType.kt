@@ -11,7 +11,4 @@ sealed interface ValueType : Type {
 
     @JvmInline
     value class Reference(val referenceType: ReferenceType) : ValueType
-
-    @JvmInline
-    value class Bottom(val bottomType: BottomType) : ValueType
 }

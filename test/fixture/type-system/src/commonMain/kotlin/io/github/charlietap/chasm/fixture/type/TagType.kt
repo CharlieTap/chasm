@@ -1,14 +1,13 @@
 package io.github.charlietap.chasm.fixture.type
 
-import io.github.charlietap.chasm.type.FunctionType
+import io.github.charlietap.chasm.type.DefinedType
 import io.github.charlietap.chasm.type.TagType
+import io.github.charlietap.chasm.type.ext.definedType
 
 fun tagType(
     attribute: TagType.Attribute = attribute(),
-    typeIndex: Int = 0,
-    functionType: FunctionType = functionType(),
+    type: DefinedType = functionType().definedType(),
 ) = TagType(
     attribute = attribute,
-    typeIndex = typeIndex,
-    functionType = functionType,
+    type = type,
 )

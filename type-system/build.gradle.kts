@@ -11,9 +11,17 @@ kotlin {
     }
 
     validatePublicAbi()
+
+    sourceSets {
+        commonTest {
+            dependencies {
+                implementation(projects.test.fixture.typeSystem)
+            }
+        }
+    }
 }
 
 configure<PublishingConventionsExtension> {
     name = "type-system"
-    description = "chasms internal type system"
+    description = "chasms type system"
 }

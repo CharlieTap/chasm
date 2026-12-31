@@ -29,15 +29,9 @@ sealed interface AbstractHeapType : HeapType {
     data object I31 : AbstractHeapType
 
     data object None : AbstractHeapType
-
-    @JvmInline
-    value class Bottom(val bottomType: BottomType) : AbstractHeapType
 }
 
 sealed interface ConcreteHeapType : HeapType {
-
-    @JvmInline
-    value class TypeIndex(val index: Int) : ConcreteHeapType
 
     @JvmInline
     value class RecursiveTypeIndex(val index: Int) : ConcreteHeapType

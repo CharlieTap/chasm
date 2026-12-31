@@ -13,7 +13,5 @@ inline fun ValueType.bitWidth() = when (this) {
         -> 64
     }
     is ValueType.Vector -> 128
-    is ValueType.Reference,
-    is ValueType.Bottom,
-    -> null
+    is ValueType.Reference -> null
 }

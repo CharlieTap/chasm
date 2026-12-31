@@ -10,7 +10,6 @@ inline fun FunctionType.recursiveType() = RecursiveType(
     subTypes = listOf(
         SubType.Final(emptyList(), CompositeType.Function(this)),
     ),
-    state = RecursiveType.State.CLOSED,
 )
 
 inline fun FunctionType.definedType(): DefinedType = DefinedType(

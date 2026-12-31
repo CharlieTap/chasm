@@ -15,11 +15,7 @@ fun functionHeapType() = AbstractHeapType.Func
 
 fun externHeapType() = AbstractHeapType.Extern
 
-fun concreteHeapType(): ConcreteHeapType = concreteTypeIndexHeapType()
-
-fun concreteTypeIndexHeapType(
-    typeIndex: Int = 0,
-) = ConcreteHeapType.TypeIndex(typeIndex)
+fun concreteHeapType(): ConcreteHeapType = concreteRecursiveTypeIndexHeapType()
 
 fun concreteRecursiveTypeIndexHeapType(
     recursiveTypeIndex: Int = 0,
