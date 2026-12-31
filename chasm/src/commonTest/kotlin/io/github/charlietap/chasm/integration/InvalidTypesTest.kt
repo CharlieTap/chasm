@@ -44,4 +44,34 @@ class InvalidTypesTest {
             assertIs<ModuleError.Invalid>(assertIs<ChasmResult.Error<ModuleError>>(result).error)
         }
     }
+
+    @Test
+    fun `a global of a type that does not exist makes the module invalid`() {
+        runTest {
+
+            val result = module(Resource("integration/unknown_type_global.wasm").readBytes())
+
+            assertIs<ModuleError.Invalid>(assertIs<ChasmResult.Error<ModuleError>>(result).error)
+        }
+    }
+
+    @Test
+    fun `a table of a type that does not exist makes the module invalid`() {
+        runTest {
+
+            val result = module(Resource("integration/unknown_type_table.wasm").readBytes())
+
+            assertIs<ModuleError.Invalid>(assertIs<ChasmResult.Error<ModuleError>>(result).error)
+        }
+    }
+
+    @Test
+    fun `reading a global of a type that does not exist makes the module invalid`() {
+        runTest {
+
+            val result = module(Resource("integration/unknown_type_global_read.wasm").readBytes())
+
+            assertIs<ModuleError.Invalid>(assertIs<ChasmResult.Error<ModuleError>>(result).error)
+        }
+    }
 }

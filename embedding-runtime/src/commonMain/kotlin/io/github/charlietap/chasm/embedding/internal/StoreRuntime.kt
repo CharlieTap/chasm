@@ -26,6 +26,7 @@ import io.github.charlietap.chasm.runtime.resource.allocation.MemoryAllocator
 import io.github.charlietap.chasm.runtime.resource.allocation.TableAllocator
 import io.github.charlietap.chasm.runtime.resource.allocation.TagAllocator
 import io.github.charlietap.chasm.runtime.store.Fuel
+import io.github.charlietap.chasm.type.CompositeType
 import io.github.charlietap.chasm.type.GlobalType
 import io.github.charlietap.chasm.type.MemoryType
 import io.github.charlietap.chasm.type.TableType
@@ -120,6 +121,8 @@ class StoreRuntime(
     }
 
     fun tag(type: TagType): ExternalValue.Tag {
+
+        require(type.type.subType.compositeType is CompositeType.Function) { "a tag needs a function type" }
 
         return ExternalValue.Tag(TagAllocator(store, store.types.rtt(type.type)))
     }

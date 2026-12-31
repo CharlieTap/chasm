@@ -5,7 +5,6 @@ import com.github.michaelbull.result.Ok
 import io.github.charlietap.chasm.config.ModuleConfig
 import io.github.charlietap.chasm.fixture.ast.module.module
 import io.github.charlietap.chasm.fixture.type.concreteRecursiveTypeIndexHeapType
-import io.github.charlietap.chasm.fixture.type.finalSubType
 import io.github.charlietap.chasm.fixture.type.immutableFieldType
 import io.github.charlietap.chasm.fixture.type.openSubType
 import io.github.charlietap.chasm.fixture.type.recursiveType
@@ -16,8 +15,13 @@ import io.github.charlietap.chasm.fixture.type.table.moduleTypes
 import io.github.charlietap.chasm.fixture.type.valueStorageType
 import io.github.charlietap.chasm.type.Mutability
 import io.github.charlietap.chasm.type.ValueType
+import io.github.charlietap.chasm.type.table.CompositeKind
 import io.github.charlietap.chasm.type.table.InvalidType
+import io.github.charlietap.chasm.type.table.ModuleTypes
 import io.github.charlietap.chasm.type.table.Rejection
+import io.github.charlietap.chasm.type.table.TypeCanonicalizer
+import io.github.charlietap.chasm.type.table.TypeWord
+import io.github.charlietap.chasm.type.table.Types
 import io.github.charlietap.chasm.validator.WasmModuleValidator
 import io.github.charlietap.chasm.validator.error.TypeValidatorError
 import kotlin.test.Test
@@ -42,21 +46,12 @@ class TypesValidatorTest {
     @Test
     fun `a sub type of a final type is invalid`() {
 
-        val module = module(
-            types = moduleTypes(
-                listOf(
-                    recursiveType(
-                        listOf(
-                            finalSubType(compositeType = structCompositeType()),
-                            finalSubType(
-                                heapTypes = listOf(concreteRecursiveTypeIndexHeapType(0)),
-                                compositeType = structCompositeType(),
-                            ),
-                        ),
-                    ),
-                ),
-            ),
-        )
+        val canonicalizer = TypeCanonicalizer()
+        val _ = canonicalizer.recursiveType(2) {
+            subType(CompositeKind.Struct, final = true, superType = Types.NO_SUPER_TYPE) {}
+            subType(CompositeKind.Struct, final = true, superType = firstId) {}
+        }
+        val module = module(types = ModuleTypes(canonicalizer.types, intArrayOf(0, 1), invalid = null))
 
         val result = WasmModuleValidator(ModuleConfig(), module)
 
@@ -66,21 +61,14 @@ class TypesValidatorTest {
     @Test
     fun `a sub type with fewer fields than its super type is invalid`() {
 
-        val module = module(
-            types = moduleTypes(
-                listOf(
-                    recursiveType(
-                        listOf(
-                            openSubType(compositeType = structCompositeType(structType(listOf(immutableFieldType())))),
-                            finalSubType(
-                                heapTypes = listOf(concreteRecursiveTypeIndexHeapType(0)),
-                                compositeType = structCompositeType(),
-                            ),
-                        ),
-                    ),
-                ),
-            ),
-        )
+        val canonicalizer = TypeCanonicalizer()
+        val _ = canonicalizer.recursiveType(2) {
+            subType(CompositeKind.Struct, final = false, superType = Types.NO_SUPER_TYPE) {
+                type(TypeWord.I32)
+            }
+            subType(CompositeKind.Struct, final = true, superType = firstId) {}
+        }
+        val module = module(types = ModuleTypes(canonicalizer.types, intArrayOf(0, 1), invalid = null))
 
         val result = WasmModuleValidator(ModuleConfig(), module)
 
