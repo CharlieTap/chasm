@@ -5,9 +5,6 @@ import io.github.charlietap.chasm.fixture.runtime.function.runtimeFunction
 import io.github.charlietap.chasm.fixture.runtime.instance.moduleInstance
 import io.github.charlietap.chasm.fixture.runtime.instance.wasmFunctionInstance
 import io.github.charlietap.chasm.fixture.runtime.stack.vstack
-import io.github.charlietap.chasm.fixture.type.functionType
-import io.github.charlietap.chasm.fixture.type.i32ValueType
-import io.github.charlietap.chasm.fixture.type.resultType
 import io.github.charlietap.chasm.runtime.instruction.OperandTransfer
 import io.github.charlietap.chasm.runtime.instruction.TransferSource
 import io.github.charlietap.chasm.runtime.stack.activationHeader
@@ -117,10 +114,8 @@ class WasmFunctionCallTest {
         frameSlots: Int,
     ) = wasmFunctionInstance(
         module = moduleInstance(),
-        functionType = functionType(
-            params = resultType(List(params) { i32ValueType() }),
-            results = resultType(List(results) { i32ValueType() }),
-        ),
+        parameterCount = params,
+        resultCount = results,
         function = runtimeFunction(
             locals = locals,
             body = runtimeExpression(entryIp),

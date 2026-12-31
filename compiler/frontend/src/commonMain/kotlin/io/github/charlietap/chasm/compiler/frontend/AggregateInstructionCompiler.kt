@@ -1,19 +1,19 @@
 package io.github.charlietap.chasm.compiler.frontend
 
 import io.github.charlietap.chasm.ast.instruction.AggregateInstruction
-import io.github.charlietap.chasm.ast.instruction.Instruction
 import io.github.charlietap.chasm.ast.instruction.ReferenceInstruction
 import io.github.charlietap.chasm.ast.instruction.VariableInstruction
+import io.github.charlietap.chasm.ast.module.Index
 import io.github.charlietap.chasm.ast.module.toInt
 import io.github.charlietap.chasm.cir.ArrayElement
+import io.github.charlietap.chasm.cir.PackedType
 import io.github.charlietap.chasm.compiler.frontend.context.FunctionCompilationContext
-import io.github.charlietap.chasm.compiler.frontend.context.arrayType
+import io.github.charlietap.chasm.compiler.frontend.context.arrayElement
 import io.github.charlietap.chasm.compiler.frontend.context.data
 import io.github.charlietap.chasm.compiler.frontend.context.element
-import io.github.charlietap.chasm.compiler.frontend.context.structType
+import io.github.charlietap.chasm.compiler.frontend.context.structField
 import io.github.charlietap.chasm.compiler.frontend.context.type
-import io.github.charlietap.chasm.compiler.frontend.ext.toCir
-import io.github.charlietap.chasm.compiler.frontend.ext.valueType
+import io.github.charlietap.chasm.compiler.frontend.context.typeId
 import io.github.charlietap.chasm.compiler.frontend.instruction.emitAnyConvertExtern
 import io.github.charlietap.chasm.compiler.frontend.instruction.emitArrayCopy
 import io.github.charlietap.chasm.compiler.frontend.instruction.emitArrayFill
@@ -38,21 +38,12 @@ import io.github.charlietap.chasm.compiler.frontend.instruction.emitStructNew
 import io.github.charlietap.chasm.compiler.frontend.instruction.emitStructNewDefault
 import io.github.charlietap.chasm.compiler.frontend.instruction.emitStructSet
 import io.github.charlietap.chasm.compiler.frontend.operand.Operand
-import io.github.charlietap.chasm.compiler.frontend.operand.OperandSource
 import io.github.charlietap.chasm.compiler.frontend.operand.OperandSourceKind
 import io.github.charlietap.chasm.compiler.frontend.operand.isImmediate
 import io.github.charlietap.chasm.compiler.frontend.operand.sourceSlot
-import io.github.charlietap.chasm.type.AbstractHeapType
-import io.github.charlietap.chasm.type.CompositeType
-import io.github.charlietap.chasm.type.ConcreteHeapType
-import io.github.charlietap.chasm.type.DefinedType
-import io.github.charlietap.chasm.type.NumberType
-import io.github.charlietap.chasm.type.PackedType
-import io.github.charlietap.chasm.type.ReferenceType
-import io.github.charlietap.chasm.type.StorageType
-import io.github.charlietap.chasm.type.ValueType
-import io.github.charlietap.chasm.type.ext.bitWidth
-import io.github.charlietap.chasm.cir.ReferenceType as CirReferenceType
+import io.github.charlietap.chasm.type.table.CompositeKind
+import io.github.charlietap.chasm.type.table.TypeWord
+import io.github.charlietap.chasm.type.table.Types
 
 internal fun compileAggregateAccessChain(
     state: FunctionCompilationContext,
@@ -65,8 +56,8 @@ internal fun compileAggregateAccessChain(
         true
     }
     is AggregateInstruction.StructGet -> {
-        val field = state.compiler.structType(first.typeIndex).fields[first.fieldIndex.toInt()]
-        if (field.valueType() is ValueType.Reference) {
+        val field = state.compiler.structField(first.typeIndex, first.fieldIndex)
+        if (field.isReference) {
             state.instructions.consume()
             compileStructGetStructGet(state = state, first = first, second = second)
             true
@@ -84,14 +75,14 @@ private fun compileRefCastStructGet(
     get: AggregateInstruction.StructGet,
 ) {
     val reference = state.pop()
-    val resultType = state.compiler.structType(get.typeIndex).fields[get.fieldIndex.toInt()].valueType()
+    val resultType = state.compiler.structField(get.typeIndex, get.fieldIndex).unpacked
     val destination = destination(state, reference)
     state.emitRefCastStructGet(
         referenceSlot = reference.let { source ->
             if (source.isImmediate) state.materialize(reference) else source.sourceSlot
         },
         destinationSlot = destination.slot,
-        typeTest = cast.referenceType.toCir(),
+        typeTest = cast.referenceType,
         type = state.compiler.type(get.typeIndex),
         fieldIndex = get.fieldIndex.toInt(),
     )
@@ -104,7 +95,7 @@ private fun compileStructGetStructGet(
     second: AggregateInstruction.StructGet,
 ) {
     val address = state.pop()
-    val resultType = state.compiler.structType(second.typeIndex).fields[second.fieldIndex.toInt()].valueType()
+    val resultType = state.compiler.structField(second.typeIndex, second.fieldIndex).unpacked
     val destination = destination(state, address)
     state.emitStructGetStructGet(
         addressSlot = address.let { source ->
@@ -138,7 +129,7 @@ private fun compileLocalTeeStructGet(
     state.instructions.consume()
     state.pop()
     state.preserveLocal(localIndex)
-    val resultType = state.compiler.structType(get.typeIndex).fields[get.fieldIndex.toInt()].valueType()
+    val resultType = state.compiler.structField(get.typeIndex, get.fieldIndex).unpacked
     val destination = destination(state, reference)
     state.emitLocalSetStructGet(
         sourceSlot = sourceSlot,
@@ -156,8 +147,7 @@ internal fun compileAggregateInstruction(
     instruction: AggregateInstruction,
 ): Unit = when (instruction) {
     is AggregateInstruction.StructNew -> {
-        val type = state.compiler.structType(instruction.typeIndex)
-        val fields = state.pop(type.fields.size)
+        val fields = state.pop(state.compiler.types.fieldCount(state.compiler.typeId(instruction.typeIndex)))
         val destination = destination(state, fields.firstOrNull())
         val contiguousSource = state.contiguousFrameSourceOrNull(fields)
         val materializedFields = fields.isNotEmpty() && contiguousSource == null
@@ -172,7 +162,7 @@ internal fun compileAggregateInstruction(
             type = state.compiler.type(instruction.typeIndex),
         )
         if (materializedFields) state.releaseContiguous(firstFieldSlot, fields.size)
-        completeReferenceDestination(state, instruction.typeIndex.toInt(), destination)
+        completeReferenceDestination(state, instruction.typeIndex, destination)
     }
     is AggregateInstruction.StructNewDefault -> {
         val destination = destination(state, null)
@@ -180,7 +170,7 @@ internal fun compileAggregateInstruction(
             destinationSlot = destination.slot,
             type = state.compiler.type(instruction.typeIndex),
         )
-        completeReferenceDestination(state, instruction.typeIndex.toInt(), destination)
+        completeReferenceDestination(state, instruction.typeIndex, destination)
     }
     is AggregateInstruction.StructGet,
     is AggregateInstruction.StructGetSigned,
@@ -197,8 +187,8 @@ internal fun compileAggregateInstruction(
             is AggregateInstruction.StructGetSigned -> instruction.fieldIndex
             is AggregateInstruction.StructGetUnsigned -> instruction.fieldIndex
         }
-        val fieldType = state.compiler.structType(typeIndex).fields[fieldIndex.toInt()]
-        val resultType = fieldType.valueType()
+        val fieldType = state.compiler.structField(typeIndex, fieldIndex)
+        val resultType = fieldType.unpacked
         val destination = destination(state, address)
         state.emitStructGet(
             signed = when (instruction) {
@@ -206,7 +196,7 @@ internal fun compileAggregateInstruction(
                 is AggregateInstruction.StructGetSigned -> true
                 is AggregateInstruction.StructGetUnsigned -> false
             },
-            packedType = (fieldType.storageType as? StorageType.Packed)?.type,
+            packedType = packedType(fieldType),
             addressSlot = state.operandSlot(address),
             destinationSlot = destination.slot,
             type = state.compiler.type(typeIndex),
@@ -234,7 +224,7 @@ internal fun compileAggregateInstruction(
             destinationSlot = destination.slot,
             type = state.compiler.type(instruction.typeIndex),
         )
-        completeReferenceDestination(state, instruction.typeIndex.toInt(), destination)
+        completeReferenceDestination(state, instruction.typeIndex, destination)
     }
     is AggregateInstruction.ArrayNewFixed -> {
         val length = instruction.size.toInt()
@@ -254,7 +244,7 @@ internal fun compileAggregateInstruction(
             type = state.compiler.type(instruction.typeIndex),
         )
         if (materializedValues) state.releaseContiguous(firstElementSlot, length)
-        completeReferenceDestination(state, instruction.typeIndex.toInt(), destination)
+        completeReferenceDestination(state, instruction.typeIndex, destination)
     }
     is AggregateInstruction.ArrayNewDefault -> {
         val size = state.pop()
@@ -264,14 +254,13 @@ internal fun compileAggregateInstruction(
             destinationSlot = destination.slot,
             type = state.compiler.type(instruction.typeIndex),
         )
-        completeReferenceDestination(state, instruction.typeIndex.toInt(), destination)
+        completeReferenceDestination(state, instruction.typeIndex, destination)
     }
     is AggregateInstruction.ArrayNewData -> {
         val length = state.pop()
         val sourceOffset = state.pop()
         val destination = destination(state, sourceOffset)
-        val type = state.compiler.arrayType(instruction.typeIndex)
-        val fieldWidthInBytes = checkNotNull(type.fieldType.bitWidth()) / 8
+        val fieldWidthInBytes = byteWidth(state.compiler.arrayElement(instruction.typeIndex))
         state.emitArrayNewData(
             sourceOffset = sourceOffset,
             length = length,
@@ -280,7 +269,7 @@ internal fun compileAggregateInstruction(
             data = state.compiler.data(instruction.dataIndex),
             fieldWidthInBytes = fieldWidthInBytes,
         )
-        completeReferenceDestination(state, instruction.typeIndex.toInt(), destination)
+        completeReferenceDestination(state, instruction.typeIndex, destination)
     }
     is AggregateInstruction.ArrayNewElement -> {
         val length = state.pop()
@@ -293,7 +282,7 @@ internal fun compileAggregateInstruction(
             type = state.compiler.type(instruction.typeIndex),
             element = state.compiler.element(instruction.elementIndex),
         )
-        completeReferenceDestination(state, instruction.typeIndex.toInt(), destination)
+        completeReferenceDestination(state, instruction.typeIndex, destination)
     }
     is AggregateInstruction.ArrayGet,
     is AggregateInstruction.ArrayGetSigned,
@@ -307,20 +296,20 @@ internal fun compileAggregateInstruction(
             is AggregateInstruction.ArrayGetUnsigned -> instruction.typeIndex
         }
         val destination = destination(state, address)
-        val fieldType = state.compiler.arrayType(typeIndex).fieldType
+        val fieldType = state.compiler.arrayElement(typeIndex)
         state.emitArrayGet(
             signed = when (instruction) {
                 is AggregateInstruction.ArrayGet -> null
                 is AggregateInstruction.ArrayGetSigned -> true
                 is AggregateInstruction.ArrayGetUnsigned -> false
             },
-            packedType = (fieldType.storageType as? StorageType.Packed)?.type,
+            packedType = packedType(fieldType),
             addressSlot = state.operandSlot(address),
             field = field,
             destinationSlot = destination.slot,
             type = state.compiler.type(typeIndex),
         )
-        completeDestination(state, fieldType.valueType(), destination)
+        completeDestination(state, fieldType.unpacked, destination)
     }
     is AggregateInstruction.ArraySet -> {
         val value = state.pop()
@@ -331,7 +320,7 @@ internal fun compileAggregateInstruction(
     is AggregateInstruction.ArrayLen -> {
         val address = state.pop()
         val destination = destination(state, address)
-        state.emitArrayLen(state.operandSlot(address), destination.slot, concreteArrayElement(address.type, state.compiler.module.definedTypes))
+        state.emitArrayLen(state.operandSlot(address), destination.slot, concreteArrayElement(address.type, state.compiler.types))
         completeDestination(state, I32_TYPE, destination)
     }
     is AggregateInstruction.ArrayFill -> {
@@ -360,9 +349,7 @@ internal fun compileAggregateInstruction(
         val sourceOffset = state.pop()
         val destinationOffset = state.pop()
         val address = state.pop()
-        val elementByteWidth = checkNotNull(
-            state.compiler.arrayType(instruction.typeIndex).fieldType.bitWidth(),
-        ) / Byte.SIZE_BITS
+        val elementByteWidth = byteWidth(state.compiler.arrayElement(instruction.typeIndex))
         state.emitArrayInitData(
             elements,
             sourceOffset,
@@ -403,19 +390,14 @@ internal fun compileAggregateInstruction(
     is AggregateInstruction.ExternConvertAny,
     -> {
         val value = state.pop()
-        val inputType = checkNotNull(value.type) as ValueType.Reference
         val destination = destination(state, value)
-        val outputHeapType = if (instruction is AggregateInstruction.AnyConvertExtern) AbstractHeapType.Any else AbstractHeapType.Extern
-        val outputReferenceType = when (inputType.referenceType) {
-            is ReferenceType.Ref -> ReferenceType.Ref(outputHeapType)
-            is ReferenceType.RefNull -> ReferenceType.RefNull(outputHeapType)
-        }
+        val outputHeapType = if (instruction is AggregateInstruction.AnyConvertExtern) TypeWord.ANY else TypeWord.EXTERN
         if (instruction is AggregateInstruction.AnyConvertExtern) {
             state.emitAnyConvertExtern(state.operandSlot(value), destination.slot)
         } else {
             state.emitExternConvertAny(state.operandSlot(value), destination.slot)
         }
-        completeDestination(state, ValueType.Reference(outputReferenceType), destination)
+        completeDestination(state, TypeWord.abstract(outputHeapType, value.type.isNullable), destination)
     }
 }
 
@@ -424,44 +406,52 @@ private fun FunctionCompilationContext.operandSlot(operand: Operand): Int =
 
 private fun completeReferenceDestination(
     state: FunctionCompilationContext,
-    typeIndex: Int,
+    typeIndex: Index.TypeIndex,
     destination: Destination,
 ) {
-    completeDestination(
-        state,
-        ValueType.Reference(ReferenceType.Ref(ConcreteHeapType.Defined(state.compiler.module.definedTypes[typeIndex]))),
-        destination,
-    )
+    completeDestination(state, TypeWord.concrete(state.compiler.typeId(typeIndex), nullable = false), destination)
 }
 
-private val I31_REFERENCE_TYPE = ValueType.Reference(ReferenceType.Ref(AbstractHeapType.I31))
+private val I31_REFERENCE_TYPE = TypeWord.abstract(TypeWord.I31, nullable = false)
+
+private fun packedType(field: TypeWord): PackedType? {
+    return when (field.storage.bits) {
+        TypeWord.I8 -> PackedType.I8
+        TypeWord.I16 -> PackedType.I16
+        else -> null
+    }
+}
+
+private fun byteWidth(element: TypeWord): Int {
+    return when (element.storage.bits) {
+        TypeWord.I8 -> Byte.SIZE_BYTES
+        TypeWord.I16 -> Short.SIZE_BYTES
+        TypeWord.I32, TypeWord.F32 -> Int.SIZE_BYTES
+        TypeWord.I64, TypeWord.F64 -> Long.SIZE_BYTES
+        TypeWord.V128 -> 2 * Long.SIZE_BYTES
+        else -> error("a reference has no width in bytes")
+    }
+}
 
 private fun concreteArrayElement(
-    type: ValueType?,
-    definedTypes: List<DefinedType>,
+    type: TypeWord,
+    types: Types,
 ): ArrayElement? {
 
-    val definedType = when (val heap = (type as? ValueType.Reference)?.referenceType?.heapType) {
-        is ConcreteHeapType.TypeIndex -> definedTypes[heap.index]
-        is ConcreteHeapType.Defined -> heap.definedType
-        else -> return null
+    if (!type.isConcrete || types.compositeKind(type.id) != CompositeKind.Array) {
+        return null
     }
-    val array = definedType.recursiveType.subTypes[definedType.recursiveTypeIndex].compositeType as? CompositeType.Array ?: return null
 
-    return when (val storage = array.arrayType.fieldType.storageType) {
-        is StorageType.Packed -> when (storage.type) {
-            PackedType.I8 -> ArrayElement.I8
-            PackedType.I16 -> ArrayElement.I16
-        }
-        is StorageType.Value -> when (val value = storage.type) {
-            is ValueType.Number -> when (value.numberType) {
-                NumberType.I32 -> ArrayElement.I32
-                NumberType.I64 -> ArrayElement.I64
-                NumberType.F32 -> ArrayElement.F32
-                NumberType.F64 -> ArrayElement.F64
-            }
-            is ValueType.Reference, is ValueType.Bottom -> ArrayElement.REFERENCE
-            is ValueType.Vector -> null
-        }
+    val element = types.field(type.id, 0).storage
+
+    return when {
+        element.isReference -> ArrayElement.REFERENCE
+        element.bits == TypeWord.I8 -> ArrayElement.I8
+        element.bits == TypeWord.I16 -> ArrayElement.I16
+        element.bits == TypeWord.I32 -> ArrayElement.I32
+        element.bits == TypeWord.I64 -> ArrayElement.I64
+        element.bits == TypeWord.F32 -> ArrayElement.F32
+        element.bits == TypeWord.F64 -> ArrayElement.F64
+        else -> null
     }
 }

@@ -27,7 +27,6 @@ import io.github.charlietap.chasm.host.HostFunction
 import io.github.charlietap.chasm.host.readReference
 import io.github.charlietap.chasm.host.writeReference
 import io.github.charlietap.chasm.reference.StructReference
-import io.github.charlietap.chasm.runtime.type.RTT
 import io.github.charlietap.chasm.type.AbstractHeapType
 import io.github.charlietap.chasm.type.AddressType
 import io.github.charlietap.chasm.type.CompositeType
@@ -46,7 +45,7 @@ import io.github.charlietap.chasm.type.StructType
 import io.github.charlietap.chasm.type.SubType
 import io.github.charlietap.chasm.type.TableType
 import io.github.charlietap.chasm.type.ValueType
-import io.github.charlietap.chasm.type.factory.DefinedTypeFactory
+import io.github.charlietap.chasm.type.table.RTT
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -234,7 +233,7 @@ class GcBoundaryTest {
         val field = FieldType(StorageType.Value(ValueType.Number(NumberType.I32)), Mutability.Var)
         val subType = SubType.Final(emptyList(), CompositeType.Struct(StructType(listOf(field))))
 
-        return DefinedTypeFactory(listOf(RecursiveType(listOf(subType), RecursiveType.State.SYNTAX))).single()
+        return DefinedType(RecursiveType(listOf(subType)), 0)
     }
 
     private companion object {

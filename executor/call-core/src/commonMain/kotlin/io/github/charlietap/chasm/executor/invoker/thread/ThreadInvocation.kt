@@ -72,7 +72,7 @@ internal inline fun <R> ThreadInvocation(
     )
     context.nestedInterpreter = nested
 
-    val resultCount = instance.functionType.results.types.size
+    val resultCount = instance.resultCount
     vstack.writeRootActivationHeader(callStrategy.interfaceSlotCount)
     vstack.activateFrame(ROOT_FP, callStrategy.frameSlots)
     arguments(vstack)

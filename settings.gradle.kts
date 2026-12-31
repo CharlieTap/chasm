@@ -97,7 +97,6 @@ include(":runtime:core")
 include(":runtime:encoding")
 include(":runtime:operations")
 include(":runtime:resources")
-include(":runtime:type")
 include(":runtime:value")
 
 include(":stream")

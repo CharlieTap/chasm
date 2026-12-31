@@ -7,7 +7,6 @@ import io.github.charlietap.chasm.runtime.host.HostExternReference
 import io.github.charlietap.chasm.runtime.store.Store
 import io.github.charlietap.chasm.runtime.store.withLiveStack
 import io.github.charlietap.chasm.runtime.value.ReferenceValue
-import io.github.charlietap.chasm.type.AbstractHeapType
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
@@ -61,7 +60,7 @@ class HostExternsTest {
     fun `externalized references preserve their representation`() {
         val store = Store()
         val i31 = ReferenceValueEncoder(ReferenceValue.I31(42u))
-        val nullReference = ReferenceValueEncoder(ReferenceValue.Null(AbstractHeapType.Any))
+        val nullReference = ReferenceValueEncoder(ReferenceValue.Null)
         val marker = store.heap.beginScope()
 
         val externalized = store.heap.externalize(i31)

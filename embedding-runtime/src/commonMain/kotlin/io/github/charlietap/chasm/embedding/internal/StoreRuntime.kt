@@ -26,12 +26,11 @@ import io.github.charlietap.chasm.runtime.resource.allocation.MemoryAllocator
 import io.github.charlietap.chasm.runtime.resource.allocation.TableAllocator
 import io.github.charlietap.chasm.runtime.resource.allocation.TagAllocator
 import io.github.charlietap.chasm.runtime.store.Fuel
-import io.github.charlietap.chasm.type.FunctionType
 import io.github.charlietap.chasm.type.GlobalType
 import io.github.charlietap.chasm.type.MemoryType
 import io.github.charlietap.chasm.type.TableType
 import io.github.charlietap.chasm.type.TagType
-import io.github.charlietap.chasm.type.ext.definedType
+import io.github.charlietap.chasm.type.table.RTT
 import io.github.charlietap.chasm.embedding.error.InvocationError as EmbeddingInvocationError
 import io.github.charlietap.chasm.runtime.instance.Import as RuntimeImport
 import io.github.charlietap.chasm.runtime.store.Store as RuntimeStore
@@ -84,7 +83,7 @@ class StoreRuntime(
     }
 
     fun function(
-        type: FunctionType,
+        type: RTT,
         function: RawHostFunction,
     ): ExternalValue.Function {
         return HostFunctionAllocator(store, type, function)
@@ -104,7 +103,7 @@ class StoreRuntime(
         type: GlobalType,
         value: Long,
     ): ExternalValue.Global {
-        return ExternalValue.Global(GlobalAllocator(store, type, value))
+        return ExternalValue.Global(GlobalAllocator(store, store.types.word(type), value))
     }
 
     fun table(
@@ -117,14 +116,12 @@ class StoreRuntime(
             "the table starts at ${type.limits.min} elements, above the store's limit of ${store.config.limits.memory.tables}"
         }
 
-        return ExternalValue.Table(TableAllocator(store, type, value))
+        return ExternalValue.Table(TableAllocator(store, store.types.tableType(type), value))
     }
 
     fun tag(type: TagType): ExternalValue.Tag {
 
-        val rtt = store.heap.registerRuntimeType(type.functionType.definedType())
-
-        return ExternalValue.Tag(TagAllocator(store, rtt, type))
+        return ExternalValue.Tag(TagAllocator(store, store.types.rtt(type.type)))
     }
 
     suspend fun instantiate(

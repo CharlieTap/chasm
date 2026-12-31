@@ -3,7 +3,7 @@ package io.github.charlietap.chasm.runtime.resource.allocation
 import io.github.charlietap.chasm.fixture.runtime.instance.globalInstance
 import io.github.charlietap.chasm.fixture.runtime.store
 import io.github.charlietap.chasm.fixture.runtime.value.executionValue
-import io.github.charlietap.chasm.fixture.type.globalType
+import io.github.charlietap.chasm.fixture.type.table.typeWord
 import io.github.charlietap.chasm.runtime.address.Address
 import io.github.charlietap.chasm.runtime.ext.toLongFromBoxed
 import io.github.charlietap.chasm.runtime.instance.GlobalInstance
@@ -20,7 +20,7 @@ class GlobalAllocatorTest {
             globals = globals,
         )
 
-        val type = globalType()
+        val type = typeWord()
         val value = executionValue().toLongFromBoxed()
 
         val expected = globalInstance(

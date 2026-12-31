@@ -111,7 +111,7 @@ class ContrivedCompilerBaselineTest {
         assertEquals("func[2]", refFunc.fields?.getValue("reference")?.jsonPrimitive?.content)
         val refNull = linked.getValue("reference.ref_null").instructions.first()
         assertEquals("RefNullSDispatcher", refNull.dispatcher)
-        assertEquals("null", refNull.fields?.getValue("reference")?.jsonObject?.getValue("kind")?.jsonPrimitive?.content)
+        assertEquals("null", refNull.fields?.getValue("reference")?.jsonPrimitive?.content)
     }
 
     private fun linkedContrived(): CompilerBaselineModule = ModuleCompilerBaselineGenerator(

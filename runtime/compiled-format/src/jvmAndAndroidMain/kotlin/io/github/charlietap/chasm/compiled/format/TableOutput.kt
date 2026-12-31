@@ -24,6 +24,11 @@ internal class TableOutput {
         size += Long.SIZE_BYTES
     }
 
+    fun ints(values: IntArray) {
+        int(values.size)
+        values.forEach { value -> int(value) }
+    }
+
     fun text(value: String) {
 
         val encoded = value.encodeToByteArray()

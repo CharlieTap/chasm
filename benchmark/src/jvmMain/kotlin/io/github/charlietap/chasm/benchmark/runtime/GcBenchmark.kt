@@ -5,7 +5,6 @@ import io.github.charlietap.chasm.runtime.host.HostReferenceRoot
 import io.github.charlietap.chasm.runtime.stack.ValueStack
 import io.github.charlietap.chasm.runtime.store.Store
 import io.github.charlietap.chasm.runtime.store.withLiveStack
-import io.github.charlietap.chasm.runtime.type.RTT
 import io.github.charlietap.chasm.runtime.value.ReferenceValue
 import io.github.charlietap.chasm.type.CompositeType
 import io.github.charlietap.chasm.type.DefinedType
@@ -17,7 +16,7 @@ import io.github.charlietap.chasm.type.StorageType
 import io.github.charlietap.chasm.type.StructType
 import io.github.charlietap.chasm.type.SubType
 import io.github.charlietap.chasm.type.ValueType
-import io.github.charlietap.chasm.type.factory.DefinedTypeFactory
+import io.github.charlietap.chasm.type.table.RTT
 import org.openjdk.jmh.annotations.Benchmark
 import org.openjdk.jmh.annotations.BenchmarkMode
 import org.openjdk.jmh.annotations.Level
@@ -51,23 +50,11 @@ private fun registeredStruct(fields: Int): RegisteredStruct {
         StorageType.Value(ValueType.Number(NumberType.I64)),
         Mutability.Var,
     )
-    val types: List<DefinedType> = DefinedTypeFactory(
-        listOf(
-            RecursiveType(
-                listOf(
-                    SubType.Final(
-                        emptyList(),
-                        CompositeType.Struct(StructType(List(fields) { fieldType })),
-                    ),
-                ),
-                RecursiveType.State.SYNTAX,
-            ),
-        ),
-    )
+    val structType = SubType.Final(emptyList(), CompositeType.Struct(StructType(List(fields) { fieldType })))
     val store = Store()
     return RegisteredStruct(
         store,
-        store.heap.registerRuntimeTypes(types)[0],
+        store.types.rtt(DefinedType(RecursiveType(listOf(structType)), 0)),
         LongArray(fields) { it.toLong() },
     )
 }

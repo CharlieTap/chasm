@@ -9,10 +9,11 @@ import io.github.charlietap.chasm.fixture.runtime.execution.executionContext
 import io.github.charlietap.chasm.fixture.runtime.stack.vstack
 import io.github.charlietap.chasm.fixture.runtime.store
 import io.github.charlietap.chasm.fixture.runtime.type.rtt
+import io.github.charlietap.chasm.fixture.type.definedType
+import io.github.charlietap.chasm.fixture.type.functionRecursiveType
 import io.github.charlietap.chasm.fixture.type.functionType
 import io.github.charlietap.chasm.fixture.type.i64ValueType
 import io.github.charlietap.chasm.fixture.type.resultType
-import io.github.charlietap.chasm.fixture.type.tagType
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -22,12 +23,7 @@ class StrictThrowDispatcherTest {
     fun `strict throw copies a contiguous frame payload in semantic order`() {
         val store = store()
         val tagAddress = store.heap.registerTag(
-            rtt(),
-            tagType(
-                functionType = functionType(
-                    params = resultType(listOf(i64ValueType(), i64ValueType())),
-                ),
-            ),
+            store.types.rtt(definedType(functionRecursiveType(functionType(params = resultType(listOf(i64ValueType(), i64ValueType())))))),
         )
         store.program.append(Array(65) { dispatchableInstruction() })
         store.program.registerExceptionTable(

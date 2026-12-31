@@ -1,6 +1,7 @@
 package io.github.charlietap.chasm.runtime
 
 import io.github.charlietap.chasm.fixture.runtime.instance.moduleInstance
+import io.github.charlietap.chasm.fixture.type.table.moduleTypes
 import io.github.charlietap.chasm.host.HostGcType
 import io.github.charlietap.chasm.runtime.execution.ExecutionContext
 import io.github.charlietap.chasm.runtime.host.HostGc
@@ -21,7 +22,6 @@ import io.github.charlietap.chasm.type.StorageType
 import io.github.charlietap.chasm.type.StructType
 import io.github.charlietap.chasm.type.SubType
 import io.github.charlietap.chasm.type.ValueType
-import io.github.charlietap.chasm.type.factory.DefinedTypeFactory
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -33,7 +33,8 @@ class HostGcTest {
     @Test
     fun `host gc exposes direct aggregate access metadata and bulk transfer`() {
         val store = Store()
-        val runtimeTypes = store.heap.registerRuntimeTypes(hostTypes())
+        val types = hostTypes()
+        val runtimeTypes = types.subTypes.indices.map { index -> store.types.rtt(DefinedType(types, index)) }
         val gc: HostGc = store.heap
         val structReference = store.heap.allocateStruct(
             runtimeTypes[STRUCT_TYPE_INDEX],
@@ -89,7 +90,7 @@ class HostGcTest {
     @Test
     fun `host gc collection includes additional and stack roots`() {
         val store = Store()
-        val runtimeType = store.heap.registerRuntimeTypes(hostTypes())[EMPTY_STRUCT_TYPE_INDEX]
+        val runtimeType = store.types.rtt(DefinedType(hostTypes(), EMPTY_STRUCT_TYPE_INDEX))
         val context = executionContext(store)
         val additional = store.heap.allocateStruct(runtimeType, longArrayOf())
 
@@ -116,8 +117,10 @@ class HostGcTest {
     @Test
     fun `host allocation roots reference sources across automatic collection`() {
         val store = Store()
-        val runtimeTypes = store.heap.registerRuntimeTypes(hostTypes())
-        val module = ModuleInstance(runtimeTypes)
+        val types = hostTypes()
+        val instanceTypes = store.types.allocate(moduleTypes(listOf(types)))!!
+        val runtimeTypes = types.subTypes.indices.map(instanceTypes::rtt)
+        val module = ModuleInstance(instanceTypes)
         val context = executionContext(store, module)
         val child = store.heap.allocateStruct(runtimeTypes[EMPTY_STRUCT_TYPE_INDEX], longArrayOf())
         val callbackMarker = store.heap.beginScope(5)
@@ -185,57 +188,52 @@ class HostGcTest {
         const val PACKED_ARRAY_TYPE_INDEX = 4
         const val GARBAGE_LENGTH = 8 * 1024 * 1024 / Long.SIZE_BYTES
 
-        fun hostTypes(): List<DefinedType> = DefinedTypeFactory(
-            listOf(
-                RecursiveType(
-                    subTypes = listOf(
-                        SubType.Final(
-                            superTypes = emptyList(),
-                            compositeType = CompositeType.Struct(StructType(emptyList())),
-                        ),
-                        SubType.Final(
-                            superTypes = emptyList(),
-                            compositeType = CompositeType.Struct(
-                                StructType(
-                                    listOf(
-                                        FieldType(StorageType.Packed(PackedType.I8), Mutability.Var),
-                                        referenceField(),
-                                        FieldType(
-                                            StorageType.Value(ValueType.Number(NumberType.I64)),
-                                            Mutability.Const,
-                                        ),
-                                    ),
-                                ),
-                            ),
-                        ),
-                        SubType.Final(
-                            superTypes = emptyList(),
-                            compositeType = CompositeType.Array(
-                                ArrayType(
-                                    FieldType(
-                                        StorageType.Value(ValueType.Number(NumberType.I64)),
-                                        Mutability.Var,
-                                    ),
-                                ),
-                            ),
-                        ),
-                        SubType.Final(
-                            superTypes = emptyList(),
-                            compositeType = CompositeType.Array(ArrayType(referenceField())),
-                        ),
-                        SubType.Final(
-                            superTypes = emptyList(),
-                            compositeType = CompositeType.Array(
-                                ArrayType(
-                                    FieldType(
-                                        StorageType.Packed(PackedType.I16),
-                                        Mutability.Var,
-                                    ),
+        fun hostTypes(): RecursiveType = RecursiveType(
+            subTypes = listOf(
+                SubType.Final(
+                    superTypes = emptyList(),
+                    compositeType = CompositeType.Struct(StructType(emptyList())),
+                ),
+                SubType.Final(
+                    superTypes = emptyList(),
+                    compositeType = CompositeType.Struct(
+                        StructType(
+                            listOf(
+                                FieldType(StorageType.Packed(PackedType.I8), Mutability.Var),
+                                referenceField(),
+                                FieldType(
+                                    StorageType.Value(ValueType.Number(NumberType.I64)),
+                                    Mutability.Const,
                                 ),
                             ),
                         ),
                     ),
-                    state = RecursiveType.State.SYNTAX,
+                ),
+                SubType.Final(
+                    superTypes = emptyList(),
+                    compositeType = CompositeType.Array(
+                        ArrayType(
+                            FieldType(
+                                StorageType.Value(ValueType.Number(NumberType.I64)),
+                                Mutability.Var,
+                            ),
+                        ),
+                    ),
+                ),
+                SubType.Final(
+                    superTypes = emptyList(),
+                    compositeType = CompositeType.Array(ArrayType(referenceField())),
+                ),
+                SubType.Final(
+                    superTypes = emptyList(),
+                    compositeType = CompositeType.Array(
+                        ArrayType(
+                            FieldType(
+                                StorageType.Packed(PackedType.I16),
+                                Mutability.Var,
+                            ),
+                        ),
+                    ),
                 ),
             ),
         )

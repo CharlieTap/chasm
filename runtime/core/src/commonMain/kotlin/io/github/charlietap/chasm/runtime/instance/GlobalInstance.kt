@@ -2,12 +2,12 @@ package io.github.charlietap.chasm.runtime.instance
 
 import io.github.charlietap.chasm.InternalChasmApi
 import io.github.charlietap.chasm.runtime.host.HostGlobal
-import io.github.charlietap.chasm.type.GlobalType
+import io.github.charlietap.chasm.type.table.TypeWord
 import kotlin.jvm.JvmField
 
 @InternalChasmApi
 data class GlobalInstance(
-    val type: GlobalType,
+    val type: TypeWord,
     @JvmField var value: Long,
 ) : HostGlobal {
 

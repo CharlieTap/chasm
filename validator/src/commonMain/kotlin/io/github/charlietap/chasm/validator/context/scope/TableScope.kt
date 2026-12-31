@@ -2,9 +2,9 @@ package io.github.charlietap.chasm.validator.context.scope
 
 import com.github.michaelbull.result.Result
 import io.github.charlietap.chasm.ast.module.Table
+import io.github.charlietap.chasm.type.table.CanonicalResultType
 import io.github.charlietap.chasm.validator.context.ModuleValidationContext
 import io.github.charlietap.chasm.validator.error.ModuleValidatorError
-import io.github.charlietap.chasm.validator.type.CanonicalResultType
 
 internal fun TableScope(
     context: ModuleValidationContext,

@@ -29,6 +29,7 @@ import io.github.charlietap.chasm.fixture.type.tableType
 import io.github.charlietap.chasm.fixture.type.tagType
 import io.github.charlietap.chasm.host.HostFunction
 import io.github.charlietap.chasm.type.AbstractHeapType
+import io.github.charlietap.chasm.type.ext.definedType
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -78,7 +79,7 @@ class StoreAccessTest {
         val other = interpreterStore(otherRuntime)
         val exnref = referenceValueType(refNullReferenceType(AbstractHeapType.Exception))
         val global = global(store, globalType(valueType = exnref), ReferenceValue.Null(AbstractHeapType.Exception))
-        val tag = tag(store, tagType(functionType = functionType(params = resultType(listOf(exnref)))))
+        val tag = tag(store, tagType(type = functionType(params = resultType(listOf(exnref))).definedType()))
         val foreignTag = tag(other, tagType())
         val foreignException = createException(foreignTag, LongArray(0), arrayOfNulls(0))
         val foreignArray = allocateNumericArray(other, registerArrayType(otherRuntime, fieldType()), 1, 0L)

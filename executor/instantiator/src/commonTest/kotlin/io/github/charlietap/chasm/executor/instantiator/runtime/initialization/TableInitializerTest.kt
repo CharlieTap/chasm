@@ -60,7 +60,7 @@ class TableInitializerTest {
             instance = instance,
         )
 
-        val constantExpressionEvaluator: ConstantExpressionEvaluator = { _store, _instance, _, _expression ->
+        val constantExpressionEvaluator: ConstantExpressionEvaluator = { _store, _instance, _expression ->
             assertEquals(store, _store)
             assertEquals(instance, _instance)
             assertEquals(activeOffsetExpression, _expression)
@@ -112,7 +112,7 @@ class TableInitializerTest {
             instance = instance,
         )
 
-        val constantExpressionEvaluator: ConstantExpressionEvaluator = { _, _, _, _ ->
+        val constantExpressionEvaluator: ConstantExpressionEvaluator = { _, _, _ ->
             Ok(3L)
         }
 
@@ -147,7 +147,7 @@ class TableInitializerTest {
             instance = instance,
         )
 
-        val constantExpressionEvaluator: ConstantExpressionEvaluator = { _, _, _, _ ->
+        val constantExpressionEvaluator: ConstantExpressionEvaluator = { _, _, _ ->
             Ok(0L)
         }
 

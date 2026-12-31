@@ -7,6 +7,7 @@ import io.github.charlietap.chasm.compiled.script.ext.mismatchTemplate
 import io.github.charlietap.chasm.compiled.script.value.ValueMapper
 import io.github.charlietap.chasm.compiled.script.value.ValueMatcher
 import io.github.charlietap.chasm.embedding.value.ExecutionValue
+import io.github.charlietap.chasm.embedding.value.ReferenceValue
 import io.github.charlietap.sweet.lib.command.AssertReturnCommand
 import io.github.charlietap.sweet.lib.value.Value
 
@@ -71,6 +72,7 @@ private fun matchValue(
     is Value.Either -> expected.values.any { alternative ->
         matchValue(alternative, actual, valueMapper, valueMatcher)
     }
+    is Value.BottomRef -> actual is ReferenceValue.Null
     else -> {
         val mappedExpected = valueMapper(expected)
         mappedExpected != null && valueMatcher(mappedExpected, actual)

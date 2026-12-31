@@ -8,10 +8,9 @@ import io.github.charlietap.chasm.ast.instruction.TableInstruction
 import io.github.charlietap.chasm.ast.module.ElementSegment
 import io.github.charlietap.chasm.ast.module.Export
 import io.github.charlietap.chasm.ast.module.Import
-import io.github.charlietap.chasm.ast.module.Index
 import io.github.charlietap.chasm.ast.module.Module
 import io.github.charlietap.chasm.ast.module.toInt
-import io.github.charlietap.chasm.declarations.ModuleTypeResolver
+import io.github.charlietap.chasm.compiler.frontend.context.functionTypes
 import io.github.charlietap.chasm.type.AddressType
 
 internal class Arms(
@@ -80,18 +79,16 @@ internal fun indirectCallTables(module: Module): Int? {
 
 internal fun indirectCallTargets(
     module: Module,
-    types: ModuleTypeResolver,
 ): IndirectCallTargets? {
 
     val tableCount = indirectCallTables(module) ?: return null
     val scan = IndirectCallScan(tableCount).also { scan -> scan.scan(module, 0, module.functions.size) }
 
-    return indirectCallTargets(module, types, listOf(scan))
+    return indirectCallTargets(module, listOf(scan))
 }
 
 internal fun indirectCallTargets(
     module: Module,
-    types: ModuleTypeResolver,
     scans: List<IndirectCallScan>,
 ): IndirectCallTargets? {
 
@@ -112,14 +109,16 @@ internal fun indirectCallTargets(
     }
 
     val tables = tableEntries(module, open) ?: return null
+    val types = module.types
+    val functionTypes = functionTypes(module)
     val armsBySite = HashMap<Long, Arms>()
     for (site in sites) {
         val entries = tables[siteTable(site)] ?: continue
-        val type = Index.TypeIndex(siteType(site).toUInt())
-        if (types.functionType(type).results.types.size > 1) {
+        val type = types.id(siteType(site))
+        if (types.types.resultCount(type) > 1) {
             continue
         }
-        val arms = arms(entries, type, types) ?: continue
+        val arms = arms(entries, type, functionTypes) ?: continue
         armsBySite[site] = arms
     }
 
@@ -199,13 +198,13 @@ private fun entry(expression: Expression): Int {
 
 private fun arms(
     entries: IntArray,
-    type: Index.TypeIndex,
-    types: ModuleTypeResolver,
+    type: Int,
+    functionTypes: IntArray,
 ): Arms? {
 
     var count = 0
     for (function in entries) {
-        if (matches(function, type, types) && ++count > MAX_ARMS) {
+        if (matches(function, type, functionTypes) && ++count > MAX_ARMS) {
             return null
         }
     }
@@ -217,7 +216,7 @@ private fun arms(
     val functions = IntArray(count)
     var arm = 0
     entries.forEachIndexed { index, function ->
-        if (matches(function, type, types)) {
+        if (matches(function, type, functionTypes)) {
             indices[arm] = index
             functions[arm++] = function
         }
@@ -227,10 +226,10 @@ private fun arms(
 
 private fun matches(
     function: Int,
-    type: Index.TypeIndex,
-    types: ModuleTypeResolver,
+    type: Int,
+    functionTypes: IntArray,
 ): Boolean {
-    return function != NO_FUNCTION && types.functionTypeIndex(Index.FunctionIndex(function.toUInt())) == type
+    return function != NO_FUNCTION && functionTypes[function] == type
 }
 
 private fun siteKey(

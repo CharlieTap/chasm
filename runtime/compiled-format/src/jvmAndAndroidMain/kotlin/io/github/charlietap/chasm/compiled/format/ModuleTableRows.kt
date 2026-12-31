@@ -1,11 +1,10 @@
 package io.github.charlietap.chasm.compiled.format
 
 import io.github.charlietap.chasm.InternalChasmApi
-import io.github.charlietap.chasm.type.DefinedType
-import io.github.charlietap.chasm.type.GlobalType
 import io.github.charlietap.chasm.type.MemoryType
-import io.github.charlietap.chasm.type.ReferenceType
-import io.github.charlietap.chasm.type.TableType
+import io.github.charlietap.chasm.type.table.CanonicalTableType
+import io.github.charlietap.chasm.type.table.ModuleTypes
+import io.github.charlietap.chasm.type.table.TypeWord
 
 @InternalChasmApi
 enum class ModuleSection {
@@ -49,7 +48,7 @@ data class TypeGroupKey(
 
 @InternalChasmApi
 class TypeSection(
-    val definedTypes: List<DefinedType>,
+    val moduleTypes: ModuleTypes,
     val groupKeys: List<TypeGroupKey>,
 )
 
@@ -88,7 +87,7 @@ sealed interface ImportRow {
     data class Table(
         override val moduleName: String,
         override val entityName: String,
-        val type: TableType,
+        val type: CanonicalTableType,
     ) : ImportRow
 
     data class Memory(
@@ -100,7 +99,7 @@ sealed interface ImportRow {
     data class Global(
         override val moduleName: String,
         override val entityName: String,
-        val type: GlobalType,
+        val type: TypeWord,
     ) : ImportRow
 
     data class Tag(
@@ -127,7 +126,7 @@ sealed interface ExportRow {
     data class Table(
         override val name: String,
         override val index: Int,
-        val type: TableType,
+        val type: CanonicalTableType,
     ) : ExportRow
 
     data class Memory(
@@ -139,7 +138,7 @@ sealed interface ExportRow {
     data class Global(
         override val name: String,
         override val index: Int,
-        val type: GlobalType,
+        val type: TypeWord,
     ) : ExportRow
 
     data class Tag(
@@ -157,7 +156,7 @@ class FunctionSection(
 
 @InternalChasmApi
 data class TableRow(
-    val type: TableType,
+    val type: CanonicalTableType,
     val initial: ValueSource,
 )
 
@@ -169,14 +168,14 @@ data class GlobalRow(
 
 @InternalChasmApi
 class GlobalSection(
-    val types: List<GlobalType>,
+    val types: List<TypeWord>,
     val rows: List<GlobalRow>,
 )
 
 @InternalChasmApi
 data class ElementRow(
     val segment: Int,
-    val type: ReferenceType,
+    val type: TypeWord,
     val items: List<ValueSource>,
 )
 

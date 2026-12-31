@@ -3,7 +3,7 @@ package io.github.charlietap.chasm.tooling.bindgen
 import com.squareup.kotlinpoet.NameAllocator
 import io.github.charlietap.chasm.embedding.shapes.ImportDefinition
 import io.github.charlietap.chasm.embedding.shapes.ModuleInfo
-import io.github.charlietap.chasm.runtime.type.ExternalType
+import io.github.charlietap.chasm.type.ExternalType
 import io.github.charlietap.chasm.type.FunctionType
 
 internal class ImportGroupFactory(

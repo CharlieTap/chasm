@@ -91,6 +91,14 @@ class TypeWordTest {
     }
 
     @Test
+    fun `a nullable reference made non null keeps everything else`() {
+
+        val actual = TypeWord.concrete(3, nullable = true).mutable().nonNull()
+
+        assertEquals(TypeWord.concrete(3, nullable = false).mutable(), actual)
+    }
+
+    @Test
     fun `only a concrete reference to the reserved id is unknown`() {
 
         val words = listOf(

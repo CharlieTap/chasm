@@ -1,6 +1,7 @@
 package io.github.charlietap.chasm.script.command
 
 import io.github.charlietap.chasm.embedding.value.ExecutionValue
+import io.github.charlietap.chasm.embedding.value.ReferenceValue
 import io.github.charlietap.chasm.script.ScriptContext
 import io.github.charlietap.chasm.script.action.ActionResult
 import io.github.charlietap.chasm.script.action.ActionRunner
@@ -71,6 +72,7 @@ private fun matchValue(
     is Value.Either -> expected.values.any { alternative ->
         matchValue(alternative, actual, valueMapper, valueMatcher)
     }
+    is Value.BottomRef -> actual is ReferenceValue.Null
     else -> {
         val mappedExpected = valueMapper(expected)
         mappedExpected != null && valueMatcher(mappedExpected, actual)

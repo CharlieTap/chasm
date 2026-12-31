@@ -4,11 +4,11 @@ import io.github.charlietap.chasm.InternalChasmApi
 import io.github.charlietap.chasm.runtime.address.Address
 import io.github.charlietap.chasm.runtime.diagnostic.CompiledFrames
 import io.github.charlietap.chasm.runtime.host.RawHostModuleInstance
-import io.github.charlietap.chasm.runtime.type.RuntimeTypeMap
+import io.github.charlietap.chasm.type.table.InstanceTypes
 
 @InternalChasmApi
 data class ModuleInstance(
-    val runtimeTypes: RuntimeTypeMap,
+    val types: InstanceTypes,
     val functionAddresses: MutableList<Address.Function> = [],
     val tableAddresses: MutableList<Address.Table> = [],
     val memAddresses: MutableList<Address.Memory> = [],

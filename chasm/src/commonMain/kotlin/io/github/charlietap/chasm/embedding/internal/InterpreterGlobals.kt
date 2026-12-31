@@ -4,7 +4,6 @@ import io.github.charlietap.chasm.embedding.shapes.Global
 import io.github.charlietap.chasm.runtime.heap.WasmHeap
 import io.github.charlietap.chasm.runtime.host.withScope
 import io.github.charlietap.chasm.runtime.instance.GlobalInstance
-import io.github.charlietap.chasm.type.Mutability
 
 internal interface GlobalAccess {
 
@@ -32,7 +31,7 @@ internal class InterpreterGlobals(
     override fun readGlobal(global: Global): Long {
 
         val payload = handles.globalPayload(global)
-        require(payload.referenceType == null) { "the global holds a reference" }
+        require(!payload.instance.type.isReference) { "the global holds a reference" }
 
         return payload.instance.value
     }
@@ -40,7 +39,7 @@ internal class InterpreterGlobals(
     override fun readGlobalReference(global: Global): Any? {
 
         val payload = handles.globalPayload(global)
-        requireNotNull(payload.referenceType) { "the global holds a number" }
+        require(payload.instance.type.isReference) { "the global holds a number" }
 
         return codec.decode(payload.instance.value)
     }
@@ -51,7 +50,7 @@ internal class InterpreterGlobals(
     ) {
 
         val payload = handles.globalPayload(global)
-        require(payload.referenceType == null) { "the global holds a reference" }
+        require(!payload.instance.type.isReference) { "the global holds a reference" }
         requireMutable(payload.instance)
 
         payload.instance.value = value
@@ -63,17 +62,17 @@ internal class InterpreterGlobals(
     ) {
 
         val payload = handles.globalPayload(global)
-        val type = requireNotNull(payload.referenceType) { "the global holds a number" }
+        require(payload.instance.type.isReference) { "the global holds a number" }
         requireMutable(payload.instance)
 
         withAccessorFailures {
             heap.withScope {
-                payload.instance.value = codec.encode(type, value)
+                payload.instance.value = codec.encode(payload.instance.type.storage, value)
             }
         }
     }
 
     private fun requireMutable(instance: GlobalInstance) {
-        require(instance.type.mutability == Mutability.Var) { "the global is immutable" }
+        require(instance.type.isMutable) { "the global is immutable" }
     }
 }

@@ -2,14 +2,14 @@ package io.github.charlietap.chasm.tools.compilerbaseline
 
 import io.github.charlietap.chasm.ast.module.Import.Descriptor
 import io.github.charlietap.chasm.ast.module.Module
-import io.github.charlietap.chasm.ast.module.typeResolver
+import io.github.charlietap.chasm.ast.module.toInt
 import io.github.charlietap.chasm.host.writeI64
 import io.github.charlietap.chasm.runtime.host.RawHostFunction
 import io.github.charlietap.chasm.runtime.instance.ExternalValue
 import io.github.charlietap.chasm.runtime.instance.Import
 import io.github.charlietap.chasm.runtime.resource.allocation.HostFunctionAllocator
 import io.github.charlietap.chasm.runtime.store.Store
-import io.github.charlietap.chasm.type.FunctionType
+import io.github.charlietap.chasm.type.table.RTT
 
 fun interface CompilerBaselineImportResolver {
     fun resolve(module: Module, store: Store): List<Import>
@@ -18,7 +18,7 @@ fun interface CompilerBaselineImportResolver {
 fun interface CompilerHostFunctionAllocator {
     fun allocate(
         store: Store,
-        type: FunctionType,
+        type: RTT,
         function: RawHostFunction,
     ): ExternalValue.Function
 }
@@ -26,7 +26,7 @@ fun interface CompilerHostFunctionAllocator {
 class ChasmHostFunctionAllocator : CompilerHostFunctionAllocator {
     override fun allocate(
         store: Store,
-        type: FunctionType,
+        type: RTT,
         function: RawHostFunction,
     ): ExternalValue.Function = HostFunctionAllocator(store, type, function)
 }
@@ -43,7 +43,7 @@ class CoremarkImportResolver(
 ) : CompilerBaselineImportResolver {
 
     override fun resolve(module: Module, store: Store): List<Import> {
-        val types = module.typeResolver()
+        val types = checkNotNull(store.types.allocate(module.types))
         return module.imports.map { import ->
             check(import.moduleName.name == MODULE_NAME && import.entityName.name == CLOCK_NAME) {
                 "unsupported CoreMark import: ${import.moduleName.name}.${import.entityName.name}"
@@ -52,7 +52,7 @@ class CoremarkImportResolver(
                 ?: error("CoreMark import is not a function: ${import.moduleName.name}.${import.entityName.name}")
             val externalValue = hostFunctionAllocator.allocate(
                 store,
-                types.functionType(descriptor.typeIndex),
+                types.rtt(descriptor.typeIndex.toInt()),
             ) { _, results -> results.writeI64(0, 0L) }
             Import(import.moduleName.name, import.entityName.name, externalValue)
         }

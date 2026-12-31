@@ -2,7 +2,7 @@ package io.github.charlietap.chasm.validator.context
 
 import io.github.charlietap.chasm.stack.Stack
 import io.github.charlietap.chasm.stack.stackOf
-import io.github.charlietap.chasm.validator.type.CanonicalResultType
+import io.github.charlietap.chasm.type.table.CanonicalResultType
 import io.github.charlietap.chasm.validator.type.LocalType
 
 internal interface FunctionContext {

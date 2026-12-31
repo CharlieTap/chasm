@@ -30,7 +30,7 @@ internal fun linkControlInstruction(
     is ControlInstruction.CallIndirectS -> CallIndirectSDispatcher(
         instruction.elementIndexSlot,
         instruction.operands.toRuntime(),
-        context.runtimeTypes[instruction.type.index],
+        context.rtt(instruction.type),
         context.tables[instruction.table.index],
         context.instance,
         instruction.callFrameOffset,
@@ -40,7 +40,7 @@ internal fun linkControlInstruction(
     is ControlInstruction.CallIndirectI -> CallIndirectIDispatcher(
         instruction.elementIndex,
         instruction.operands.toRuntime(),
-        context.runtimeTypes[instruction.type.index],
+        context.rtt(instruction.type),
         context.tables[instruction.table.index],
         context.instance,
         instruction.callFrameOffset,
@@ -59,7 +59,7 @@ internal fun linkControlInstruction(
     is ControlInstruction.ReturnCallIndirectS -> ReturnCallIndirectSDispatcher(
         instruction.elementIndexSlot,
         instruction.operands.toRuntime(),
-        context.runtimeTypes[instruction.type.index],
+        context.rtt(instruction.type),
         context.tables[instruction.table.index],
         context.instance,
         instruction.callFrameOffset,
@@ -68,7 +68,7 @@ internal fun linkControlInstruction(
     is ControlInstruction.ReturnCallIndirectI -> ReturnCallIndirectIDispatcher(
         instruction.elementIndex,
         instruction.operands.toRuntime(),
-        context.runtimeTypes[instruction.type.index],
+        context.rtt(instruction.type),
         context.tables[instruction.table.index],
         context.instance,
         instruction.callFrameOffset,
@@ -126,7 +126,7 @@ private fun linkReturnCall(
         ),
     )
     is FunctionInstance.HostFunction -> {
-        val parameterCount = function.functionType.params.types.size
+        val parameterCount = function.parameterCount
         context.frameSlots = maxOf(context.frameSlots, instruction.callFrameOffset + parameterCount + 1)
         ReturnHostCallDispatcher(
             function,

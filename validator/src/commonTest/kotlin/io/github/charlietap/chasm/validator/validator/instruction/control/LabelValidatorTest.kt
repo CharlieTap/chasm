@@ -5,11 +5,11 @@ import io.github.charlietap.chasm.config.ModuleConfig
 import io.github.charlietap.chasm.fixture.ast.module.localIndex
 import io.github.charlietap.chasm.fixture.ast.module.module
 import io.github.charlietap.chasm.fixture.type.table.abstractTypeWord
+import io.github.charlietap.chasm.type.table.CanonicalResultType
 import io.github.charlietap.chasm.validator.context.Label
 import io.github.charlietap.chasm.validator.context.LabelKind
 import io.github.charlietap.chasm.validator.context.ModuleValidationContext
 import io.github.charlietap.chasm.validator.ext.initializeLocal
-import io.github.charlietap.chasm.validator.type.CanonicalResultType
 import io.github.charlietap.chasm.validator.type.InitializationStatus
 import io.github.charlietap.chasm.validator.type.LocalType
 import kotlin.test.Test

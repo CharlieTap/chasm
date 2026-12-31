@@ -1,6 +1,10 @@
 package io.github.charlietap.chasm.runtime.operations
 
 import io.github.charlietap.chasm.fixture.runtime.execution.executionContext
+import io.github.charlietap.chasm.fixture.runtime.type.referenceTypeTest
+import io.github.charlietap.chasm.fixture.type.table.abstractTypeWord
+import io.github.charlietap.chasm.fixture.type.table.concreteTypeWord
+import io.github.charlietap.chasm.fixture.type.table.moduleTypes
 import io.github.charlietap.chasm.runtime.encoder.RV_SHIFT_BITS
 import io.github.charlietap.chasm.runtime.encoder.RV_TYPE_ARRAY
 import io.github.charlietap.chasm.runtime.encoder.RV_TYPE_EXCEPTION
@@ -11,21 +15,18 @@ import io.github.charlietap.chasm.runtime.encoder.RV_TYPE_I31
 import io.github.charlietap.chasm.runtime.encoder.RV_TYPE_NULL
 import io.github.charlietap.chasm.runtime.encoder.RV_TYPE_STRUCT
 import io.github.charlietap.chasm.runtime.store.Store
-import io.github.charlietap.chasm.runtime.type.ReferenceTypeTest
-import io.github.charlietap.chasm.runtime.type.RuntimeTypeMap
-import io.github.charlietap.chasm.type.AbstractHeapType
 import io.github.charlietap.chasm.type.CompositeType
 import io.github.charlietap.chasm.type.ConcreteHeapType
+import io.github.charlietap.chasm.type.DefinedType
 import io.github.charlietap.chasm.type.FieldType
 import io.github.charlietap.chasm.type.Mutability
 import io.github.charlietap.chasm.type.NumberType
 import io.github.charlietap.chasm.type.RecursiveType
-import io.github.charlietap.chasm.type.ReferenceType
 import io.github.charlietap.chasm.type.StorageType
 import io.github.charlietap.chasm.type.StructType
 import io.github.charlietap.chasm.type.SubType
 import io.github.charlietap.chasm.type.ValueType
-import io.github.charlietap.chasm.type.factory.DefinedTypeFactory
+import io.github.charlietap.chasm.type.table.TypeWord
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -35,22 +36,22 @@ class CasterTest {
     fun `abstract reference tests use the expected runtime tags`() {
         val context = executionContext()
         val cases = listOf(
-            AbstractHeapType.Func to setOf(RV_TYPE_FUNCTION),
-            AbstractHeapType.Extern to setOf(RV_TYPE_EXTERN),
-            AbstractHeapType.Exception to setOf(RV_TYPE_EXCEPTION),
-            AbstractHeapType.Any to setOf(RV_TYPE_I31, RV_TYPE_STRUCT, RV_TYPE_ARRAY, RV_TYPE_HOST),
-            AbstractHeapType.Eq to setOf(RV_TYPE_I31, RV_TYPE_STRUCT, RV_TYPE_ARRAY),
-            AbstractHeapType.I31 to setOf(RV_TYPE_I31),
-            AbstractHeapType.Struct to setOf(RV_TYPE_STRUCT),
-            AbstractHeapType.Array to setOf(RV_TYPE_ARRAY),
-            AbstractHeapType.NoFunc to emptySet(),
-            AbstractHeapType.NoExtern to emptySet(),
-            AbstractHeapType.NoException to emptySet(),
-            AbstractHeapType.None to emptySet(),
+            TypeWord.FUNC to setOf(RV_TYPE_FUNCTION),
+            TypeWord.EXTERN to setOf(RV_TYPE_EXTERN),
+            TypeWord.EXN to setOf(RV_TYPE_EXCEPTION),
+            TypeWord.ANY to setOf(RV_TYPE_I31, RV_TYPE_STRUCT, RV_TYPE_ARRAY, RV_TYPE_HOST),
+            TypeWord.EQ to setOf(RV_TYPE_I31, RV_TYPE_STRUCT, RV_TYPE_ARRAY),
+            TypeWord.I31 to setOf(RV_TYPE_I31),
+            TypeWord.STRUCT to setOf(RV_TYPE_STRUCT),
+            TypeWord.ARRAY to setOf(RV_TYPE_ARRAY),
+            TypeWord.NO_FUNC to emptySet(),
+            TypeWord.NO_EXTERN to emptySet(),
+            TypeWord.NO_EXN to emptySet(),
+            TypeWord.NONE to emptySet(),
         )
 
         cases.forEach { (heapType, acceptedTags) ->
-            val test = ReferenceTypeTest.from(ReferenceType.Ref(heapType), RuntimeTypeMap.Empty)
+            val test = referenceTypeTest(abstractTypeWord(heapType))
             REFERENCE_TAGS.forEach { tag ->
                 assertEquals(tag in acceptedTags, Caster(tag, test, context), "$heapType against tag $tag")
             }
@@ -60,8 +61,8 @@ class CasterTest {
     @Test
     fun `null only passes nullable reference tests`() {
         val context = executionContext()
-        val nonNull = ReferenceTypeTest.from(ReferenceType.Ref(AbstractHeapType.Any), RuntimeTypeMap.Empty)
-        val nullable = ReferenceTypeTest.from(ReferenceType.RefNull(AbstractHeapType.Any), RuntimeTypeMap.Empty)
+        val nonNull = referenceTypeTest(abstractTypeWord(TypeWord.ANY))
+        val nullable = referenceTypeTest(abstractTypeWord(TypeWord.ANY, nullable = true))
 
         assertEquals(false, Caster(RV_TYPE_NULL, nonNull, context))
         assertEquals(true, Caster(RV_TYPE_NULL, nullable, context))
@@ -71,17 +72,11 @@ class CasterTest {
     fun `concrete reference tests use canonical subtype displays`() {
         val store = Store()
         val context = executionContext(store = store)
-        val runtimeTypes = store.heap.registerRuntimeTypes(structChain())
-        val leafReference = store.heap.allocateStruct(runtimeTypes[1], LongArray(0))
-        val rootReference = store.heap.allocateStruct(runtimeTypes[0], LongArray(0))
-        val rootTest = ReferenceTypeTest.from(
-            ReferenceType.Ref(ConcreteHeapType.TypeIndex(0)),
-            runtimeTypes,
-        )
-        val leafTest = ReferenceTypeTest.from(
-            ReferenceType.Ref(ConcreteHeapType.TypeIndex(1)),
-            runtimeTypes,
-        )
+        val runtimeTypes = store.types.allocate(moduleTypes(structChain()))!!
+        val leafReference = store.heap.allocateStruct(runtimeTypes.rtt(1), LongArray(0))
+        val rootReference = store.heap.allocateStruct(runtimeTypes.rtt(0), LongArray(0))
+        val rootTest = referenceTypeTest(concreteTypeWord(runtimeTypes.rtt(0).value))
+        val leafTest = referenceTypeTest(concreteTypeWord(runtimeTypes.rtt(1).value))
 
         assertEquals(true, Caster(leafReference, rootTest, context))
         assertEquals(true, Caster(leafReference, leafTest, context))
@@ -92,12 +87,9 @@ class CasterTest {
     fun `concrete struct casts reject wrong kind forged interior and stale values`() {
         val store = Store()
         val context = executionContext(store = store)
-        val runtimeTypes = store.heap.registerRuntimeTypes(twoFieldStruct())
-        val reference = store.heap.allocateStruct(runtimeTypes[0], longArrayOf(1L, 2L))
-        val test = ReferenceTypeTest.from(
-            ReferenceType.Ref(ConcreteHeapType.TypeIndex(0)),
-            runtimeTypes,
-        )
+        val runtimeTypes = store.types.allocate(moduleTypes(listOf(twoFieldStruct())))!!
+        val reference = store.heap.allocateStruct(runtimeTypes.rtt(0), longArrayOf(1L, 2L))
+        val test = referenceTypeTest(concreteTypeWord(runtimeTypes.rtt(0).value))
         val interior = reference + (1L shl RV_SHIFT_BITS)
         val forged = (500_000L shl RV_SHIFT_BITS) or RV_TYPE_STRUCT
         val wrongKind = (reference and RV_TYPE_STRUCT.inv()) or RV_TYPE_ARRAY
@@ -127,44 +119,37 @@ class CasterTest {
             RV_TYPE_EXTERN,
         )
 
-        fun structChain() = DefinedTypeFactory(
-            listOf(
-                recursiveStruct(parent = null),
-                recursiveStruct(parent = 0),
-            ),
-        )
+        fun structChain(): List<RecursiveType> {
+            val root = recursiveStruct(parent = null)
+            val leaf = recursiveStruct(parent = DefinedType(root, 0))
+            return listOf(root, leaf)
+        }
 
-        fun twoFieldStruct() = DefinedTypeFactory(
-            listOf(
-                RecursiveType(
-                    subTypes = listOf(
-                        SubType.Final(
-                            superTypes = emptyList(),
-                            compositeType = CompositeType.Struct(
-                                StructType(
-                                    List(2) {
-                                        FieldType(
-                                            StorageType.Value(ValueType.Number(NumberType.I64)),
-                                            Mutability.Var,
-                                        )
-                                    },
-                                ),
-                            ),
+        fun twoFieldStruct() = RecursiveType(
+            subTypes = listOf(
+                SubType.Final(
+                    superTypes = emptyList(),
+                    compositeType = CompositeType.Struct(
+                        StructType(
+                            List(2) {
+                                FieldType(
+                                    StorageType.Value(ValueType.Number(NumberType.I64)),
+                                    Mutability.Var,
+                                )
+                            },
                         ),
                     ),
-                    state = RecursiveType.State.SYNTAX,
                 ),
             ),
         )
 
-        fun recursiveStruct(parent: Int?) = RecursiveType(
+        fun recursiveStruct(parent: DefinedType?) = RecursiveType(
             subTypes = listOf(
                 SubType.Open(
-                    superTypes = parent?.let { listOf(ConcreteHeapType.TypeIndex(it)) }.orEmpty(),
+                    superTypes = parent?.let { listOf(ConcreteHeapType.Defined(it)) }.orEmpty(),
                     compositeType = CompositeType.Struct(StructType(emptyList())),
                 ),
             ),
-            state = RecursiveType.State.SYNTAX,
         )
     }
 }

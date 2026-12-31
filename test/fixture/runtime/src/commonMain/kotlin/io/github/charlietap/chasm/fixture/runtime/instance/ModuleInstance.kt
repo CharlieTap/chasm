@@ -1,13 +1,13 @@
 package io.github.charlietap.chasm.fixture.runtime.instance
 
+import io.github.charlietap.chasm.fixture.type.table.instanceTypes
 import io.github.charlietap.chasm.runtime.address.Address
 import io.github.charlietap.chasm.runtime.instance.ExportInstance
 import io.github.charlietap.chasm.runtime.instance.ModuleInstance
-import io.github.charlietap.chasm.runtime.type.RuntimeTypeMap
-import io.github.charlietap.chasm.type.DefinedType
+import io.github.charlietap.chasm.type.table.InstanceTypes
 
 fun moduleInstance(
-    runtimeTypes: RuntimeTypeMap = RuntimeTypeMap.Empty,
+    types: InstanceTypes = instanceTypes(),
     functionAddresses: MutableList<Address.Function> = [],
     tableAddresses: MutableList<Address.Table> = [],
     memAddresses: MutableList<Address.Memory> = [],
@@ -17,7 +17,7 @@ fun moduleInstance(
     dataAddresses: MutableList<Address.Data> = [],
     exports: MutableList<ExportInstance> = [],
 ) = ModuleInstance(
-    runtimeTypes = runtimeTypes,
+    types = types,
     functionAddresses = functionAddresses,
     tableAddresses = tableAddresses,
     memAddresses = memAddresses,

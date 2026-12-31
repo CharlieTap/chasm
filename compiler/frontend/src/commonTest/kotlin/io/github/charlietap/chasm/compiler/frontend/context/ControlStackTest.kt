@@ -1,6 +1,7 @@
 package io.github.charlietap.chasm.compiler.frontend.context
 
 import io.github.charlietap.chasm.compiler.frontend.program.ProgramTarget
+import io.github.charlietap.chasm.type.table.CanonicalResultType
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -54,7 +55,7 @@ class ControlStackTest {
         assertFalse(inert.reachedByBranch)
         assertEquals(0, inert.entryFrameHeight)
         assertTrue(inert.branchSlots.isEmpty())
-        assertTrue(inert.resultTypes.isEmpty())
+        assertEquals(0, inert.resultTypes.size)
     }
 
     @Test
@@ -74,9 +75,9 @@ private fun ControlStack.pushBlock(kind: BlockKind): BlockContext = push(
     branchSlots = intArrayOf(),
     resultSlots = intArrayOf(),
     parameterSlots = intArrayOf(),
-    branchTypes = emptyList(),
-    resultTypes = emptyList(),
-    parameterTypes = emptyList(),
+    branchTypes = CanonicalResultType.Empty,
+    resultTypes = CanonicalResultType.Empty,
+    parameterTypes = CanonicalResultType.Empty,
     branchTarget = ProgramTarget(0),
     continuationTarget = ProgramTarget(0),
 )

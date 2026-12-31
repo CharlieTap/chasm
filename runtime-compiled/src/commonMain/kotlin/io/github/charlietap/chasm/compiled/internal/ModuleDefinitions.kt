@@ -6,7 +6,7 @@ import io.github.charlietap.chasm.embedding.shapes.ExportDefinition
 import io.github.charlietap.chasm.embedding.shapes.FunctionNameData
 import io.github.charlietap.chasm.embedding.shapes.ImportDefinition
 import io.github.charlietap.chasm.host.ModuleIndex
-import io.github.charlietap.chasm.runtime.type.ExternalType
+import io.github.charlietap.chasm.type.ExternalType
 import io.github.charlietap.chasm.type.FunctionType
 import io.github.charlietap.chasm.type.TagType
 import io.github.charlietap.chasm.type.ext.functionType

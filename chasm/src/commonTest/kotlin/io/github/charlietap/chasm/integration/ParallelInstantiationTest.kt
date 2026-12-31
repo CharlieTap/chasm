@@ -25,8 +25,8 @@ import io.github.charlietap.chasm.embedding.shapes.expect
 import io.github.charlietap.chasm.embedding.value.ExecutionValue
 import io.github.charlietap.chasm.embedding.value.NumberValue
 import io.github.charlietap.chasm.fixture.ast.module.function
-import io.github.charlietap.chasm.fixture.type.definedType
 import io.github.charlietap.chasm.fixture.type.functionRecursiveType
+import io.github.charlietap.chasm.fixture.type.table.moduleTypes
 import io.github.charlietap.chasm.parallel.ParallelTaskExecutor
 import io.github.charlietap.chasm.parallel.ParallelTaskScope
 import io.github.charlietap.chasm.parallel.availableParallelProcessors
@@ -188,7 +188,7 @@ class ParallelInstantiationTest {
         return publicModule(
             config = ModuleConfig(),
             module = astModule(
-                definedTypes = listOf(definedType(recursiveType = functionRecursiveType())),
+                types = moduleTypes(listOf(functionRecursiveType())),
                 functions = functions,
             ),
             validated = true,
@@ -208,7 +208,7 @@ class ParallelInstantiationTest {
                 CompiledFunction(
                     entryIp = function.callStrategy.entryIp,
                     frameSlots = function.callStrategy.frameSlots,
-                    returnSlots = function.functionType.results.types.indices.toList(),
+                    returnSlots = List(function.resultCount) { index -> index },
                 )
             }
     }

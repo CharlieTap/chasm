@@ -38,7 +38,7 @@ internal inline fun PartialModuleAllocator(
     val module = context.module
     val store = context.store
 
-    val instance = ModuleInstance(context.runtimeTypes)
+    val instance = ModuleInstance(context.types)
 
     context.instance = instance
 

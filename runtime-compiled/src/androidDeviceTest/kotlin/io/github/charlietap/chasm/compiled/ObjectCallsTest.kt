@@ -74,7 +74,7 @@ import io.github.charlietap.chasm.reference.ArrayReference
 import io.github.charlietap.chasm.reference.FunctionReference
 import io.github.charlietap.chasm.reference.I31Reference
 import io.github.charlietap.chasm.reference.StructReference
-import io.github.charlietap.chasm.runtime.type.ExternalType
+import io.github.charlietap.chasm.type.ExternalType
 import io.github.charlietap.chasm.type.FunctionType
 import io.github.charlietap.chasm.type.ValueType
 import kotlinx.coroutines.runBlocking

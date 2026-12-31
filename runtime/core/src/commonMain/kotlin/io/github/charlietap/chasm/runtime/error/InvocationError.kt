@@ -137,14 +137,6 @@ sealed interface InvocationError : ModuleTrapError {
 
     data object NonNullReferenceExpected : InvocationError
 
-    data object UndefinedDefaultBottomType : InvocationError
-
-    data object FunctionCompositeTypeExpected : InvocationError
-
-    data object StructCompositeTypeExpected : InvocationError
-
-    data object ArrayCompositeTypeExpected : InvocationError
-
     data object PackedValueExpected : InvocationError
 
     data object UnobservableBitWidth : InvocationError

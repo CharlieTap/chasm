@@ -99,7 +99,7 @@ internal fun TrapSnapshot(
             break
         }
         fp -= delta
-        ip = exceptionalCallSiteIp(returnIp, function.functionType.results.types.size)
+        ip = exceptionalCallSiteIp(returnIp, function.resultCount)
     }
 
     val failedAddress = (exception as? InvocationException)?.failedAddress ?: InvocationException.NO_FAILED_ADDRESS

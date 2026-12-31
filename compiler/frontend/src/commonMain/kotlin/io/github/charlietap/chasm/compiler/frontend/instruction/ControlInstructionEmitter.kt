@@ -13,7 +13,7 @@ import io.github.charlietap.chasm.compiler.frontend.operand.OperandSource
 import io.github.charlietap.chasm.compiler.frontend.operand.OperandSourceKind
 import io.github.charlietap.chasm.compiler.frontend.operand.sourceSlot
 import io.github.charlietap.chasm.compiler.frontend.program.ProgramTarget
-import io.github.charlietap.chasm.cir.ReferenceType as CirReferenceType
+import io.github.charlietap.chasm.type.table.TypeWord
 
 internal enum class BranchOutcome {
     Always,
@@ -225,7 +225,7 @@ internal fun FunctionCompilationContext.emitBranchOnCast(
     operand: OperandSource,
     target: ProgramTarget,
     transfer: SlotTransfer,
-    typeTest: CirReferenceType,
+    typeTest: TypeWord,
     onSuccess: Boolean,
 ) {
     val branchTarget = prepareBranchTarget(target, transfer)

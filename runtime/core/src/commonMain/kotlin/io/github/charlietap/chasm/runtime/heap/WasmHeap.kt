@@ -11,7 +11,7 @@ import io.github.charlietap.chasm.host.HostGcFieldInfo
 import io.github.charlietap.chasm.host.HostGcType
 import io.github.charlietap.chasm.host.HostStack
 import io.github.charlietap.chasm.runtime.address.Address
-import io.github.charlietap.chasm.runtime.encoder.HEAP_TYPE_EXTERN
+import io.github.charlietap.chasm.runtime.encoder.RV_NULL
 import io.github.charlietap.chasm.runtime.encoder.RV_SHIFT_BITS
 import io.github.charlietap.chasm.runtime.encoder.RV_TYPE_ARRAY
 import io.github.charlietap.chasm.runtime.encoder.RV_TYPE_EXCEPTION
@@ -41,35 +41,24 @@ import io.github.charlietap.chasm.runtime.instance.ModuleInstance
 import io.github.charlietap.chasm.runtime.instance.TagInstance
 import io.github.charlietap.chasm.runtime.stack.ValueStack
 import io.github.charlietap.chasm.runtime.store.Store
-import io.github.charlietap.chasm.runtime.type.RTT
-import io.github.charlietap.chasm.runtime.type.RuntimeTypeMap
-import io.github.charlietap.chasm.runtime.type.RuntimeTypeRegistry
-import io.github.charlietap.chasm.type.ArrayType
-import io.github.charlietap.chasm.type.CompositeType
-import io.github.charlietap.chasm.type.DefinedType
-import io.github.charlietap.chasm.type.FieldType
-import io.github.charlietap.chasm.type.Mutability
-import io.github.charlietap.chasm.type.NumberType
-import io.github.charlietap.chasm.type.PackedType
-import io.github.charlietap.chasm.type.StorageType
-import io.github.charlietap.chasm.type.StructType
-import io.github.charlietap.chasm.type.TagType
-import io.github.charlietap.chasm.type.ValueType
-import io.github.charlietap.chasm.type.VectorType
+import io.github.charlietap.chasm.type.table.CompositeKind
+import io.github.charlietap.chasm.type.table.RTT
+import io.github.charlietap.chasm.type.table.StoreTypes
+import io.github.charlietap.chasm.type.table.TypeWord
 
 @InternalChasmApi
 class WasmHeap internal constructor(
+    private val types: StoreTypes,
     private val garbageCollectedHeap: GarbageCollectedHeap,
 ) : HostReferences, HostGc, HostExterns, HostExceptions, GcHostReferenceMarker {
-    constructor(maximumBytes: Long? = null) : this(GarbageCollectedHeap(heapConfiguration(maximumBytes)))
+    constructor(
+        types: StoreTypes,
+        maximumBytes: Long? = null,
+    ) : this(types, GarbageCollectedHeap(heapConfiguration(maximumBytes)))
 
-    private val runtimeTypes = RuntimeTypeRegistry()
     private var tagInstances = arrayOfNulls<TagInstance>(0)
     private var tagCount = 0
-    private var structDescriptorKeys = IntArray(0)
-    private var structTypes = arrayOfNulls<StructType>(0)
-    private var arrayDescriptorKeys = IntArray(0)
-    private var arrayTypes = arrayOfNulls<ArrayType>(0)
+    private var descriptorKeys = IntArray(0)
     private var exceptionDescriptorKeys = IntArray(0)
 
     private var nextAutomaticGcThresholdWords = 0L
@@ -168,12 +157,12 @@ class WasmHeap internal constructor(
         HostGcType(structRuntimeTypeIdOrNegative(reference))
 
     override fun structFieldCount(type: HostGcType): Int =
-        checkNotNull(structTypes[type.id]).fields.size
+        types.table.fieldCount(type.id)
 
     override fun structFieldInfo(
         type: HostGcType,
         fieldIndex: Int,
-    ): HostGcFieldInfo = hostFieldInfo(checkNotNull(structTypes[type.id]).fields[fieldIndex])
+    ): HostGcFieldInfo = hostFieldInfo(structField(type, fieldIndex))
 
     override fun readStructField(reference: HostReference, fieldIndex: Int): Long =
         garbageCollectedHeap.getStructField(reference, fieldIndex)
@@ -190,7 +179,7 @@ class WasmHeap internal constructor(
         HostGcType(arrayRuntimeTypeIdOrNegative(reference))
 
     override fun arrayElementInfo(type: HostGcType): HostGcFieldInfo =
-        hostFieldInfo(checkNotNull(arrayTypes[type.id]).fieldType)
+        hostFieldInfo(arrayElement(type))
 
     override fun readArrayElement(reference: HostReference, index: Int): Long =
         garbageCollectedHeap.getArrayElement(reference, index)
@@ -237,11 +226,11 @@ class WasmHeap internal constructor(
         module: RawHostModuleInstance,
         typeIndex: Int,
     ): HostGcType {
-        return HostGcType((module as ModuleInstance).runtimeTypes[typeIndex].value)
+        return HostGcType((module as ModuleInstance).types.rtt(typeIndex).value)
     }
 
     override fun isSubtype(actual: HostGcType, expected: HostGcType): Boolean =
-        matchesRuntimeType(RTT(actual.id), RTT(expected.id))
+        types.table.isSubType(actual.id, expected.id)
 
     context(resources: RawHostResources)
     override fun allocateStruct(
@@ -250,19 +239,19 @@ class WasmHeap internal constructor(
         fieldOffset: Int,
     ): HostReference {
         val runtimeType = RTT(type.id)
-        val structType = checkNotNull(structTypes[type.id])
-        val marker = beginScope(structType.fields.size)
+        val fieldCount = types.table.fieldCount(type.id)
+        val marker = beginScope(fieldCount)
         val result = try {
             var fieldIndex = 0
-            while (fieldIndex < structType.fields.size) {
-                if (structType.fields[fieldIndex].containsReference()) {
+            while (fieldIndex < fieldCount) {
+                if (types.table.field(type.id, fieldIndex).isReference) {
                     rootScoped(fields[fieldOffset + fieldIndex])
                 }
                 fieldIndex++
             }
             prepareStructAllocation(resources as ExecutionContext, runtimeType)
             garbageCollectedHeap.allocateStruct(
-                descriptorKey = structDescriptorKey(runtimeType),
+                descriptorKey = descriptorKey(runtimeType),
                 source = fields,
                 sourceOffset = fieldOffset,
             )
@@ -281,7 +270,7 @@ class WasmHeap internal constructor(
         val runtimeType = RTT(type.id)
         val marker = beginScope(1)
         val result = try {
-            if (checkNotNull(arrayTypes[type.id]).fieldType.containsReference()) {
+            if (types.table.field(type.id, 0).isReference) {
                 rootScoped(initialValue)
             }
             prepareArrayAllocation(resources as ExecutionContext, runtimeType, length)
@@ -300,7 +289,7 @@ class WasmHeap internal constructor(
         elementCount: Int,
     ): HostReference {
         val runtimeType = RTT(type.id)
-        val containsReferences = checkNotNull(arrayTypes[type.id]).fieldType.containsReference()
+        val containsReferences = types.table.field(type.id, 0).isReference
         val marker = beginScope(if (containsReferences) elementCount else 0)
         val result = try {
             if (containsReferences) {
@@ -370,7 +359,7 @@ class WasmHeap internal constructor(
         return retain(reference.raw)
     }
 
-    override fun nullReference(): HostExternReference = HostExternReference(NULL_EXTERN_REFERENCE)
+    override fun nullReference(): HostExternReference = HostExternReference(RV_NULL)
 
     override fun kind(reference: HostExternReference): HostExternKind {
         if (reference.raw and RV_TYPE_MASK == RV_TYPE_NULL) return HostExternKind.NULL
@@ -431,7 +420,7 @@ class WasmHeap internal constructor(
 
     override fun payloadSize(exception: HostException): Int {
         val tagAddress = exceptionTagAddress(exception.rawReference)
-        return tag(tagAddress).type.functionType.params.types.size
+        return tag(tagAddress).parameterCount
     }
 
     override fun readPayload(exception: HostException, index: Int): Long =
@@ -492,32 +481,16 @@ class WasmHeap internal constructor(
         return count
     }
 
-    fun registerTag(
-        rtt: RTT,
-        type: TagType,
-    ): Address.Tag {
-        val parameterTypes = type.functionType.params.types
-        val referenceFieldIndices = IntArray(parameterTypes.size)
-        var referenceFieldCount = 0
-        var parameterIndex = 0
-        while (parameterIndex < parameterTypes.size) {
-            if (parameterTypes[parameterIndex] is ValueType.Reference) {
-                referenceFieldIndices[referenceFieldCount++] = parameterIndex
-            }
-            parameterIndex++
-        }
+    fun registerTag(rtt: RTT): Address.Tag {
+        val parameterCount = types.table.parameterCount(rtt.value)
         val address = Address.Tag(tagCount)
         ensureTagCapacity(tagCount + 1)
         val descriptorKey = garbageCollectedHeap.registerException(
             tagAddress = address.address,
-            payloadWords = parameterTypes.size,
-            referenceFieldIndices = if (referenceFieldCount == referenceFieldIndices.size) {
-                referenceFieldIndices
-            } else {
-                referenceFieldIndices.copyOf(referenceFieldCount)
-            },
+            payloadWords = parameterCount,
+            referenceFieldIndices = referenceIndices(parameterCount) { index -> types.table.parameter(rtt.value, index) },
         )
-        tagInstances[tagCount] = TagInstance(rtt, type)
+        tagInstances[tagCount] = TagInstance(rtt, parameterCount)
         exceptionDescriptorKeys[tagCount] = descriptorKey
         tagCount++
         return address
@@ -548,7 +521,7 @@ class WasmHeap internal constructor(
         tagAddress: Address.Tag,
         valueStack: ValueStack,
     ): Long {
-        val fieldCount = tag(tagAddress).type.functionType.params.types.size
+        val fieldCount = tag(tagAddress).parameterCount
         return valueStack.consumeTopFieldsToException(
             garbageCollectedHeap,
             exceptionDescriptorKey(tagAddress),
@@ -610,51 +583,12 @@ class WasmHeap internal constructor(
         return garbageCollectedHeap.getExceptionField(rawReference, fieldIndex)
     }
 
-    fun registerRuntimeTypes(types: List<DefinedType>): RuntimeTypeMap {
-        val runtimeTypeMap = runtimeTypes.register(types)
-        var typeIndex = 0
-        while (typeIndex < types.size) {
-            val runtimeType = runtimeTypeMap[typeIndex]
-            when (val compositeType = definedCompositeType(types[typeIndex])) {
-                is CompositeType.Struct -> {
-                    ensureStructTypeCapacity(runtimeType.value + 1)
-                    registerStructType(runtimeType, compositeType.structType)
-                }
-                is CompositeType.Array -> {
-                    ensureArrayTypeCapacity(runtimeType.value + 1)
-                    registerArrayType(runtimeType, compositeType.arrayType)
-                }
-                else -> Unit
-            }
-            typeIndex++
-        }
-        return runtimeTypeMap
-    }
-
-    fun registerRuntimeType(type: DefinedType): RTT {
-        val compositeType = definedCompositeType(type)
-        val runtimeType = runtimeTypes.register(type)
-        if (compositeType is CompositeType.Struct) {
-            ensureStructTypeCapacity(runtimeType.value + 1)
-            registerStructType(runtimeType, compositeType.structType)
-        } else if (compositeType is CompositeType.Array) {
-            ensureArrayTypeCapacity(runtimeType.value + 1)
-            registerArrayType(runtimeType, compositeType.arrayType)
-        }
-        return runtimeType
-    }
-
-    fun matchesRuntimeType(
-        actual: RTT,
-        expected: RTT,
-    ): Boolean = runtimeTypes.matches(actual, expected)
-
     fun allocateStruct(
         runtimeType: RTT,
         initialFields: LongArray,
     ): Long {
         return garbageCollectedHeap.allocateStruct(
-            structDescriptorKey(runtimeType),
+            descriptorKey(runtimeType),
             initialFields,
         )
     }
@@ -675,7 +609,7 @@ class WasmHeap internal constructor(
         sourceOffset: Int,
     ): Long {
         prepareStructAllocation(context, runtimeType)
-        return garbageCollectedHeap.allocateStruct(structDescriptorKey(runtimeType), source, sourceOffset)
+        return garbageCollectedHeap.allocateStruct(descriptorKey(runtimeType), source, sourceOffset)
     }
 
     fun allocateStructFromStack(
@@ -685,7 +619,7 @@ class WasmHeap internal constructor(
     ) {
         valueStack.replaceTopFieldsWithStruct(
             garbageCollectedHeap,
-            structDescriptorKey(runtimeType),
+            descriptorKey(runtimeType),
             fieldCount,
         )
     }
@@ -707,7 +641,7 @@ class WasmHeap internal constructor(
     ) {
         valueStack.setFrameSlotToNewStruct(
             garbageCollectedHeap,
-            structDescriptorKey(runtimeType),
+            descriptorKey(runtimeType),
             firstFieldSlot,
             destinationSlot,
         )
@@ -727,8 +661,7 @@ class WasmHeap internal constructor(
         rawReference: Long,
         fieldIndex: Int,
     ): Long {
-        val type = resolveStructType(rawReference)
-        if (fieldIndex !in type.fields.indices) {
+        if (fieldIndex !in 0 until structFieldCount(resolveStructType(rawReference))) {
             throw InvocationException(InvocationError.StructFieldLookupFailed(fieldIndex))
         }
         return garbageCollectedHeap.getStructField(rawReference, fieldIndex)
@@ -747,8 +680,7 @@ class WasmHeap internal constructor(
         fieldIndex: Int,
         value: Long,
     ) {
-        val type = resolveStructType(rawReference)
-        if (fieldIndex !in type.fields.indices) {
+        if (fieldIndex !in 0 until structFieldCount(resolveStructType(rawReference))) {
             throw InvocationException(InvocationError.StructFieldLookupFailed(fieldIndex))
         }
         garbageCollectedHeap.setStructField(rawReference, fieldIndex, value)
@@ -763,45 +695,44 @@ class WasmHeap internal constructor(
         garbageCollectedHeap.setStructField(rawReference, fieldIndex, value)
     }
 
-    fun structFieldType(
-        rawReference: Long,
-        fieldIndex: Int,
-    ): FieldType {
-        val type = resolveStructType(rawReference)
-        val field = type.fields.getOrNull(fieldIndex)
-            ?: throw InvocationException(InvocationError.StructFieldLookupFailed(fieldIndex))
-        return field
-    }
-
-    fun runtimeStructFieldType(
+    fun structField(
         type: HostGcType,
         fieldIndex: Int,
-    ): FieldType {
-        return checkNotNull(structTypes[type.id]).fields[fieldIndex]
+    ): TypeWord {
+
+        val count = types.table.fieldCount(type.id)
+        if (fieldIndex !in 0 until count) {
+            throw IndexOutOfBoundsException("field $fieldIndex, count $count")
+        }
+
+        return types.table.field(type.id, fieldIndex)
     }
 
-    fun runtimeArrayFieldType(
-        type: HostGcType,
-    ): FieldType {
-        return checkNotNull(arrayTypes[type.id]).fieldType
+    fun arrayElement(type: HostGcType): TypeWord {
+        return types.table.field(type.id, 0)
     }
 
     fun isStructType(type: HostGcType): Boolean {
-        return structTypes.getOrNull(type.id) != null
+        return isKind(type, CompositeKind.Struct)
     }
 
     fun isArrayType(type: HostGcType): Boolean {
-        return arrayTypes.getOrNull(type.id) != null
+        return isKind(type, CompositeKind.Array)
+    }
+
+    private fun isKind(
+        type: HostGcType,
+        kind: CompositeKind,
+    ): Boolean {
+        return type.id in 0 until types.table.size && types.table.compositeKind(type.id) == kind
     }
 
     fun structRuntimeTypeIdOrNegative(rawReference: Long): Int {
-        val runtimeTypeId = garbageCollectedHeap.structSemanticIdOrNegative(rawReference)
-        return if (runtimeTypeId < 0 || structTypes.getOrNull(runtimeTypeId) == null) -1 else runtimeTypeId
+        return garbageCollectedHeap.structSemanticIdOrNegative(rawReference)
     }
 
     fun arrayRuntimeTypeIdOrNegative(rawReference: Long): Int {
-        val runtimeTypeId = garbageCollectedHeap.arraySemanticIdOrNegative(rawReference)
-        return if (runtimeTypeId < 0 || arrayTypes.getOrNull(runtimeTypeId) == null) -1 else runtimeTypeId
+        return garbageCollectedHeap.arraySemanticIdOrNegative(rawReference)
     }
 
     fun allocateArrayFilled(
@@ -809,7 +740,7 @@ class WasmHeap internal constructor(
         length: Int,
         value: Long,
     ): Long {
-        return garbageCollectedHeap.allocateArrayFilled(arrayDescriptorKey(runtimeType), length, value)
+        return garbageCollectedHeap.allocateArrayFilled(descriptorKey(runtimeType), length, value)
     }
 
     fun allocateArrayFilled(
@@ -829,7 +760,7 @@ class WasmHeap internal constructor(
         length: Int,
     ): Long {
         return garbageCollectedHeap.allocateArrayFromElements(
-            arrayDescriptorKey(runtimeType),
+            descriptorKey(runtimeType),
             source,
             sourceOffset,
             length,
@@ -854,7 +785,7 @@ class WasmHeap internal constructor(
     ) {
         valueStack.replaceTopFieldsWithArray(
             garbageCollectedHeap,
-            arrayDescriptorKey(runtimeType),
+            descriptorKey(runtimeType),
             length,
         )
     }
@@ -877,7 +808,7 @@ class WasmHeap internal constructor(
     ) {
         valueStack.setFrameSlotToNewArray(
             garbageCollectedHeap,
-            arrayDescriptorKey(runtimeType),
+            descriptorKey(runtimeType),
             firstElementSlot,
             length,
             destinationSlot,
@@ -903,7 +834,7 @@ class WasmHeap internal constructor(
         elementByteWidth: Int,
     ): Long {
         return garbageCollectedHeap.allocateArrayFromData(
-            arrayDescriptorKey(runtimeType),
+            descriptorKey(runtimeType),
             source,
             sourceByteOffset,
             length,
@@ -928,7 +859,7 @@ class WasmHeap internal constructor(
     }
 
     fun arrayLengthChecked(reference: Long): Int {
-        resolveArrayType(reference)
+        requireLiveArray(reference)
         return garbageCollectedHeap.arrayLength(reference)
     }
 
@@ -941,7 +872,7 @@ class WasmHeap internal constructor(
         rawReference: Long,
         index: Int,
     ): Long {
-        resolveArrayType(rawReference)
+        requireLiveArray(rawReference)
         return try {
             garbageCollectedHeap.getArrayElement(rawReference, index)
         } catch (_: IllegalArgumentException) {
@@ -966,7 +897,7 @@ class WasmHeap internal constructor(
         index: Int,
         value: Long,
     ) {
-        resolveArrayType(rawReference)
+        requireLiveArray(rawReference)
         try {
             garbageCollectedHeap.setArrayElement(rawReference, index, value)
         } catch (_: IllegalArgumentException) {
@@ -982,8 +913,6 @@ class WasmHeap internal constructor(
         requireArrayTag(rawReference)
         garbageCollectedHeap.setArrayElement(rawReference, index, value)
     }
-
-    fun arrayFieldType(rawReference: Long): FieldType = resolveArrayType(rawReference).fieldType
 
     override fun fillArray(
         reference: HostReference,
@@ -1088,7 +1017,7 @@ class WasmHeap internal constructor(
         store: Store,
         runtimeType: RTT,
     ) {
-        val descriptorKey = structDescriptorKey(runtimeType)
+        val descriptorKey = descriptorKey(runtimeType)
         prepareAllocation(
             store = store,
             pendingSlotWords = garbageCollectedHeap.fixedAllocationSlotWords(descriptorKey),
@@ -1101,7 +1030,7 @@ class WasmHeap internal constructor(
         runtimeType: RTT,
         length: Int,
     ) {
-        val descriptorKey = arrayDescriptorKey(runtimeType)
+        val descriptorKey = descriptorKey(runtimeType)
         prepareAllocation(
             store = store,
             pendingSlotWords = garbageCollectedHeap.arrayAllocationSlotWords(descriptorKey, length),
@@ -1173,7 +1102,7 @@ class WasmHeap internal constructor(
         var globalIndex = 0
         while (globalIndex < store.globals.size) {
             val global = store.globals[globalIndex]
-            if (global.type.valueType is ValueType.Reference) {
+            if (global.type.isReference) {
                 rootMarker.markRoot(global.value)
             }
             globalIndex++
@@ -1280,9 +1209,6 @@ class WasmHeap internal constructor(
 
     private fun exceptionDescriptorKey(tagAddress: Address.Tag): Int = exceptionDescriptorKeys[tagAddress.address]
 
-    private fun definedCompositeType(type: DefinedType): CompositeType =
-        type.recursiveType.subTypes[type.recursiveTypeIndex].compositeType
-
     private fun requireExceptionTag(rawReference: Long) {
         if (rawReference and RV_TYPE_MASK != RV_TYPE_EXCEPTION) {
             throw InvocationException(InvocationError.ExceptionReferenceExpected)
@@ -1301,84 +1227,57 @@ class WasmHeap internal constructor(
         exceptionDescriptorKeys = grownDescriptorKeys
     }
 
-    private fun registerStructType(
-        runtimeType: RTT,
-        structType: StructType,
-    ) {
-        val referenceFieldIndices = IntArray(structType.fields.size)
-        var referenceFieldCount = 0
-        var fieldIndex = 0
-        while (fieldIndex < structType.fields.size) {
-            val storageType = structType.fields[fieldIndex].storageType
-            if (storageType is StorageType.Value && storageType.type is ValueType.Reference) {
-                referenceFieldIndices[referenceFieldCount++] = fieldIndex
+    private fun descriptorKey(rtt: RTT): Int {
+
+        val key = if (rtt.value < descriptorKeys.size) descriptorKeys[rtt.value] else NO_DESCRIPTOR
+
+        return if (key == NO_DESCRIPTOR) describe(rtt.value) else key
+    }
+
+    private fun describe(id: Int): Int {
+
+        if (id >= descriptorKeys.size) {
+            val previousSize = descriptorKeys.size
+            descriptorKeys = descriptorKeys.copyOf(types.table.size)
+            descriptorKeys.fill(NO_DESCRIPTOR, previousSize)
+        }
+
+        val key = when (types.table.compositeKind(id)) {
+            CompositeKind.Struct -> describeStruct(id)
+            CompositeKind.Array -> garbageCollectedHeap.registerArray(id, types.table.field(id, 0).isReference)
+            CompositeKind.Function -> error("a function type has no descriptor")
+        }
+        descriptorKeys[id] = key
+
+        return key
+    }
+
+    private fun describeStruct(id: Int): Int {
+
+        val fieldCount = types.table.fieldCount(id)
+
+        return garbageCollectedHeap.registerStruct(
+            semanticId = id,
+            payloadWords = fieldCount,
+            referenceFieldIndices = referenceIndices(fieldCount) { index -> types.table.field(id, index) },
+        )
+    }
+
+    private inline fun referenceIndices(
+        count: Int,
+        word: (Int) -> TypeWord,
+    ): IntArray {
+
+        val indices = IntArray(count)
+        var referenceCount = 0
+        for (index in 0 until count) {
+            if (word(index).isReference) {
+                indices[referenceCount++] = index
             }
-            fieldIndex++
         }
-        val descriptorKey = garbageCollectedHeap.registerStruct(
-            semanticId = runtimeType.value,
-            payloadWords = structType.fields.size,
-            referenceFieldIndices = if (referenceFieldCount == referenceFieldIndices.size) {
-                referenceFieldIndices
-            } else {
-                referenceFieldIndices.copyOf(referenceFieldCount)
-            },
-        )
-        val existingType = structTypes[runtimeType.value]
-        if (existingType == null) {
-            structTypes[runtimeType.value] = structType
-            structDescriptorKeys[runtimeType.value] = descriptorKey
-        } else {
-            check(structDescriptorKeys[runtimeType.value] == descriptorKey)
-        }
+
+        return if (referenceCount == count) indices else indices.copyOf(referenceCount)
     }
-
-    private fun ensureStructTypeCapacity(requiredCapacity: Int) {
-        if (requiredCapacity <= structDescriptorKeys.size) return
-        var capacity = maxOf(MINIMUM_ROOT_REGISTRY_CAPACITY, structDescriptorKeys.size)
-        while (capacity < requiredCapacity) {
-            capacity = capacity shl 1
-        }
-        val grownDescriptorKeys = structDescriptorKeys.copyOf(capacity)
-        val grownStructTypes = structTypes.copyOf(capacity)
-        structDescriptorKeys = grownDescriptorKeys
-        structTypes = grownStructTypes
-    }
-
-    private fun ensureArrayTypeCapacity(requiredCapacity: Int) {
-        if (requiredCapacity <= arrayDescriptorKeys.size) return
-        var capacity = maxOf(MINIMUM_ROOT_REGISTRY_CAPACITY, arrayDescriptorKeys.size)
-        while (capacity < requiredCapacity) {
-            capacity = capacity shl 1
-        }
-        val grownDescriptorKeys = arrayDescriptorKeys.copyOf(capacity)
-        val grownArrayTypes = arrayTypes.copyOf(capacity)
-        arrayDescriptorKeys = grownDescriptorKeys
-        arrayTypes = grownArrayTypes
-    }
-
-    private fun registerArrayType(
-        runtimeType: RTT,
-        arrayType: ArrayType,
-    ) {
-        val valueType = (arrayType.fieldType.storageType as? StorageType.Value)?.type
-        val elementsMayContainReferences = valueType is ValueType.Reference
-        val descriptorKey = garbageCollectedHeap.registerArray(
-            semanticId = runtimeType.value,
-            elementsMayContainReferences = elementsMayContainReferences,
-        )
-        val existing = arrayTypes[runtimeType.value]
-        if (existing == null) {
-            arrayTypes[runtimeType.value] = arrayType
-            arrayDescriptorKeys[runtimeType.value] = descriptorKey
-        } else {
-            check(arrayDescriptorKeys[runtimeType.value] == descriptorKey)
-        }
-    }
-
-    private fun arrayDescriptorKey(runtimeType: RTT): Int = arrayDescriptorKeys[runtimeType.value]
-
-    private fun structDescriptorKey(runtimeType: RTT): Int = structDescriptorKeys[runtimeType.value]
 
     private fun requireStructTag(rawReference: Long) {
         if (rawReference and RV_TYPE_MASK != RV_TYPE_STRUCT) {
@@ -1386,16 +1285,13 @@ class WasmHeap internal constructor(
         }
     }
 
-    private fun resolveStructType(rawReference: Long): StructType {
+    private fun resolveStructType(rawReference: Long): HostGcType {
         requireStructTag(rawReference)
-        val runtimeTypeId = try {
-            garbageCollectedHeap.structSemanticId(rawReference)
+        return try {
+            HostGcType(garbageCollectedHeap.structSemanticId(rawReference))
         } catch (_: IllegalArgumentException) {
             val address = (rawReference shr RV_SHIFT_BITS).toInt()
             throw InvocationException(InvocationError.StructLookupFailed(Address.Struct(address)))
-        }
-        return checkNotNull(structTypes.getOrNull(runtimeTypeId)) {
-            "live struct has no registered semantic metadata"
         }
     }
 
@@ -1405,16 +1301,13 @@ class WasmHeap internal constructor(
         }
     }
 
-    private fun resolveArrayType(rawReference: Long): ArrayType {
+    private fun requireLiveArray(rawReference: Long) {
         requireArrayTag(rawReference)
-        val runtimeTypeId = try {
-            garbageCollectedHeap.arraySemanticId(rawReference)
+        try {
+            val _ = garbageCollectedHeap.arraySemanticId(rawReference)
         } catch (_: IllegalArgumentException) {
             val address = (rawReference shr RV_SHIFT_BITS).toInt()
             throw InvocationException(InvocationError.ArrayLookupFailed(Address.Array(address)))
-        }
-        return checkNotNull(arrayTypes.getOrNull(runtimeTypeId)) {
-            "live array has no registered semantic metadata"
         }
     }
 
@@ -1436,37 +1329,21 @@ class WasmHeap internal constructor(
         collectGarbage(store)
     }
 
-    private fun hostFieldInfo(fieldType: FieldType): HostGcFieldInfo {
-        val storageKind = when (val storageType = fieldType.storageType) {
-            is StorageType.Packed -> when (storageType.type) {
-                PackedType.I8 -> HostGcFieldInfo.PACKED_I8
-                PackedType.I16 -> HostGcFieldInfo.PACKED_I16
-            }
-            is StorageType.Value -> when (val valueType = storageType.type) {
-                is ValueType.Number -> when (valueType.numberType) {
-                    NumberType.I32 -> HostGcFieldInfo.I32
-                    NumberType.I64 -> HostGcFieldInfo.I64
-                    NumberType.F32 -> HostGcFieldInfo.F32
-                    NumberType.F64 -> HostGcFieldInfo.F64
-                }
-                is ValueType.Reference -> HostGcFieldInfo.REFERENCE
-                is ValueType.Vector -> when (valueType.vectorType) {
-                    VectorType.V128 -> HostGcFieldInfo.V128
-                }
-                is ValueType.Bottom -> error("bottom fields have no runtime representation")
-            }
-        }
-        val mutability = if (fieldType.mutability == Mutability.Var) {
-            HostGcFieldInfo.MUTABLE_MASK
-        } else {
-            0
-        }
-        return HostGcFieldInfo(storageKind or mutability)
-    }
+    private fun hostFieldInfo(field: TypeWord): HostGcFieldInfo {
 
-    private fun FieldType.containsReference(): Boolean {
-        val storageType = storageType
-        return storageType is StorageType.Value && storageType.type is ValueType.Reference
+        val storageKind = when (field.storage.bits) {
+            TypeWord.I8 -> HostGcFieldInfo.PACKED_I8
+            TypeWord.I16 -> HostGcFieldInfo.PACKED_I16
+            TypeWord.I32 -> HostGcFieldInfo.I32
+            TypeWord.I64 -> HostGcFieldInfo.I64
+            TypeWord.F32 -> HostGcFieldInfo.F32
+            TypeWord.F64 -> HostGcFieldInfo.F64
+            TypeWord.V128 -> HostGcFieldInfo.V128
+            else -> HostGcFieldInfo.REFERENCE
+        }
+        val mutability = if (field.isMutable) HostGcFieldInfo.MUTABLE_MASK else 0
+
+        return HostGcFieldInfo(storageKind or mutability)
     }
 
     private fun ensureScopedRootCapacity(requiredCapacity: Int) {
@@ -1565,8 +1442,7 @@ class WasmHeap internal constructor(
         const val MINIMUM_EXTERN_COLLECTION_THRESHOLD = 64
         const val MINIMUM_ROOT_REGISTRY_CAPACITY = 4
         const val NO_SLOT = -1
-        val NULL_EXTERN_REFERENCE =
-            (HEAP_TYPE_EXTERN.toLong() shl RV_SHIFT_BITS) or RV_TYPE_NULL
+        const val NO_DESCRIPTOR = -1
     }
 }
 

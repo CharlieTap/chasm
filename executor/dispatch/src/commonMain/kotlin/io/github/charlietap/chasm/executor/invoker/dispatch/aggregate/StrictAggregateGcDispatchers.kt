@@ -14,7 +14,7 @@ import io.github.charlietap.chasm.executor.invoker.instruction.aggregate.execute
 import io.github.charlietap.chasm.runtime.ext.extendSigned
 import io.github.charlietap.chasm.runtime.ext.extendUnsigned
 import io.github.charlietap.chasm.runtime.ext.toI31
-import io.github.charlietap.chasm.runtime.type.RTT
+import io.github.charlietap.chasm.type.table.RTT
 
 @InternalChasmApi
 fun ArrayNewDefaultIDispatcher(

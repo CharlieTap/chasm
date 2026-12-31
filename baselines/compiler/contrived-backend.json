@@ -6076,7 +6076,7 @@
                     "local_initialization": {
                         "kind": "constant_stores",
                         "values": [
-                            769
+                            1
                         ]
                     },
                     "instructions": [
@@ -6159,10 +6159,7 @@
                             "dispatcher": "RefNullSDispatcher",
                             "fields": {
                                 "destination_slot": 0,
-                                "reference": {
-                                    "kind": "null",
-                                    "heap_type": "extern"
-                                }
+                                "reference": "null"
                             }
                         },
                         {

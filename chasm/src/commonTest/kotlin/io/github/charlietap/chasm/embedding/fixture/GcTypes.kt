@@ -3,11 +3,11 @@ package io.github.charlietap.chasm.embedding.fixture
 import io.github.charlietap.chasm.host.HostGcType
 import io.github.charlietap.chasm.type.ArrayType
 import io.github.charlietap.chasm.type.CompositeType
+import io.github.charlietap.chasm.type.DefinedType
 import io.github.charlietap.chasm.type.FieldType
 import io.github.charlietap.chasm.type.RecursiveType
 import io.github.charlietap.chasm.type.StructType
 import io.github.charlietap.chasm.type.SubType
-import io.github.charlietap.chasm.type.factory.DefinedTypeFactory
 import io.github.charlietap.chasm.runtime.store.Store as RuntimeStore
 
 internal fun registerStructType(
@@ -33,8 +33,7 @@ private fun registerType(
         superTypes = emptyList(),
         compositeType = compositeType,
     )
-    val types = DefinedTypeFactory(listOf(RecursiveType(listOf(subType), RecursiveType.State.SYNTAX)))
-    val runtimeType = runtime.heap.registerRuntimeTypes(types)[0]
+    val runtimeType = runtime.types.rtt(DefinedType(RecursiveType(listOf(subType)), 0))
 
     return HostGcType(runtimeType.value)
 }

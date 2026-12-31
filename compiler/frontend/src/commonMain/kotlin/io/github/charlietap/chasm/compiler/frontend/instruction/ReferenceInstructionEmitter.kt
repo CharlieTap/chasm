@@ -1,16 +1,14 @@
 package io.github.charlietap.chasm.compiler.frontend.instruction
 
 import io.github.charlietap.chasm.cir.FunctionIndex
-import io.github.charlietap.chasm.cir.HeapType
 import io.github.charlietap.chasm.cir.ReferenceInstruction
 import io.github.charlietap.chasm.compiler.frontend.context.FunctionCompilationContext
-import io.github.charlietap.chasm.cir.ReferenceType as CirReferenceType
+import io.github.charlietap.chasm.type.table.TypeWord
 
 internal fun FunctionCompilationContext.emitRefNull(
-    heapType: HeapType,
     destinationSlot: Int,
 ) =
-    emit(ReferenceInstruction.RefNullS(heapType, destinationSlot))
+    emit(ReferenceInstruction.RefNullS(destinationSlot))
 
 internal fun FunctionCompilationContext.emitRefFunc(
     function: FunctionIndex,
@@ -41,11 +39,11 @@ internal fun FunctionCompilationContext.emitRefEq(
 internal fun FunctionCompilationContext.emitRefTest(
     sourceSlot: Int,
     destinationSlot: Int,
-    typeTest: CirReferenceType,
+    typeTest: TypeWord,
 ) = emit(ReferenceInstruction.RefTestS(sourceSlot, destinationSlot, typeTest))
 
 internal fun FunctionCompilationContext.emitRefCast(
     sourceSlot: Int,
     destinationSlot: Int,
-    typeTest: CirReferenceType,
+    typeTest: TypeWord,
 ) = emit(ReferenceInstruction.RefCastS(sourceSlot, destinationSlot, typeTest))

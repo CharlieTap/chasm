@@ -1,5 +1,8 @@
 package io.github.charlietap.chasm.compiler.frontend.context
 
+import io.github.charlietap.chasm.ast.instruction.BlockType
+import io.github.charlietap.chasm.ast.module.Index
+import io.github.charlietap.chasm.ast.module.toInt
 import io.github.charlietap.chasm.cir.Instruction
 import io.github.charlietap.chasm.cir.InstructionIndex
 import io.github.charlietap.chasm.compiler.frontend.ExceptionTableBuilder
@@ -22,7 +25,9 @@ import io.github.charlietap.chasm.compiler.frontend.operand.i64Immediate
 import io.github.charlietap.chasm.compiler.frontend.operand.sourceSlot
 import io.github.charlietap.chasm.compiler.frontend.program.ProgramBuilder
 import io.github.charlietap.chasm.compiler.frontend.program.ProgramTarget
-import io.github.charlietap.chasm.type.ValueType
+import io.github.charlietap.chasm.type.table.CanonicalFunctionType
+import io.github.charlietap.chasm.type.table.CanonicalResultType
+import io.github.charlietap.chasm.type.table.TypeWord
 
 internal class FunctionCompilationContext(
     val compiler: CompilerContext,
@@ -44,8 +49,17 @@ internal class FunctionCompilationContext(
     var exceptionTableBuilder: ExceptionTableBuilder? = null
     var ifChains: IfChains? = null
 
-    fun blockType(type: io.github.charlietap.chasm.type.BlockType): io.github.charlietap.chasm.type.FunctionType =
-        workspace.blockType(compiler, type)
+    fun blockType(type: BlockType): CanonicalFunctionType {
+        return workspace.blockType(compiler, type)
+    }
+
+    fun functionType(index: Index.FunctionIndex): CanonicalFunctionType {
+        return workspace.functionType(compiler, compiler.functionTypes[index.toInt()])
+    }
+
+    fun functionType(index: Index.TypeIndex): CanonicalFunctionType {
+        return workspace.functionType(compiler, compiler.typeId(index))
+    }
 
     fun emit(
         instruction: Instruction,
@@ -91,12 +105,12 @@ internal class FunctionCompilationContext(
         copyInstructionBuffer?.flush()
     }
 
-    fun pushFrame(type: ValueType?, reservedSlot: Int, sourceSlot: Int = reservedSlot) {
+    fun pushFrame(type: TypeWord, reservedSlot: Int, sourceSlot: Int = reservedSlot) {
         push(type, reservedSlot, OperandSourceKind.Frame, sourceSlot.toLong())
     }
 
     fun pushLocal(
-        type: ValueType?,
+        type: TypeWord,
         reservedSlot: Int,
         localIndex: Int,
         sourceSlot: Int,
@@ -104,19 +118,19 @@ internal class FunctionCompilationContext(
         push(type, reservedSlot, OperandSourceKind.Local, sourceSlot.toLong(), localIndex)
     }
 
-    fun pushI32(type: ValueType?, reservedSlot: Int, value: Int) {
+    fun pushI32(type: TypeWord, reservedSlot: Int, value: Int) {
         push(type, reservedSlot, OperandSourceKind.I32Immediate, value.toLong())
     }
 
-    fun pushI64(type: ValueType?, reservedSlot: Int, value: Long) {
+    fun pushI64(type: TypeWord, reservedSlot: Int, value: Long) {
         push(type, reservedSlot, OperandSourceKind.I64Immediate, value)
     }
 
-    fun pushF32(type: ValueType?, reservedSlot: Int, value: Float) {
+    fun pushF32(type: TypeWord, reservedSlot: Int, value: Float) {
         push(type, reservedSlot, OperandSourceKind.F32Immediate, value.toRawBits().toLong())
     }
 
-    fun pushF64(type: ValueType?, reservedSlot: Int, value: Double) {
+    fun pushF64(type: TypeWord, reservedSlot: Int, value: Double) {
         push(type, reservedSlot, OperandSourceKind.F64Immediate, value.toRawBits())
     }
 
@@ -131,7 +145,7 @@ internal class FunctionCompilationContext(
     }
 
     private fun push(
-        type: ValueType?,
+        type: TypeWord,
         reservedSlot: Int,
         sourceKind: OperandSourceKind,
         sourceBits: Long,
@@ -286,10 +300,10 @@ internal class FunctionCompilationContext(
         while (operands.size > height) pop()
     }
 
-    fun replaceStack(baseHeight: Int, types: List<ValueType>, slots: IntArray) {
+    fun replaceStack(baseHeight: Int, types: CanonicalResultType, slots: IntArray) {
         check(types.size == slots.size)
         unwindToHeight(baseHeight)
-        for (index in types.indices) {
+        for (index in 0 until types.size) {
             pushFrame(types[index], slots[index])
         }
     }

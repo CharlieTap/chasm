@@ -33,6 +33,10 @@ internal class TableInput(
         return buffer.getLong()
     }
 
+    fun ints(): IntArray {
+        return IntArray(count(Int.SIZE_BYTES)) { int() }
+    }
+
     fun flag(): Boolean {
         return when (val value = byte()) {
             0 -> false

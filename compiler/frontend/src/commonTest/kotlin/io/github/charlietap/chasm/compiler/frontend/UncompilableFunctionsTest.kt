@@ -7,8 +7,8 @@ import io.github.charlietap.chasm.ast.instruction.VectorInstruction
 import io.github.charlietap.chasm.ast.module.Index
 import io.github.charlietap.chasm.fixture.ast.module.function
 import io.github.charlietap.chasm.fixture.ast.module.module
-import io.github.charlietap.chasm.fixture.type.definedType
 import io.github.charlietap.chasm.fixture.type.functionRecursiveType
+import io.github.charlietap.chasm.fixture.type.table.moduleTypes
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -17,7 +17,7 @@ class UncompilableFunctionsTest {
     @Test
     fun `reports every function that cannot compile by its index`() {
         val module = module(
-            definedTypes = listOf(definedType(recursiveType = functionRecursiveType())),
+            types = moduleTypes(listOf(functionRecursiveType())),
             functions = listOf(
                 function(body = Expression(ControlInstruction.Nop)),
                 function(idx = Index.FunctionIndex(1u), body = Expression(AtomicMemoryInstruction.Fence)),
@@ -36,7 +36,7 @@ class UncompilableFunctionsTest {
     @Test
     fun `reports nothing when every function compiles`() {
         val module = module(
-            definedTypes = listOf(definedType(recursiveType = functionRecursiveType())),
+            types = moduleTypes(listOf(functionRecursiveType())),
             functions = listOf(function(body = Expression(ControlInstruction.Nop))),
         )
 

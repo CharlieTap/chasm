@@ -11,6 +11,11 @@ sealed interface InstantiationError : ModuleTrapError {
     @JvmInline
     value class FailedToResolveFunctionType(val index: Index.TypeIndex) : InstantiationError
 
+    @JvmInline
+    value class InvalidType(val typeIndex: Int) : InstantiationError
+
+    data object TooManyTypes : InstantiationError
+
     data class MissingImports(
         val imports: List<Import>,
     ) : InstantiationError

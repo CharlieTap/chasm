@@ -78,7 +78,7 @@ internal class InterpreterTables(
 
         return withAccessorFailures {
             heap.withScope {
-                payload.instance.grow(elementsToAdd, codec.encode(payload.referenceType, initial))
+                payload.instance.grow(elementsToAdd, codec.encode(payload.instance.type.referenceType, initial))
             }
         }
     }
@@ -124,7 +124,7 @@ internal class InterpreterTables(
 
         withAccessorFailures {
             heap.withScope {
-                payload.instance.elements[index] = codec.encode(payload.referenceType, value)
+                payload.instance.elements[index] = codec.encode(payload.instance.type.referenceType, value)
             }
         }
     }
@@ -143,7 +143,7 @@ internal class InterpreterTables(
 
         withAccessorFailures {
             heap.withScope {
-                val words = LongArray(elementsToWrite) { offset -> codec.encode(payload.referenceType, buffer[bufferIndex + offset]) }
+                val words = LongArray(elementsToWrite) { offset -> codec.encode(payload.instance.type.referenceType, buffer[bufferIndex + offset]) }
                 words.copyInto(payload.instance.elements, elementIndex)
             }
         }
@@ -161,7 +161,7 @@ internal class InterpreterTables(
 
         withAccessorFailures {
             heap.withScope {
-                val raw = codec.encode(payload.referenceType, value)
+                val raw = codec.encode(payload.instance.type.referenceType, value)
                 payload.instance.elements.fill(raw, elementIndex, elementIndex + elementsToFill)
             }
         }
@@ -181,11 +181,11 @@ internal class InterpreterTables(
         checkRange(sourceElementIndex, elementsToCopy, sourceElements.size)
         checkRange(destinationElementIndex, elementsToCopy, destinationPayload.instance.elements.size)
 
-        val destinationType = destinationPayload.referenceType
-        if (sourcePayload.referenceType.referenceType != destinationType.referenceType) {
+        val destinationType = destinationPayload.instance.type.referenceType
+        if (sourcePayload.instance.type.referenceType != destinationType) {
             for (index in sourceElementIndex until sourceElementIndex + elementsToCopy) {
                 require(codec.matches(destinationType, sourceElements[index])) {
-                    "element $index is not a value of ${destinationType.referenceType}"
+                    "element $index is not a value of ${destination.type.referenceType}"
                 }
             }
         }

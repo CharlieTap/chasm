@@ -7,7 +7,6 @@ import io.github.charlietap.chasm.cir.CirFunction
 import io.github.charlietap.chasm.compiler.frontend.context.CompilerContext
 import io.github.charlietap.chasm.compiler.frontend.context.FunctionCompilerWorkspace
 import io.github.charlietap.chasm.compiler.frontend.context.createCompilerContext
-import io.github.charlietap.chasm.declarations.ModuleTypeResolver
 import io.github.charlietap.chasm.parallel.ParallelTaskExecutor
 import io.github.charlietap.chasm.parallel.WorkBatches
 import io.github.charlietap.chasm.parallel.workersForBatches
@@ -54,7 +53,6 @@ fun frontendBatches(
 @InternalChasmApi
 suspend fun functionFrontend(
     module: Module,
-    types: ModuleTypeResolver,
     executor: ParallelTaskExecutor,
     batches: FrontendBatches,
     devirtualiseIndirectCalls: Boolean,
@@ -63,9 +61,9 @@ suspend fun functionFrontend(
 
     val parallel = batches.batches
     val context = if (parallel == null || !devirtualiseIndirectCalls) {
-        createCompilerContext(module, types, devirtualiseIndirectCalls)
+        createCompilerContext(module, devirtualiseIndirectCalls)
     } else {
-        createCompilerContext(module, types, parallelIndirectCallTargets(module, types, executor, batches.workers, parallel))
+        createCompilerContext(module, parallelIndirectCallTargets(module, executor, batches.workers, parallel))
     }
 
     return ModuleFunctionFrontend(context, module, recordProvenance)

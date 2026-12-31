@@ -5,7 +5,7 @@ import io.github.charlietap.chasm.runtime.exception.InvocationException
 import io.github.charlietap.chasm.runtime.execution.ExecutionContext
 import io.github.charlietap.chasm.runtime.heap.WasmHeap
 import io.github.charlietap.chasm.runtime.stack.ValueStack
-import io.github.charlietap.chasm.runtime.type.RTT
+import io.github.charlietap.chasm.type.table.RTT
 
 internal fun executeArrayCopy(
     heap: WasmHeap,

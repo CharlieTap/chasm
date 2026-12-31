@@ -8,8 +8,8 @@ import io.github.charlietap.chasm.runtime.encoder.RV_TYPE_MASK
 import io.github.charlietap.chasm.runtime.encoder.RV_TYPE_NULL
 import io.github.charlietap.chasm.runtime.encoder.RV_TYPE_STRUCT
 import io.github.charlietap.chasm.runtime.execution.ExecutionContext
-import io.github.charlietap.chasm.runtime.type.RTT
 import io.github.charlietap.chasm.runtime.type.ReferenceTypeTest
+import io.github.charlietap.chasm.type.table.RTT
 
 @InternalChasmApi
 typealias Caster = (Long, ReferenceTypeTest, ExecutionContext) -> Boolean
@@ -26,7 +26,7 @@ inline fun Caster(
         return typeTest.nullable
     }
 
-    return if (typeTest.isDefined) {
+    return if (typeTest.isConcrete) {
         referenceValue.isInstanceOf(referenceTag, typeTest.rtt, context)
     } else {
         typeTest.acceptedReferenceTags and (1 shl referenceTag) != 0
@@ -44,17 +44,17 @@ internal fun Long.isInstanceOf(
         RV_TYPE_STRUCT.toInt() -> {
             val runtimeTypeId = store.heap.structRuntimeTypeIdOrNegative(this)
             if (runtimeTypeId < 0) return false
-            store.heap.matchesRuntimeType(RTT(runtimeTypeId), castRuntimeType)
+            store.types.isSubType(RTT(runtimeTypeId), castRuntimeType)
         }
         RV_TYPE_ARRAY.toInt() -> {
             val runtimeTypeId = store.heap.arrayRuntimeTypeIdOrNegative(this)
             if (runtimeTypeId < 0) return false
-            store.heap.matchesRuntimeType(RTT(runtimeTypeId), castRuntimeType)
+            store.types.isSubType(RTT(runtimeTypeId), castRuntimeType)
         }
         RV_TYPE_FUNCTION.toInt() -> {
             val address = (this shr RV_SHIFT_BITS).toInt()
             val instance = store.functions.getOrNull(address) ?: return false
-            store.heap.matchesRuntimeType(instance.rtt, castRuntimeType)
+            store.types.isSubType(instance.rtt, castRuntimeType)
         }
         else -> return false
     }

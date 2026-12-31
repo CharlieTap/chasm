@@ -47,10 +47,10 @@ import io.github.charlietap.chasm.host.writeF64
 import io.github.charlietap.chasm.host.writeI32
 import io.github.charlietap.chasm.host.writeI64
 import io.github.charlietap.chasm.host.writeReference
-import io.github.charlietap.chasm.runtime.type.ExternalType
 import io.github.charlietap.chasm.system1.Wasi
 import io.github.charlietap.chasm.system1.WasiConfig
 import io.github.charlietap.chasm.system1.imports
+import io.github.charlietap.chasm.type.ExternalType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext

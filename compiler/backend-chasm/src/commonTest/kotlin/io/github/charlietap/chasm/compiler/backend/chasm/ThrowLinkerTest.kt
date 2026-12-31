@@ -5,17 +5,16 @@ import io.github.charlietap.chasm.ast.instruction.Expression
 import io.github.charlietap.chasm.ast.instruction.NumericInstruction
 import io.github.charlietap.chasm.ast.instruction.VariableInstruction
 import io.github.charlietap.chasm.ast.module.Index
-import io.github.charlietap.chasm.ast.module.typeResolver
 import io.github.charlietap.chasm.fixture.ast.module.function
 import io.github.charlietap.chasm.fixture.ast.module.module
+import io.github.charlietap.chasm.fixture.ast.module.moduleTagType
 import io.github.charlietap.chasm.fixture.ast.module.tag
 import io.github.charlietap.chasm.fixture.runtime.instance.moduleInstance
-import io.github.charlietap.chasm.fixture.type.definedType
 import io.github.charlietap.chasm.fixture.type.functionRecursiveType
 import io.github.charlietap.chasm.fixture.type.functionType
 import io.github.charlietap.chasm.fixture.type.i32ValueType
 import io.github.charlietap.chasm.fixture.type.resultType
-import io.github.charlietap.chasm.fixture.type.tagType
+import io.github.charlietap.chasm.fixture.type.table.moduleTypes
 import io.github.charlietap.chasm.runtime.store.Store
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -72,28 +71,27 @@ class ThrowLinkerTest {
             params = resultType(List(parameters) { i32ValueType() }),
         )
         val module = module(
-            definedTypes = listOf(
-                definedType(recursiveType = functionRecursiveType(tagFunctionType), typeIndex = 0),
-                definedType(recursiveType = functionRecursiveType(functionType), typeIndex = 1),
+            types = moduleTypes(
+                listOf(
+                    functionRecursiveType(tagFunctionType),
+                    functionRecursiveType(functionType),
+                ),
             ),
             functions = listOf(function(typeIndex = Index.TypeIndex(1u), body = body)),
             tags = listOf(
                 tag(
                     index = Index.TagIndex(0u),
-                    type = tagType(typeIndex = 0, functionType = tagFunctionType),
+                    type = moduleTagType(typeIndex = Index.TypeIndex(0u)),
                 ),
             ),
         )
         val store = Store()
-        val types = module.typeResolver()
-        val runtimeTypes = store.heap.registerRuntimeTypes(module.definedTypes)
-        val stableTagType = types.resolve(module.tags.single().type)
-        val tagAddress = store.heap.registerTag(runtimeTypes[stableTagType.typeIndex], stableTagType)
+        val types = store.types.allocate(module.types)!!
+        val tagAddress = store.heap.registerTag(types.rtt(0))
         val linked = linkFunction(
             module = module,
             store = store,
-            runtimeTypes = runtimeTypes,
-            instance = moduleInstance(runtimeTypes = runtimeTypes, tagAddresses = mutableListOf(tagAddress)),
+            instance = moduleInstance(types = types, tagAddresses = mutableListOf(tagAddress)),
         )
         return ThrowFixture(linked.function.instructions.filterIsInstance<CirControlInstruction.Throw>().single())
     }

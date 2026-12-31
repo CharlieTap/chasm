@@ -17,6 +17,7 @@ import io.github.charlietap.chasm.runtime.instance.TableInstance
 import io.github.charlietap.chasm.runtime.program.Program
 import io.github.charlietap.chasm.runtime.reference.ReferenceStorage
 import io.github.charlietap.chasm.runtime.stack.ValueStack
+import io.github.charlietap.chasm.type.table.StoreTypes
 import kotlin.jvm.JvmField
 
 @InternalChasmApi
@@ -29,7 +30,8 @@ class Store(
     val data: MutableList<DataInstance> = [],
     val program: Program = Program(),
     val config: RuntimeConfig = RuntimeConfig(),
-    val heap: WasmHeap = WasmHeap(config.limits.memory.gcHeap?.value),
+    val types: StoreTypes = StoreTypes(),
+    val heap: WasmHeap = WasmHeap(types, config.limits.memory.gcHeap?.value),
     val fuel: Fuel = Fuel(metered = config.limits.cpu is CpuLimits.Metered),
     val interrupt: Interrupt = Interrupt(enabled = config.interrupts),
 ) {

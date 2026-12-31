@@ -1,7 +1,6 @@
 package io.github.charlietap.chasm.compiler.backend.chasm.diagnostic
 
 import io.github.charlietap.chasm.InternalChasmApi
-import io.github.charlietap.chasm.ast.module.Module
 import io.github.charlietap.chasm.cir.CirFunction
 import io.github.charlietap.chasm.cir.Instruction
 import io.github.charlietap.chasm.cir.Provenance
@@ -45,10 +44,9 @@ class FunctionProvenance internal constructor(
 @InternalChasmApi
 class FunctionProvenanceLinker(
     private val store: Store,
-    module: Module,
     instance: ModuleInstance,
 ) {
-    private val context = createLinkContext(store, instance, module.definedTypes)
+    private val context = createLinkContext(store, instance)
 
     fun link(
         function: CirFunction,

@@ -16,7 +16,6 @@ import io.github.charlietap.chasm.type.StorageType
 import io.github.charlietap.chasm.type.StructType
 import io.github.charlietap.chasm.type.SubType
 import io.github.charlietap.chasm.type.ValueType
-import io.github.charlietap.chasm.type.factory.DefinedTypeFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
@@ -28,8 +27,8 @@ class WasmHeapTest {
     fun `an allocation past the collection threshold collects first`() {
 
         val store = Store()
-        val structType = store.heap.registerRuntimeType(definedType(CompositeType.Struct(StructType(emptyList()))))
-        val arrayType = store.heap.registerRuntimeType(definedType(CompositeType.Array(ArrayType(numberField()))))
+        val structType = store.types.rtt(definedType(CompositeType.Struct(StructType(emptyList()))))
+        val arrayType = store.types.rtt(definedType(CompositeType.Array(ArrayType(numberField()))))
         val context = executionContextFixture(store = store)
         val garbage = store.heap.allocateArrayFilled(arrayType, COLLECTION_THRESHOLD_LENGTH, 0L)
 
@@ -43,8 +42,8 @@ class WasmHeapTest {
     fun `an allocation into a full limited heap collects before failing`() {
 
         val store = Store(config = RuntimeConfig(limits = Limits(memory = MemoryLimits(gcHeap = Bytes(PAGE_BYTES)))))
-        val structType = store.heap.registerRuntimeType(definedType(CompositeType.Struct(StructType(emptyList()))))
-        val arrayType = store.heap.registerRuntimeType(definedType(CompositeType.Array(ArrayType(numberField()))))
+        val structType = store.types.rtt(definedType(CompositeType.Struct(StructType(emptyList()))))
+        val arrayType = store.types.rtt(definedType(CompositeType.Array(ArrayType(numberField()))))
         val context = executionContextFixture(store = store)
         store.heap.allocateStruct(structType, LongArray(0))
 
@@ -61,7 +60,7 @@ class WasmHeapTest {
 
         val subType = SubType.Final(emptyList(), compositeType)
 
-        return DefinedTypeFactory(listOf(RecursiveType(listOf(subType), RecursiveType.State.SYNTAX))).single()
+        return DefinedType(RecursiveType(listOf(subType)), 0)
     }
 
     private companion object {

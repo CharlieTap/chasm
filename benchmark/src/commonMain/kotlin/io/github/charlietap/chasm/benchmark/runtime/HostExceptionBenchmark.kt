@@ -19,7 +19,6 @@ import io.github.charlietap.chasm.fixture.runtime.value.i64
 import io.github.charlietap.chasm.fixture.type.functionType
 import io.github.charlietap.chasm.fixture.type.i64ValueType
 import io.github.charlietap.chasm.fixture.type.resultType
-import io.github.charlietap.chasm.fixture.type.tagType
 import io.github.charlietap.chasm.host.ModuleIndex
 import io.github.charlietap.chasm.runtime.dispatch.DispatchableInstruction
 import io.github.charlietap.chasm.runtime.error.InvocationError
@@ -36,7 +35,8 @@ import io.github.charlietap.chasm.runtime.instance.ModuleInstance
 import io.github.charlietap.chasm.runtime.instruction.OperandTransfer
 import io.github.charlietap.chasm.runtime.instruction.TransferSource
 import io.github.charlietap.chasm.runtime.program.Program
-import io.github.charlietap.chasm.runtime.type.RTT
+import io.github.charlietap.chasm.type.DefinedType
+import io.github.charlietap.chasm.type.ext.definedType
 import kotlinx.benchmark.Benchmark
 import kotlinx.benchmark.BenchmarkMode
 import kotlinx.benchmark.BenchmarkTimeUnit
@@ -97,7 +97,7 @@ class HostExceptionBenchmark : StabilizedBenchmark() {
         val config = RuntimeConfig()
         val program = Program()
         val runtimeStore = store(program = program).also { store -> store.interpreter = Interpreter }
-        val tagAddress = runtimeStore.heap.registerTag(RTT(0), payloadTagType())
+        val tagAddress = runtimeStore.heap.registerTag(runtimeStore.types.rtt(payloadType()))
         val module = moduleInstance(tagAddresses = mutableListOf(tagAddress))
         val exception = HostException(
             runtimeStore.heap.allocateException(
@@ -107,7 +107,8 @@ class HostExceptionBenchmark : StabilizedBenchmark() {
         )
         runtimeStore.heap.retain(exception.rawReference)
         val hostFunction = hostFunctionInstance(
-            functionType = payloadFunctionType(),
+            rtt = runtimeStore.types.rtt(payloadType()),
+            parameterCount = payloadSize,
             function = RawHostFunction { parameters, _ ->
                 withTag(ModuleIndex.TagIndex(0)) {
                     raise(parameters)
@@ -160,7 +161,7 @@ class HostExceptionBenchmark : StabilizedBenchmark() {
         )
         val function = wasmFunctionInstance(
             module = module,
-            functionType = if (hostRaised) payloadFunctionType() else functionType(),
+            parameterCount = if (hostRaised) payloadSize else 0,
             function = runtimeFunction(
                 body = runtimeExpression(entryIp),
                 frameSlots = if (hostRaised) payloadSize + 1 else 2,
@@ -180,7 +181,7 @@ class HostExceptionBenchmark : StabilizedBenchmark() {
         val config = RuntimeConfig()
         val program = Program()
         val runtimeStore = store(program = program).also { store -> store.interpreter = Interpreter }
-        val tagAddress = runtimeStore.heap.registerTag(RTT(0), payloadTagType())
+        val tagAddress = runtimeStore.heap.registerTag(runtimeStore.types.rtt(payloadType()))
         val module = moduleInstance(tagAddresses = mutableListOf(tagAddress))
         val exception = HostException(
             runtimeStore.heap.allocateException(
@@ -209,7 +210,7 @@ class HostExceptionBenchmark : StabilizedBenchmark() {
         val config = RuntimeConfig()
         val program = Program()
         val runtimeStore = store(program = program).also { store -> store.interpreter = Interpreter }
-        val tagAddress = runtimeStore.heap.registerTag(RTT(0), payloadTagType())
+        val tagAddress = runtimeStore.heap.registerTag(runtimeStore.types.rtt(payloadType()))
         val module = moduleInstance(tagAddresses = mutableListOf(tagAddress))
         val exception = HostException(
             runtimeStore.heap.allocateException(
@@ -262,7 +263,8 @@ class HostExceptionBenchmark : StabilizedBenchmark() {
         )
         val outer = wasmFunctionInstance(
             module = module,
-            functionType = functionType(results = resultType(listOf(i64ValueType()))),
+            rtt = runtimeStore.types.rtt(functionType(results = resultType(listOf(i64ValueType()))).definedType()),
+            resultCount = 1,
             function = runtimeFunction(
                 body = runtimeExpression(entryIp),
                 frameSlots = 1,
@@ -295,9 +297,7 @@ class HostExceptionBenchmark : StabilizedBenchmark() {
         )
     }
 
-    private fun payloadTagType() = tagType(functionType = payloadFunctionType())
-
-    private fun payloadFunctionType() = functionType(
-        params = resultType(List(payloadSize) { i64ValueType() }),
-    )
+    private fun payloadType(): DefinedType {
+        return functionType(params = resultType(List(payloadSize) { i64ValueType() })).definedType()
+    }
 }

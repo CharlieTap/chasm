@@ -138,7 +138,7 @@ internal inline fun invokeFunction(
 ): Result<List<ExecutionValue>, InvocationError> {
     return when (function) {
         is FunctionInstance.HostFunction -> {
-            val resultCount = function.functionType.results.types.size
+            val resultCount = function.resultCount
             val stack = hostValueStack(maxOf(values.size, resultCount), store.maxStackSlots)
                 ?: return Err(InvocationError.CallStackExhausted)
             stack.push(LongArray(values.size) { index -> values[index].toLongFromBoxed() })
@@ -154,7 +154,7 @@ internal inline fun invokeFunction(
 
                         Ok(
                             List(resultCount) { index ->
-                                stack.unsafeElements()[index].toExecutionValue(function.functionType.results.types[index])
+                                stack.unsafeElements()[index].toExecutionValue(store.types.table.result(function.rtt.value, index))
                             },
                         )
                     }
@@ -169,8 +169,7 @@ internal inline fun invokeFunction(
         }
         is FunctionInstance.WasmFunction -> binding {
             wasmFunctionExecutor(config, store, function, values).bind().mapIndexed { idx, result ->
-                val expected = function.functionType.results.types[idx]
-                result.toExecutionValue(expected)
+                result.toExecutionValue(store.types.table.result(function.rtt.value, idx))
             }
         }
     }

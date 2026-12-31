@@ -6,6 +6,7 @@ import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.andThen
 import com.github.michaelbull.result.map
 import io.github.charlietap.chasm.ast.module.Index
+import io.github.charlietap.chasm.type.table.CanonicalResultType
 import io.github.charlietap.chasm.type.table.TypeWord
 import io.github.charlietap.chasm.validator.context.Label
 import io.github.charlietap.chasm.validator.context.ModuleValidationContext
@@ -13,7 +14,6 @@ import io.github.charlietap.chasm.validator.error.ModuleValidationException
 import io.github.charlietap.chasm.validator.error.ModuleValidatorError
 import io.github.charlietap.chasm.validator.error.TypeValidatorError
 import io.github.charlietap.chasm.validator.error.getOrThrowValidation
-import io.github.charlietap.chasm.validator.type.CanonicalResultType
 
 private val I32 = TypeWord.number(TypeWord.I32)
 private val I64 = TypeWord.number(TypeWord.I64)

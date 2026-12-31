@@ -30,6 +30,7 @@ import io.github.charlietap.chasm.type.AbstractHeapType
 import io.github.charlietap.chasm.type.Mutability
 import io.github.charlietap.chasm.type.ReferenceType
 import io.github.charlietap.chasm.type.ValueType
+import io.github.charlietap.chasm.type.ext.definedType
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -85,7 +86,7 @@ class ImportTest {
         }
 
         assertEquals(type, assertIs<Function>(actual.single().value).type)
-        assertEquals(type, runtime.functions.single().functionType)
+        assertEquals(type, runtime.types.publicTypes.functionType(runtime.functions.single().rtt.value))
     }
 
     @Test
@@ -107,7 +108,7 @@ class ImportTest {
         }
 
         val exnref = ValueType.Reference(ReferenceType.RefNull(AbstractHeapType.Exception))
-        val functionType = runtime.functions.single().functionType
+        val functionType = runtime.types.publicTypes.functionType(runtime.functions.single().rtt.value)
 
         assertEquals(listOf(exnref), functionType.params.types)
         assertEquals(listOf(exnref), functionType.results.types)
@@ -136,7 +137,7 @@ class ImportTest {
         assertEquals("stack_pointer", import.entityName)
         assertIs<Global>(import.value)
         assertEquals(1, runtime.globals.size)
-        assertEquals(globalType(i32ValueType(), constMutability()), runtime.globals[0].type)
+        assertEquals(runtime.types.word(globalType(i32ValueType(), constMutability())), runtime.globals[0].type)
         assertEquals(0L, runtime.globals[0].value)
     }
 
@@ -192,7 +193,10 @@ class ImportTest {
         assertEquals("dynamic_dispatch", import.entityName)
         val table = assertIs<Table>(import.value)
         assertEquals(1, runtime.tables.size)
-        assertEquals(tableType(i32AddressType(), refNullReferenceType(AbstractHeapType.Func), limits(1u)), runtime.tables[0].type)
+        assertEquals(
+            runtime.types.tableType(tableType(i32AddressType(), refNullReferenceType(AbstractHeapType.Func), limits(1u))),
+            runtime.tables[0].type,
+        )
         assertEquals(reference, readTable(table, 0))
     }
 
@@ -217,14 +221,13 @@ class ImportTest {
 
         val expectedTagType = tagType(
             attribute = exceptionAttribute(),
-            typeIndex = 0,
-            functionType = functionType(params = resultType(listOf(i32ValueType()))),
+            type = functionType(params = resultType(listOf(i32ValueType()))).definedType(),
         )
 
         val import = actual.single()
         assertEquals("err", import.moduleName)
         assertEquals("exception", import.entityName)
         assertEquals(expectedTagType, assertIs<Tag>(import.value).type)
-        assertEquals(expectedTagType, runtime.heap.tag(Address.Tag(0)).type)
+        assertEquals(runtime.types.rtt(expectedTagType.type), runtime.heap.tag(Address.Tag(0)).rtt)
     }
 }

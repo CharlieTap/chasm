@@ -8,18 +8,16 @@ import io.github.charlietap.chasm.InternalChasmApi
 import io.github.charlietap.chasm.ast.module.toInt
 import io.github.charlietap.chasm.declarations.ConstantExpression
 import io.github.charlietap.chasm.declarations.ConstantInstruction
-import io.github.charlietap.chasm.declarations.ModuleTypeResolver
 import io.github.charlietap.chasm.executor.instantiator.ext.functionAddress
 import io.github.charlietap.chasm.executor.instantiator.ext.globalAddress
 import io.github.charlietap.chasm.gc.GuestHeapOutOfMemoryException
-import io.github.charlietap.chasm.runtime.encoder.HeapTypeEncoder
+import io.github.charlietap.chasm.runtime.encoder.RV_NULL
 import io.github.charlietap.chasm.runtime.encoder.RV_SHIFT_BITS
 import io.github.charlietap.chasm.runtime.encoder.RV_TYPE_FUNCTION
 import io.github.charlietap.chasm.runtime.encoder.RV_TYPE_I31
-import io.github.charlietap.chasm.runtime.encoder.RV_TYPE_NULL
 import io.github.charlietap.chasm.runtime.encoder.ReferenceValueEncoder
 import io.github.charlietap.chasm.runtime.error.InvocationError
-import io.github.charlietap.chasm.runtime.ext.default
+import io.github.charlietap.chasm.runtime.ext.defaultBits
 import io.github.charlietap.chasm.runtime.ext.global
 import io.github.charlietap.chasm.runtime.ext.isExternReference
 import io.github.charlietap.chasm.runtime.ext.isNullableReference
@@ -29,26 +27,20 @@ import io.github.charlietap.chasm.runtime.instance.ModuleInstance
 import io.github.charlietap.chasm.runtime.stack.ValueStack
 import io.github.charlietap.chasm.runtime.store.Store
 import io.github.charlietap.chasm.runtime.value.ReferenceValue
-import io.github.charlietap.chasm.type.AbstractHeapType
-import io.github.charlietap.chasm.type.expansion.DefinedTypeExpander
-import io.github.charlietap.chasm.type.ext.asArrayType
-import io.github.charlietap.chasm.type.ext.asStructType
 
 @InternalChasmApi
-typealias ConstantExpressionEvaluator = (Store, ModuleInstance, ModuleTypeResolver, ConstantExpression) -> Result<Long, InvocationError>
+typealias ConstantExpressionEvaluator = (Store, ModuleInstance, ConstantExpression) -> Result<Long, InvocationError>
 
 @InternalChasmApi
 fun ConstantExpressionEvaluator(
     store: Store,
     instance: ModuleInstance,
-    types: ModuleTypeResolver,
     expression: ConstantExpression,
 ): Result<Long, InvocationError> {
     return try {
         ConstantExpressionEvaluator(
             store = store,
             instance = instance,
-            types = types,
             expression = expression,
             stack = ValueStack(),
         )
@@ -60,12 +52,12 @@ fun ConstantExpressionEvaluator(
 internal fun ConstantExpressionEvaluator(
     store: Store,
     instance: ModuleInstance,
-    types: ModuleTypeResolver,
     expression: ConstantExpression,
     stack: ValueStack,
 ): Result<Long, InvocationError> {
 
     val managed = store.referenceStorage != null
+    val types = store.types.table
     for (instruction in expression.instructions) {
         when (instruction) {
             is ConstantInstruction.I32Const -> stack.pushI32(instruction.value)
@@ -103,10 +95,7 @@ internal fun ConstantExpressionEvaluator(
                 stack.pushI64(a * b)
             }
             is ConstantInstruction.V128Const -> stack.push(0L)
-            is ConstantInstruction.RefNull -> {
-                val encoded = (HeapTypeEncoder(instruction.type).toLong() shl RV_SHIFT_BITS) or RV_TYPE_NULL
-                stack.push(encoded)
-            }
+            is ConstantInstruction.RefNull -> stack.push(RV_NULL)
             is ConstantInstruction.RefFunc -> {
                 val address = instance.functionAddress(instruction.funcIdx.toInt()).getOrElse { return Err(it) }
                 val encoded = (address.address.toLong() shl RV_SHIFT_BITS) or RV_TYPE_FUNCTION
@@ -118,31 +107,27 @@ internal fun ConstantExpressionEvaluator(
                 stack.push(value)
             }
             is ConstantInstruction.StructNew -> {
-                val typeIndex = instruction.typeIndex.toInt()
-                val rtt = instance.runtimeTypes[typeIndex]
-                val structType = DefinedTypeExpander(types.definedType(instruction.typeIndex)).asStructType()
+                val rtt = instance.types.rtt(instruction.typeIndex.toInt())
+                val fieldCount = types.fieldCount(rtt.value)
                 if (managed) {
-                    replaceWithPlaceholder(stack, structType.fields.size)
+                    replaceWithPlaceholder(stack, fieldCount)
                 } else {
-                    store.heap.allocateStructFromStack(rtt, structType.fields.size, stack)
+                    store.heap.allocateStructFromStack(rtt, fieldCount, stack)
                 }
             }
             is ConstantInstruction.StructNewDefault -> if (managed) {
                 replaceWithPlaceholder(stack, 0)
             } else {
-                val typeIndex = instruction.typeIndex.toInt()
-                val rtt = instance.runtimeTypes[typeIndex]
-                val structType = DefinedTypeExpander(types.definedType(instruction.typeIndex)).asStructType()
-                val fields = LongArray(structType.fields.size) { idx ->
-                    structType.fields[idx].default()
+                val rtt = instance.types.rtt(instruction.typeIndex.toInt())
+                val fields = LongArray(types.fieldCount(rtt.value)) { index ->
+                    types.field(rtt.value, index).defaultBits
                 }
                 stack.push(store.heap.allocateStruct(rtt, fields))
             }
             is ConstantInstruction.ArrayNew -> if (managed) {
                 replaceWithPlaceholder(stack, 2)
             } else {
-                val typeIndex = instruction.typeIndex.toInt()
-                val rtt = instance.runtimeTypes[typeIndex]
+                val rtt = instance.types.rtt(instruction.typeIndex.toInt())
                 val size = stack.popI32()
                 val value = stack.pop()
                 stack.push(store.heap.allocateArrayFilled(rtt, size, value))
@@ -150,18 +135,15 @@ internal fun ConstantExpressionEvaluator(
             is ConstantInstruction.ArrayNewDefault -> if (managed) {
                 replaceWithPlaceholder(stack, 1)
             } else {
-                val typeIndex = instruction.typeIndex.toInt()
-                val rtt = instance.runtimeTypes[typeIndex]
-                val arrayType = DefinedTypeExpander(types.definedType(instruction.typeIndex)).asArrayType()
+                val rtt = instance.types.rtt(instruction.typeIndex.toInt())
                 val size = stack.popI32()
-                val defaultValue = arrayType.fieldType.default()
+                val defaultValue = types.field(rtt.value, 0).defaultBits
                 stack.push(store.heap.allocateArrayFilled(rtt, size, defaultValue))
             }
             is ConstantInstruction.ArrayNewFixed -> if (managed) {
                 replaceWithPlaceholder(stack, instruction.size.toInt())
             } else {
-                val typeIndex = instruction.typeIndex.toInt()
-                val rtt = instance.runtimeTypes[typeIndex]
+                val rtt = instance.types.rtt(instruction.typeIndex.toInt())
                 store.heap.allocateArrayFromStack(rtt, instruction.size.toInt(), stack)
             }
             ConstantInstruction.RefI31 -> {
@@ -172,10 +154,7 @@ internal fun ConstantExpressionEvaluator(
             ConstantInstruction.AnyConvertExtern -> {
                 val referenceValue = stack.pop()
                 when {
-                    referenceValue.isNullableReference() -> {
-                        val encoded = (HeapTypeEncoder(AbstractHeapType.Any).toLong() shl RV_SHIFT_BITS) or RV_TYPE_NULL
-                        stack.push(encoded)
-                    }
+                    referenceValue.isNullableReference() -> stack.push(RV_NULL)
                     referenceValue.isExternReference() -> {
                         val extern = referenceValue.toExternReference()
                         stack.push(ReferenceValueEncoder(extern.referenceValue))
@@ -186,10 +165,7 @@ internal fun ConstantExpressionEvaluator(
             ConstantInstruction.ExternConvertAny -> {
                 val referenceValue = stack.pop()
                 when {
-                    referenceValue.isNullableReference() -> {
-                        val encoded = (HeapTypeEncoder(AbstractHeapType.Extern).toLong() shl RV_SHIFT_BITS) or RV_TYPE_NULL
-                        stack.push(encoded)
-                    }
+                    referenceValue.isNullableReference() -> stack.push(RV_NULL)
                     else -> {
                         val inner = referenceValue.toReferenceValue()
                         stack.push(ReferenceValueEncoder(ReferenceValue.Extern(inner)))
@@ -211,5 +187,5 @@ private fun replaceWithPlaceholder(
     operands: Int,
 ) {
     repeat(operands) { stack.pop() }
-    stack.push((HeapTypeEncoder(AbstractHeapType.Any).toLong() shl RV_SHIFT_BITS) or RV_TYPE_NULL)
+    stack.push(RV_NULL)
 }

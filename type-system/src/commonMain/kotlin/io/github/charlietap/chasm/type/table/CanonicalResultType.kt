@@ -1,8 +1,9 @@
-package io.github.charlietap.chasm.validator.type
+package io.github.charlietap.chasm.type.table
 
-import io.github.charlietap.chasm.type.table.TypeWord
+import io.github.charlietap.chasm.InternalChasmApi
 
-internal class CanonicalResultType(private val words: IntArray) {
+@InternalChasmApi
+class CanonicalResultType(private val words: IntArray) {
 
     constructor(word: TypeWord) : this(intArrayOf(word.bits))
 

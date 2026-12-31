@@ -1,6 +1,7 @@
 package io.github.charlietap.chasm.cir
 
 import io.github.charlietap.chasm.InternalChasmApi
+import io.github.charlietap.chasm.type.table.TypeWord
 
 @InternalChasmApi
 data class CirFunction(
@@ -37,7 +38,7 @@ data class CirFunction(
 data class Frame(
     val frameSlots: Int,
     val activationHeaderSlot: Int,
-    val locals: List<ValueType> = emptyList(),
+    val locals: List<TypeWord> = emptyList(),
     val initialisedLocalCount: Int = 0,
 ) {
     init {

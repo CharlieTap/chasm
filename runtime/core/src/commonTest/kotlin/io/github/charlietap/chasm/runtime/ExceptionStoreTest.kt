@@ -9,10 +9,10 @@ import io.github.charlietap.chasm.runtime.exception.InvocationException
 import io.github.charlietap.chasm.runtime.stack.ValueStack
 import io.github.charlietap.chasm.runtime.store.Store
 import io.github.charlietap.chasm.runtime.store.withLiveStack
-import io.github.charlietap.chasm.runtime.type.RTT
 import io.github.charlietap.chasm.type.AbstractHeapType
 import io.github.charlietap.chasm.type.ArrayType
 import io.github.charlietap.chasm.type.CompositeType
+import io.github.charlietap.chasm.type.DefinedType
 import io.github.charlietap.chasm.type.FieldType
 import io.github.charlietap.chasm.type.FunctionType
 import io.github.charlietap.chasm.type.Mutability
@@ -22,9 +22,8 @@ import io.github.charlietap.chasm.type.ResultType
 import io.github.charlietap.chasm.type.StorageType
 import io.github.charlietap.chasm.type.StructType
 import io.github.charlietap.chasm.type.SubType
-import io.github.charlietap.chasm.type.TagType
 import io.github.charlietap.chasm.type.ValueType
-import io.github.charlietap.chasm.type.factory.DefinedTypeFactory
+import io.github.charlietap.chasm.type.ext.definedType
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -34,7 +33,7 @@ class ExceptionStoreTest {
     @Test
     fun `tag publication preserves semantic payload order`() {
         val store = Store()
-        val tagAddress = store.heap.registerTag(RTT(7), tagType(listOf(i64Type, i64Type)))
+        val tagAddress = store.heap.registerTag(store.types.rtt(tagType(listOf(i64Type, i64Type))))
 
         val exceptionReference = store.heap.allocateException(tagAddress, longArrayOf(11, 22))
 
@@ -46,8 +45,8 @@ class ExceptionStoreTest {
     @Test
     fun `equal exception layouts retain distinct tag identities`() {
         val store = Store()
-        val firstTag = store.heap.registerTag(RTT(7), tagType(listOf(i64Type)))
-        val secondTag = store.heap.registerTag(RTT(7), tagType(listOf(i64Type)))
+        val firstTag = store.heap.registerTag(store.types.rtt(tagType(listOf(i64Type))))
+        val secondTag = store.heap.registerTag(store.types.rtt(tagType(listOf(i64Type))))
 
         val firstException = store.heap.allocateException(firstTag, longArrayOf(11))
         val secondException = store.heap.allocateException(secondTag, longArrayOf(22))
@@ -61,7 +60,7 @@ class ExceptionStoreTest {
     @Test
     fun `stack and frame allocation publish atomically`() {
         val store = Store()
-        val tagAddress = store.heap.registerTag(RTT(0), tagType(listOf(i64Type, i64Type)))
+        val tagAddress = store.heap.registerTag(store.types.rtt(tagType(listOf(i64Type, i64Type))))
         val stack = ValueStack().apply {
             push(31)
             push(32)
@@ -92,7 +91,7 @@ class ExceptionStoreTest {
     @Test
     fun `checked exception resolution preserves trap ordering and rejects stale values`() {
         val store = Store()
-        val tagAddress = store.heap.registerTag(RTT(0), tagType(emptyList()))
+        val tagAddress = store.heap.registerTag(store.types.rtt(tagType(emptyList())))
         val reference = store.heap.allocateException(tagAddress, longArrayOf())
 
         listOf(RV_TYPE_NULL, RV_TYPE_ARRAY).forEach { invalidReference ->
@@ -116,28 +115,27 @@ class ExceptionStoreTest {
     @Test
     fun `exception descriptors trace only declared reference payload fields`() {
         val store = Store()
-        val structType = DefinedTypeFactory(
-            listOf(
-                RecursiveType(
-                    subTypes = listOf(
-                        SubType.Final(
-                            superTypes = emptyList(),
-                            compositeType = CompositeType.Struct(StructType(emptyList())),
-                        ),
+        val structType = DefinedType(
+            RecursiveType(
+                subTypes = listOf(
+                    SubType.Final(
+                        superTypes = emptyList(),
+                        compositeType = CompositeType.Struct(StructType(emptyList())),
                     ),
-                    state = RecursiveType.State.SYNTAX,
                 ),
             ),
-        )[0]
-        val runtimeType = store.heap.registerRuntimeType(structType)
+            0,
+        )
+        val runtimeType = store.types.rtt(structType)
         val retainedStruct = store.heap.allocateStruct(runtimeType, LongArray(0))
         val falseCandidate = store.heap.allocateStruct(runtimeType, LongArray(0))
         val tagAddress = store.heap.registerTag(
-            RTT(1),
-            tagType(
-                listOf(
-                    ValueType.Reference(ReferenceType.RefNull(AbstractHeapType.Any)),
-                    ValueType.Number(io.github.charlietap.chasm.type.NumberType.I64),
+            store.types.rtt(
+                tagType(
+                    listOf(
+                        ValueType.Reference(ReferenceType.RefNull(AbstractHeapType.Any)),
+                        ValueType.Number(io.github.charlietap.chasm.type.NumberType.I64),
+                    ),
                 ),
             ),
         )
@@ -161,41 +159,40 @@ class ExceptionStoreTest {
     @Test
     fun `exception and array cycles collect after their final root disappears`() {
         val store = Store()
-        val arrayType = DefinedTypeFactory(
-            listOf(
-                RecursiveType(
-                    subTypes = listOf(
-                        SubType.Final(
-                            superTypes = emptyList(),
-                            compositeType = CompositeType.Array(
-                                ArrayType(
-                                    FieldType(
-                                        StorageType.Value(
-                                            ValueType.Reference(
-                                                ReferenceType.RefNull(AbstractHeapType.Any),
-                                            ),
+        val arrayType = DefinedType(
+            RecursiveType(
+                subTypes = listOf(
+                    SubType.Final(
+                        superTypes = emptyList(),
+                        compositeType = CompositeType.Array(
+                            ArrayType(
+                                FieldType(
+                                    StorageType.Value(
+                                        ValueType.Reference(
+                                            ReferenceType.RefNull(AbstractHeapType.Any),
                                         ),
-                                        Mutability.Var,
                                     ),
+                                    Mutability.Var,
                                 ),
                             ),
                         ),
                     ),
-                    state = RecursiveType.State.SYNTAX,
                 ),
             ),
-        )[0]
-        val arrayRuntimeType = store.heap.registerRuntimeType(arrayType)
+            0,
+        )
+        val arrayRuntimeType = store.types.rtt(arrayType)
         val arrayReference = store.heap.allocateArrayFilled(
             arrayRuntimeType,
             length = 1,
             value = RV_TYPE_NULL,
         )
         val tagAddress = store.heap.registerTag(
-            RTT(1),
-            tagType(
-                listOf(
-                    ValueType.Reference(ReferenceType.RefNull(AbstractHeapType.Any)),
+            store.types.rtt(
+                tagType(
+                    listOf(
+                        ValueType.Reference(ReferenceType.RefNull(AbstractHeapType.Any)),
+                    ),
                 ),
             ),
         )
@@ -218,7 +215,7 @@ class ExceptionStoreTest {
     @Test
     fun `repeated dead throws retain no historical exception objects`() {
         val store = Store()
-        val tagAddress = store.heap.registerTag(RTT(0), tagType(listOf(i64Type)))
+        val tagAddress = store.heap.registerTag(store.types.rtt(tagType(listOf(i64Type))))
 
         repeat(2_048) { value ->
             store.heap.allocateException(tagAddress, longArrayOf(value.toLong()))
@@ -235,27 +232,20 @@ class ExceptionStoreTest {
     fun `tag parameter limit fails before publication`() {
         val store = Store()
         val maximum = tagType(List(MAXIMUM_FIXED_PAYLOAD_WORDS) { i64Type })
-        val maximumAddress = store.heap.registerTag(RTT(0), maximum)
+        val maximumAddress = store.heap.registerTag(store.types.rtt(maximum))
         assertEquals(Address.Tag(0), maximumAddress)
 
         assertFailsWith<IllegalArgumentException> {
-            store.heap.registerTag(
-                RTT(1),
-                tagType(List(MAXIMUM_FIXED_PAYLOAD_WORDS + 1) { i64Type }),
-            )
+            store.heap.registerTag(store.types.rtt(tagType(List(MAXIMUM_FIXED_PAYLOAD_WORDS + 1) { i64Type })))
         }
-        val nextAddress = store.heap.registerTag(RTT(2), tagType(emptyList()))
+        val nextAddress = store.heap.registerTag(store.types.rtt(tagType(emptyList())))
         assertEquals(Address.Tag(1), nextAddress)
     }
 
-    private fun tagType(parameters: List<ValueType>) = TagType(
-        attribute = TagType.Attribute.Exception,
-        typeIndex = 0,
-        functionType = FunctionType(
-            params = ResultType(parameters),
-            results = ResultType(emptyList()),
-        ),
-    )
+    private fun tagType(parameters: List<ValueType>) = FunctionType(
+        params = ResultType(parameters),
+        results = ResultType(emptyList()),
+    ).definedType()
 
     private val i64Type = ValueType.Number(io.github.charlietap.chasm.type.NumberType.I64)
 }

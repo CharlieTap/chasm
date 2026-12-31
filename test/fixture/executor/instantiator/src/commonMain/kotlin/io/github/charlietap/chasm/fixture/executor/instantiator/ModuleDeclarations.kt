@@ -3,6 +3,7 @@ package io.github.charlietap.chasm.fixture.executor.instantiator
 import io.github.charlietap.chasm.ast.module.Export
 import io.github.charlietap.chasm.ast.module.Import
 import io.github.charlietap.chasm.ast.module.Index
+import io.github.charlietap.chasm.ast.module.ModuleTagType
 import io.github.charlietap.chasm.declarations.ConstantExpression
 import io.github.charlietap.chasm.declarations.ConstantInstruction
 import io.github.charlietap.chasm.declarations.DataSegmentDeclaration
@@ -11,19 +12,17 @@ import io.github.charlietap.chasm.declarations.GlobalDeclaration
 import io.github.charlietap.chasm.declarations.ModuleDeclarations
 import io.github.charlietap.chasm.declarations.ModuleNames
 import io.github.charlietap.chasm.declarations.TableDeclaration
-import io.github.charlietap.chasm.type.AbstractHeapType
-import io.github.charlietap.chasm.type.DefinedType
 import io.github.charlietap.chasm.type.MemoryType
-import io.github.charlietap.chasm.type.ReferenceType
-import io.github.charlietap.chasm.type.TagType
+import io.github.charlietap.chasm.type.table.ModuleTypes
+import io.github.charlietap.chasm.type.table.TypeWord
 
 fun moduleDeclarations(
-    definedTypes: List<DefinedType> = emptyList(),
+    types: ModuleTypes = ModuleTypes.Empty,
     imports: List<Import> = emptyList(),
     functionTypeIndices: IntArray = IntArray(0),
     tables: List<TableDeclaration> = emptyList(),
     memories: List<MemoryType> = emptyList(),
-    tags: List<TagType> = emptyList(),
+    tags: List<ModuleTagType> = emptyList(),
     globals: List<GlobalDeclaration> = emptyList(),
     exports: List<Export> = emptyList(),
     startFunction: Index.FunctionIndex? = null,
@@ -31,7 +30,7 @@ fun moduleDeclarations(
     dataSegments: List<DataSegmentDeclaration> = emptyList(),
     names: ModuleNames = ModuleNames.NONE,
 ) = ModuleDeclarations(
-    definedTypes = definedTypes,
+    types = types,
     imports = imports,
     functionTypeIndices = functionTypeIndices,
     tables = tables,
@@ -50,7 +49,7 @@ fun constantExpression(
 ) = ConstantExpression(instructions.toList())
 
 fun elementSegmentDeclaration(
-    type: ReferenceType = ReferenceType.RefNull(AbstractHeapType.Func),
+    type: TypeWord = TypeWord.abstract(TypeWord.FUNC, nullable = true),
     initExpressions: List<ConstantExpression> = emptyList(),
     mode: ElementSegmentDeclaration.Mode = ElementSegmentDeclaration.Mode.Passive,
 ) = ElementSegmentDeclaration(type, initExpressions, mode)

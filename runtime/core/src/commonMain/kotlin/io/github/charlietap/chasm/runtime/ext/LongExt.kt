@@ -14,8 +14,7 @@ import io.github.charlietap.chasm.runtime.exception.InvocationException
 import io.github.charlietap.chasm.runtime.value.ExecutionValue
 import io.github.charlietap.chasm.runtime.value.NumberValue
 import io.github.charlietap.chasm.runtime.value.ReferenceValue
-import io.github.charlietap.chasm.type.NumberType
-import io.github.charlietap.chasm.type.ValueType
+import io.github.charlietap.chasm.type.table.TypeWord
 
 @InternalChasmApi
 fun Long.toReferenceValue(): ReferenceValue = ReferenceValueDecoder(this)
@@ -53,17 +52,14 @@ inline fun Long.isNullableReference(): Boolean = (this and RV_TYPE_MASK) == RV_T
 inline fun Long.isExternReference(): Boolean = (this and RV_TYPE_MASK) == RV_TYPE_EXTERN
 
 @InternalChasmApi
-inline fun Long.toExecutionValue(
-    type: ValueType,
-): ExecutionValue = when (type) {
-    is ValueType.Number -> when (type.numberType) {
-        NumberType.I32 -> NumberValue.I32(this.toInt())
-        NumberType.I64 -> NumberValue.I64(this)
-        NumberType.F32 -> NumberValue.F32(Float.fromBits(this.toInt()))
-        NumberType.F64 -> NumberValue.F64(Double.fromBits(this))
+fun Long.toExecutionValue(
+    type: TypeWord,
+): ExecutionValue {
+    return when (type.bits) {
+        TypeWord.I32 -> NumberValue.I32(toInt())
+        TypeWord.I64 -> NumberValue.I64(this)
+        TypeWord.F32 -> NumberValue.F32(Float.fromBits(toInt()))
+        TypeWord.F64 -> NumberValue.F64(Double.fromBits(this))
+        else -> toReferenceValue()
     }
-    is ValueType.Reference -> this.toReferenceValue()
-    is ValueType.Bottom,
-    is ValueType.Vector,
-    -> TODO()
 }

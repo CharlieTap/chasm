@@ -9,12 +9,13 @@ import io.github.charlietap.chasm.runtime.execution.ExecutionContext
 import io.github.charlietap.chasm.runtime.host.RawHostFunction
 import io.github.charlietap.chasm.runtime.host.RawHostModuleInstance
 import io.github.charlietap.chasm.runtime.host.RawHostResources
-import io.github.charlietap.chasm.type.FunctionType
+import io.github.charlietap.chasm.type.table.CanonicalFunctionType
+import io.github.charlietap.chasm.type.table.TypeWord
 
 internal interface HostCallAdapters {
 
     fun adapt(
-        type: FunctionType,
+        type: CanonicalFunctionType,
         function: HostFunction,
     ): RawHostFunction
 }
@@ -26,12 +27,12 @@ internal class InterpreterHostCallAdapters(
 ) : HostCallAdapters {
 
     override fun adapt(
-        type: FunctionType,
+        type: CanonicalFunctionType,
         function: HostFunction,
     ): RawHostFunction {
 
-        val parameterSlots = codec.slots(type.params.types)
-        val resultSlots = codec.slots(type.results.types)
+        val parameterSlots = ReferenceSlots(type.parameters)
+        val resultSlots = ReferenceSlots(type.results)
 
         return if (parameterSlots.isEmpty && resultSlots.isEmpty) {
             NumericHostCall(function, resources)
@@ -115,19 +116,14 @@ internal class ReferenceHostCall(
         lane: Array<Any?>,
         results: HostResults,
     ) {
-
-        val valueIndices = resultSlots.valueIndices
-        val types = resultSlots.types
-
-        for (position in valueIndices.indices) {
-            val index = valueIndices[position]
+        for (index in resultSlots.valueIndices) {
             val slot = results + index
-            stack[slot] = encodeResult(types[position], lane[slot], index)
+            stack[slot] = encodeResult(resultSlots.type(index), lane[slot], index)
         }
     }
 
     private fun encodeResult(
-        type: ResolvedReferenceType,
+        type: TypeWord,
         value: Any?,
         index: Int,
     ): Long {

@@ -1,21 +1,19 @@
 package io.github.charlietap.chasm.compiled.format
 
-import io.github.charlietap.chasm.fixture.type.constMutability
 import io.github.charlietap.chasm.fixture.type.functionType
-import io.github.charlietap.chasm.fixture.type.globalType
 import io.github.charlietap.chasm.fixture.type.i32AddressType
 import io.github.charlietap.chasm.fixture.type.i32ValueType
 import io.github.charlietap.chasm.fixture.type.i64ValueType
 import io.github.charlietap.chasm.fixture.type.limits
 import io.github.charlietap.chasm.fixture.type.memoryType
-import io.github.charlietap.chasm.fixture.type.refNullReferenceType
 import io.github.charlietap.chasm.fixture.type.resultType
-import io.github.charlietap.chasm.fixture.type.tableType
-import io.github.charlietap.chasm.fixture.type.varMutability
-import io.github.charlietap.chasm.type.AbstractHeapType
+import io.github.charlietap.chasm.fixture.type.table.abstractTypeWord
+import io.github.charlietap.chasm.fixture.type.table.canonicalTableType
+import io.github.charlietap.chasm.fixture.type.table.i32TypeWord
+import io.github.charlietap.chasm.fixture.type.table.i64TypeWord
+import io.github.charlietap.chasm.fixture.type.table.moduleTypes
 import io.github.charlietap.chasm.type.CompositeType
 import io.github.charlietap.chasm.type.ConcreteHeapType
-import io.github.charlietap.chasm.type.DefinedType
 import io.github.charlietap.chasm.type.FieldType
 import io.github.charlietap.chasm.type.Mutability
 import io.github.charlietap.chasm.type.PackedType
@@ -23,6 +21,8 @@ import io.github.charlietap.chasm.type.RecursiveType
 import io.github.charlietap.chasm.type.StorageType
 import io.github.charlietap.chasm.type.StructType
 import io.github.charlietap.chasm.type.SubType
+import io.github.charlietap.chasm.type.table.ModuleTypes
+import io.github.charlietap.chasm.type.table.TypeWord
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -42,28 +42,26 @@ class ModuleTableTest {
                 CompositeType.Struct(StructType(listOf(FieldType(StorageType.Packed(PackedType.I8), Mutability.Var)))),
             ),
         )
-        val group = RecursiveType(subTypes, RecursiveType.State.CLOSED)
-        val function = DefinedType(group, 0, 0)
-        val struct = DefinedType(group, 1, 1)
+        val group = RecursiveType(subTypes)
         val content = ModuleTableContent(
-            types = TypeSection(listOf(function, struct), listOf(TypeGroupKey(1L, -2L))),
+            types = TypeSection(moduleTypes(listOf(group)), listOf(TypeGroupKey(1L, -2L))),
             imports = listOf(
                 ImportRow.Function("env", "f", 0),
-                ImportRow.Global("env", "g", globalType(i32ValueType(), constMutability())),
+                ImportRow.Global("env", "g", i32TypeWord()),
             ),
             exports = listOf(
                 ExportRow.Function("run", 1, 0, "run_name", listOf("x")),
                 ExportRow.Memory("memory", 0, memoryType(i32AddressType(), limits(1u, 2u))),
             ),
             functions = FunctionSection(1, intArrayOf(0)),
-            tables = listOf(TableRow(tableType(i32AddressType(), refNullReferenceType(AbstractHeapType.Func), limits(4u)), ValueSource.Program(0))),
+            tables = listOf(TableRow(canonicalTableType(i32AddressType(), abstractTypeWord(TypeWord.FUNC, nullable = true), limits(4u)), ValueSource.Program(0))),
             memories = listOf(memoryType(i32AddressType(), limits(1u, 2u))),
             tags = intArrayOf(0),
             globals = GlobalSection(
-                listOf(globalType(i64ValueType(), varMutability())),
+                listOf(i64TypeWord().mutable()),
                 listOf(GlobalRow(0, ValueSource.Bits(-7L)), GlobalRow(0, ValueSource.Global(0))),
             ),
-            elements = listOf(ElementRow(3, refNullReferenceType(AbstractHeapType.Func), listOf(ValueSource.Function(1), ValueSource.Program(0)))),
+            elements = listOf(ElementRow(3, abstractTypeWord(TypeWord.FUNC, nullable = true), listOf(ValueSource.Function(1), ValueSource.Program(0)))),
             data = listOf(DataRow(2, 4L, 2)),
             tableSteps = listOf(
                 TableStep.CopyElement(0, ValueSource.Bits(0L), 0),
@@ -76,25 +74,26 @@ class ModuleTableTest {
         )
 
         val resource = ModuleTableWriter().write(content, byteArrayOf(1, 2, 3, 4, 5, 6))
-        val reader = ModuleTableReader(HeapTypeDecoder())
+        val reader = ModuleTableReader()
         val header = reader.header(resource.bytes)
         val table = reader.table(resource.bytes.copyOf(header.tableLength))
-        val types = table.types()
+        val section = table.types()
+        val types = section.moduleTypes.types
 
         assertEquals(resource.key, header.key)
         assertEquals(resource.bytes.size.toLong(), header.resourceLength)
-        assertEquals(content.types.definedTypes, types.definedTypes)
-        assertEquals(content.types.groupKeys, types.groupKeys)
-        assertEquals(content.imports, table.imports(types.definedTypes))
-        assertEquals(content.exports, table.exports(types.definedTypes))
+        assertEquals(content.types.moduleTypes, section.moduleTypes)
+        assertEquals(content.types.groupKeys, section.groupKeys)
+        assertEquals(content.imports, table.imports(types))
+        assertEquals(content.exports, table.exports(types))
         assertEquals(1, table.functions().startFunction)
         assertContentEquals(intArrayOf(0), table.functions().typeIndices)
-        assertEquals(content.tables, table.tables(types.definedTypes))
+        assertEquals(content.tables, table.tables(types))
         assertEquals(content.memories, table.memories())
         assertContentEquals(intArrayOf(0), table.tags())
-        assertEquals(content.globals.types, table.globals(types.definedTypes).types)
-        assertEquals(content.globals.rows, table.globals(types.definedTypes).rows)
-        assertEquals(content.elements, table.elements(types.definedTypes))
+        assertEquals(content.globals.types, table.globals(types).types)
+        assertEquals(content.globals.rows, table.globals(types).rows)
+        assertEquals(content.elements, table.elements(types))
         assertEquals(content.data, table.data())
         assertEquals(content.tableSteps, table.tableSteps())
         assertEquals(content.memorySteps, table.memorySteps())
@@ -109,7 +108,7 @@ class ModuleTableTest {
     fun `a function fill step reads back its table, offset and functions`() {
 
         val content = ModuleTableContent(
-            types = TypeSection(emptyList(), emptyList()),
+            types = TypeSection(ModuleTypes.Empty, emptyList()),
             imports = emptyList(),
             exports = emptyList(),
             functions = FunctionSection(null, intArrayOf()),
@@ -127,7 +126,7 @@ class ModuleTableTest {
         )
 
         val resource = ModuleTableWriter().write(content, byteArrayOf())
-        val step = assertIs<TableStep.FillFunctions>(ModuleTableReader(HeapTypeDecoder()).table(resource.bytes).tableSteps().single())
+        val step = assertIs<TableStep.FillFunctions>(ModuleTableReader().table(resource.bytes).tableSteps().single())
 
         assertEquals(2, step.table)
         assertEquals(ValueSource.Global(1), step.offset)
@@ -137,14 +136,14 @@ class ModuleTableTest {
     @Test
     fun `a resource with another magic is rejected`() {
 
-        assertFailsWith<MalformedModuleTableException> { ModuleTableReader(HeapTypeDecoder()).header(ByteArray(32)) }
+        assertFailsWith<MalformedModuleTableException> { ModuleTableReader().header(ByteArray(32)) }
     }
 
     @Test
     fun `two resources that differ only in a payload byte have different keys`() {
 
         val content = ModuleTableContent(
-            types = TypeSection(emptyList(), emptyList()),
+            types = TypeSection(ModuleTypes.Empty, emptyList()),
             imports = emptyList(),
             exports = emptyList(),
             functions = FunctionSection(null, intArrayOf()),

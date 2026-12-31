@@ -3,7 +3,6 @@ package io.github.charlietap.chasm.executor.instantiator.runtime
 import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Ok
 import io.github.charlietap.chasm.declarations.ConstantInstruction
-import io.github.charlietap.chasm.declarations.ModuleTypeResolver
 import io.github.charlietap.chasm.executor.instantiator.ConstantExpressionEvaluator
 import io.github.charlietap.chasm.fixture.ast.module.functionIndex
 import io.github.charlietap.chasm.fixture.ast.module.globalIndex
@@ -11,14 +10,13 @@ import io.github.charlietap.chasm.fixture.executor.instantiator.constantExpressi
 import io.github.charlietap.chasm.fixture.runtime.instance.globalInstance
 import io.github.charlietap.chasm.fixture.runtime.instance.moduleInstance
 import io.github.charlietap.chasm.fixture.runtime.store
+import io.github.charlietap.chasm.fixture.type.table.abstractTypeWord
 import io.github.charlietap.chasm.runtime.address.Address
-import io.github.charlietap.chasm.runtime.encoder.HeapTypeEncoder
+import io.github.charlietap.chasm.runtime.encoder.RV_NULL
 import io.github.charlietap.chasm.runtime.encoder.RV_SHIFT_BITS
 import io.github.charlietap.chasm.runtime.encoder.RV_TYPE_FUNCTION
 import io.github.charlietap.chasm.runtime.encoder.RV_TYPE_I31
-import io.github.charlietap.chasm.runtime.encoder.RV_TYPE_NULL
 import io.github.charlietap.chasm.runtime.error.InvocationError
-import io.github.charlietap.chasm.type.AbstractHeapType
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -29,12 +27,11 @@ class ConstantExpressionEvaluatorTest {
         functionAddresses = mutableListOf(Address.Function(40), Address.Function(41)),
         globalAddresses = mutableListOf(Address.Global(1), Address.Global(0)),
     )
-    private val types = ModuleTypeResolver(emptyList(), IntArray(0))
 
     private fun evaluate(
         vararg instructions: ConstantInstruction,
     ) =
-        ConstantExpressionEvaluator(store, instance, types, constantExpression(*instructions))
+        ConstantExpressionEvaluator(store, instance, constantExpression(*instructions))
 
     @Test
     fun `integer arithmetic wraps and keeps operand order`() {
@@ -76,8 +73,7 @@ class ConstantExpressionEvaluatorTest {
 
     @Test
     fun `references encode as the runtime stores them`() {
-        val nullFunction = (HeapTypeEncoder(AbstractHeapType.Func).toLong() shl RV_SHIFT_BITS) or RV_TYPE_NULL
-        assertEquals(Ok(nullFunction), evaluate(ConstantInstruction.RefNull(AbstractHeapType.Func)))
+        assertEquals(Ok(RV_NULL), evaluate(ConstantInstruction.RefNull(abstractTypeWord(nullable = true))))
         assertEquals(
             Ok((0x7FFFFFFFL shl RV_SHIFT_BITS) or RV_TYPE_I31),
             evaluate(ConstantInstruction.I32Const(-1), ConstantInstruction.RefI31),

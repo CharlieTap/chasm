@@ -4,11 +4,11 @@ import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.getOrElse
 import io.github.charlietap.chasm.ast.module.DataSegment
+import io.github.charlietap.chasm.type.table.CanonicalResultType
 import io.github.charlietap.chasm.validator.context.ModuleValidationContext
 import io.github.charlietap.chasm.validator.error.ModuleValidatorError
 import io.github.charlietap.chasm.validator.ext.memoryType
 import io.github.charlietap.chasm.validator.ext.word
-import io.github.charlietap.chasm.validator.type.CanonicalResultType
 
 internal fun ActiveDataSegmentScope(
     context: ModuleValidationContext,

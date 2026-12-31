@@ -16,8 +16,8 @@ import io.github.charlietap.chasm.embedding.shapes.ImportDefinition
 import io.github.charlietap.chasm.embedding.shapes.Memory
 import io.github.charlietap.chasm.embedding.shapes.Module
 import io.github.charlietap.chasm.embedding.shapes.Store
-import io.github.charlietap.chasm.runtime.type.ExternalType
 import io.github.charlietap.chasm.system1.WasiResult
+import io.github.charlietap.chasm.type.ExternalType
 import io.github.charlietap.corpus.lib.CorpusResult
 import io.github.charlietap.corpus.lib.fixture.Fixture
 import io.github.charlietap.corpus.lib.fixture.FixtureImport

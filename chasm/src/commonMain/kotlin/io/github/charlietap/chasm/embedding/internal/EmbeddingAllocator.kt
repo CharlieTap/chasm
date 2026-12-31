@@ -1,7 +1,7 @@
 package io.github.charlietap.chasm.embedding.internal
 
 import io.github.charlietap.chasm.runtime.address.Address
-import io.github.charlietap.chasm.runtime.type.RTT
+import io.github.charlietap.chasm.type.table.RTT
 
 internal interface GcAllocator {
 

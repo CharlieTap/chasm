@@ -23,8 +23,6 @@ fun ValueMatcher(
             is AbstractHeapType.Array ->
                 second == ReferenceValue.Null(AbstractHeapType.Array) ||
                     second is ReferenceValue.Array
-            is AbstractHeapType.Bottom ->
-                second is ReferenceValue
             is AbstractHeapType.Eq ->
                 second == ReferenceValue.Null(AbstractHeapType.Eq) ||
                     second == ReferenceValue.Null(AbstractHeapType.Eq) ||

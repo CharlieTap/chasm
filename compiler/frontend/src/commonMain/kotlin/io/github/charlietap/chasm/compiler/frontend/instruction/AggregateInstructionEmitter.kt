@@ -4,16 +4,15 @@ import io.github.charlietap.chasm.cir.AggregateInstruction
 import io.github.charlietap.chasm.cir.ArrayElement
 import io.github.charlietap.chasm.cir.DataIndex
 import io.github.charlietap.chasm.cir.ElementIndex
+import io.github.charlietap.chasm.cir.PackedType
 import io.github.charlietap.chasm.cir.TypeIndex
 import io.github.charlietap.chasm.compiler.frontend.context.FunctionCompilationContext
-import io.github.charlietap.chasm.compiler.frontend.ext.toCir
 import io.github.charlietap.chasm.compiler.frontend.operand.OperandSource
 import io.github.charlietap.chasm.compiler.frontend.operand.OperandSourceKind
 import io.github.charlietap.chasm.compiler.frontend.operand.i32Immediate
 import io.github.charlietap.chasm.compiler.frontend.operand.isImmediate
 import io.github.charlietap.chasm.compiler.frontend.operand.sourceSlot
-import io.github.charlietap.chasm.type.PackedType
-import io.github.charlietap.chasm.cir.ReferenceType as CirReferenceType
+import io.github.charlietap.chasm.type.table.TypeWord
 
 internal fun FunctionCompilationContext.emitStructNew(
     firstFieldSlot: Int,
@@ -49,7 +48,7 @@ internal fun FunctionCompilationContext.emitStructGet(
             destinationSlot,
             type,
             fieldIndex,
-            checkNotNull(packedType).toCir(),
+            checkNotNull(packedType),
         ),
     )
     false -> emit(
@@ -58,7 +57,7 @@ internal fun FunctionCompilationContext.emitStructGet(
             destinationSlot,
             type,
             fieldIndex,
-            checkNotNull(packedType).toCir(),
+            checkNotNull(packedType),
         ),
     )
 }
@@ -66,7 +65,7 @@ internal fun FunctionCompilationContext.emitStructGet(
 internal fun FunctionCompilationContext.emitRefCastStructGet(
     referenceSlot: Int,
     destinationSlot: Int,
-    typeTest: CirReferenceType,
+    typeTest: TypeWord,
     type: TypeIndex,
     fieldIndex: Int,
 ) = emit(
@@ -282,7 +281,7 @@ internal fun FunctionCompilationContext.emitArrayGet(
                     field.i32Immediate,
                     destinationSlot,
                     type,
-                    checkNotNull(packedType).toCir(),
+                    checkNotNull(packedType),
                 ),
             )
         } else {
@@ -292,7 +291,7 @@ internal fun FunctionCompilationContext.emitArrayGet(
                     field.sourceSlot,
                     destinationSlot,
                     type,
-                    checkNotNull(packedType).toCir(),
+                    checkNotNull(packedType),
                 ),
             )
         }
@@ -303,7 +302,7 @@ internal fun FunctionCompilationContext.emitArrayGet(
                     field.i32Immediate,
                     destinationSlot,
                     type,
-                    checkNotNull(packedType).toCir(),
+                    checkNotNull(packedType),
                 ),
             )
         } else {
@@ -313,7 +312,7 @@ internal fun FunctionCompilationContext.emitArrayGet(
                     field.sourceSlot,
                     destinationSlot,
                     type,
-                    checkNotNull(packedType).toCir(),
+                    checkNotNull(packedType),
                 ),
             )
         }

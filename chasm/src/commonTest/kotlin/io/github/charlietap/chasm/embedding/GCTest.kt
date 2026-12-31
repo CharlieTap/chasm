@@ -7,7 +7,7 @@ import io.github.charlietap.chasm.embedding.reference.arrayLength
 import io.github.charlietap.chasm.embedding.reference.readArrayElements
 import io.github.charlietap.chasm.fixture.runtime.store
 import io.github.charlietap.chasm.fixture.type.fieldType
-import io.github.charlietap.chasm.runtime.type.RTT
+import io.github.charlietap.chasm.type.table.RTT
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals

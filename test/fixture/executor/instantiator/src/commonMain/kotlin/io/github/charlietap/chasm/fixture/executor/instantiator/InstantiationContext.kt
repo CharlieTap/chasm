@@ -8,13 +8,13 @@ import io.github.charlietap.chasm.fixture.config.runtimeConfig
 import io.github.charlietap.chasm.fixture.runtime.store
 import io.github.charlietap.chasm.runtime.instance.ModuleInstance
 import io.github.charlietap.chasm.runtime.store.Store
-import io.github.charlietap.chasm.runtime.type.RuntimeTypeMap
+import io.github.charlietap.chasm.type.table.InstanceTypes
 
 fun instantiationContext(
     store: Store = store(),
     module: ModuleDeclarations = moduleDeclarations(),
     config: RuntimeConfig = runtimeConfig(),
-    runtimeTypes: RuntimeTypeMap = store.heap.registerRuntimeTypes(module.definedTypes),
+    types: InstanceTypes = store.types.allocate(module.types)!!,
     instance: ModuleInstance? = null,
     data: DataPayloads = DataPayloads(
         Array(module.dataSegments.size) { index -> module.dataSegments[index].bytes },
@@ -23,7 +23,7 @@ fun instantiationContext(
     store = store,
     module = module,
     config = config,
-    runtimeTypes = runtimeTypes,
+    types = types,
     data = data,
     instance = instance,
 )

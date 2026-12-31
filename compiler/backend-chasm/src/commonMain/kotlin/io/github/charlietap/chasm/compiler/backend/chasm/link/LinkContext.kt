@@ -2,13 +2,12 @@ package io.github.charlietap.chasm.compiler.backend.chasm.link
 
 import io.github.charlietap.chasm.cir.CirFunction
 import io.github.charlietap.chasm.cir.InstructionIndex
-import io.github.charlietap.chasm.cir.ReferenceType
+import io.github.charlietap.chasm.cir.TypeIndex
 import io.github.charlietap.chasm.compiler.backend.chasm.NO_POSITIONS
-import io.github.charlietap.chasm.compiler.backend.chasm.ext.toRuntime
 import io.github.charlietap.chasm.compiler.backend.chasm.unlinkedCheckpointsBefore
 import io.github.charlietap.chasm.runtime.dispatch.DispatchableInstruction
 import io.github.charlietap.chasm.runtime.ext.data
-import io.github.charlietap.chasm.runtime.ext.default
+import io.github.charlietap.chasm.runtime.ext.defaultBits
 import io.github.charlietap.chasm.runtime.ext.element
 import io.github.charlietap.chasm.runtime.ext.function
 import io.github.charlietap.chasm.runtime.ext.global
@@ -25,14 +24,13 @@ import io.github.charlietap.chasm.runtime.store.Fuel
 import io.github.charlietap.chasm.runtime.store.Interrupt
 import io.github.charlietap.chasm.runtime.store.Store
 import io.github.charlietap.chasm.runtime.type.ReferenceTypeTest
-import io.github.charlietap.chasm.runtime.type.RuntimeTypeMap
-import io.github.charlietap.chasm.type.DefinedType
-import io.github.charlietap.chasm.type.ext.arrayType
-import io.github.charlietap.chasm.type.ext.structType
+import io.github.charlietap.chasm.type.table.RTT
+import io.github.charlietap.chasm.type.table.TypeWord
+import io.github.charlietap.chasm.type.table.Types
 
 internal class LinkContext(
     val instance: ModuleInstance,
-    val runtimeTypes: RuntimeTypeMap,
+    val types: Types,
     val functionAddresses: IntArray,
     val functions: Array<FunctionInstance>,
     val tables: Array<TableInstance>,
@@ -40,7 +38,6 @@ internal class LinkContext(
     val globals: Array<GlobalInstance>,
     val elements: Array<ElementInstance>,
     val data: Array<DataInstance>,
-    val definedTypes: List<DefinedType>,
     val fuel: Fuel?,
     val interrupt: Interrupt?,
 ) {
@@ -98,7 +95,7 @@ internal class LinkContext(
 
     fun forWorker(): LinkContext = LinkContext(
         instance = instance,
-        runtimeTypes = runtimeTypes,
+        types = types,
         functionAddresses = functionAddresses,
         functions = functions,
         tables = tables,
@@ -106,40 +103,37 @@ internal class LinkContext(
         globals = globals,
         elements = elements,
         data = data,
-        definedTypes = definedTypes,
         fuel = fuel,
         interrupt = interrupt,
     )
 
-    private val structDefaults = arrayOfNulls<LongArray>(definedTypes.size)
-    private val arrayDefaults = LongArray(definedTypes.size)
-    private val arrayDefaultsResolved = BooleanArray(definedTypes.size)
+    private val structDefaults = arrayOfNulls<LongArray>(instance.types.count)
 
-    fun structDefaults(
-        typeIndex: Int,
-    ): LongArray = structDefaults[typeIndex] ?: run {
-        val fields = checkNotNull(definedTypes[typeIndex].asSubType.compositeType.structType()) {
-            "type $typeIndex is not a struct type"
-        }.fields
-        LongArray(fields.size) { index -> fields[index].default() }.also { defaults -> structDefaults[typeIndex] = defaults }
+    fun rtt(type: TypeIndex): RTT {
+        return instance.types.rtt(type.index)
     }
 
-    fun arrayDefault(
-        typeIndex: Int,
-    ): Long {
-        if (arrayDefaultsResolved[typeIndex]) return arrayDefaults[typeIndex]
-        val array = checkNotNull(definedTypes[typeIndex].asSubType.compositeType.arrayType()) {
-            "type $typeIndex is not an array type"
+    fun structDefaults(type: TypeIndex): LongArray {
+
+        val known = structDefaults[type.index]
+        if (known != null) {
+            return known
         }
-        return array.fieldType.default().also { default ->
-            arrayDefaults[typeIndex] = default
-            arrayDefaultsResolved[typeIndex] = true
-        }
+
+        val struct = rtt(type).value
+        val defaults = LongArray(types.fieldCount(struct)) { index -> types.field(struct, index).defaultBits }
+        structDefaults[type.index] = defaults
+
+        return defaults
     }
 
-    fun typeTest(
-        type: ReferenceType,
-    ): ReferenceTypeTest = ReferenceTypeTest.from(type.toRuntime(), runtimeTypes)
+    fun arrayDefault(type: TypeIndex): Long {
+        return types.field(rtt(type).value, 0).defaultBits
+    }
+
+    fun typeTest(type: TypeWord): ReferenceTypeTest {
+        return ReferenceTypeTest.from(instance.types.instantiate(type))
+    }
 }
 
 private val PENDING_WASM_CALL = DispatchableInstruction { _, _, _ -> error("pending Wasm call cannot be dispatched") }
@@ -147,10 +141,9 @@ private val PENDING_WASM_CALL = DispatchableInstruction { _, _, _ -> error("pend
 internal fun createLinkContext(
     store: Store,
     instance: ModuleInstance,
-    definedTypes: List<DefinedType>,
 ): LinkContext = LinkContext(
     instance = instance,
-    runtimeTypes = instance.runtimeTypes,
+    types = store.types.table,
     functionAddresses = IntArray(instance.functionAddresses.size) { index -> instance.functionAddresses[index].address },
     functions = Array(instance.functionAddresses.size) { index -> store.function(instance.functionAddresses[index]) },
     tables = Array(instance.tableAddresses.size) { index -> store.table(instance.tableAddresses[index]) },
@@ -158,7 +151,6 @@ internal fun createLinkContext(
     globals = Array(instance.globalAddresses.size) { index -> store.global(instance.globalAddresses[index]) },
     elements = Array(instance.elemAddresses.size) { index -> store.element(instance.elemAddresses[index]) },
     data = Array(instance.dataAddresses.size) { index -> store.data(instance.dataAddresses[index]) },
-    definedTypes = definedTypes,
     fuel = store.fuel.takeIf { it.metered },
     interrupt = store.interrupt.takeIf { it.enabled },
 )

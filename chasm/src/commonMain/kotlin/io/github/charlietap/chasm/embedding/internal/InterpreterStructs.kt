@@ -4,9 +4,8 @@ import io.github.charlietap.chasm.host.HostGcType
 import io.github.charlietap.chasm.reference.StructReference
 import io.github.charlietap.chasm.runtime.heap.WasmHeap
 import io.github.charlietap.chasm.runtime.host.withScope
-import io.github.charlietap.chasm.runtime.type.RTT
-import io.github.charlietap.chasm.type.FieldType
-import io.github.charlietap.chasm.type.Mutability
+import io.github.charlietap.chasm.type.table.RTT
+import io.github.charlietap.chasm.type.table.TypeWord
 
 internal interface StructAccess {
 
@@ -66,8 +65,8 @@ internal class InterpreterStructs(
     ): Long {
 
         val held = codec.struct(struct)
-        val field = heap.runtimeStructFieldType(HostGcType(held.runtimeType), index)
-        require(referenceType(field) == null) { "field $index holds a reference" }
+        val field = heap.structField(HostGcType(held.runtimeType), index)
+        require(!field.isReference) { "field $index holds a reference" }
 
         return withAccessorFailures {
             packedValue(field, heap.getStructFieldTrusted(held.raw, index))
@@ -90,8 +89,8 @@ internal class InterpreterStructs(
             checkRange(bufferOffset, count, buffer.size)
             for (field in 0 until count) {
                 val index = offset + field
-                val fieldType = heap.runtimeStructFieldType(type, index)
-                require(referenceType(fieldType) == null) { "field $index holds a reference" }
+                val fieldType = heap.structField(type, index)
+                require(!fieldType.isReference) { "field $index holds a reference" }
                 buffer[bufferOffset + field] = packedValue(fieldType, heap.getStructFieldTrusted(held.raw, index))
             }
         }
@@ -103,8 +102,8 @@ internal class InterpreterStructs(
     ): Any? {
 
         val held = codec.struct(struct)
-        val field = heap.runtimeStructFieldType(HostGcType(held.runtimeType), index)
-        requireNotNull(referenceType(field)) { "field $index holds a number" }
+        val field = heap.structField(HostGcType(held.runtimeType), index)
+        require(field.isReference) { "field $index holds a number" }
 
         return withAccessorFailures {
             codec.decode(heap.getStructFieldTrusted(held.raw, index))
@@ -118,8 +117,8 @@ internal class InterpreterStructs(
     ) {
 
         val held = codec.struct(struct)
-        val field = heap.runtimeStructFieldType(HostGcType(held.runtimeType), index)
-        require(referenceType(field) == null) { "field $index holds a reference" }
+        val field = heap.structField(HostGcType(held.runtimeType), index)
+        require(!field.isReference) { "field $index holds a reference" }
         requireMutable(field, index)
 
         withAccessorFailures {
@@ -135,13 +134,14 @@ internal class InterpreterStructs(
 
         val held = codec.struct(struct)
         val type = HostGcType(held.runtimeType)
-        val reference = requireNotNull(codec.structFieldTypes(type)[index]) { "field $index holds a number" }
-        requireMutable(heap.runtimeStructFieldType(type, index), index)
+        val field = heap.structField(type, index)
+        require(field.isReference) { "field $index holds a number" }
+        requireMutable(field, index)
 
         withAccessorFailures {
             heap.withScope {
                 heap.rootScoped(held.raw)
-                heap.setStructFieldTrusted(held.raw, index, codec.encode(reference, value))
+                heap.setStructFieldTrusted(held.raw, index, codec.encode(field, value))
             }
         }
     }
@@ -154,20 +154,19 @@ internal class InterpreterStructs(
 
         require(heap.isStructType(type)) { "$type is not a struct type" }
 
-        val fieldTypes = codec.structFieldTypes(type)
-        val count = fieldTypes.size
-        val hasReferences = fieldTypes.any { fieldType -> fieldType != null }
+        val count = heap.structFieldCount(type)
+        val hasReferences = (0 until count).any { index -> heap.structField(type, index).isReference }
         require(fields.size >= count) { "the struct has $count fields" }
         require(!hasReferences || references.size >= count) { "the struct has $count fields" }
 
         return withAccessorFailures {
             heap.withScope {
                 val words = LongArray(count) { index ->
-                    val reference = fieldTypes[index]
-                    if (reference == null) {
-                        fields[index]
+                    val field = heap.structField(type, index)
+                    if (field.isReference) {
+                        codec.encode(field, references[index])
                     } else {
-                        codec.encode(reference, references[index])
+                        fields[index]
                     }
                 }
                 heldReferences.struct(allocator.struct(RTT(type.id), words), type.id)
@@ -176,9 +175,9 @@ internal class InterpreterStructs(
     }
 
     private fun requireMutable(
-        field: FieldType,
+        field: TypeWord,
         index: Int,
     ) {
-        require(field.mutability == Mutability.Var) { "field $index is immutable" }
+        require(field.isMutable) { "field $index is immutable" }
     }
 }

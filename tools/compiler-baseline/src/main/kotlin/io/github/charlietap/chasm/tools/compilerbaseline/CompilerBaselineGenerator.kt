@@ -57,7 +57,7 @@ class ChasmModuleInstantiator : CompilerModuleInstantiator {
             store = store,
             module = ModuleDeclarationsFactory(module),
             imports = imports,
-            codeInstaller = { linkStore, instance, _, _ -> Ok(ModuleLinker(linkStore, instance, module, code)) },
+            codeInstaller = { linkStore, instance -> Ok(ModuleLinker(linkStore, instance, code)) },
         )
 }
 

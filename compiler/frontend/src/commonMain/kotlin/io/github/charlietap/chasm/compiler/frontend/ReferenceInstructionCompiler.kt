@@ -1,6 +1,5 @@
 package io.github.charlietap.chasm.compiler.frontend
 
-import io.github.charlietap.chasm.ast.instruction.Instruction
 import io.github.charlietap.chasm.ast.instruction.ReferenceInstruction
 import io.github.charlietap.chasm.ast.instruction.VariableInstruction
 import io.github.charlietap.chasm.ast.module.toInt
@@ -8,7 +7,6 @@ import io.github.charlietap.chasm.compiler.frontend.context.FunctionCompilationC
 import io.github.charlietap.chasm.compiler.frontend.context.function
 import io.github.charlietap.chasm.compiler.frontend.context.global
 import io.github.charlietap.chasm.compiler.frontend.context.globalType
-import io.github.charlietap.chasm.compiler.frontend.ext.toCir
 import io.github.charlietap.chasm.compiler.frontend.instruction.emitGlobalGet
 import io.github.charlietap.chasm.compiler.frontend.instruction.emitRefAsNonNull
 import io.github.charlietap.chasm.compiler.frontend.instruction.emitRefCast
@@ -17,11 +15,7 @@ import io.github.charlietap.chasm.compiler.frontend.instruction.emitRefFunc
 import io.github.charlietap.chasm.compiler.frontend.instruction.emitRefIsNull
 import io.github.charlietap.chasm.compiler.frontend.instruction.emitRefNull
 import io.github.charlietap.chasm.compiler.frontend.instruction.emitRefTest
-import io.github.charlietap.chasm.type.AbstractHeapType
-import io.github.charlietap.chasm.type.ConcreteHeapType
-import io.github.charlietap.chasm.type.ReferenceType
-import io.github.charlietap.chasm.type.ValueType
-import io.github.charlietap.chasm.cir.ReferenceType as CirReferenceType
+import io.github.charlietap.chasm.type.table.TypeWord
 
 internal fun compileGlobalGetInstruction(
     state: FunctionCompilationContext,
@@ -30,7 +24,7 @@ internal fun compileGlobalGetInstruction(
     val global = state.compiler.global(instruction.globalIdx)
     val destination = destination(state, null)
     state.emitGlobalGet(global, destination.slot)
-    completeDestination(state, state.compiler.globalType(instruction.globalIdx).valueType, destination)
+    completeDestination(state, state.compiler.globalType(instruction.globalIdx), destination)
 }
 
 internal fun compileReferenceInstruction(
@@ -39,18 +33,16 @@ internal fun compileReferenceInstruction(
 ) {
     val i32Type = I32_TYPE
     val destination: Destination
-    val resultType: ValueType
+    val resultType: TypeWord
 
     when (instruction) {
         is ReferenceInstruction.RefNull -> {
-            resultType = ValueType.Reference(ReferenceType.RefNull(instruction.type))
+            resultType = instruction.type
             destination = destination(state, null)
-            state.emitRefNull(instruction.type.toCir(), destination.slot)
+            state.emitRefNull(destination.slot)
         }
         is ReferenceInstruction.RefFunc -> {
-            resultType = ValueType.Reference(
-                ReferenceType.Ref(ConcreteHeapType.Defined(state.compiler.types.functionType(instruction.funcIdx))),
-            )
+            resultType = TypeWord.concrete(state.compiler.functionTypes[instruction.funcIdx.toInt()], nullable = false)
             destination = destination(state, null)
             state.emitRefFunc(state.compiler.function(instruction.funcIdx), destination.slot)
         }
@@ -62,8 +54,7 @@ internal fun compileReferenceInstruction(
         }
         is ReferenceInstruction.RefAsNonNull -> {
             val operand = state.pop()
-            val type = checkNotNull(operand.type) as ValueType.Reference
-            resultType = ValueType.Reference(ReferenceType.Ref(type.referenceType.heapType))
+            resultType = operand.type.nonNull()
             destination = destination(state, operand)
             state.emitRefAsNonNull(state.materialize(operand), destination.slot)
         }
@@ -82,17 +73,17 @@ internal fun compileReferenceInstruction(
             state.emitRefTest(
                 state.materialize(operand),
                 destination.slot,
-                instruction.referenceType.toCir(),
+                instruction.referenceType,
             )
         }
         is ReferenceInstruction.RefCast -> {
             val operand = state.pop()
-            resultType = ValueType.Reference(instruction.referenceType)
+            resultType = instruction.referenceType
             destination = destination(state, operand)
             state.emitRefCast(
                 state.materialize(operand),
                 destination.slot,
-                instruction.referenceType.toCir(),
+                instruction.referenceType,
             )
         }
     }
@@ -100,13 +91,10 @@ internal fun compileReferenceInstruction(
     completeDestination(state, resultType, destination)
 }
 
-private fun mayHoldI31(type: ValueType?): Boolean {
-    val reference = type as? ValueType.Reference ?: return true
-    return when (reference.referenceType.heapType) {
-        AbstractHeapType.I31,
-        AbstractHeapType.Eq,
-        AbstractHeapType.Any,
-        -> true
-        else -> false
+private fun mayHoldI31(type: TypeWord): Boolean {
+    return when {
+        !type.isReference -> true
+        type.isConcrete -> false
+        else -> type.code == TypeWord.I31 || type.code == TypeWord.EQ || type.code == TypeWord.ANY
     }
 }

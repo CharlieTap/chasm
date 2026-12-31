@@ -1,11 +1,11 @@
 package io.github.charlietap.chasm.compiler.frontend.operand
 
-import io.github.charlietap.chasm.type.ValueType
+import io.github.charlietap.chasm.type.table.TypeWord
 
 internal class Operand {
     var stackIndex: Int = 0
         internal set
-    var type: ValueType? = null
+    var type: TypeWord = TypeWord.Absent
         private set
     var reservedSlot: Int = 0
         private set
@@ -20,7 +20,7 @@ internal class Operand {
     var tracksLocal: Boolean = false
 
     fun reset(
-        type: ValueType?,
+        type: TypeWord,
         reservedSlot: Int,
         sourceKind: OperandSourceKind,
         sourceBits: Long,

@@ -34,7 +34,7 @@ typealias ModuleDeclarationsFactory = (Module) -> ModuleDeclarations
 fun ModuleDeclarationsFactory(
     module: Module,
 ): ModuleDeclarations = ModuleDeclarations(
-    definedTypes = module.definedTypes,
+    types = module.types,
     imports = module.imports,
     functionTypeIndices = IntArray(module.functions.size) { index -> module.functions[index].typeIndex.position() },
     tables = module.tables.map { table -> TableDeclaration(table.type, constantExpression(table.initExpression)) },

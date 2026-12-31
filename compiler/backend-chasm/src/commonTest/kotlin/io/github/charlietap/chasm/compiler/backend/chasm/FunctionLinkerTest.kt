@@ -1,6 +1,7 @@
 package io.github.charlietap.chasm.compiler.backend.chasm
 
 import io.github.charlietap.chasm.ast.instruction.AggregateInstruction
+import io.github.charlietap.chasm.ast.instruction.BlockType
 import io.github.charlietap.chasm.ast.instruction.ControlInstruction
 import io.github.charlietap.chasm.ast.instruction.Expression
 import io.github.charlietap.chasm.ast.instruction.NumericInstruction
@@ -10,7 +11,7 @@ import io.github.charlietap.chasm.ast.module.Function
 import io.github.charlietap.chasm.ast.module.Index
 import io.github.charlietap.chasm.ast.module.Local
 import io.github.charlietap.chasm.ast.module.Module
-import io.github.charlietap.chasm.ast.module.typeResolver
+import io.github.charlietap.chasm.ast.module.toInt
 import io.github.charlietap.chasm.compiler.backend.chasm.ext.localInitialValues
 import io.github.charlietap.chasm.compiler.backend.chasm.ext.toRuntime
 import io.github.charlietap.chasm.fixture.ast.instruction.brIfInstruction
@@ -29,7 +30,6 @@ import io.github.charlietap.chasm.fixture.runtime.stack.vstack
 import io.github.charlietap.chasm.fixture.runtime.store
 import io.github.charlietap.chasm.fixture.type.arrayCompositeType
 import io.github.charlietap.chasm.fixture.type.arrayType
-import io.github.charlietap.chasm.fixture.type.definedType
 import io.github.charlietap.chasm.fixture.type.finalSubType
 import io.github.charlietap.chasm.fixture.type.functionRecursiveType
 import io.github.charlietap.chasm.fixture.type.functionType
@@ -43,6 +43,10 @@ import io.github.charlietap.chasm.fixture.type.referenceValueType
 import io.github.charlietap.chasm.fixture.type.resultType
 import io.github.charlietap.chasm.fixture.type.structCompositeType
 import io.github.charlietap.chasm.fixture.type.structType
+import io.github.charlietap.chasm.fixture.type.table.abstractTypeWord
+import io.github.charlietap.chasm.fixture.type.table.i32TypeWord
+import io.github.charlietap.chasm.fixture.type.table.i64TypeWord
+import io.github.charlietap.chasm.fixture.type.table.moduleTypes
 import io.github.charlietap.chasm.fixture.type.valueStorageType
 import io.github.charlietap.chasm.runtime.dispatch.DispatchableInstruction
 import io.github.charlietap.chasm.runtime.exception.InvocationException
@@ -51,8 +55,8 @@ import io.github.charlietap.chasm.runtime.program.EXIT_IP
 import io.github.charlietap.chasm.runtime.program.Program
 import io.github.charlietap.chasm.runtime.store.Store
 import io.github.charlietap.chasm.type.AbstractHeapType
-import io.github.charlietap.chasm.type.BlockType
 import io.github.charlietap.chasm.type.ValueType
+import io.github.charlietap.chasm.type.table.TypeWord
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -70,7 +74,7 @@ class FunctionLinkerTest {
         val caller = function(
             idx = Index.FunctionIndex(1u),
             typeIndex = Index.TypeIndex(1u),
-            locals = listOf(Local(Index.LocalIndex(0u), i32ValueType())),
+            locals = listOf(Local(Index.LocalIndex(0u), i32TypeWord())),
             body = Expression(
                 ControlInstruction.Call(Index.FunctionIndex(0u)),
                 VariableInstruction.LocalSet(Index.LocalIndex(0u)),
@@ -78,9 +82,11 @@ class FunctionLinkerTest {
             ),
         )
         val module = module(
-            definedTypes = listOf(
-                definedType(recursiveType = functionRecursiveType(targetType), typeIndex = 0),
-                definedType(recursiveType = functionRecursiveType(callerType), typeIndex = 1),
+            types = moduleTypes(
+                listOf(
+                    functionRecursiveType(targetType),
+                    functionRecursiveType(callerType),
+                ),
             ),
             functions = listOf(function(), caller),
         )
@@ -114,9 +120,11 @@ class FunctionLinkerTest {
             ),
         )
         val module = module(
-            definedTypes = listOf(
-                definedType(recursiveType = functionRecursiveType(targetType), typeIndex = 0),
-                definedType(recursiveType = functionRecursiveType(callerType), typeIndex = 1),
+            types = moduleTypes(
+                listOf(
+                    functionRecursiveType(targetType),
+                    functionRecursiveType(callerType),
+                ),
             ),
             functions = listOf(function(), caller),
         )
@@ -132,9 +140,9 @@ class FunctionLinkerTest {
     @Test
     fun writesAFinalNumericResultDirectlyIntoTheFunctionInterface() {
         val module = module(
-            definedTypes = listOf(
-                definedType(
-                    recursiveType = functionRecursiveType(
+            types = moduleTypes(
+                listOf(
+                    functionRecursiveType(
                         functionType = functionType(
                             params = resultType(listOf(i32ValueType(), i32ValueType())),
                             results = resultType(listOf(i32ValueType())),
@@ -170,9 +178,9 @@ class FunctionLinkerTest {
     @Test
     fun preservesAnEarlierResultAliasedToAFinalResultSlot() {
         val module = module(
-            definedTypes = listOf(
-                definedType(
-                    recursiveType = functionRecursiveType(
+            types = moduleTypes(
+                listOf(
+                    functionRecursiveType(
                         functionType = functionType(
                             params = resultType(listOf(i32ValueType(), i32ValueType(), i32ValueType())),
                             results = resultType(listOf(i32ValueType(), i32ValueType())),
@@ -204,9 +212,9 @@ class FunctionLinkerTest {
     @Test
     fun foldsDeferredConstantArithmeticIntoAFrameResult() {
         val module = module(
-            definedTypes = listOf(
-                definedType(
-                    recursiveType = functionRecursiveType(
+            types = moduleTypes(
+                listOf(
+                    functionRecursiveType(
                         functionType = functionType(
                             results = resultType(listOf(i32ValueType())),
                         ),
@@ -238,9 +246,9 @@ class FunctionLinkerTest {
     @Test
     fun reusesTheLowestConsumedSlotForChainedExpressions() {
         val module = module(
-            definedTypes = listOf(
-                definedType(
-                    recursiveType = functionRecursiveType(
+            types = moduleTypes(
+                listOf(
+                    functionRecursiveType(
                         functionType = functionType(
                             results = resultType(listOf(i32ValueType())),
                         ),
@@ -270,14 +278,14 @@ class FunctionLinkerTest {
     @Test
     fun skipsDefaultInitializationForALocalThatIsOnlyWritten() {
         val module = module(
-            definedTypes = listOf(
-                definedType(
-                    recursiveType = functionRecursiveType(),
+            types = moduleTypes(
+                listOf(
+                    functionRecursiveType(),
                 ),
             ),
         )
         val function = function(
-            locals = listOf(Local(Index.LocalIndex(0u), i32ValueType())),
+            locals = listOf(Local(Index.LocalIndex(0u), i32TypeWord())),
             body = Expression(
                 NumericInstruction.I32Const(20),
                 NumericInstruction.I32Const(22),
@@ -298,16 +306,16 @@ class FunctionLinkerTest {
     @Test
     fun omitsDefaultInitializationAfterAStraightLineWriteBeforeFirstRead() {
         val module = module(
-            definedTypes = listOf(
-                definedType(
-                    recursiveType = functionRecursiveType(
+            types = moduleTypes(
+                listOf(
+                    functionRecursiveType(
                         functionType = functionType(results = resultType(listOf(i32ValueType()))),
                     ),
                 ),
             ),
         )
         val function = function(
-            locals = listOf(Local(Index.LocalIndex(0u), i32ValueType())),
+            locals = listOf(Local(Index.LocalIndex(0u), i32TypeWord())),
             body = Expression(
                 NumericInstruction.I32Const(42),
                 VariableInstruction.LocalSet(Index.LocalIndex(0u)),
@@ -326,16 +334,16 @@ class FunctionLinkerTest {
     @Test
     fun preservesTheValueOfATeeIntoAnUnreadLocal() {
         val module = module(
-            definedTypes = listOf(
-                definedType(
-                    recursiveType = functionRecursiveType(
+            types = moduleTypes(
+                listOf(
+                    functionRecursiveType(
                         functionType = functionType(results = resultType(listOf(i32ValueType()))),
                     ),
                 ),
             ),
         )
         val function = function(
-            locals = listOf(Local(Index.LocalIndex(0u), i32ValueType())),
+            locals = listOf(Local(Index.LocalIndex(0u), i32TypeWord())),
             body = Expression(
                 NumericInstruction.I32Const(42),
                 VariableInstruction.LocalTee(Index.LocalIndex(0u)),
@@ -352,10 +360,10 @@ class FunctionLinkerTest {
     @Test
     fun preservesATrappingProducerForAnUnreadLocal() {
         val module = module(
-            definedTypes = listOf(definedType(recursiveType = functionRecursiveType())),
+            types = moduleTypes(listOf(functionRecursiveType())),
         )
         val function = function(
-            locals = listOf(Local(Index.LocalIndex(0u), i32ValueType())),
+            locals = listOf(Local(Index.LocalIndex(0u), i32TypeWord())),
             body = Expression(
                 NumericInstruction.I32Const(1),
                 NumericInstruction.I32Const(0),
@@ -373,10 +381,10 @@ class FunctionLinkerTest {
     @Test
     fun skipsDefaultInitializationForUnusedDefinedLocals() {
         val module = module(
-            definedTypes = listOf(definedType(recursiveType = functionRecursiveType())),
+            types = moduleTypes(listOf(functionRecursiveType())),
         )
         val function = function(
-            locals = List(8) { index -> Local(Index.LocalIndex(index.toUInt()), i64ValueType()) },
+            locals = List(8) { index -> Local(Index.LocalIndex(index.toUInt()), i64TypeWord()) },
         )
 
         val compiled = compileFunction(module, function)
@@ -387,16 +395,16 @@ class FunctionLinkerTest {
     @Test
     fun preservesDefaultInitializationAcrossAConditionalWrite() {
         val module = module(
-            definedTypes = listOf(
-                definedType(
-                    recursiveType = functionRecursiveType(
+            types = moduleTypes(
+                listOf(
+                    functionRecursiveType(
                         functionType = functionType(results = resultType(listOf(i32ValueType()))),
                     ),
                 ),
             ),
         )
         val function = function(
-            locals = listOf(Local(Index.LocalIndex(0u), i32ValueType())),
+            locals = listOf(Local(Index.LocalIndex(0u), i32TypeWord())),
             body = Expression(
                 NumericInstruction.I32Const(0),
                 ControlInstruction.If(BlockType.Empty),
@@ -417,10 +425,10 @@ class FunctionLinkerTest {
     @Test
     fun skipsDefaultInitializationForALocalReferencedOnlyInUnreachableCode() {
         val module = module(
-            definedTypes = listOf(definedType(recursiveType = functionRecursiveType())),
+            types = moduleTypes(listOf(functionRecursiveType())),
         )
         val function = function(
-            locals = listOf(Local(Index.LocalIndex(0u), i32ValueType())),
+            locals = listOf(Local(Index.LocalIndex(0u), i32TypeWord())),
             body = Expression(
                 ControlInstruction.Unreachable,
                 VariableInstruction.LocalGet(Index.LocalIndex(0u)),
@@ -436,16 +444,16 @@ class FunctionLinkerTest {
     @Test
     fun omitsDefaultInitializationForAStraightLineWriteReadAfterControlFlow() {
         val module = module(
-            definedTypes = listOf(
-                definedType(
-                    recursiveType = functionRecursiveType(
+            types = moduleTypes(
+                listOf(
+                    functionRecursiveType(
                         functionType = functionType(results = resultType(listOf(i32ValueType()))),
                     ),
                 ),
             ),
         )
         val function = function(
-            locals = listOf(Local(Index.LocalIndex(0u), i32ValueType())),
+            locals = listOf(Local(Index.LocalIndex(0u), i32TypeWord())),
             body = Expression(
                 NumericInstruction.I32Const(42),
                 VariableInstruction.LocalSet(Index.LocalIndex(0u)),
@@ -465,9 +473,9 @@ class FunctionLinkerTest {
     @Test
     fun preservesALiveLocalAliasBeforeOverwritingTheLocal() {
         val module = module(
-            definedTypes = listOf(
-                definedType(
-                    recursiveType = functionRecursiveType(
+            types = moduleTypes(
+                listOf(
+                    functionRecursiveType(
                         functionType = functionType(
                             results = resultType(listOf(i32ValueType())),
                         ),
@@ -476,7 +484,7 @@ class FunctionLinkerTest {
             ),
         )
         val function = function(
-            locals = listOf(Local(Index.LocalIndex(0u), i32ValueType())),
+            locals = listOf(Local(Index.LocalIndex(0u), i32TypeWord())),
             body = Expression(
                 NumericInstruction.I32Const(7),
                 VariableInstruction.LocalSet(Index.LocalIndex(0u)),
@@ -498,9 +506,9 @@ class FunctionLinkerTest {
     @Test
     fun compilesSelectFromDeferredImmediates() {
         val module = module(
-            definedTypes = listOf(
-                definedType(
-                    recursiveType = functionRecursiveType(
+            types = moduleTypes(
+                listOf(
+                    functionRecursiveType(
                         functionType = functionType(
                             results = resultType(listOf(i32ValueType())),
                         ),
@@ -526,9 +534,9 @@ class FunctionLinkerTest {
     @Test
     fun eliminatesABitcastOfAMaterializedTemporary() {
         val module = module(
-            definedTypes = listOf(
-                definedType(
-                    recursiveType = functionRecursiveType(
+            types = moduleTypes(
+                listOf(
+                    functionRecursiveType(
                         functionType = functionType(
                             results = resultType(listOf(i32ValueType())),
                         ),
@@ -554,9 +562,9 @@ class FunctionLinkerTest {
     @Test
     fun compilesDualResultWideArithmetic() {
         val module = module(
-            definedTypes = listOf(
-                definedType(
-                    recursiveType = functionRecursiveType(
+            types = moduleTypes(
+                listOf(
+                    functionRecursiveType(
                         functionType = functionType(
                             results = resultType(listOf(i64ValueType(), i64ValueType())),
                         ),
@@ -584,9 +592,9 @@ class FunctionLinkerTest {
     @Test
     fun compilesIfArmsToPatchedProgramTargets() {
         val module = module(
-            definedTypes = listOf(
-                definedType(
-                    recursiveType = functionRecursiveType(
+            types = moduleTypes(
+                listOf(
+                    functionRecursiveType(
                         functionType = functionType(
                             results = resultType(listOf(i32ValueType())),
                         ),
@@ -597,7 +605,7 @@ class FunctionLinkerTest {
         val function = function(
             body = Expression(
                 NumericInstruction.I32Const(0),
-                ControlInstruction.If(BlockType.ValType(i32ValueType())),
+                ControlInstruction.If(BlockType.ValType(i32TypeWord())),
                 NumericInstruction.I32Const(42),
                 ControlInstruction.Else,
                 NumericInstruction.I32Const(7),
@@ -615,9 +623,9 @@ class FunctionLinkerTest {
     @Test
     fun foldsAConstantTrueIfIntoTheReachableArm() {
         val module = module(
-            definedTypes = listOf(
-                definedType(
-                    recursiveType = functionRecursiveType(
+            types = moduleTypes(
+                listOf(
+                    functionRecursiveType(
                         functionType = functionType(
                             results = resultType(listOf(i32ValueType())),
                         ),
@@ -628,7 +636,7 @@ class FunctionLinkerTest {
         val function = function(
             body = Expression(
                 NumericInstruction.I32Const(1),
-                ControlInstruction.If(BlockType.ValType(i32ValueType())),
+                ControlInstruction.If(BlockType.ValType(i32TypeWord())),
                 NumericInstruction.I32Const(42),
                 ControlInstruction.Else,
                 NumericInstruction.I32Const(7),
@@ -646,9 +654,9 @@ class FunctionLinkerTest {
     @Test
     fun foldsAnAlwaysTakenBranchIfIntoUnreachableFallthrough() {
         val module = module(
-            definedTypes = listOf(
-                definedType(
-                    recursiveType = functionRecursiveType(
+            types = moduleTypes(
+                listOf(
+                    functionRecursiveType(
                         functionType = functionType(
                             results = resultType(listOf(i32ValueType())),
                         ),
@@ -658,7 +666,7 @@ class FunctionLinkerTest {
         )
         val function = function(
             body = Expression(
-                ControlInstruction.Block(BlockType.ValType(i32ValueType())),
+                ControlInstruction.Block(BlockType.ValType(i32TypeWord())),
                 NumericInstruction.I32Const(42),
                 NumericInstruction.I32Const(1),
                 ControlInstruction.BrIf(Index.LabelIndex(0u)),
@@ -678,9 +686,9 @@ class FunctionLinkerTest {
     @Test
     fun preservesAPreviouslyReachedTargetAfterFoldingANeverTakenBranch() {
         val module = module(
-            definedTypes = listOf(
-                definedType(
-                    recursiveType = functionRecursiveType(
+            types = moduleTypes(
+                listOf(
+                    functionRecursiveType(
                         functionType = functionType(
                             params = resultType(listOf(i32ValueType())),
                         ),
@@ -706,9 +714,9 @@ class FunctionLinkerTest {
     @Test
     fun preparesOnlyTheSelectedConstantBranchTableTarget() {
         val module = module(
-            definedTypes = listOf(
-                definedType(
-                    recursiveType = functionRecursiveType(
+            types = moduleTypes(
+                listOf(
+                    functionRecursiveType(
                         functionType = functionType(
                             results = resultType(listOf(i32ValueType())),
                         ),
@@ -718,8 +726,8 @@ class FunctionLinkerTest {
         )
         val function = function(
             body = Expression(
-                ControlInstruction.Block(BlockType.ValType(i32ValueType())),
-                ControlInstruction.Block(BlockType.ValType(i32ValueType())),
+                ControlInstruction.Block(BlockType.ValType(i32TypeWord())),
+                ControlInstruction.Block(BlockType.ValType(i32TypeWord())),
                 NumericInstruction.I32Const(42),
                 NumericInstruction.I32Const(1),
                 ControlInstruction.BrTable(
@@ -743,9 +751,9 @@ class FunctionLinkerTest {
     @Test
     fun compilesBranchResultsThroughTakenOnlyPaths() {
         val module = module(
-            definedTypes = listOf(
-                definedType(
-                    recursiveType = functionRecursiveType(
+            types = moduleTypes(
+                listOf(
+                    functionRecursiveType(
                         functionType = functionType(
                             results = resultType(listOf(i32ValueType())),
                         ),
@@ -755,7 +763,7 @@ class FunctionLinkerTest {
         )
         val function = function(
             body = Expression(
-                ControlInstruction.Block(BlockType.ValType(i32ValueType())),
+                ControlInstruction.Block(BlockType.ValType(i32TypeWord())),
                 NumericInstruction.I32Const(42),
                 ControlInstruction.Br(Index.LabelIndex(0u)),
                 NumericInstruction.I32Const(7),
@@ -772,9 +780,9 @@ class FunctionLinkerTest {
     @Test
     fun `branches directly when the result is already in place`() {
         val module = module(
-            definedTypes = listOf(
-                definedType(
-                    recursiveType = functionRecursiveType(
+            types = moduleTypes(
+                listOf(
+                    functionRecursiveType(
                         functionType = functionType(
                             params = resultType(listOf(i32ValueType(), i32ValueType())),
                             results = resultType(listOf(i32ValueType())),
@@ -810,7 +818,7 @@ class FunctionLinkerTest {
     fun compilesDeeplyNestedBlocksIteratively() {
         val depth = 10_000
         val module = module(
-            definedTypes = listOf(definedType(recursiveType = functionRecursiveType())),
+            types = moduleTypes(listOf(functionRecursiveType())),
         )
         val instructions = List(depth) {
             ControlInstruction.Block(BlockType.Empty)
@@ -826,7 +834,7 @@ class FunctionLinkerTest {
     fun materializesAGrowingStackAcrossNestedBlocksWithoutRescanningIt() {
         val depth = 5_000
         val module = module(
-            definedTypes = listOf(definedType(recursiveType = functionRecursiveType())),
+            types = moduleTypes(listOf(functionRecursiveType())),
         )
         val instructions = buildList {
             repeat(depth) { value ->
@@ -849,10 +857,10 @@ class FunctionLinkerTest {
     fun materializesManyAliasesOfTheSameLocalWithoutScanningTheAliasChain() {
         val aliasCount = 5_000
         val module = module(
-            definedTypes = listOf(definedType(recursiveType = functionRecursiveType())),
+            types = moduleTypes(listOf(functionRecursiveType())),
         )
         val function = function(
-            locals = listOf(Local(Index.LocalIndex(0u), i32ValueType())),
+            locals = listOf(Local(Index.LocalIndex(0u), i32TypeWord())),
             body = Expression(
                 buildList {
                     add(NumericInstruction.I32Const(1))
@@ -878,7 +886,7 @@ class FunctionLinkerTest {
     fun resolvesManyDeepBranchesWithoutScanningTheControlStack() {
         val depth = 10_000
         val module = module(
-            definedTypes = listOf(definedType(recursiveType = functionRecursiveType())),
+            types = moduleTypes(listOf(functionRecursiveType())),
         )
         val instructions = buildList {
             repeat(depth) {
@@ -900,9 +908,9 @@ class FunctionLinkerTest {
     @Test
     fun doesNotPreserveAMaterializedLocalAliasAfterAnIfResult() {
         val module = module(
-            definedTypes = listOf(
-                definedType(
-                    recursiveType = functionRecursiveType(
+            types = moduleTypes(
+                listOf(
+                    functionRecursiveType(
                         functionType = functionType(
                             results = resultType(listOf(i32ValueType())),
                         ),
@@ -911,14 +919,14 @@ class FunctionLinkerTest {
             ),
         )
         val function = function(
-            locals = listOf(Local(Index.LocalIndex(0u), i32ValueType())),
+            locals = listOf(Local(Index.LocalIndex(0u), i32TypeWord())),
             body = Expression(
                 NumericInstruction.I32Const(9),
                 VariableInstruction.LocalSet(Index.LocalIndex(0u)),
                 VariableInstruction.LocalGet(Index.LocalIndex(0u)),
                 NumericInstruction.I32Const(1),
                 NumericInstruction.I32And,
-                ControlInstruction.If(BlockType.ValType(i32ValueType())),
+                ControlInstruction.If(BlockType.ValType(i32TypeWord())),
                 VariableInstruction.LocalGet(Index.LocalIndex(0u)),
                 NumericInstruction.I32Const(1),
                 NumericInstruction.I32Add,
@@ -940,9 +948,9 @@ class FunctionLinkerTest {
     @Test
     fun fusesANumericConditionIntoAnIfBranch() {
         val module = module(
-            definedTypes = listOf(
-                definedType(
-                    recursiveType = functionRecursiveType(
+            types = moduleTypes(
+                listOf(
+                    functionRecursiveType(
                         functionType = functionType(
                             results = resultType(listOf(i32ValueType())),
                         ),
@@ -955,7 +963,7 @@ class FunctionLinkerTest {
                 NumericInstruction.F32Const(Float.NaN, Float.NaN.toRawBits()),
                 NumericInstruction.F32Const(0f, 0f.toRawBits()),
                 NumericInstruction.F32Lt,
-                ControlInstruction.If(BlockType.ValType(i32ValueType())),
+                ControlInstruction.If(BlockType.ValType(i32TypeWord())),
                 NumericInstruction.I32Const(42),
                 ControlInstruction.Else,
                 NumericInstruction.I32Const(7),
@@ -973,9 +981,9 @@ class FunctionLinkerTest {
     @Test
     fun fusesASingleBranchResultCopyIntoTheConditionalJump() {
         val module = module(
-            definedTypes = listOf(
-                definedType(
-                    recursiveType = functionRecursiveType(
+            types = moduleTypes(
+                listOf(
+                    functionRecursiveType(
                         functionType = functionType(
                             results = resultType(listOf(i32ValueType())),
                         ),
@@ -1014,7 +1022,7 @@ class FunctionLinkerTest {
             body = Expression(
                 VariableInstruction.LocalGet(Index.LocalIndex(0u)),
                 io.github.charlietap.chasm.ast.instruction.ReferenceInstruction.RefCast(
-                    refNonNullReferenceType(AbstractHeapType.Struct),
+                    abstractTypeWord(TypeWord.STRUCT),
                 ),
                 io.github.charlietap.chasm.ast.instruction.AggregateInstruction.StructGet(
                     Index.TypeIndex(1u),
@@ -1098,36 +1106,30 @@ class FunctionLinkerTest {
 
     @Test
     fun materializesMixedStructOperandsIntoAContiguousRangeBeforePublication() {
-        val valueStruct = definedType(
-            recursiveType = recursiveType(
-                listOf(
-                    finalSubType(
-                        compositeType = structCompositeType(
-                            structType(
-                                listOf(
-                                    immutableFieldType(valueStorageType(i32ValueType())),
-                                    immutableFieldType(valueStorageType(i64ValueType())),
-                                    immutableFieldType(valueStorageType(i32ValueType())),
-                                ),
+        val valueStruct = recursiveType(
+            listOf(
+                finalSubType(
+                    compositeType = structCompositeType(
+                        structType(
+                            listOf(
+                                immutableFieldType(valueStorageType(i32ValueType())),
+                                immutableFieldType(valueStorageType(i64ValueType())),
+                                immutableFieldType(valueStorageType(i32ValueType())),
                             ),
                         ),
                     ),
                 ),
             ),
-            typeIndex = 0,
         )
-        val functionType = definedType(
-            recursiveType = functionRecursiveType(
-                functionType(
-                    params = resultType(listOf(i32ValueType())),
-                    results = resultType(
-                        listOf(
-                            referenceValueType(refNonNullReferenceType(AbstractHeapType.Struct)),
-                        ),
+        val functionType = functionRecursiveType(
+            functionType(
+                params = resultType(listOf(i32ValueType())),
+                results = resultType(
+                    listOf(
+                        referenceValueType(refNonNullReferenceType(AbstractHeapType.Struct)),
                     ),
                 ),
             ),
-            typeIndex = 1,
         )
         val function = function(
             typeIndex = Index.TypeIndex(1u),
@@ -1140,7 +1142,7 @@ class FunctionLinkerTest {
                 AggregateInstruction.StructNew(Index.TypeIndex(0u)),
             ),
         )
-        val module = module(definedTypes = listOf(valueStruct, functionType), functions = listOf(function))
+        val module = module(types = moduleTypes(listOf(valueStruct, functionType)), functions = listOf(function))
         val runtimeStore = store()
         val compiled = compileFunction(module, function, store = runtimeStore)
 
@@ -1154,34 +1156,28 @@ class FunctionLinkerTest {
 
     @Test
     fun reusesAlreadyContiguousFrameOperandsForStructPublication() {
-        val valueStruct = definedType(
-            recursiveType = recursiveType(
-                listOf(
-                    finalSubType(
-                        compositeType = structCompositeType(
-                            structType(
-                                List(2) {
-                                    immutableFieldType(valueStorageType(i32ValueType()))
-                                },
-                            ),
+        val valueStruct = recursiveType(
+            listOf(
+                finalSubType(
+                    compositeType = structCompositeType(
+                        structType(
+                            List(2) {
+                                immutableFieldType(valueStorageType(i32ValueType()))
+                            },
                         ),
                     ),
                 ),
             ),
-            typeIndex = 0,
         )
-        val functionType = definedType(
-            recursiveType = functionRecursiveType(
-                functionType(
-                    params = resultType(listOf(i32ValueType(), i32ValueType())),
-                    results = resultType(
-                        listOf(
-                            referenceValueType(refNonNullReferenceType(AbstractHeapType.Struct)),
-                        ),
+        val functionType = functionRecursiveType(
+            functionType(
+                params = resultType(listOf(i32ValueType(), i32ValueType())),
+                results = resultType(
+                    listOf(
+                        referenceValueType(refNonNullReferenceType(AbstractHeapType.Struct)),
                     ),
                 ),
             ),
-            typeIndex = 1,
         )
         val function = function(
             typeIndex = Index.TypeIndex(1u),
@@ -1195,7 +1191,7 @@ class FunctionLinkerTest {
                 AggregateInstruction.StructNew(Index.TypeIndex(0u)),
             ),
         )
-        val module = module(definedTypes = listOf(valueStruct, functionType), functions = listOf(function))
+        val module = module(types = moduleTypes(listOf(valueStruct, functionType)), functions = listOf(function))
         val runtimeStore = store()
         val compiled = compileFunction(module, function, store = runtimeStore)
 
@@ -1212,33 +1208,27 @@ class FunctionLinkerTest {
 
     @Test
     fun publishesAZeroFieldStructWithoutReadingATemporaryRange() {
-        val valueStruct = definedType(
-            recursiveType = recursiveType(
-                listOf(
-                    finalSubType(
-                        compositeType = structCompositeType(structType(emptyList())),
-                    ),
+        val valueStruct = recursiveType(
+            listOf(
+                finalSubType(
+                    compositeType = structCompositeType(structType(emptyList())),
                 ),
             ),
-            typeIndex = 0,
         )
-        val functionType = definedType(
-            recursiveType = functionRecursiveType(
-                functionType(
-                    results = resultType(
-                        listOf(
-                            referenceValueType(refNonNullReferenceType(AbstractHeapType.Struct)),
-                        ),
+        val functionType = functionRecursiveType(
+            functionType(
+                results = resultType(
+                    listOf(
+                        referenceValueType(refNonNullReferenceType(AbstractHeapType.Struct)),
                     ),
                 ),
             ),
-            typeIndex = 1,
         )
         val function = function(
             typeIndex = Index.TypeIndex(1u),
             body = Expression(AggregateInstruction.StructNew(Index.TypeIndex(0u))),
         )
-        val module = module(definedTypes = listOf(valueStruct, functionType), functions = listOf(function))
+        val module = module(types = moduleTypes(listOf(valueStruct, functionType)), functions = listOf(function))
         val runtimeStore = store()
         val compiled = compileFunction(module, function, store = runtimeStore)
 
@@ -1263,7 +1253,7 @@ class FunctionLinkerTest {
                 AggregateInstruction.ArrayNewFixed(Index.TypeIndex(0u), 3u),
             ),
         )
-        val module = module(definedTypes = listOf(arrayDefinition, functionType), functions = listOf(function))
+        val module = module(types = moduleTypes(listOf(arrayDefinition, functionType)), functions = listOf(function))
         val runtimeStore = store()
         val compiled = compileFunction(module, function, store = runtimeStore)
 
@@ -1292,7 +1282,7 @@ class FunctionLinkerTest {
                 AggregateInstruction.ArrayNewFixed(Index.TypeIndex(0u), 2u),
             ),
         )
-        val module = module(definedTypes = listOf(arrayDefinition, functionType), functions = listOf(function))
+        val module = module(types = moduleTypes(listOf(arrayDefinition, functionType)), functions = listOf(function))
         val runtimeStore = store()
         val compiled = compileFunction(module, function, store = runtimeStore)
 
@@ -1317,7 +1307,7 @@ class FunctionLinkerTest {
             typeIndex = Index.TypeIndex(1u),
             body = Expression(AggregateInstruction.ArrayNewFixed(Index.TypeIndex(0u), 0u)),
         )
-        val module = module(definedTypes = listOf(arrayDefinition, functionType), functions = listOf(function))
+        val module = module(types = moduleTypes(listOf(arrayDefinition, functionType)), functions = listOf(function))
         val runtimeStore = store()
         val compiled = compileFunction(module, function, store = runtimeStore)
 
@@ -1354,104 +1344,83 @@ private fun aggregateModule(
     resultValueType: ValueType,
 ): Module {
     val referenceType = refNullReferenceType(AbstractHeapType.Struct)
-    val referenceStruct = definedType(
-        recursiveType = recursiveType(
-            listOf(
-                finalSubType(
-                    compositeType = structCompositeType(
-                        structType(
-                            listOf(
-                                immutableFieldType(
-                                    valueStorageType(referenceValueType(referenceType)),
-                                ),
+    val referenceStruct = recursiveType(
+        listOf(
+            finalSubType(
+                compositeType = structCompositeType(
+                    structType(
+                        listOf(
+                            immutableFieldType(
+                                valueStorageType(referenceValueType(referenceType)),
                             ),
                         ),
                     ),
                 ),
             ),
         ),
-        typeIndex = 0,
     )
-    val valueStruct = definedType(
-        recursiveType = recursiveType(
-            listOf(
-                finalSubType(
-                    compositeType = structCompositeType(
-                        structType(
-                            listOf(immutableFieldType(valueStorageType(i32ValueType()))),
-                        ),
+    val valueStruct = recursiveType(
+        listOf(
+            finalSubType(
+                compositeType = structCompositeType(
+                    structType(
+                        listOf(immutableFieldType(valueStorageType(i32ValueType()))),
                     ),
                 ),
             ),
         ),
-        typeIndex = 1,
     )
-    val functionType = definedType(
-        recursiveType = functionRecursiveType(
-            functionType(
-                params = resultType(parameterTypes),
-                results = resultType(listOf(resultValueType)),
-            ),
+    val functionType = functionRecursiveType(
+        functionType(
+            params = resultType(parameterTypes),
+            results = resultType(listOf(resultValueType)),
         ),
-        typeIndex = 2,
     )
-    return module(definedTypes = listOf(referenceStruct, valueStruct, functionType))
+    return module(types = moduleTypes(listOf(referenceStruct, valueStruct, functionType)))
 }
 
 private fun allocatingModule(
     function: Function,
     exported: Boolean = false,
 ): Module {
-    val valueStruct = definedType(
-        recursiveType = recursiveType(
-            listOf(
-                finalSubType(
-                    compositeType = structCompositeType(
-                        structType(
-                            listOf(immutableFieldType(valueStorageType(i32ValueType()))),
-                        ),
+    val valueStruct = recursiveType(
+        listOf(
+            finalSubType(
+                compositeType = structCompositeType(
+                    structType(
+                        listOf(immutableFieldType(valueStorageType(i32ValueType()))),
                     ),
                 ),
             ),
         ),
-        typeIndex = 0,
     )
-    val functionType = definedType(
-        recursiveType = functionRecursiveType(),
-        typeIndex = 1,
-    )
+    val functionType = functionRecursiveType()
     return module(
-        definedTypes = listOf(valueStruct, functionType),
+        types = moduleTypes(listOf(valueStruct, functionType)),
         functions = listOf(function),
         exports = if (exported) listOf(export()) else emptyList(),
     )
 }
 
-private fun i32ArrayDefinition() = definedType(
-    recursiveType = recursiveType(
-        listOf(
-            finalSubType(
-                compositeType = arrayCompositeType(
-                    arrayType(immutableFieldType(valueStorageType(i32ValueType()))),
-                ),
+private fun i32ArrayDefinition() = recursiveType(
+    listOf(
+        finalSubType(
+            compositeType = arrayCompositeType(
+                arrayType(immutableFieldType(valueStorageType(i32ValueType()))),
             ),
         ),
     ),
-    typeIndex = 0,
 )
 
 private fun arrayReturningFunctionType(
     parameters: List<ValueType> = emptyList(),
-) = definedType(
-    recursiveType = functionRecursiveType(
-        functionType(
-            params = resultType(parameters),
-            results = resultType(
-                listOf(referenceValueType(refNonNullReferenceType(AbstractHeapType.Array))),
-            ),
+) = functionRecursiveType(
+    functionType(
+        params = resultType(parameters),
+        results = resultType(
+            listOf(referenceValueType(refNonNullReferenceType(AbstractHeapType.Array))),
         ),
     ),
-    typeIndex = 1,
 )
 
 private fun allocatingFunction() = function(
@@ -1480,11 +1449,11 @@ private fun compileFunction(
         program = program,
     )
     val instructions = List(program.size - baseIp) { index -> program.instructions[baseIp + index] }
-    val functionType = module.typeResolver().functionType(function.typeIndex)
+    val typeId = module.types.id(function.typeIndex.toInt())
     return TestCompiledFunction(
         linked = linked,
         instructions = instructions,
-        activationHeaderSlot = maxOf(functionType.params.types.size, functionType.results.types.size),
+        activationHeaderSlot = maxOf(module.types.types.parameterCount(typeId), module.types.types.resultCount(typeId)),
     )
 }
 

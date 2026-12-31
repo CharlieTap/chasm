@@ -5,7 +5,7 @@ import io.github.charlietap.chasm.embedding.shapes.NameData
 import io.github.charlietap.chasm.fixture.host.functionIndex
 import io.github.charlietap.chasm.fixture.runtime.type.externalType
 import io.github.charlietap.chasm.host.ModuleIndex
-import io.github.charlietap.chasm.runtime.type.ExternalType
+import io.github.charlietap.chasm.type.ExternalType
 
 fun exportDefinition(
     name: String = "",

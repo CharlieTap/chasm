@@ -1,6 +1,5 @@
 package io.github.charlietap.chasm.fixture.cir
 
-import io.github.charlietap.chasm.cir.AbstractHeapType
 import io.github.charlietap.chasm.cir.AdminInstruction
 import io.github.charlietap.chasm.cir.AggregateInstruction
 import io.github.charlietap.chasm.cir.ArrayElement
@@ -10,7 +9,6 @@ import io.github.charlietap.chasm.cir.ElementIndex
 import io.github.charlietap.chasm.cir.FunctionIndex
 import io.github.charlietap.chasm.cir.FusedOperand
 import io.github.charlietap.chasm.cir.GlobalIndex
-import io.github.charlietap.chasm.cir.HeapType
 import io.github.charlietap.chasm.cir.Instruction
 import io.github.charlietap.chasm.cir.InstructionIndex
 import io.github.charlietap.chasm.cir.MemArg
@@ -22,7 +20,6 @@ import io.github.charlietap.chasm.cir.OperandTransfer
 import io.github.charlietap.chasm.cir.PackedType
 import io.github.charlietap.chasm.cir.ParametricInstruction
 import io.github.charlietap.chasm.cir.ReferenceInstruction
-import io.github.charlietap.chasm.cir.ReferenceType
 import io.github.charlietap.chasm.cir.TableIndex
 import io.github.charlietap.chasm.cir.TableInstruction
 import io.github.charlietap.chasm.cir.TagIndex
@@ -30,6 +27,7 @@ import io.github.charlietap.chasm.cir.TailCallOperandTransfer
 import io.github.charlietap.chasm.cir.TransferSource
 import io.github.charlietap.chasm.cir.TypeIndex
 import io.github.charlietap.chasm.cir.VariableInstruction
+import io.github.charlietap.chasm.type.table.TypeWord
 
 val allInstructions: List<Instruction> = listOf(
     NumericInstruction.I32ConstS(value = 1, destinationSlot = 2),
@@ -651,7 +649,7 @@ val allInstructions: List<Instruction> = listOf(
     AggregateInstruction.StructGetS(addressSlot = 2027, destinationSlot = 2028, type = TypeIndex(2029), fieldIndex = 2029),
     AggregateInstruction.StructGetSignedS(addressSlot = 2030, destinationSlot = 2031, type = TypeIndex(2032), fieldIndex = 2032, packedType = PackedType.I16),
     AggregateInstruction.StructGetUnsignedS(addressSlot = 2034, destinationSlot = 2035, type = TypeIndex(2036), fieldIndex = 2036, packedType = PackedType.I16),
-    AggregateInstruction.RefCastStructGetS(referenceSlot = 2038, destinationSlot = 2039, typeTest = ReferenceType(nullable = true, heapType = HeapType.Concrete(TypeIndex(2040))), type = TypeIndex(2040), fieldIndex = 2041),
+    AggregateInstruction.RefCastStructGetS(referenceSlot = 2038, destinationSlot = 2039, typeTest = TypeWord.concrete(2040, nullable = true), type = TypeIndex(2040), fieldIndex = 2041),
     AggregateInstruction.StructGetStructGetS(addressSlot = 2042, destinationSlot = 2043, firstType = TypeIndex(2044), firstFieldIndex = 2044, secondType = TypeIndex(2045), secondFieldIndex = 2045),
     AggregateInstruction.LocalSetStructGetS(sourceSlot = 2046, localSlot = 2047, destinationSlot = 2048, type = TypeIndex(2049), fieldIndex = 2049),
     AggregateInstruction.StructNewS(firstFieldSlot = 2050, destinationSlot = 2051, type = TypeIndex(2052)),
@@ -697,13 +695,13 @@ val allInstructions: List<Instruction> = listOf(
     VariableInstruction.GlobalGetS(global = GlobalIndex(2213), destinationSlot = 2214),
     VariableInstruction.GlobalSetI(value = 2215L, global = GlobalIndex(2216)),
     VariableInstruction.GlobalSetS(sourceSlot = 2217, global = GlobalIndex(2218)),
-    ReferenceInstruction.RefCastS(referenceSlot = 2219, destinationSlot = 2220, typeTest = ReferenceType(nullable = true, heapType = HeapType.Concrete(TypeIndex(2221)))),
+    ReferenceInstruction.RefCastS(referenceSlot = 2219, destinationSlot = 2220, typeTest = TypeWord.concrete(2221, nullable = true)),
     ReferenceInstruction.RefEqSs(reference1Slot = 2222, reference2Slot = 2223, destinationSlot = 2224, mayBeI31 = true),
     ReferenceInstruction.RefIsNullS(valueSlot = 2225, destinationSlot = 2226),
     ReferenceInstruction.RefAsNonNullS(valueSlot = 2227, destinationSlot = 2228),
-    ReferenceInstruction.RefNullS(heapType = HeapType.Abstract(AbstractHeapType.Func), destinationSlot = 2230),
+    ReferenceInstruction.RefNullS(destinationSlot = 2230),
     ReferenceInstruction.RefFuncS(function = FunctionIndex(2231), destinationSlot = 2232),
-    ReferenceInstruction.RefTestS(referenceSlot = 2233, destinationSlot = 2234, typeTest = ReferenceType(nullable = true, heapType = HeapType.Concrete(TypeIndex(2235)))),
+    ReferenceInstruction.RefTestS(referenceSlot = 2233, destinationSlot = 2234, typeTest = TypeWord.concrete(2235, nullable = true)),
     ControlInstruction.Unreachable,
     ControlInstruction.Call(function = FunctionIndex(2236), operands = OperandTransfer(listOf(TransferSource.Slot(2237), TransferSource.Immediate(-2237L)), 2237), callFrameOffset = 2238, resultDestinationSlot = 2239),
     ControlInstruction.ReturnCall(function = FunctionIndex(2240), operands = TailCallOperandTransfer(OperandTransfer(listOf(TransferSource.Slot(2241)), 0), OperandTransfer(listOf(TransferSource.Slot(2241)), 2241)), callFrameOffset = 2242, callerActivationHeaderSlot = 2243),
@@ -736,8 +734,8 @@ val allInstructions: List<Instruction> = listOf(
     AdminInstruction.JumpOnNullS(operandSlot = 2318, target = InstructionIndex(2319)),
     AdminInstruction.JumpOnNonNullI(operand = 2320L, target = InstructionIndex(2321)),
     AdminInstruction.JumpOnNonNullS(operandSlot = 2322, target = InstructionIndex(2323)),
-    AdminInstruction.JumpOnCastI(operand = 2324L, target = InstructionIndex(2325), typeTest = ReferenceType(nullable = true, heapType = HeapType.Concrete(TypeIndex(2326)))),
-    AdminInstruction.JumpOnCastS(operandSlot = 2327, target = InstructionIndex(2328), typeTest = ReferenceType(nullable = true, heapType = HeapType.Concrete(TypeIndex(2329)))),
-    AdminInstruction.JumpOnCastFailI(operand = 2330L, target = InstructionIndex(2331), typeTest = ReferenceType(nullable = true, heapType = HeapType.Concrete(TypeIndex(2332)))),
-    AdminInstruction.JumpOnCastFailS(operandSlot = 2333, target = InstructionIndex(2334), typeTest = ReferenceType(nullable = true, heapType = HeapType.Concrete(TypeIndex(2335)))),
+    AdminInstruction.JumpOnCastI(operand = 2324L, target = InstructionIndex(2325), typeTest = TypeWord.concrete(2326, nullable = true)),
+    AdminInstruction.JumpOnCastS(operandSlot = 2327, target = InstructionIndex(2328), typeTest = TypeWord.concrete(2329, nullable = true)),
+    AdminInstruction.JumpOnCastFailI(operand = 2330L, target = InstructionIndex(2331), typeTest = TypeWord.concrete(2332, nullable = true)),
+    AdminInstruction.JumpOnCastFailS(operandSlot = 2333, target = InstructionIndex(2334), typeTest = TypeWord.concrete(2335, nullable = true)),
 )

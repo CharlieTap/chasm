@@ -5,7 +5,6 @@ import io.github.charlietap.chasm.embedding.value.NumberValue
 import io.github.charlietap.chasm.embedding.value.ReferenceValue
 import io.github.charlietap.chasm.embedding.value.VectorValue
 import io.github.charlietap.chasm.type.AbstractHeapType
-import io.github.charlietap.chasm.type.BottomType
 import io.github.charlietap.sweet.lib.value.Value
 
 typealias ValueMapper = (Value) -> ExecutionValue?
@@ -39,7 +38,6 @@ fun ValueMapper(
     -> null
     is Value.AnyRef -> anyRefValueMapper(value)
     is Value.ArrayRef -> arrayRefValueMapper(value)
-    is Value.BottomRef -> bottomRefValueMapper(value)
     is Value.EqRef -> eqRefValueMapper(value)
     is Value.ExceptionRef -> exceptionRefValueMapper(value)
     is Value.ExternRef -> externRefValueMapper(value)
@@ -51,7 +49,9 @@ fun ValueMapper(
     is Value.NullRef -> nullRefValueMapper(value)
     is Value.StructRef -> structRefValueMapper(value)
     is Value.V128 -> v128ValueMapper(value)
-    is Value.Either -> null
+    is Value.BottomRef,
+    is Value.Either,
+    -> null
 }
 
 private fun i32ValueMapper(
@@ -99,12 +99,6 @@ private fun arrayRefValueMapper(
 ): ReferenceValue = value.value?.let(::coalesceNullableInt)?.let {
     ReferenceValue.Null(AbstractHeapType.Array)
 } ?: ReferenceValue.Null(AbstractHeapType.Array)
-
-private fun bottomRefValueMapper(
-    value: Value.BottomRef,
-): ReferenceValue = value.value?.let(::coalesceNullableInt)?.let {
-    ReferenceValue.Null(AbstractHeapType.Bottom(BottomType))
-} ?: ReferenceValue.Null(AbstractHeapType.Bottom(BottomType))
 
 private fun funcRefValueMapper(
     value: Value.FuncRef,

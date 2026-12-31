@@ -5,7 +5,8 @@ import io.github.charlietap.chasm.reference.ExceptionReference
 import io.github.charlietap.chasm.runtime.exception.HostRaisedWasmException
 import io.github.charlietap.chasm.runtime.heap.WasmHeap
 import io.github.charlietap.chasm.runtime.host.withScope
-import io.github.charlietap.chasm.type.ValueType
+import io.github.charlietap.chasm.type.table.CanonicalResultType
+import io.github.charlietap.chasm.type.table.Types
 
 internal interface ExceptionAccess {
 
@@ -44,6 +45,7 @@ internal class InterpreterExceptions(
     private val heldReferences: HeldReferences,
     private val allocator: GcAllocator,
     private val heap: WasmHeap,
+    private val types: Types,
 ) : ExceptionAccess {
 
     override fun createException(
@@ -53,20 +55,20 @@ internal class InterpreterExceptions(
     ): ExceptionReference {
 
         val address = handles.tagAddress(tag)
-        val parameters = withAccessorFailures { heap.tag(address) }.type.functionType.params.types
+        val parameters = types.functionType(withAccessorFailures { heap.tag(address) }.rtt.value).parameters
         val count = parameters.size
-        val hasReferences = parameters.any { parameter -> parameter is ValueType.Reference }
+        val hasReferences = (0 until count).any { index -> parameters[index].isReference }
         require(words.size >= count) { "the tag has $count parameters" }
         require(!hasReferences || references.size >= count) { "the tag has $count parameters" }
 
         return withAccessorFailures {
             heap.withScope {
                 val payload = LongArray(count) { index ->
-                    val reference = referenceType(parameters[index])
-                    if (reference == null) {
-                        words[index]
+                    val parameter = parameters[index]
+                    if (parameter.isReference) {
+                        codec.encode(parameter, references[index])
                     } else {
-                        codec.encode(codec.resolve(reference), references[index])
+                        words[index]
                     }
                 }
                 heldReferences.exception(allocator.exception(address, payload))
@@ -93,7 +95,7 @@ internal class InterpreterExceptions(
         val raw = codec.exception(exception).raw
         val parameters = parameters(raw)
         checkIndex(index, parameters.size)
-        require(referenceType(parameters[index]) == null) { "payload $index is a reference" }
+        require(!parameters[index].isReference) { "payload $index is a reference" }
 
         return heap.getExceptionFieldTrusted(raw, index)
     }
@@ -106,7 +108,7 @@ internal class InterpreterExceptions(
         val raw = codec.exception(exception).raw
         val parameters = parameters(raw)
         checkIndex(index, parameters.size)
-        requireNotNull(referenceType(parameters[index])) { "payload $index is a number" }
+        require(parameters[index].isReference) { "payload $index is a number" }
 
         return codec.decode(heap.getExceptionFieldTrusted(raw, index))
     }
@@ -136,9 +138,9 @@ internal class InterpreterExceptions(
         return heap.hasPending
     }
 
-    private fun parameters(raw: Long): List<ValueType> {
+    private fun parameters(raw: Long): CanonicalResultType {
         return withAccessorFailures {
-            heap.tag(heap.exceptionTagAddress(raw)).type.functionType.params.types
+            types.functionType(heap.tag(heap.exceptionTagAddress(raw)).rtt.value).parameters
         }
     }
 }

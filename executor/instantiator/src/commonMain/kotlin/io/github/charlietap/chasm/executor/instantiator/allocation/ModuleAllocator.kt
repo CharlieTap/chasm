@@ -6,7 +6,7 @@ import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.binding
-import com.github.michaelbull.result.toResultOr
+import io.github.charlietap.chasm.ast.module.toInt
 import io.github.charlietap.chasm.declarations.ModuleDeclarations
 import io.github.charlietap.chasm.executor.instantiator.ConstantExpressionEvaluator
 import io.github.charlietap.chasm.executor.instantiator.ModuleCodeInstaller
@@ -90,8 +90,6 @@ internal inline fun ModuleAllocator(
     codeInstaller(
         context.store,
         instance,
-        context.runtimeTypes,
-        context.types,
     ).bind()
     AllocateModuleExports(context, instance, exportAllocator).bind()
     instance
@@ -115,7 +113,7 @@ internal inline fun AllocateModuleContents(
     val module = context.module
 
     module.tables.forEachIndexed { idx, table ->
-        val address = tableAllocator(store, context.types.resolve(table.type), tableInitValues[idx])
+        val address = tableAllocator(store, context.types.instantiate(table.type), tableInitValues[idx])
         instance.addTableAddress(address)
     }
 
@@ -125,15 +123,13 @@ internal inline fun AllocateModuleContents(
     }
 
     module.tags.forEach { tag ->
-        val type = context.types.resolve(tag)
-        val rtt = context.runtimeTypes[type.typeIndex]
-        val address = tagAllocator(store, rtt, type)
+        val address = tagAllocator(store, context.types.rtt(tag.typeIndex.toInt()))
         instance.addTagAddress(address)
     }
 
     module.globals.forEach { global ->
-        val value = constantExpressionEvaluator(store, instance, context.types, global.initExpression).bind()
-        val address = globalAllocator(store, context.types.resolve(global.type), value)
+        val value = constantExpressionEvaluator(store, instance, global.initExpression).bind()
+        val address = globalAllocator(store, context.types.instantiate(global.type), value)
         instance.addGlobalAddress(address)
     }
 
@@ -142,13 +138,12 @@ internal inline fun AllocateModuleContents(
             constantExpressionEvaluator(
                 store,
                 instance,
-                context.types,
                 elementSegment.initExpressions[initExpressionIndex],
             ).bind()
         }
         val address = elementAllocator(
             store,
-            context.types.resolve(elementSegment.type),
+            context.types.instantiate(elementSegment.type),
             references,
         )
         instance.addElementAddress(address)

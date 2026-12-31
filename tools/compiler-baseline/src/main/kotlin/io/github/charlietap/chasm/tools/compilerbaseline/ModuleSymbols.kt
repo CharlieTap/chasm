@@ -10,7 +10,7 @@ import io.github.charlietap.chasm.runtime.ext.table
 import io.github.charlietap.chasm.runtime.instance.FunctionInstance
 import io.github.charlietap.chasm.runtime.instance.ModuleInstance
 import io.github.charlietap.chasm.runtime.store.Store
-import io.github.charlietap.chasm.runtime.type.RTT
+import io.github.charlietap.chasm.type.table.RTT
 import java.util.IdentityHashMap
 
 internal class ModuleSymbols(
@@ -47,9 +47,9 @@ internal class ModuleSymbols(
     ): String = checkNotNull(entries[entryIp]) { "no function of the module starts at ip $entryIp" }
 
     fun type(rtt: RTT): String {
-        val types = instance.runtimeTypes
-        for (index in 0 until types.size) {
-            if (types[index] == rtt) return "type[$index]"
+        val types = instance.types
+        for (index in 0 until types.count) {
+            if (types.rtt(index) == rtt) return "type[$index]"
         }
         error("runtime type ${rtt.value} is not defined by the module")
     }

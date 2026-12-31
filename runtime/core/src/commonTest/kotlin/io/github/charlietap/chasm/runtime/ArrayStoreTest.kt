@@ -21,7 +21,6 @@ import io.github.charlietap.chasm.type.StorageType
 import io.github.charlietap.chasm.type.StructType
 import io.github.charlietap.chasm.type.SubType
 import io.github.charlietap.chasm.type.ValueType
-import io.github.charlietap.chasm.type.factory.DefinedTypeFactory
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -32,7 +31,7 @@ class ArrayStoreTest {
     @Test
     fun `checked access preserves array trap ordering`() {
         val store = Store()
-        val runtimeType = store.heap.registerRuntimeTypes(arrayTypes(numericField(Mutability.Var)))[0]
+        val runtimeType = store.types.rtt(DefinedType(arrayTypes(numericField(Mutability.Var)), 0))
         val reference = store.heap.allocateArrayFilled(runtimeType, 1, 31)
 
         val wrongKind = assertFailsWith<InvocationException> {
@@ -58,7 +57,7 @@ class ArrayStoreTest {
     @Test
     fun `trusted scalar access retains the mandatory array tag check`() {
         val store = Store()
-        val runtimeType = store.heap.registerRuntimeTypes(arrayTypes(numericField(Mutability.Var)))[0]
+        val runtimeType = store.types.rtt(DefinedType(arrayTypes(numericField(Mutability.Var)), 0))
         val reference = store.heap.allocateArrayFilled(runtimeType, 1, 41)
 
         listOf(RV_TYPE_NULL, RV_TYPE_STRUCT).forEach { invalidReference ->
@@ -84,7 +83,7 @@ class ArrayStoreTest {
     @Test
     fun `stack and bulk seams preserve direct managed array semantics`() {
         val store = Store()
-        val runtimeType = store.heap.registerRuntimeTypes(arrayTypes(numericField(Mutability.Var)))[0]
+        val runtimeType = store.types.rtt(DefinedType(arrayTypes(numericField(Mutability.Var)), 0))
         val stack = ValueStack().apply {
             push(0)
             push(1)
@@ -113,7 +112,7 @@ class ArrayStoreTest {
     @Test
     fun `frame allocation copies before overlapping publication`() {
         val store = Store()
-        val runtimeType = store.heap.registerRuntimeTypes(arrayTypes(numericField(Mutability.Var)))[0]
+        val runtimeType = store.types.rtt(DefinedType(arrayTypes(numericField(Mutability.Var)), 0))
         val stack = ValueStack().apply {
             reserveDepth(3)
             setFrameSlot(0, 11)
@@ -135,7 +134,7 @@ class ArrayStoreTest {
     @Test
     fun `data allocation and initialization preserve exact scalar bits`() {
         val store = Store()
-        val runtimeType = store.heap.registerRuntimeTypes(arrayTypes(numericField(Mutability.Var)))[0]
+        val runtimeType = store.types.rtt(DefinedType(arrayTypes(numericField(Mutability.Var)), 0))
         val source = ubyteArrayOf(
             0x00u,
             0x00u,
@@ -158,7 +157,7 @@ class ArrayStoreTest {
     @Test
     fun `managed arrays cross every ordinary size class and the dedicated cutoff`() {
         val store = Store()
-        val runtimeType = store.heap.registerRuntimeTypes(arrayTypes(numericField(Mutability.Var)))[0]
+        val runtimeType = store.types.rtt(DefinedType(arrayTypes(numericField(Mutability.Var)), 0))
         val capacities = (0..96).toList() + listOf(128, 192, 256, 384, 512, 768, 1023)
         var previousCapacity = -1
 
@@ -190,7 +189,7 @@ class ArrayStoreTest {
     @Test
     fun `same array overlap remains correct across collections`() {
         val store = Store()
-        val runtimeType = store.heap.registerRuntimeTypes(arrayTypes(numericField(Mutability.Var)))[0]
+        val runtimeType = store.types.rtt(DefinedType(arrayTypes(numericField(Mutability.Var)), 0))
         val reference = store.heap.allocateArrayFromElements(runtimeType, LongArray(8) { it.toLong() }, 0, 8)
         val roots = ValueStack().apply { push(reference) }
 
@@ -212,7 +211,8 @@ class ArrayStoreTest {
     @Test
     fun `managed collection ignores stale reference slack after size class reuse`() {
         val store = Store()
-        val runtimeTypes = store.heap.registerRuntimeTypes(referenceArrayAndStructTypes())
+        val types = referenceArrayAndStructTypes()
+        val runtimeTypes = types.subTypes.indices.map { index -> store.types.rtt(DefinedType(types, index)) }
         val structRuntimeType = runtimeTypes[0]
         val arrayRuntimeType = runtimeTypes[1]
         val staleStruct = store.heap.allocateStruct(structRuntimeType, longArrayOf())
@@ -248,45 +248,35 @@ class ArrayStoreTest {
             mutability,
         )
 
-        fun arrayTypes(field: FieldType): List<DefinedType> = DefinedTypeFactory(
-            listOf(
-                RecursiveType(
-                    subTypes = listOf(
-                        SubType.Final(
-                            superTypes = emptyList(),
-                            compositeType = CompositeType.Array(ArrayType(field)),
-                        ),
-                    ),
-                    state = RecursiveType.State.SYNTAX,
+        fun arrayTypes(field: FieldType): RecursiveType = RecursiveType(
+            subTypes = listOf(
+                SubType.Final(
+                    superTypes = emptyList(),
+                    compositeType = CompositeType.Array(ArrayType(field)),
                 ),
             ),
         )
 
-        fun referenceArrayAndStructTypes(): List<DefinedType> = DefinedTypeFactory(
-            listOf(
-                RecursiveType(
-                    subTypes = listOf(
-                        SubType.Final(
-                            superTypes = emptyList(),
-                            compositeType = CompositeType.Struct(StructType(emptyList())),
-                        ),
-                        SubType.Final(
-                            superTypes = emptyList(),
-                            compositeType = CompositeType.Array(
-                                ArrayType(
-                                    FieldType(
-                                        StorageType.Value(
-                                            ValueType.Reference(
-                                                ReferenceType.RefNull(AbstractHeapType.Any),
-                                            ),
-                                        ),
-                                        Mutability.Var,
+        fun referenceArrayAndStructTypes(): RecursiveType = RecursiveType(
+            subTypes = listOf(
+                SubType.Final(
+                    superTypes = emptyList(),
+                    compositeType = CompositeType.Struct(StructType(emptyList())),
+                ),
+                SubType.Final(
+                    superTypes = emptyList(),
+                    compositeType = CompositeType.Array(
+                        ArrayType(
+                            FieldType(
+                                StorageType.Value(
+                                    ValueType.Reference(
+                                        ReferenceType.RefNull(AbstractHeapType.Any),
                                     ),
                                 ),
+                                Mutability.Var,
                             ),
                         ),
                     ),
-                    state = RecursiveType.State.SYNTAX,
                 ),
             ),
         )

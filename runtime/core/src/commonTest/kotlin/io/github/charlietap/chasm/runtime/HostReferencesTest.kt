@@ -6,7 +6,6 @@ import io.github.charlietap.chasm.type.DefinedType
 import io.github.charlietap.chasm.type.RecursiveType
 import io.github.charlietap.chasm.type.StructType
 import io.github.charlietap.chasm.type.SubType
-import io.github.charlietap.chasm.type.factory.DefinedTypeFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
@@ -16,7 +15,7 @@ class HostReferencesTest {
     @Test
     fun `scoped roots keep references alive until their scope ends`() {
         val store = Store()
-        val runtimeType = store.heap.registerRuntimeTypes(emptyStructTypes())[0]
+        val runtimeType = store.types.rtt(DefinedType(emptyStructTypes(), 0))
         val outer = store.heap.allocateStruct(runtimeType, longArrayOf())
         val inner = store.heap.allocateStruct(runtimeType, longArrayOf())
         val outerMarker = store.heap.beginScope(capacity = 2)
@@ -41,7 +40,7 @@ class HostReferencesTest {
     @Test
     fun `retained roots keep references alive until every root is released`() {
         val store = Store()
-        val runtimeType = store.heap.registerRuntimeTypes(emptyStructTypes())[0]
+        val runtimeType = store.types.rtt(DefinedType(emptyStructTypes(), 0))
         val reference = store.heap.allocateStruct(runtimeType, longArrayOf())
         val firstRoot = store.heap.retain(reference)
         val secondRoot = store.heap.retain(reference)
@@ -60,16 +59,11 @@ class HostReferencesTest {
     }
 }
 
-private fun emptyStructTypes(): List<DefinedType> = DefinedTypeFactory(
-    listOf(
-        RecursiveType(
-            subTypes = listOf(
-                SubType.Final(
-                    superTypes = emptyList(),
-                    compositeType = CompositeType.Struct(StructType(emptyList())),
-                ),
-            ),
-            state = RecursiveType.State.SYNTAX,
+private fun emptyStructTypes(): RecursiveType = RecursiveType(
+    subTypes = listOf(
+        SubType.Final(
+            superTypes = emptyList(),
+            compositeType = CompositeType.Struct(StructType(emptyList())),
         ),
     ),
 )

@@ -19,11 +19,11 @@ import io.github.charlietap.chasm.fixture.ast.module.globalImportDescriptor
 import io.github.charlietap.chasm.fixture.ast.module.import
 import io.github.charlietap.chasm.fixture.ast.module.memoryExportDescriptor
 import io.github.charlietap.chasm.fixture.ast.module.memoryImportDescriptor
+import io.github.charlietap.chasm.fixture.ast.module.moduleTagType
 import io.github.charlietap.chasm.fixture.ast.module.tableExportDescriptor
 import io.github.charlietap.chasm.fixture.ast.module.tableImportDescriptor
 import io.github.charlietap.chasm.fixture.ast.module.tagExportDescriptor
 import io.github.charlietap.chasm.fixture.ast.module.tagImportDescriptor
-import io.github.charlietap.chasm.fixture.ast.module.type
 import io.github.charlietap.chasm.fixture.ast.module.typeIndex
 import io.github.charlietap.chasm.fixture.chasm.embedding.exportDefinition
 import io.github.charlietap.chasm.fixture.chasm.embedding.functionNameData
@@ -36,7 +36,6 @@ import io.github.charlietap.chasm.fixture.runtime.type.memoryExternalType
 import io.github.charlietap.chasm.fixture.runtime.type.tableExternalType
 import io.github.charlietap.chasm.fixture.runtime.type.tagExternalType
 import io.github.charlietap.chasm.fixture.type.constMutability
-import io.github.charlietap.chasm.fixture.type.definedType
 import io.github.charlietap.chasm.fixture.type.exceptionAttribute
 import io.github.charlietap.chasm.fixture.type.functionRecursiveType
 import io.github.charlietap.chasm.fixture.type.functionType
@@ -48,10 +47,16 @@ import io.github.charlietap.chasm.fixture.type.limits
 import io.github.charlietap.chasm.fixture.type.memoryType
 import io.github.charlietap.chasm.fixture.type.refNullReferenceType
 import io.github.charlietap.chasm.fixture.type.resultType
+import io.github.charlietap.chasm.fixture.type.table.abstractTypeWord
+import io.github.charlietap.chasm.fixture.type.table.canonicalTableType
+import io.github.charlietap.chasm.fixture.type.table.i32TypeWord
+import io.github.charlietap.chasm.fixture.type.table.moduleTypes
 import io.github.charlietap.chasm.fixture.type.tableType
 import io.github.charlietap.chasm.fixture.type.tagType
 import io.github.charlietap.chasm.fixture.type.varMutability
 import io.github.charlietap.chasm.type.AbstractHeapType
+import io.github.charlietap.chasm.type.ext.definedType
+import io.github.charlietap.chasm.type.table.TypeWord
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -73,21 +78,11 @@ class ModuleInfoTest {
         val importedGlobalType = globalType(i32ValueType(), constMutability())
         val importedMemoryType = memoryType(i32AddressType(), limits(1u))
         val importedTableType = tableType(i32AddressType(), refNullReferenceType(AbstractHeapType.Func), limits(1u))
-        val importedTagType = tagType(exceptionAttribute(), 0, importedFunctionType)
+        val importedTagType = tagType(exceptionAttribute(), importedFunctionType.definedType())
 
+        val types = moduleTypes(listOf(functionRecursiveType(importedFunctionType)))
         val internalModule = astModule(
-            types = listOf(
-                type(
-                    idx = typeIndex(0u),
-                    recursiveType = functionRecursiveType(importedFunctionType),
-                ),
-            ),
-            definedTypes = listOf(
-                definedType(
-                    recursiveType = functionRecursiveType(importedFunctionType),
-                    typeIndex = 0,
-                ),
-            ),
+            types = types,
             imports = listOf(
                 functionImport(
                     moduleName = NameValue("env"),
@@ -97,7 +92,7 @@ class ModuleInfoTest {
                 import(
                     moduleName = NameValue("env"),
                     entityName = NameValue("imported_global"),
-                    descriptor = globalImportDescriptor(importedGlobalType),
+                    descriptor = globalImportDescriptor(i32TypeWord()),
                 ),
                 functionImport(
                     moduleName = NameValue("env"),
@@ -112,7 +107,9 @@ class ModuleInfoTest {
                 import(
                     moduleName = NameValue("env"),
                     entityName = NameValue("imported_table"),
-                    descriptor = tableImportDescriptor(importedTableType),
+                    descriptor = tableImportDescriptor(
+                        canonicalTableType(i32AddressType(), abstractTypeWord(TypeWord.FUNC, nullable = true), limits(1u)),
+                    ),
                 ),
                 import(
                     moduleName = NameValue("env"),
@@ -122,7 +119,7 @@ class ModuleInfoTest {
                 import(
                     moduleName = NameValue("env"),
                     entityName = NameValue("imported_tag"),
-                    descriptor = tagImportDescriptor(importedTagType),
+                    descriptor = tagImportDescriptor(moduleTagType(exceptionAttribute(), typeIndex(0u))),
                 ),
             ),
             exports = listOf(
@@ -157,7 +154,7 @@ class ModuleInfoTest {
                 importDefinition(
                     moduleName = "env",
                     entityName = "imported_function",
-                    type = functionExternalType(importedFunctionType),
+                    type = functionExternalType(importedFunctionType.definedType()),
                 ),
                 importDefinition(
                     moduleName = "env",
@@ -169,7 +166,7 @@ class ModuleInfoTest {
                     moduleName = "env",
                     entityName = "imported_function_2",
                     index = moduleFunctionIndex(1),
-                    type = functionExternalType(importedFunctionType),
+                    type = functionExternalType(importedFunctionType.definedType()),
                 ),
                 importDefinition(
                     moduleName = "env",
@@ -199,7 +196,7 @@ class ModuleInfoTest {
             exports = listOf(
                 exportDefinition(
                     name = "reexported_function",
-                    type = functionExternalType(importedFunctionType),
+                    type = functionExternalType(importedFunctionType.definedType()),
                 ),
                 exportDefinition(
                     name = "reexported_global",
@@ -258,11 +255,11 @@ class ModuleInfoTest {
         val importedTagFunctionType = functionType(
             params = resultType(listOf(i32ValueType())),
         )
-        val importedTagType = tagType(exceptionAttribute(), 0, importedTagFunctionType)
+        val importedTagType = tagType(exceptionAttribute(), importedTagFunctionType.definedType())
         val exportedTagFunctionType = functionType(
             params = resultType(listOf(i64ValueType())),
         )
-        val exportedTagType = tagType(exceptionAttribute(), 2, exportedTagFunctionType)
+        val exportedTagType = tagType(exceptionAttribute(), exportedTagFunctionType.definedType())
 
         val byteStream = Resource(FILE_DIR + "module_info.wasm").readBytes()
         val reader = FakeSourceReader(byteStream)
@@ -278,7 +275,7 @@ class ModuleInfoTest {
                 importDefinition(
                     moduleName = "env",
                     entityName = "imported_function",
-                    type = functionExternalType(importedFunctionType),
+                    type = functionExternalType(importedFunctionType.definedType()),
                 ),
                 importDefinition(
                     moduleName = "env",
@@ -309,7 +306,7 @@ class ModuleInfoTest {
                 exportDefinition(
                     name = "exported_function",
                     index = moduleFunctionIndex(1),
-                    type = functionExternalType(exportedFunctionType),
+                    type = functionExternalType(exportedFunctionType.definedType()),
                     nameData = functionNameData,
                 ),
                 exportDefinition(

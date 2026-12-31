@@ -4,12 +4,10 @@ import io.github.charlietap.chasm.embedding.value.ExecutionValue
 import io.github.charlietap.chasm.embedding.value.NumberValue
 import io.github.charlietap.chasm.embedding.value.ReferenceValue
 import io.github.charlietap.chasm.embedding.value.VectorValue
-import io.github.charlietap.chasm.type.FieldType
 import io.github.charlietap.chasm.type.NumberType
-import io.github.charlietap.chasm.type.PackedType
 import io.github.charlietap.chasm.type.ReferenceType
-import io.github.charlietap.chasm.type.StorageType
 import io.github.charlietap.chasm.type.ValueType
+import io.github.charlietap.chasm.type.table.TypeWord
 
 internal fun matchesType(
     type: ValueType,
@@ -26,29 +24,17 @@ internal fun matchesType(
         is ValueType.Reference -> {
             value is ReferenceValue && (type.referenceType is ReferenceType.RefNull || value !is ReferenceValue.Null)
         }
-        is ValueType.Bottom -> false
     }
 }
 
-internal fun referenceType(type: ValueType): ReferenceType? {
-    return (type as? ValueType.Reference)?.referenceType
-}
-
-internal fun referenceType(field: FieldType): ReferenceType? {
-
-    val storage = field.storageType as? StorageType.Value ?: return null
-
-    return referenceType(storage.type)
-}
-
 internal fun packedValue(
-    field: FieldType,
+    field: TypeWord,
     value: Long,
 ): Long {
-    return when ((field.storageType as? StorageType.Packed)?.type) {
-        PackedType.I8 -> value and BYTE_MASK
-        PackedType.I16 -> value and SHORT_MASK
-        null -> value
+    return when (field.storage.bits) {
+        TypeWord.I8 -> value and BYTE_MASK
+        TypeWord.I16 -> value and SHORT_MASK
+        else -> value
     }
 }
 

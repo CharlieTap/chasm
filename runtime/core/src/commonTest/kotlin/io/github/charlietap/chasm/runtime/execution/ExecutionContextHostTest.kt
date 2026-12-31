@@ -11,10 +11,11 @@ import io.github.charlietap.chasm.fixture.runtime.instance.tableInstance
 import io.github.charlietap.chasm.fixture.runtime.memory.NoOpLinearMemory
 import io.github.charlietap.chasm.fixture.runtime.store
 import io.github.charlietap.chasm.fixture.runtime.type.rtt
+import io.github.charlietap.chasm.fixture.type.definedType
+import io.github.charlietap.chasm.fixture.type.functionRecursiveType
 import io.github.charlietap.chasm.fixture.type.limits
 import io.github.charlietap.chasm.fixture.type.memoryType
-import io.github.charlietap.chasm.fixture.type.tableType
-import io.github.charlietap.chasm.fixture.type.tagType
+import io.github.charlietap.chasm.fixture.type.table.canonicalTableType
 import io.github.charlietap.chasm.host.ModuleIndex
 import io.github.charlietap.chasm.host.UnsafeHostApi
 import io.github.charlietap.chasm.runtime.host.HostTag
@@ -96,7 +97,7 @@ class ExecutionContextHostTest {
     fun `grows table by the callers module index`() {
         val decoyElements = longArrayOf(3L)
         val targetInstance = tableInstance(
-            type = tableType(limits = limits(min = 2u, max = 4u)),
+            type = canonicalTableType(limits = limits(min = 2u, max = 4u)),
             elements = longArrayOf(7L, 9L),
         )
         val store = store(
@@ -132,8 +133,8 @@ class ExecutionContextHostTest {
             tables = mutableListOf(decoyTable, targetTable),
             globals = mutableListOf(decoyGlobal, targetGlobal),
         )
-        store.heap.registerTag(rtt(), tagType())
-        val targetTagAddress = store.heap.registerTag(rtt(), tagType())
+        store.heap.registerTag(store.types.rtt(definedType(functionRecursiveType())))
+        val targetTagAddress = store.heap.registerTag(store.types.rtt(definedType(functionRecursiveType())))
         val caller = moduleInstance(
             memAddresses = mutableListOf(memoryAddress(1)),
             tableAddresses = mutableListOf(tableAddress(1)),

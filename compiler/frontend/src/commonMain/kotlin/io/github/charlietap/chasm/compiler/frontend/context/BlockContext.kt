@@ -2,7 +2,7 @@ package io.github.charlietap.chasm.compiler.frontend.context
 
 import io.github.charlietap.chasm.compiler.frontend.emptyIntArray
 import io.github.charlietap.chasm.compiler.frontend.program.ProgramTarget
-import io.github.charlietap.chasm.type.ValueType
+import io.github.charlietap.chasm.type.table.CanonicalResultType
 
 internal class BlockContext(
     var kind: BlockKind,
@@ -10,9 +10,9 @@ internal class BlockContext(
     var branchSlots: IntArray,
     var resultSlots: IntArray,
     var parameterSlots: IntArray,
-    var branchTypes: List<ValueType>,
-    var resultTypes: List<ValueType>,
-    var parameterTypes: List<ValueType>,
+    var branchTypes: CanonicalResultType,
+    var resultTypes: CanonicalResultType,
+    var parameterTypes: CanonicalResultType,
     var branchTarget: ProgramTarget,
     var continuationTarget: ProgramTarget,
 ) {
@@ -31,9 +31,9 @@ internal class BlockContext(
         branchSlots: IntArray,
         resultSlots: IntArray,
         parameterSlots: IntArray,
-        branchTypes: List<ValueType>,
-        resultTypes: List<ValueType>,
-        parameterTypes: List<ValueType>,
+        branchTypes: CanonicalResultType,
+        resultTypes: CanonicalResultType,
+        parameterTypes: CanonicalResultType,
         branchTarget: ProgramTarget,
         continuationTarget: ProgramTarget,
     ): BlockContext {
@@ -65,9 +65,9 @@ internal class BlockContext(
             branchSlots = emptyIntArray,
             resultSlots = emptyIntArray,
             parameterSlots = emptyIntArray,
-            branchTypes = emptyList(),
-            resultTypes = emptyList(),
-            parameterTypes = emptyList(),
+            branchTypes = CanonicalResultType.Empty,
+            resultTypes = CanonicalResultType.Empty,
+            parameterTypes = CanonicalResultType.Empty,
             branchTarget = inertProgramTarget,
             continuationTarget = inertProgramTarget,
         )
@@ -94,9 +94,9 @@ internal class ControlStack(
         branchSlots: IntArray,
         resultSlots: IntArray,
         parameterSlots: IntArray,
-        branchTypes: List<ValueType>,
-        resultTypes: List<ValueType>,
-        parameterTypes: List<ValueType>,
+        branchTypes: CanonicalResultType,
+        resultTypes: CanonicalResultType,
+        parameterTypes: CanonicalResultType,
         branchTarget: ProgramTarget,
         continuationTarget: ProgramTarget,
     ): BlockContext {
@@ -141,9 +141,9 @@ internal class ControlStack(
                 branchSlots = emptyIntArray,
                 resultSlots = emptyIntArray,
                 parameterSlots = emptyIntArray,
-                branchTypes = emptyList(),
-                resultTypes = emptyList(),
-                parameterTypes = emptyList(),
+                branchTypes = CanonicalResultType.Empty,
+                resultTypes = CanonicalResultType.Empty,
+                parameterTypes = CanonicalResultType.Empty,
                 branchTarget = inertProgramTarget,
                 continuationTarget = inertProgramTarget,
             ).also(pool::add).resetInert(kind)

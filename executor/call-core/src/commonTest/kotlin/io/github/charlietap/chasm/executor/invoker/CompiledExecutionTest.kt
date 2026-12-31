@@ -14,6 +14,8 @@ import io.github.charlietap.chasm.fixture.runtime.function.runtimeFunction
 import io.github.charlietap.chasm.fixture.runtime.instance.moduleInstance
 import io.github.charlietap.chasm.fixture.runtime.instance.wasmFunctionInstance
 import io.github.charlietap.chasm.fixture.runtime.store
+import io.github.charlietap.chasm.fixture.type.definedType
+import io.github.charlietap.chasm.fixture.type.functionRecursiveType
 import io.github.charlietap.chasm.fixture.type.functionType
 import io.github.charlietap.chasm.fixture.type.i32ValueType
 import io.github.charlietap.chasm.fixture.type.resultType
@@ -55,7 +57,8 @@ class CompiledExecutionTest {
         )
         val store = store(program = program)
         val function = wasmFunctionInstance(
-            functionType = I32_TO_I32,
+            parameterCount = 1,
+            resultCount = 1,
             function = runtimeFunction(body = runtimeExpression(entryIp), frameSlots = 2),
         )
 
@@ -126,7 +129,9 @@ class CompiledExecutionTest {
         body: (ExecutionContext, LongArray, Int) -> Unit,
     ): FunctionInstance.WasmFunction {
         val function = wasmFunctionInstance(
-            functionType = I32_TO_I32,
+            rtt = store.types.rtt(definedType(functionRecursiveType(functionType(params = resultType(listOf(i32ValueType())), results = resultType(listOf(i32ValueType())))))),
+            parameterCount = 1,
+            resultCount = 1,
             module = moduleInstance(),
             function = runtimeFunction(body = runtimeExpression(UNINSTALLED)),
         )
@@ -137,7 +142,8 @@ class CompiledExecutionTest {
     private fun interpretedFunction(
         store: Store,
     ): FunctionInstance.WasmFunction = wasmFunctionInstance(
-        functionType = I32_TO_I32,
+        parameterCount = 1,
+        resultCount = 1,
         function = runtimeFunction(body = runtimeExpression(store.program.append(DispatchableInstruction { _, _, _ -> error("interpreted") })), frameSlots = 2),
     )
 
@@ -159,9 +165,5 @@ class CompiledExecutionTest {
 
     private companion object {
         const val UNINSTALLED = -1
-        val I32_TO_I32 = functionType(
-            params = resultType(listOf(i32ValueType())),
-            results = resultType(listOf(i32ValueType())),
-        )
     }
 }

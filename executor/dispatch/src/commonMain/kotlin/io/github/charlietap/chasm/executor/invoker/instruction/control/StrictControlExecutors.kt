@@ -16,7 +16,7 @@ import io.github.charlietap.chasm.runtime.instance.TableInstance
 import io.github.charlietap.chasm.runtime.instruction.OperandTransfer
 import io.github.charlietap.chasm.runtime.instruction.TailCallOperandTransfer
 import io.github.charlietap.chasm.runtime.stack.ValueStack
-import io.github.charlietap.chasm.runtime.type.RTT
+import io.github.charlietap.chasm.type.table.RTT
 
 internal fun strictIndirectCall(
     vstack: ValueStack,
@@ -126,7 +126,7 @@ internal fun strictResolveIndirectFunction(
 ): FunctionInstance {
     val address = table.element(elementIndex).toFunctionAddress()
     val functionInstance = context.store.function(address)
-    if (!context.heap.matchesRuntimeType(functionInstance.rtt, type)) {
+    if (!context.store.types.isSubType(functionInstance.rtt, type)) {
         throw InvocationException(InvocationError.IndirectCallHasIncorrectFunctionType)
     }
     return functionInstance
@@ -201,7 +201,7 @@ internal fun strictInvokeReturnFunction(
             ReturnExecutor(
                 vstack,
                 context,
-                functionInstance.functionType.results.types.size,
+                functionInstance.resultCount,
                 callerActivationHeaderSlot,
             )
         }

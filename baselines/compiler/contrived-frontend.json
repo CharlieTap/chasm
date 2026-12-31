@@ -5543,7 +5543,6 @@
         },
         {
           "tag": "reference.ref_null",
-          "heap_type": "extern",
           "destination_slot": 0
         },
         {

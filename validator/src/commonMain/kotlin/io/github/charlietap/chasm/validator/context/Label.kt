@@ -1,6 +1,6 @@
 package io.github.charlietap.chasm.validator.context
 
-import io.github.charlietap.chasm.validator.type.CanonicalResultType
+import io.github.charlietap.chasm.type.table.CanonicalResultType
 
 internal enum class LabelKind {
     Function,

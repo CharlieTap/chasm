@@ -23,7 +23,7 @@ kotlin {
                 api(projects.runtime.compiledFormat)
                 api(projects.runtime.host)
                 api(projects.runtime.encoding)
-                api(projects.runtime.type)
+                api(projects.typeSystem)
                 api(projects.runtime.value)
             }
         }

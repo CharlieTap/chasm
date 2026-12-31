@@ -16,7 +16,7 @@ import io.github.charlietap.chasm.runtime.execution.exceptionBytes
 import io.github.charlietap.chasm.runtime.instance.FunctionInstance
 import io.github.charlietap.chasm.runtime.instance.ModuleInstance
 import io.github.charlietap.chasm.runtime.store.Store
-import io.github.charlietap.chasm.runtime.type.RTT
+import io.github.charlietap.chasm.type.table.RTT
 import kotlin.jvm.JvmName
 
 private const val SMALL_I31_LOW = -512

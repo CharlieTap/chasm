@@ -4,10 +4,8 @@ import io.github.charlietap.chasm.host.HostGcType
 import io.github.charlietap.chasm.reference.ArrayReference
 import io.github.charlietap.chasm.runtime.heap.WasmHeap
 import io.github.charlietap.chasm.runtime.host.withScope
-import io.github.charlietap.chasm.runtime.type.RTT
-import io.github.charlietap.chasm.type.FieldType
-import io.github.charlietap.chasm.type.Mutability
-import io.github.charlietap.chasm.type.StorageType
+import io.github.charlietap.chasm.type.table.RTT
+import io.github.charlietap.chasm.type.table.TypeWord
 
 internal interface ArrayAccess {
 
@@ -135,7 +133,7 @@ internal class InterpreterArrays(
     ): Any? {
 
         val held = codec.array(array)
-        requireNotNull(referenceType(elementField(held))) { "the array holds numbers" }
+        require(elementField(held).isReference) { "the array holds numbers" }
 
         return withAccessorFailures {
             checkIndex(index, heap.arrayLengthTrusted(held.raw))
@@ -166,15 +164,14 @@ internal class InterpreterArrays(
 
         val held = codec.array(array)
         val field = elementField(held)
-        requireNotNull(referenceType(field)) { "the array holds numbers" }
+        require(field.isReference) { "the array holds numbers" }
         requireWritable(field, writable = true)
-        val reference = codec.arrayElementType(HostGcType(held.runtimeType))
 
         withAccessorFailures {
             checkIndex(index, heap.arrayLengthTrusted(held.raw))
             heap.withScope {
                 heap.rootScoped(held.raw)
-                heap.setArrayElementTrusted(held.raw, index, codec.encode(reference, value))
+                heap.setArrayElementTrusted(held.raw, index, codec.encode(field, value))
             }
         }
     }
@@ -194,7 +191,7 @@ internal class InterpreterArrays(
             checkRange(offset, count, heap.arrayLengthTrusted(held.raw))
             checkRange(destinationOffset, count, destination.size)
             heap.readArrayElements(held.raw, offset, destination, destinationOffset, count)
-            if (field.storageType is StorageType.Packed) {
+            if (field.isPacked) {
                 for (index in destinationOffset until destinationOffset + count) {
                     destination[index] = packedValue(field, destination[index])
                 }
@@ -248,8 +245,8 @@ internal class InterpreterArrays(
         val destinationHeld = codec.array(destination)
         val sourceField = elementField(sourceHeld)
         val destinationField = elementField(destinationHeld)
-        require(destinationField.mutability == Mutability.Var) { "the destination array is immutable" }
-        require(sourceField.storageType == destinationField.storageType) { "the arrays hold different element types" }
+        require(destinationField.isMutable) { "the destination array is immutable" }
+        require(sourceField.storage == destinationField.storage) { "the arrays hold different element types" }
 
         withAccessorFailures {
             checkRange(sourceOffset, count, heap.arrayLengthTrusted(sourceHeld.raw))
@@ -324,37 +321,40 @@ internal class InterpreterArrays(
 
     private fun requireNumericArrayType(type: HostGcType) {
         require(heap.isArrayType(type)) { "$type is not an array type" }
-        require(referenceType(heap.runtimeArrayFieldType(type)) == null) { "the array type holds references" }
+        require(!heap.arrayElement(type).isReference) { "the array type holds references" }
     }
 
-    private fun referenceElementType(type: HostGcType): ResolvedReferenceType {
+    private fun referenceElementType(type: HostGcType): TypeWord {
 
         require(heap.isArrayType(type)) { "$type is not an array type" }
 
-        return codec.arrayElementType(type)
+        val element = heap.arrayElement(type)
+        require(element.isReference) { "the array type holds numbers" }
+
+        return element
     }
 
-    private fun elementField(held: HeldArray): FieldType {
-        return heap.runtimeArrayFieldType(HostGcType(held.runtimeType))
+    private fun elementField(held: HeldArray): TypeWord {
+        return heap.arrayElement(HostGcType(held.runtimeType))
     }
 
     @IgnorableReturnValue
     private fun numeric(
         held: HeldArray,
         writable: Boolean,
-    ): FieldType {
+    ): TypeWord {
 
         val field = elementField(held)
-        require(referenceType(field) == null) { "the array holds references" }
+        require(!field.isReference) { "the array holds references" }
         requireWritable(field, writable)
 
         return field
     }
 
     private fun requireWritable(
-        field: FieldType,
+        field: TypeWord,
         writable: Boolean,
     ) {
-        require(!writable || field.mutability == Mutability.Var) { "the array is immutable" }
+        require(!writable || field.isMutable) { "the array is immutable" }
     }
 }

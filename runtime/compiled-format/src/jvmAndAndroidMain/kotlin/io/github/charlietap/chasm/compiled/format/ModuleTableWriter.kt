@@ -19,11 +19,7 @@ class ModuleTableWriter {
         content: ModuleTableContent,
         payload: ByteArray,
     ): ModuleResourceBytes {
-
-        val indices = DefinedTypeIndices(content.types.definedTypes)
-        val sections = ModuleTableSections(TypeEncoder(HeapTypeEncoder(indices)))
-
-        return sections.write(content, payload)
+        return ModuleTableSections(TypeEncoder()).write(content, payload)
     }
 }
 
@@ -83,7 +79,7 @@ internal class ModuleTableSections(
             ModuleSection.FUNCTIONS -> functions(output, content.functions)
             ModuleSection.TABLES -> tables(output, content.tables)
             ModuleSection.MEMORIES -> memories(output, content.memories)
-            ModuleSection.TAGS -> ints(output, content.tags)
+            ModuleSection.TAGS -> output.ints(content.tags)
             ModuleSection.GLOBALS -> globals(output, content.globals)
             ModuleSection.ELEMENTS -> elements(output, content.elements)
             ModuleSection.DATA -> data(output, content.data)
@@ -120,7 +116,7 @@ internal class ModuleTableSections(
                 }
                 is ImportRow.Global -> {
                     output.byte(EXTERNAL_GLOBAL)
-                    types.globalType(output, import.type)
+                    types.word(output, import.type)
                 }
                 is ImportRow.Tag -> {
                     output.byte(EXTERNAL_TAG)
@@ -159,7 +155,7 @@ internal class ModuleTableSections(
                 is ExportRow.Global -> {
                     output.byte(EXTERNAL_GLOBAL)
                     output.int(export.index)
-                    types.globalType(output, export.type)
+                    types.word(output, export.type)
                 }
                 is ExportRow.Tag -> {
                     output.byte(EXTERNAL_TAG)
@@ -192,7 +188,7 @@ internal class ModuleTableSections(
         functions: FunctionSection,
     ) {
         output.int(functions.startFunction ?: NO_INDEX)
-        ints(output, functions.typeIndices)
+        output.ints(functions.typeIndices)
     }
 
     private fun tables(
@@ -222,7 +218,7 @@ internal class ModuleTableSections(
     ) {
 
         output.int(globals.types.size)
-        globals.types.forEach { type -> types.globalType(output, type) }
+        globals.types.forEach { type -> types.word(output, type) }
 
         output.int(globals.rows.size)
         globals.rows.forEach { row ->
@@ -240,7 +236,7 @@ internal class ModuleTableSections(
 
         elements.forEach { element ->
             output.int(element.segment)
-            types.referenceType(output, element.type)
+            types.word(output, element.type)
             output.int(element.items.size)
             element.items.forEach { item -> valueSource(output, item) }
         }
@@ -273,7 +269,7 @@ internal class ModuleTableSections(
                     output.byte(FILL_FUNCTIONS)
                     output.int(step.table)
                     valueSource(output, step.offset)
-                    ints(output, step.functions)
+                    output.ints(step.functions)
                 }
                 is TableStep.CopyElement -> {
                     output.byte(COPY_ELEMENT)
@@ -381,14 +377,6 @@ internal class ModuleTableSections(
                 output.long(source.index.toLong())
             }
         }
-    }
-
-    private fun ints(
-        output: TableOutput,
-        values: IntArray,
-    ) {
-        output.int(values.size)
-        values.forEach { value -> output.int(value) }
     }
 
     private fun longs(

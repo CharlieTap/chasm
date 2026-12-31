@@ -42,7 +42,6 @@ import io.github.charlietap.chasm.type.SubType
 import io.github.charlietap.chasm.type.TableType
 import io.github.charlietap.chasm.type.ValueType
 import io.github.charlietap.chasm.type.ext.definedType
-import io.github.charlietap.chasm.type.factory.DefinedTypeFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -156,26 +155,24 @@ class ConcreteReferenceTypesTest {
 
         val store = interpreterStore(runtime)
 
-        val definedTypes = DefinedTypeFactory(
-            listOf(
-                group(SubType.Open(emptyList(), struct(NumberType.I32))),
-                group(SubType.Final(listOf(ConcreteHeapType.TypeIndex(POINT)), struct(NumberType.I32, NumberType.I64))),
-                group(SubType.Final(emptyList(), struct(NumberType.I64))),
-            ),
-        )
+        private val point = definedType(SubType.Open(emptyList(), struct(NumberType.I32)))
 
-        private val runtimeTypes = runtime.heap.registerRuntimeTypes(definedTypes)
+        val definedTypes = listOf(
+            point,
+            definedType(SubType.Final(listOf(ConcreteHeapType.Defined(point)), struct(NumberType.I32, NumberType.I64))),
+            definedType(SubType.Final(emptyList(), struct(NumberType.I64))),
+        )
 
         fun allocate(typeIndex: Int): StructReference {
 
-            val type = HostGcType(runtimeTypes[typeIndex].value)
-            val fieldCount = (definedTypes[typeIndex].recursiveType.subTypes.single().compositeType as CompositeType.Struct).structType.fields.size
+            val type = HostGcType(runtime.types.rtt(definedTypes[typeIndex]).value)
+            val fieldCount = (definedTypes[typeIndex].subType.compositeType as CompositeType.Struct).structType.fields.size
 
             return allocateStruct(store, type, LongArray(fieldCount), arrayOfNulls(fieldCount))
         }
 
-        private fun group(subType: SubType): RecursiveType {
-            return RecursiveType(listOf(subType), RecursiveType.State.SYNTAX)
+        private fun definedType(subType: SubType): DefinedType {
+            return DefinedType(RecursiveType(listOf(subType)), 0)
         }
 
         private fun struct(vararg fields: NumberType): CompositeType {

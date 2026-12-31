@@ -1,55 +1,22 @@
 package io.github.charlietap.chasm.compiler.backend.chasm.ext
 
-import io.github.charlietap.chasm.cir.AbstractHeapType
 import io.github.charlietap.chasm.cir.Frame
 import io.github.charlietap.chasm.cir.FusedOperand
-import io.github.charlietap.chasm.cir.HeapType
 import io.github.charlietap.chasm.cir.NumericCondition
 import io.github.charlietap.chasm.cir.OperandTransfer
 import io.github.charlietap.chasm.cir.PackedType
-import io.github.charlietap.chasm.cir.ReferenceType
 import io.github.charlietap.chasm.cir.TailCallOperandTransfer
-import io.github.charlietap.chasm.cir.ValueType
-import io.github.charlietap.chasm.runtime.ext.default
-import io.github.charlietap.chasm.type.ConcreteHeapType
+import io.github.charlietap.chasm.runtime.ext.defaultBits
 import io.github.charlietap.chasm.runtime.instruction.FusedOperand as RuntimeFusedOperand
 import io.github.charlietap.chasm.runtime.instruction.NumericCondition as RuntimeNumericCondition
 import io.github.charlietap.chasm.runtime.instruction.OperandTransfer as RuntimeOperandTransfer
 import io.github.charlietap.chasm.runtime.instruction.TailCallOperandTransfer as RuntimeTailCallOperandTransfer
 import io.github.charlietap.chasm.runtime.instruction.TransferSource as RuntimeTransferSource
-import io.github.charlietap.chasm.type.AbstractHeapType as RuntimeAbstractHeapType
-import io.github.charlietap.chasm.type.HeapType as RuntimeHeapType
 import io.github.charlietap.chasm.type.PackedType as RuntimePackedType
-import io.github.charlietap.chasm.type.ReferenceType as RuntimeReferenceType
-import io.github.charlietap.chasm.type.ValueType as RuntimeValueType
 
 internal fun PackedType.toRuntime(): RuntimePackedType = when (this) {
     PackedType.I8 -> RuntimePackedType.I8
     PackedType.I16 -> RuntimePackedType.I16
-}
-
-internal fun ReferenceType.toRuntime(): RuntimeReferenceType = if (nullable) {
-    RuntimeReferenceType.RefNull(heapType.toRuntime())
-} else {
-    RuntimeReferenceType.Ref(heapType.toRuntime())
-}
-
-internal fun HeapType.toRuntime(): RuntimeHeapType = when (this) {
-    is HeapType.Concrete -> ConcreteHeapType.TypeIndex(type.index)
-    is HeapType.Abstract -> when (type) {
-        AbstractHeapType.Func -> RuntimeAbstractHeapType.Func
-        AbstractHeapType.NoFunc -> RuntimeAbstractHeapType.NoFunc
-        AbstractHeapType.Extern -> RuntimeAbstractHeapType.Extern
-        AbstractHeapType.NoExtern -> RuntimeAbstractHeapType.NoExtern
-        AbstractHeapType.Exception -> RuntimeAbstractHeapType.Exception
-        AbstractHeapType.NoException -> RuntimeAbstractHeapType.NoException
-        AbstractHeapType.Any -> RuntimeAbstractHeapType.Any
-        AbstractHeapType.Eq -> RuntimeAbstractHeapType.Eq
-        AbstractHeapType.Struct -> RuntimeAbstractHeapType.Struct
-        AbstractHeapType.Array -> RuntimeAbstractHeapType.Array
-        AbstractHeapType.I31 -> RuntimeAbstractHeapType.I31
-        AbstractHeapType.None -> RuntimeAbstractHeapType.None
-    }
 }
 
 internal fun OperandTransfer.toRuntime(): RuntimeOperandTransfer =
@@ -120,12 +87,7 @@ private fun FusedOperand.toRuntime(): RuntimeFusedOperand = when (this) {
 
 internal fun Frame.localInitialValues(): LongArray {
     if (initialisedLocalCount == 0) return NO_INITIAL_VALUES
-    return LongArray(initialisedLocalCount) { index ->
-        when (val type = locals[index]) {
-            is ValueType.Reference -> RuntimeValueType.Reference(type.type.toRuntime()).default()
-            else -> 0L
-        }
-    }
+    return LongArray(initialisedLocalCount) { index -> locals[index].defaultBits }
 }
 
 private val NO_INITIAL_VALUES = LongArray(0)

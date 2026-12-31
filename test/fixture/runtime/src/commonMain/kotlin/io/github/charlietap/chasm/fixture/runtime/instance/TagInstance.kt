@@ -1,15 +1,13 @@
 package io.github.charlietap.chasm.fixture.runtime.instance
 
 import io.github.charlietap.chasm.fixture.runtime.type.rtt
-import io.github.charlietap.chasm.fixture.type.tagType
 import io.github.charlietap.chasm.runtime.instance.TagInstance
-import io.github.charlietap.chasm.runtime.type.RTT
-import io.github.charlietap.chasm.type.TagType
+import io.github.charlietap.chasm.type.table.RTT
 
 fun tagInstance(
     rtt: RTT = rtt(),
-    type: TagType = tagType(),
+    parameterCount: Int = 0,
 ) = TagInstance(
     rtt = rtt,
-    type = type,
+    parameterCount = parameterCount,
 )

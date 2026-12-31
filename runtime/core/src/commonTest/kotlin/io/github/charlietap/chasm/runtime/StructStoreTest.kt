@@ -17,7 +17,6 @@ import io.github.charlietap.chasm.type.StorageType
 import io.github.charlietap.chasm.type.StructType
 import io.github.charlietap.chasm.type.SubType
 import io.github.charlietap.chasm.type.ValueType
-import io.github.charlietap.chasm.type.factory.DefinedTypeFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -27,7 +26,7 @@ class StructStoreTest {
     @Test
     fun `checked access preserves struct trap ordering`() {
         val store = Store()
-        val runtimeType = store.heap.registerRuntimeTypes(structTypes(listOf(numericField(Mutability.Var))))[0]
+        val runtimeType = store.types.rtt(DefinedType(structTypes(listOf(numericField(Mutability.Var))), 0))
         val reference = store.heap.allocateStruct(runtimeType, longArrayOf(31))
 
         val wrongKind = assertFailsWith<InvocationException> {
@@ -55,7 +54,7 @@ class StructStoreTest {
     @Test
     fun `trusted scalar access still rejects null and wrong aggregate tags`() {
         val store = Store()
-        val runtimeType = store.heap.registerRuntimeTypes(structTypes(listOf(numericField(Mutability.Var))))[0]
+        val runtimeType = store.types.rtt(DefinedType(structTypes(listOf(numericField(Mutability.Var))), 0))
         val reference = store.heap.allocateStruct(runtimeType, longArrayOf(31))
 
         listOf(RV_TYPE_NULL, RV_TYPE_ARRAY).forEach { invalidReference ->
@@ -76,9 +75,7 @@ class StructStoreTest {
     @Test
     fun `stack allocation preserves field order`() {
         val store = Store()
-        val runtimeType = store.heap.registerRuntimeTypes(
-            structTypes(listOf(numericField(Mutability.Var), numericField(Mutability.Var))),
-        )[0]
+        val runtimeType = store.types.rtt(DefinedType(structTypes(listOf(numericField(Mutability.Var), numericField(Mutability.Var))), 0))
         val stack = ValueStack().apply {
             push(41)
             push(42)
@@ -96,9 +93,7 @@ class StructStoreTest {
         assertEquals(0, Store().heap.allocatedGuestBytes())
 
         val store = Store()
-        val runtimeType = store.heap.registerRuntimeTypes(
-            structTypes(listOf(numericField(Mutability.Var), numericField(Mutability.Var))),
-        )[0]
+        val runtimeType = store.types.rtt(DefinedType(structTypes(listOf(numericField(Mutability.Var), numericField(Mutability.Var))), 0))
         store.heap.allocateStruct(runtimeType, longArrayOf(1, 2))
 
         assertEquals(16, store.heap.allocatedGuestBytes())
@@ -111,8 +106,8 @@ class StructStoreTest {
     fun `equivalent self recursive registrations reuse canonical metadata without recursion`() {
         val store = Store()
 
-        val first = store.heap.registerRuntimeTypes(selfRecursiveStructTypes())[0]
-        val second = store.heap.registerRuntimeTypes(selfRecursiveStructTypes())[0]
+        val first = store.types.rtt(DefinedType(selfRecursiveStructTypes(), 0))
+        val second = store.types.rtt(DefinedType(selfRecursiveStructTypes(), 0))
 
         assertEquals(first, second)
         val reference = store.heap.allocateStruct(first, longArrayOf(0L))
@@ -125,45 +120,35 @@ class StructStoreTest {
             mutability,
         )
 
-        fun structTypes(fields: List<FieldType>): List<DefinedType> = DefinedTypeFactory(
-            listOf(
-                RecursiveType(
-                    subTypes = listOf(
-                        SubType.Final(
-                            superTypes = emptyList(),
-                            compositeType = CompositeType.Struct(StructType(fields)),
-                        ),
-                    ),
-                    state = RecursiveType.State.SYNTAX,
+        fun structTypes(fields: List<FieldType>): RecursiveType = RecursiveType(
+            subTypes = listOf(
+                SubType.Final(
+                    superTypes = emptyList(),
+                    compositeType = CompositeType.Struct(StructType(fields)),
                 ),
             ),
         )
 
-        fun selfRecursiveStructTypes(): List<DefinedType> = DefinedTypeFactory(
-            listOf(
-                RecursiveType(
-                    subTypes = listOf(
-                        SubType.Final(
-                            superTypes = emptyList(),
-                            compositeType = CompositeType.Struct(
-                                StructType(
-                                    listOf(
-                                        FieldType(
-                                            StorageType.Value(
-                                                ValueType.Reference(
-                                                    io.github.charlietap.chasm.type.ReferenceType.RefNull(
-                                                        ConcreteHeapType.TypeIndex(0),
-                                                    ),
-                                                ),
+        fun selfRecursiveStructTypes(): RecursiveType = RecursiveType(
+            subTypes = listOf(
+                SubType.Final(
+                    superTypes = emptyList(),
+                    compositeType = CompositeType.Struct(
+                        StructType(
+                            listOf(
+                                FieldType(
+                                    StorageType.Value(
+                                        ValueType.Reference(
+                                            io.github.charlietap.chasm.type.ReferenceType.RefNull(
+                                                ConcreteHeapType.RecursiveTypeIndex(0),
                                             ),
-                                            Mutability.Var,
                                         ),
                                     ),
+                                    Mutability.Var,
                                 ),
                             ),
                         ),
                     ),
-                    state = RecursiveType.State.SYNTAX,
                 ),
             ),
         )

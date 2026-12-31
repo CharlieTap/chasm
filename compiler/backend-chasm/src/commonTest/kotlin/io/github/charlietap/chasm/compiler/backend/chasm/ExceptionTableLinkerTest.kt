@@ -1,5 +1,6 @@
 package io.github.charlietap.chasm.compiler.backend.chasm
 
+import io.github.charlietap.chasm.ast.instruction.BlockType
 import io.github.charlietap.chasm.ast.instruction.ControlInstruction
 import io.github.charlietap.chasm.ast.instruction.Expression
 import io.github.charlietap.chasm.ast.module.Index
@@ -18,11 +19,11 @@ import io.github.charlietap.chasm.fixture.ast.module.tag
 import io.github.charlietap.chasm.fixture.ast.module.tagIndex
 import io.github.charlietap.chasm.fixture.runtime.instance.moduleInstance
 import io.github.charlietap.chasm.fixture.runtime.instance.tagAddress
-import io.github.charlietap.chasm.fixture.type.definedType
+import io.github.charlietap.chasm.fixture.runtime.store
 import io.github.charlietap.chasm.fixture.type.functionRecursiveType
+import io.github.charlietap.chasm.fixture.type.table.moduleTypes
 import io.github.charlietap.chasm.runtime.exception.CompiledCatch
 import io.github.charlietap.chasm.runtime.program.Program
-import io.github.charlietap.chasm.type.BlockType
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -128,13 +129,15 @@ class ExceptionTableLinkerTest {
 
     private fun compile(body: Expression): CompiledFixture {
         val module = module(
-            definedTypes = listOf(definedType(recursiveType = functionRecursiveType())),
+            types = moduleTypes(listOf(functionRecursiveType())),
             functions = listOf(function(body = body)),
             tags = listOf(tag(index = tagIndex(0u)), tag(index = tagIndex(1u))),
         )
+        val store = store()
         val linked = linkFunction(
             module = module,
-            instance = moduleInstance(tagAddresses = mutableListOf(tagAddress(17), tagAddress(42))),
+            store = store,
+            instance = moduleInstance(types = store.types.allocate(module.types)!!, tagAddresses = mutableListOf(tagAddress(17), tagAddress(42))),
         )
         return CompiledFixture(linked.program, linked.function)
     }

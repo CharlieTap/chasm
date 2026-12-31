@@ -17,7 +17,7 @@ import io.github.charlietap.chasm.fixture.type.memoryType
 import io.github.charlietap.chasm.fixture.type.tableType
 import io.github.charlietap.chasm.fixture.type.varMutability
 import io.github.charlietap.chasm.host.ModuleIndex
-import io.github.charlietap.chasm.runtime.type.ExternalType
+import io.github.charlietap.chasm.type.ExternalType
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

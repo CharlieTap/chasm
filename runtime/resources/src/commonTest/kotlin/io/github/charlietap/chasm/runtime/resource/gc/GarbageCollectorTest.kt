@@ -4,24 +4,24 @@ import com.github.michaelbull.result.Ok
 import io.github.charlietap.chasm.fixture.runtime.instance.globalInstance
 import io.github.charlietap.chasm.fixture.runtime.stack.vstack
 import io.github.charlietap.chasm.fixture.runtime.store
+import io.github.charlietap.chasm.fixture.type.definedType
+import io.github.charlietap.chasm.fixture.type.functionRecursiveType
 import io.github.charlietap.chasm.fixture.type.functionType
-import io.github.charlietap.chasm.fixture.type.globalType
 import io.github.charlietap.chasm.fixture.type.referenceValueType
 import io.github.charlietap.chasm.fixture.type.resultType
-import io.github.charlietap.chasm.fixture.type.tagType
+import io.github.charlietap.chasm.fixture.type.table.referenceTypeWord
 import io.github.charlietap.chasm.runtime.address.Address
 import io.github.charlietap.chasm.runtime.encoder.RV_SHIFT_BITS
 import io.github.charlietap.chasm.runtime.encoder.RV_TYPE_ARRAY
 import io.github.charlietap.chasm.runtime.encoder.RV_TYPE_NULL
 import io.github.charlietap.chasm.runtime.encoder.RV_TYPE_STRUCT
-import io.github.charlietap.chasm.runtime.ext.toLongFromBoxed
 import io.github.charlietap.chasm.runtime.store.Store
 import io.github.charlietap.chasm.runtime.store.withLiveStack
-import io.github.charlietap.chasm.runtime.type.RTT
 import io.github.charlietap.chasm.runtime.value.ReferenceValue
 import io.github.charlietap.chasm.type.AbstractHeapType
 import io.github.charlietap.chasm.type.ArrayType
 import io.github.charlietap.chasm.type.CompositeType
+import io.github.charlietap.chasm.type.DefinedType
 import io.github.charlietap.chasm.type.FieldType
 import io.github.charlietap.chasm.type.Mutability
 import io.github.charlietap.chasm.type.NumberType
@@ -31,7 +31,7 @@ import io.github.charlietap.chasm.type.StorageType
 import io.github.charlietap.chasm.type.StructType
 import io.github.charlietap.chasm.type.SubType
 import io.github.charlietap.chasm.type.ValueType
-import io.github.charlietap.chasm.type.factory.DefinedTypeFactory
+import io.github.charlietap.chasm.type.table.RTT
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -122,12 +122,7 @@ class GarbageCollectorTest {
         val runtimeType = store.registerStruct(referenceFields = setOf(0))
         val structReference = store.heap.allocateStruct(runtimeType, longArrayOf(rawArrayReference))
         val tagAddress = store.heap.registerTag(
-            RTT(0),
-            tagType(
-                functionType = functionType(
-                    params = resultType(listOf(referenceValueType())),
-                ),
-            ),
+            store.types.rtt(definedType(functionRecursiveType(functionType(params = resultType(listOf(referenceValueType())))))),
         )
         val exceptionReference = store.heap.allocateException(tagAddress, longArrayOf(structReference))
 
@@ -185,7 +180,7 @@ class GarbageCollectorTest {
         val referenceType = referenceStore.registerStruct(referenceFields = emptySet())
         val reference = referenceStore.heap.allocateStruct(referenceType, LongArray(0))
         referenceStore.globals += globalInstance(
-            type = globalType(referenceValueType()),
+            type = referenceTypeWord(),
             value = reference,
         )
         assertEquals(Ok(Unit), GarbageCollector(referenceStore))
@@ -273,38 +268,28 @@ class GarbageCollectorTest {
             }
             FieldType(StorageType.Value(valueType), Mutability.Var)
         }
-        val types = DefinedTypeFactory(
-            listOf(
-                RecursiveType(
-                    subTypes = listOf(
-                        SubType.Final(
-                            superTypes = emptyList(),
-                            compositeType = CompositeType.Struct(StructType(fields)),
-                        ),
-                    ),
-                    state = RecursiveType.State.SYNTAX,
+        val type = RecursiveType(
+            subTypes = listOf(
+                SubType.Final(
+                    superTypes = emptyList(),
+                    compositeType = CompositeType.Struct(StructType(fields)),
                 ),
             ),
         )
-        return heap.registerRuntimeTypes(types)[0]
+        return types.rtt(DefinedType(type, 0))
     }
 
     private fun Store.registerArray(valueType: ValueType): Pair<RTT, ArrayType> {
         val arrayType = ArrayType(FieldType(StorageType.Value(valueType), Mutability.Var))
-        val types = DefinedTypeFactory(
-            listOf(
-                RecursiveType(
-                    subTypes = listOf(
-                        SubType.Final(
-                            superTypes = emptyList(),
-                            compositeType = CompositeType.Array(arrayType),
-                        ),
-                    ),
-                    state = RecursiveType.State.SYNTAX,
+        val type = RecursiveType(
+            subTypes = listOf(
+                SubType.Final(
+                    superTypes = emptyList(),
+                    compositeType = CompositeType.Array(arrayType),
                 ),
             ),
         )
-        return heap.registerRuntimeTypes(types)[0] to arrayType
+        return types.rtt(DefinedType(type, 0)) to arrayType
     }
 
     private fun assertLive(

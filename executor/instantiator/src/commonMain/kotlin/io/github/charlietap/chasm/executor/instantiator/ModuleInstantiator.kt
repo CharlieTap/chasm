@@ -139,14 +139,14 @@ internal inline fun PrepareModuleInstantiation(
     val data = dataPayloadPreparer(module)
 
     try {
-        val runtimeTypes = typeAllocator(module, store)
+        val types = typeAllocator(module, store).bind()
 
-        val context = InstantiationContext(config, store, module, runtimeTypes, data)
+        val context = InstantiationContext(config, store, module, types, data)
         val partialInstance = partialAllocator(context, imports).bind()
 
         val tableInitValues = LongArray(module.tables.size) { tableIndex ->
             val table = module.tables[tableIndex]
-            constantExpressionEvaluator(store, partialInstance, context.types, table.initExpression).bind()
+            constantExpressionEvaluator(store, partialInstance, table.initExpression).bind()
         }
 
         ModuleInstantiationPreparation(context, partialInstance, tableInitValues)

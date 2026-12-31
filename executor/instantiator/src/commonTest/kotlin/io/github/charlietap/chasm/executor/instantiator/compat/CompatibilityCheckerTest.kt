@@ -8,7 +8,7 @@ import io.github.charlietap.chasm.fixture.ast.module.tableImportDescriptor
 import io.github.charlietap.chasm.fixture.executor.instantiator.moduleDeclarations
 import io.github.charlietap.chasm.fixture.type.i64AddressType
 import io.github.charlietap.chasm.fixture.type.memoryType
-import io.github.charlietap.chasm.fixture.type.tableType
+import io.github.charlietap.chasm.fixture.type.table.canonicalTableType
 import io.github.charlietap.chasm.runtime.error.InstantiationError
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -22,7 +22,7 @@ class CompatibilityCheckerTest {
             imports = listOf(
                 import(
                     descriptor = tableImportDescriptor(
-                        type = tableType(
+                        type = canonicalTableType(
                             addressType = i64AddressType(),
                         ),
                     ),

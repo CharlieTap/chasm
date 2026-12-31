@@ -117,7 +117,7 @@ internal class TypesReader(private val ints: IntArray) {
         end: Int,
     ): Boolean {
         for (position in from until to) {
-            if (!isValidValue(TypeWord(types.words[position]), end)) {
+            if (!types.isValueType(TypeWord(types.words[position]), end)) {
                 return false
             }
         }
@@ -131,21 +131,10 @@ internal class TypesReader(private val ints: IntArray) {
     ): Boolean {
         for (position in from until to) {
             val storage = TypeWord(types.words[position]).storage
-            if (storage.bits != TypeWord.I8 && storage.bits != TypeWord.I16 && !isValidValue(storage, end)) {
+            if (storage.bits != TypeWord.I8 && storage.bits != TypeWord.I16 && !types.isValueType(storage, end)) {
                 return false
             }
         }
         return true
-    }
-
-    private fun isValidValue(
-        word: TypeWord,
-        end: Int,
-    ): Boolean {
-        return when {
-            word.isConcrete -> word == TypeWord.concrete(word.id, word.isNullable) && word.id < end
-            word.isReference -> word == TypeWord.abstract(word.code, word.isNullable) && word.code in TypeWord.EXN..TypeWord.NO_EXN
-            else -> word.bits in TypeWord.V128..TypeWord.I32
-        }
     }
 }

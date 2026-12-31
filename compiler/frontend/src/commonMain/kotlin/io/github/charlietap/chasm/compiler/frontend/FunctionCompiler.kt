@@ -6,7 +6,6 @@ import com.github.michaelbull.result.Result
 import io.github.charlietap.chasm.ast.instruction.AggregateInstruction
 import io.github.charlietap.chasm.ast.instruction.AtomicMemoryInstruction
 import io.github.charlietap.chasm.ast.instruction.ControlInstruction
-import io.github.charlietap.chasm.ast.instruction.Instruction
 import io.github.charlietap.chasm.ast.instruction.MemoryInstruction
 import io.github.charlietap.chasm.ast.instruction.NumericInstruction
 import io.github.charlietap.chasm.ast.instruction.NumericOpcode
@@ -26,6 +25,7 @@ import io.github.charlietap.chasm.compiler.frontend.context.FunctionCompilationC
 import io.github.charlietap.chasm.compiler.frontend.context.FunctionCompilerWorkspace
 import io.github.charlietap.chasm.compiler.frontend.context.InstructionCursor
 import io.github.charlietap.chasm.compiler.frontend.context.global
+import io.github.charlietap.chasm.compiler.frontend.context.typeId
 import io.github.charlietap.chasm.compiler.frontend.instruction.emitCheckpoint
 import io.github.charlietap.chasm.compiler.frontend.instruction.emitCopy
 import io.github.charlietap.chasm.compiler.frontend.instruction.emitDeferredBranchPaths
@@ -38,16 +38,13 @@ import io.github.charlietap.chasm.compiler.frontend.operand.DefinedLocalStorage
 import io.github.charlietap.chasm.compiler.frontend.operand.FrameAllocator
 import io.github.charlietap.chasm.compiler.frontend.operand.FunctionFrameLayout
 import io.github.charlietap.chasm.compiler.frontend.operand.Operand
-import io.github.charlietap.chasm.compiler.frontend.operand.OperandSource
 import io.github.charlietap.chasm.compiler.frontend.operand.OperandSourceKind
-import io.github.charlietap.chasm.compiler.frontend.operand.f32Immediate
-import io.github.charlietap.chasm.compiler.frontend.operand.f64Immediate
 import io.github.charlietap.chasm.compiler.frontend.operand.i32Immediate
 import io.github.charlietap.chasm.compiler.frontend.operand.i64Immediate
 import io.github.charlietap.chasm.compiler.frontend.operand.sourceSlot
 import io.github.charlietap.chasm.compiler.frontend.program.ProgramBuilder
 import io.github.charlietap.chasm.compiler.frontend.program.SourceProvenanceRecorder
-import io.github.charlietap.chasm.type.ValueType
+import io.github.charlietap.chasm.type.table.TypeWord
 import kotlin.jvm.JvmInline
 
 internal typealias FunctionCompiler = (CompilerContext, Function, FunctionCompilerWorkspace) -> Result<CirFunction, CompilationError>
@@ -58,10 +55,10 @@ internal fun FunctionCompiler(
     workspace: FunctionCompilerWorkspace = FunctionCompilerWorkspace(),
     recordProvenance: Boolean = false,
 ): Result<CirFunction, CompilationError> {
-    val functionType = context.functionTypeAt(function.typeIndex.toInt())
+    val functionType = workspace.functionType(context, context.typeId(function.typeIndex))
     val body = function.body.instructions
     val instructions = workspace.body(body)
-    val definedLocalStorage = DefinedLocalStorage(instructions, body.size, function.locals, functionType.params.types.size)
+    val definedLocalStorage = DefinedLocalStorage(instructions, body.size, function.locals, functionType.parameters.size)
     val layout = FunctionFrameLayout(
         functionType = functionType,
         definedLocals = function.locals,
@@ -362,7 +359,7 @@ private fun rootResultDestination(
 
 internal fun completeDestination(
     state: FunctionCompilationContext,
-    type: ValueType,
+    type: TypeWord,
     destination: Destination,
 ) {
     if (destination.isLocal && !destination.retainsValue) return

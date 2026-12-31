@@ -54,12 +54,11 @@ internal inline fun FunctionLinker(
     }
     val instructionCount = ip - entryIp
     val exceptions = function.exceptions ?: return null
-    val functionType = context.functions[function.index.index].functionType
     return exceptionTableLinker(
         exceptions,
         context,
         instructionCount,
         function.frame.activationHeaderSlot,
-        functionType.results.types.size,
+        context.functions[function.index.index].resultCount,
     )
 }

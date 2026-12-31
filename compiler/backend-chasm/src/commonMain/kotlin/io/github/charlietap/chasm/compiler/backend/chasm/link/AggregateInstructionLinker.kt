@@ -104,59 +104,59 @@ internal fun linkInstructions12(
 ): DispatchableInstruction = when (opcode) {
     576 -> {
         val i = instruction as AggregateInstruction.ArrayNewIs
-        ArrayNewIsDispatcher(i.size, i.valueSlot, i.destinationSlot, context.runtimeTypes[i.type.index])
+        ArrayNewIsDispatcher(i.size, i.valueSlot, i.destinationSlot, context.rtt(i.type))
     }
     577 -> {
         val i = instruction as AggregateInstruction.ArrayNewSi
-        ArrayNewSiDispatcher(i.sizeSlot, i.value, i.destinationSlot, context.runtimeTypes[i.type.index])
+        ArrayNewSiDispatcher(i.sizeSlot, i.value, i.destinationSlot, context.rtt(i.type))
     }
     578 -> {
         val i = instruction as AggregateInstruction.ArrayNewSs
-        ArrayNewSsDispatcher(i.sizeSlot, i.valueSlot, i.destinationSlot, context.runtimeTypes[i.type.index])
+        ArrayNewSsDispatcher(i.sizeSlot, i.valueSlot, i.destinationSlot, context.rtt(i.type))
     }
     579 -> {
         val i = instruction as AggregateInstruction.ArrayNewDefaultI
-        ArrayNewDefaultIDispatcher(i.size, i.destinationSlot, context.runtimeTypes[i.type.index], context.arrayDefault(i.type.index))
+        ArrayNewDefaultIDispatcher(i.size, i.destinationSlot, context.rtt(i.type), context.arrayDefault(i.type))
     }
     580 -> {
         val i = instruction as AggregateInstruction.ArrayNewDefaultS
-        ArrayNewDefaultSDispatcher(i.sizeSlot, i.destinationSlot, context.runtimeTypes[i.type.index], context.arrayDefault(i.type.index))
+        ArrayNewDefaultSDispatcher(i.sizeSlot, i.destinationSlot, context.rtt(i.type), context.arrayDefault(i.type))
     }
     581 -> {
         val i = instruction as AggregateInstruction.ArrayNewDataIi
-        ArrayNewDataIiDispatcher(i.sourceOffset, i.arrayLength, i.destinationSlot, context.runtimeTypes[i.type.index], context.data[i.data.index], i.fieldWidthInBytes)
+        ArrayNewDataIiDispatcher(i.sourceOffset, i.arrayLength, i.destinationSlot, context.rtt(i.type), context.data[i.data.index], i.fieldWidthInBytes)
     }
     582 -> {
         val i = instruction as AggregateInstruction.ArrayNewDataIs
-        ArrayNewDataIsDispatcher(i.sourceOffset, i.arrayLengthSlot, i.destinationSlot, context.runtimeTypes[i.type.index], context.data[i.data.index], i.fieldWidthInBytes)
+        ArrayNewDataIsDispatcher(i.sourceOffset, i.arrayLengthSlot, i.destinationSlot, context.rtt(i.type), context.data[i.data.index], i.fieldWidthInBytes)
     }
     583 -> {
         val i = instruction as AggregateInstruction.ArrayNewDataSi
-        ArrayNewDataSiDispatcher(i.sourceOffsetSlot, i.arrayLength, i.destinationSlot, context.runtimeTypes[i.type.index], context.data[i.data.index], i.fieldWidthInBytes)
+        ArrayNewDataSiDispatcher(i.sourceOffsetSlot, i.arrayLength, i.destinationSlot, context.rtt(i.type), context.data[i.data.index], i.fieldWidthInBytes)
     }
     584 -> {
         val i = instruction as AggregateInstruction.ArrayNewDataSs
-        ArrayNewDataSsDispatcher(i.sourceOffsetSlot, i.arrayLengthSlot, i.destinationSlot, context.runtimeTypes[i.type.index], context.data[i.data.index], i.fieldWidthInBytes)
+        ArrayNewDataSsDispatcher(i.sourceOffsetSlot, i.arrayLengthSlot, i.destinationSlot, context.rtt(i.type), context.data[i.data.index], i.fieldWidthInBytes)
     }
     585 -> {
         val i = instruction as AggregateInstruction.ArrayNewElementIi
-        ArrayNewElementIiDispatcher(i.sourceOffset, i.arrayLength, i.destinationSlot, context.runtimeTypes[i.type.index], context.elements[i.element.index])
+        ArrayNewElementIiDispatcher(i.sourceOffset, i.arrayLength, i.destinationSlot, context.rtt(i.type), context.elements[i.element.index])
     }
     586 -> {
         val i = instruction as AggregateInstruction.ArrayNewElementIs
-        ArrayNewElementIsDispatcher(i.sourceOffset, i.arrayLengthSlot, i.destinationSlot, context.runtimeTypes[i.type.index], context.elements[i.element.index])
+        ArrayNewElementIsDispatcher(i.sourceOffset, i.arrayLengthSlot, i.destinationSlot, context.rtt(i.type), context.elements[i.element.index])
     }
     587 -> {
         val i = instruction as AggregateInstruction.ArrayNewElementSi
-        ArrayNewElementSiDispatcher(i.sourceOffsetSlot, i.arrayLength, i.destinationSlot, context.runtimeTypes[i.type.index], context.elements[i.element.index])
+        ArrayNewElementSiDispatcher(i.sourceOffsetSlot, i.arrayLength, i.destinationSlot, context.rtt(i.type), context.elements[i.element.index])
     }
     588 -> {
         val i = instruction as AggregateInstruction.ArrayNewElementSs
-        ArrayNewElementSsDispatcher(i.sourceOffsetSlot, i.arrayLengthSlot, i.destinationSlot, context.runtimeTypes[i.type.index], context.elements[i.element.index])
+        ArrayNewElementSsDispatcher(i.sourceOffsetSlot, i.arrayLengthSlot, i.destinationSlot, context.rtt(i.type), context.elements[i.element.index])
     }
     589 -> {
         val i = instruction as AggregateInstruction.ArrayNewFixedS
-        ArrayNewFixedSDispatcher(i.firstElementSlot, i.destinationSlot, context.runtimeTypes[i.type.index], i.size)
+        ArrayNewFixedSDispatcher(i.firstElementSlot, i.destinationSlot, context.rtt(i.type), i.size)
     }
     590 -> {
         val i = instruction as AggregateInstruction.ArraySetIi
@@ -288,11 +288,11 @@ internal fun linkInstructions12(
     }
     622 -> {
         val i = instruction as AggregateInstruction.StructNewS
-        StructNewSDispatcher(i.firstFieldSlot, i.destinationSlot, context.runtimeTypes[i.type.index])
+        StructNewSDispatcher(i.firstFieldSlot, i.destinationSlot, context.rtt(i.type))
     }
     623 -> {
         val i = instruction as AggregateInstruction.StructNewDefaultS
-        StructNewDefaultSDispatcher(i.destinationSlot, context.runtimeTypes[i.type.index], context.structDefaults(i.type.index))
+        StructNewDefaultSDispatcher(i.destinationSlot, context.rtt(i.type), context.structDefaults(i.type))
     }
     else -> error("opcode $opcode is not linked here")
 }

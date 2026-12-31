@@ -4,12 +4,12 @@ import io.github.charlietap.chasm.InternalChasmApi
 import io.github.charlietap.chasm.host.UnsafeHostApi
 import io.github.charlietap.chasm.runtime.host.HostReference
 import io.github.charlietap.chasm.runtime.host.HostTable
-import io.github.charlietap.chasm.type.TableType
+import io.github.charlietap.chasm.type.table.CanonicalTableType
 
 @InternalChasmApi
 @OptIn(UnsafeHostApi::class)
 data class TableInstance(
-    var type: TableType,
+    var type: CanonicalTableType,
     var elements: LongArray,
     val maximumElements: Int = declaredMaximumElements(type),
 ) : HostTable {
@@ -135,7 +135,7 @@ data class TableInstance(
     }
 
     companion object {
-        fun declaredMaximumElements(type: TableType): Int =
+        fun declaredMaximumElements(type: CanonicalTableType): Int =
             type.limits.max?.let { maximum -> minOf(maximum, Int.MAX_VALUE.toULong()).toInt() } ?: Int.MAX_VALUE
     }
 }

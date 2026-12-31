@@ -28,7 +28,7 @@ class FunctionTest {
         val actual = function(store, type, HostFunction { _, _ -> })
 
         assertEquals(type, actual.type)
-        assertEquals(type, runtime.functions.single().functionType)
+        assertEquals(type, runtime.types.publicTypes.functionType(runtime.functions.single().rtt.value))
     }
 
     @Test

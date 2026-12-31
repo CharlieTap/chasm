@@ -1,13 +1,11 @@
 package io.github.charlietap.chasm.compiled.format
 
 import io.github.charlietap.chasm.InternalChasmApi
-import io.github.charlietap.chasm.type.DefinedType
 import io.github.charlietap.chasm.type.MemoryType
+import io.github.charlietap.chasm.type.table.Types
 
 @InternalChasmApi
-class ModuleTableReader(
-    private val heapTypes: HeapTypeDecoder,
-) {
+class ModuleTableReader {
 
     fun header(bytes: ByteArray): ModuleTableHeader {
 
@@ -46,7 +44,7 @@ class ModuleTableReader(
             throw MalformedModuleTableException("the table is cut short")
         }
 
-        val table = ModuleTable(bytes, TypeDecoder(heapTypes))
+        val table = ModuleTable(bytes, TypeDecoder())
         table.checkDirectory()
 
         return table
@@ -70,7 +68,7 @@ class ModuleTable internal constructor(
         return typeDecoder.read(input(ModuleSection.TYPES))
     }
 
-    fun imports(types: List<DefinedType>): List<ImportRow> {
+    fun imports(types: Types): List<ImportRow> {
 
         val input = input(ModuleSection.IMPORTS)
 
@@ -88,7 +86,7 @@ class ModuleTable internal constructor(
         }
     }
 
-    fun exports(types: List<DefinedType>): List<ExportRow> {
+    fun exports(types: Types): List<ExportRow> {
 
         val input = input(ModuleSection.EXPORTS)
 
@@ -112,10 +110,10 @@ class ModuleTable internal constructor(
         val input = input(ModuleSection.FUNCTIONS)
         val start = input.int()
 
-        return FunctionSection(start.takeIf { index -> index != NO_INDEX }, ints(input))
+        return FunctionSection(start.takeIf { index -> index != NO_INDEX }, input.ints())
     }
 
-    fun tables(types: List<DefinedType>): List<TableRow> {
+    fun tables(types: Types): List<TableRow> {
 
         val input = input(ModuleSection.TABLES)
 
@@ -130,10 +128,10 @@ class ModuleTable internal constructor(
     }
 
     fun tags(): IntArray {
-        return ints(input(ModuleSection.TAGS))
+        return input(ModuleSection.TAGS).ints()
     }
 
-    fun globals(types: List<DefinedType>): GlobalSection {
+    fun globals(types: Types): GlobalSection {
 
         val input = input(ModuleSection.GLOBALS)
         val globalTypes = List(input.count(Byte.SIZE_BYTES)) { typeDecoder.globalType(input, types) }
@@ -142,7 +140,7 @@ class ModuleTable internal constructor(
         return GlobalSection(globalTypes, rows)
     }
 
-    fun elements(types: List<DefinedType>): List<ElementRow> {
+    fun elements(types: Types): List<ElementRow> {
 
         val input = input(ModuleSection.ELEMENTS)
 
@@ -166,7 +164,7 @@ class ModuleTable internal constructor(
 
         return List(input.count(Byte.SIZE_BYTES)) {
             when (val kind = input.byte()) {
-                FILL_FUNCTIONS -> TableStep.FillFunctions(input.int(), valueSource(input), ints(input))
+                FILL_FUNCTIONS -> TableStep.FillFunctions(input.int(), valueSource(input), input.ints())
                 COPY_ELEMENT -> TableStep.CopyElement(input.int(), valueSource(input), input.int())
                 DROP_ELEMENT -> TableStep.DropElement(input.int())
                 else -> throw MalformedModuleTableException("unknown table step $kind")
@@ -290,10 +288,6 @@ class ModuleTable internal constructor(
             PROGRAM_SOURCE -> ValueSource.Program(operand.toInt())
             else -> throw MalformedModuleTableException("unknown value source $kind")
         }
-    }
-
-    private fun ints(input: TableInput): IntArray {
-        return IntArray(input.count(Int.SIZE_BYTES)) { input.int() }
     }
 
     private fun input(section: ModuleSection): TableInput {

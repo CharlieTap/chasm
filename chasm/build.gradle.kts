@@ -50,7 +50,6 @@ kotlin {
             dependencies {
                 api(projects.config)
                 api(projects.embeddingApi)
-                api(projects.runtime.type)
                 api(projects.stream)
 
                 implementation(projects.embeddingRuntime)

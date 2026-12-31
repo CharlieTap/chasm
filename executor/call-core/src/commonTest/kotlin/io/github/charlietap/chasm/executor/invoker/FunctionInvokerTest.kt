@@ -10,10 +10,11 @@ import io.github.charlietap.chasm.fixture.runtime.instance.wasmFunctionInstance
 import io.github.charlietap.chasm.fixture.runtime.store
 import io.github.charlietap.chasm.fixture.runtime.type.rtt
 import io.github.charlietap.chasm.fixture.runtime.value.i32
+import io.github.charlietap.chasm.fixture.type.definedType
+import io.github.charlietap.chasm.fixture.type.functionRecursiveType
 import io.github.charlietap.chasm.fixture.type.functionType
 import io.github.charlietap.chasm.fixture.type.i32ValueType
 import io.github.charlietap.chasm.fixture.type.resultType
-import io.github.charlietap.chasm.fixture.type.tagType
 import io.github.charlietap.chasm.host.ModuleIndex
 import io.github.charlietap.chasm.host.readI32
 import io.github.charlietap.chasm.host.writeI32
@@ -43,18 +44,13 @@ class FunctionInvokerTest {
         val moduleInstance = moduleInstance(
             functionAddresses = mutableListOf(address),
         )
-        val functionType = functionType(
-            results = resultType(
-                listOf(i32ValueType()),
-            ),
-        )
+        val store = store()
         val functionInstance = wasmFunctionInstance(
-            functionType = functionType,
+            rtt = store.types.rtt(definedType(functionRecursiveType(functionType(results = resultType(listOf(i32ValueType())))))),
+            resultCount = 1,
             module = moduleInstance,
         )
-        val store = store(
-            functions = mutableListOf(functionInstance),
-        )
+        store.functions += functionInstance
 
         val wasmFunctionExecutor: WasmFunctionExecutor = { actualConfig, actualStore, actualFunction, actualParams ->
             assertEquals(config, actualConfig)
@@ -106,13 +102,11 @@ class FunctionInvokerTest {
         val moduleInstance = moduleInstance(
             functionAddresses = mutableListOf(address),
         )
-        val functionType = functionType(
-            params = resultType(listOf(i32ValueType())),
-            results = resultType(listOf(i32ValueType())),
-        )
         val runtimeStore = store()
         val functionInstance = hostFunctionInstance(
-            functionType = functionType,
+            rtt = runtimeStore.types.rtt(definedType(functionRecursiveType(functionType(params = resultType(listOf(i32ValueType())), results = resultType(listOf(i32ValueType())))))),
+            parameterCount = 1,
+            resultCount = 1,
             function = { parameters, results ->
                 val caller = contextOf<RawHostModuleInstance>()
                 val context = contextOf<RawHostResources>()
@@ -149,10 +143,9 @@ class FunctionInvokerTest {
         val moduleInstance = moduleInstance()
         val runtimeStore = store()
         val functionInstance = hostFunctionInstance(
-            functionType = functionType(
-                params = resultType(listOf(i32ValueType())),
-                results = resultType(listOf(i32ValueType())),
-            ),
+            rtt = runtimeStore.types.rtt(definedType(functionRecursiveType(functionType(params = resultType(listOf(i32ValueType())), results = resultType(listOf(i32ValueType())))))),
+            parameterCount = 1,
+            resultCount = 1,
         ) { parameters, results ->
             val caller = contextOf<RawHostModuleInstance>()
             val context = contextOf<RawHostResources>()
@@ -183,7 +176,7 @@ class FunctionInvokerTest {
     fun `directly raised Wasm exception is returned at the host boundary`() {
         val config = runtimeConfig()
         val runtimeStore = store()
-        val tagAddress = runtimeStore.heap.registerTag(rtt(), tagType())
+        val tagAddress = runtimeStore.heap.registerTag(runtimeStore.types.rtt(definedType(functionRecursiveType())))
         val moduleInstance = moduleInstance(tagAddresses = mutableListOf(tagAddress))
         val functionInstance = hostFunctionInstance(
             function = RawHostFunction { parameters, _ ->

@@ -6,14 +6,12 @@ import io.github.charlietap.chasm.cir.CirTag
 import io.github.charlietap.chasm.cir.ExceptionTable
 import io.github.charlietap.chasm.cir.Frame
 import io.github.charlietap.chasm.cir.FusedOperand
-import io.github.charlietap.chasm.cir.HeapType
 import io.github.charlietap.chasm.cir.Instruction
 import io.github.charlietap.chasm.cir.NumericCondition
 import io.github.charlietap.chasm.cir.OperandTransfer
 import io.github.charlietap.chasm.cir.Provenance
-import io.github.charlietap.chasm.cir.ReferenceType
 import io.github.charlietap.chasm.cir.TransferSource
-import io.github.charlietap.chasm.cir.ValueType
+import io.github.charlietap.chasm.type.table.TypeWord
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -52,15 +50,13 @@ internal class CirRenderer {
     private fun frame(frame: Frame): JsonObject = buildJsonObject {
         put("frame_slots", frame.frameSlots)
         put("activation_header_slot", frame.activationHeaderSlot)
-        if (frame.locals.isNotEmpty()) put("locals", value(frame.locals, typeOf<List<ValueType>>()))
+        if (frame.locals.isNotEmpty()) put("locals", value(frame.locals, typeOf<List<TypeWord>>()))
         if (frame.initialisedLocalCount != 0) put("initialised_local_count", frame.initialisedLocalCount)
     }
 
     private fun value(value: Any?, type: KType): JsonElement = when (value) {
         null -> JsonNull
-        is ValueType -> JsonPrimitive(valueType(value))
-        is ReferenceType -> JsonPrimitive(referenceType(value))
-        is HeapType -> JsonPrimitive(heapType(value))
+        is TypeWord -> JsonPrimitive(typeWord(value))
         is OperandTransfer -> transfer(value)
         is Boolean -> JsonPrimitive(value)
         is Float -> JsonPrimitive("0x" + value.toRawBits().toUInt().toString(16).padStart(8, '0'))
@@ -124,24 +120,39 @@ internal class CirRenderer {
 
     private fun elementType(type: KType): KType = checkNotNull(type.arguments.single().type) { "$type has no element type" }
 
-    private fun valueType(type: ValueType): String = when (type) {
-        ValueType.I32 -> "i32"
-        ValueType.I64 -> "i64"
-        ValueType.F32 -> "f32"
-        ValueType.F64 -> "f64"
-        ValueType.V128 -> "v128"
-        is ValueType.Reference -> referenceType(type.type)
+    private fun typeWord(word: TypeWord): String {
+        return when {
+            !word.isReference -> code(word.code)
+            word.isNullable -> "ref null ${heapType(word)}"
+            else -> "ref ${heapType(word)}"
+        }
     }
 
-    private fun referenceType(type: ReferenceType): String = if (type.nullable) {
-        "ref null ${heapType(type.heapType)}"
-    } else {
-        "ref ${heapType(type.heapType)}"
+    private fun heapType(word: TypeWord): String {
+        return if (word.isConcrete) word.id.toString() else code(word.code)
     }
 
-    private fun heapType(type: HeapType): String = when (type) {
-        is HeapType.Abstract -> type.type.text
-        is HeapType.Concrete -> type.type.index.toString()
+    private fun code(code: Int): String {
+        return when (code) {
+            TypeWord.I32 -> "i32"
+            TypeWord.I64 -> "i64"
+            TypeWord.F32 -> "f32"
+            TypeWord.F64 -> "f64"
+            TypeWord.V128 -> "v128"
+            TypeWord.FUNC -> "func"
+            TypeWord.NO_FUNC -> "nofunc"
+            TypeWord.EXTERN -> "extern"
+            TypeWord.NO_EXTERN -> "noextern"
+            TypeWord.EXN -> "exn"
+            TypeWord.NO_EXN -> "noexn"
+            TypeWord.ANY -> "any"
+            TypeWord.EQ -> "eq"
+            TypeWord.STRUCT -> "struct"
+            TypeWord.ARRAY -> "array"
+            TypeWord.I31 -> "i31"
+            TypeWord.NONE -> "none"
+            else -> error("no rendering for the type code $code")
+        }
     }
 
     private fun snakeCase(name: String): String = buildString {

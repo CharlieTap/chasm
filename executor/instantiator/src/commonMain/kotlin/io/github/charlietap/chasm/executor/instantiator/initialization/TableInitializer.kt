@@ -49,7 +49,7 @@ internal inline fun TableInitializer(
 
         if (mode is ElementSegmentDeclaration.Mode.Active) {
 
-            val offset = constantExpressionEvaluator(store, instance, context.types, mode.offsetExpr).bind().toInt()
+            val offset = constantExpressionEvaluator(store, instance, mode.offsetExpr).bind().toInt()
             val tableAddress = instance.tableAddress(mode.tableIndex.toInt()).bind()
             val tableInstance = store.table(tableAddress)
             val elementsToInit = segment.initExpressions.size

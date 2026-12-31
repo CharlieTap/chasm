@@ -55,6 +55,10 @@ value class TypeWord(val bits: Int) {
         return TypeWord(bits or NULLABLE)
     }
 
+    fun nonNull(): TypeWord {
+        return TypeWord(bits and NULLABLE.inv())
+    }
+
     fun withId(id: Int): TypeWord {
         return TypeWord((bits and PAYLOAD.inv()) or id)
     }

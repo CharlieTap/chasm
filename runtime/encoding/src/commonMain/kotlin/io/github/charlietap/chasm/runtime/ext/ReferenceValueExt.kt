@@ -1,27 +1,18 @@
 package io.github.charlietap.chasm.runtime.ext
 
 import io.github.charlietap.chasm.InternalChasmApi
-import io.github.charlietap.chasm.runtime.encoder.HeapTypeEncoder
 import io.github.charlietap.chasm.runtime.encoder.RV_SHIFT_BITS
 import io.github.charlietap.chasm.runtime.encoder.RV_TYPE_ARRAY
 import io.github.charlietap.chasm.runtime.encoder.RV_TYPE_EXCEPTION
 import io.github.charlietap.chasm.runtime.encoder.RV_TYPE_FUNCTION
 import io.github.charlietap.chasm.runtime.encoder.RV_TYPE_HOST
 import io.github.charlietap.chasm.runtime.encoder.RV_TYPE_I31
-import io.github.charlietap.chasm.runtime.encoder.RV_TYPE_NULL
 import io.github.charlietap.chasm.runtime.encoder.RV_TYPE_STRUCT
 import io.github.charlietap.chasm.runtime.encoder.ReferenceValueEncoder
 import io.github.charlietap.chasm.runtime.value.ReferenceValue
 
 @InternalChasmApi
 inline fun ReferenceValue.toLongFromBoxed(): Long = ReferenceValueEncoder(this)
-
-@InternalChasmApi
-inline fun ReferenceValue.Null.toLong(
-    heapTypeEncoder: HeapTypeEncoder = ::HeapTypeEncoder,
-): Long {
-    return (heapTypeEncoder(this.heapType).toLong() shl RV_SHIFT_BITS) or RV_TYPE_NULL
-}
 
 @InternalChasmApi
 inline fun ReferenceValue.I31.toLong(): Long {

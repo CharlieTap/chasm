@@ -7,21 +7,10 @@ import io.github.charlietap.chasm.runtime.value.ReferenceValue
 typealias ReferenceValueEncoder = (ReferenceValue) -> Long
 
 @InternalChasmApi
-inline fun ReferenceValueEncoder(
-    value: ReferenceValue,
-): Long = ReferenceValueEncoder(
-    value = value,
-    heapTypeEncoder = ::HeapTypeEncoder,
-)
-
-@InternalChasmApi
 fun ReferenceValueEncoder(
     value: ReferenceValue,
-    heapTypeEncoder: HeapTypeEncoder,
 ): Long = when (value) {
-    is ReferenceValue.Null -> {
-        (heapTypeEncoder(value.heapType).toLong() shl RV_SHIFT_BITS) or RV_TYPE_NULL
-    }
+    is ReferenceValue.Null -> RV_NULL
     is ReferenceValue.I31 -> {
         (value.value.toLong() shl RV_SHIFT_BITS) or RV_TYPE_I31
     }
@@ -41,6 +30,6 @@ fun ReferenceValueEncoder(
         (value.address.address.toLong() shl RV_SHIFT_BITS) or RV_TYPE_EXCEPTION
     }
     is ReferenceValue.Extern -> {
-        (ReferenceValueEncoder(value.referenceValue, heapTypeEncoder) shl RV_SHIFT_BITS) or RV_TYPE_EXTERN
+        (ReferenceValueEncoder(value.referenceValue) shl RV_SHIFT_BITS) or RV_TYPE_EXTERN
     }
 }

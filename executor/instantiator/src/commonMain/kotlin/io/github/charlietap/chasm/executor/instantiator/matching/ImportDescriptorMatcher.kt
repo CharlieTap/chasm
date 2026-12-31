@@ -1,10 +1,15 @@
 package io.github.charlietap.chasm.executor.instantiator.matching
 
+import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.Result
-import com.github.michaelbull.result.binding
 import io.github.charlietap.chasm.ast.module.Import
+import io.github.charlietap.chasm.ast.module.toInt
 import io.github.charlietap.chasm.executor.instantiator.context.InstantiationContext
 import io.github.charlietap.chasm.runtime.error.ModuleTrapError
+import io.github.charlietap.chasm.runtime.ext.function
+import io.github.charlietap.chasm.runtime.ext.global
+import io.github.charlietap.chasm.runtime.ext.memory
+import io.github.charlietap.chasm.runtime.ext.table
 import io.github.charlietap.chasm.runtime.instance.ExternalValue
 
 internal typealias ImportDescriptorMatcher = (InstantiationContext, Import.Descriptor, ExternalValue) -> Result<Boolean, ModuleTrapError>
@@ -13,53 +18,29 @@ internal fun ImportDescriptorMatcher(
     context: InstantiationContext,
     descriptor: Import.Descriptor,
     externalValue: ExternalValue,
-): Result<Boolean, ModuleTrapError> =
-    ImportDescriptorMatcher(
-        context = context,
-        descriptor = descriptor,
-        externalValue = externalValue,
-        functionImportMatcher = ::FunctionImportMatcher,
-        tableImportMatcher = ::TableImportMatcher,
-        memoryImportMatcher = ::MemoryImportMatcher,
-        globalImportMatcher = ::GlobalImportMatcher,
-        tagImportMatcher = ::TagImportMatcher,
-    )
+): Result<Boolean, ModuleTrapError> {
 
-internal fun ImportDescriptorMatcher(
-    context: InstantiationContext,
-    descriptor: Import.Descriptor,
-    externalValue: ExternalValue,
-    functionImportMatcher: FunctionImportMatcher,
-    tableImportMatcher: TableImportMatcher,
-    memoryImportMatcher: MemoryImportMatcher,
-    globalImportMatcher: GlobalImportMatcher,
-    tagImportMatcher: TagImportMatcher,
-): Result<Boolean, ModuleTrapError> = binding {
-    when (descriptor) {
-        is Import.Descriptor.Function -> if (externalValue is ExternalValue.Function) {
-            functionImportMatcher(context, descriptor, externalValue).bind()
-        } else {
-            false
-        }
-        is Import.Descriptor.Table -> if (externalValue is ExternalValue.Table) {
-            tableImportMatcher(context, descriptor, externalValue).bind()
-        } else {
-            false
-        }
-        is Import.Descriptor.Memory -> if (externalValue is ExternalValue.Memory) {
-            memoryImportMatcher(context, descriptor, externalValue).bind()
-        } else {
-            false
-        }
-        is Import.Descriptor.Global -> if (externalValue is ExternalValue.Global) {
-            globalImportMatcher(context, descriptor, externalValue).bind()
-        } else {
-            false
-        }
-        is Import.Descriptor.Tag -> if (externalValue is ExternalValue.Tag) {
-            tagImportMatcher(context, descriptor, externalValue).bind()
-        } else {
-            false
-        }
+    val store = context.store
+    val types = context.types
+    val matcher = context.importTypeMatcher
+
+    val matches = when (descriptor) {
+        is Import.Descriptor.Function ->
+            externalValue is ExternalValue.Function &&
+                matcher.function(store.function(externalValue.address).rtt, types.rtt(descriptor.typeIndex.toInt()))
+        is Import.Descriptor.Table ->
+            externalValue is ExternalValue.Table &&
+                matcher.table(store.table(externalValue.address).type, types.instantiate(descriptor.type))
+        is Import.Descriptor.Memory ->
+            externalValue is ExternalValue.Memory &&
+                matcher.memory(store.memory(externalValue.address).type, descriptor.type)
+        is Import.Descriptor.Global ->
+            externalValue is ExternalValue.Global &&
+                matcher.global(store.global(externalValue.address).type, types.instantiate(descriptor.type))
+        is Import.Descriptor.Tag ->
+            externalValue is ExternalValue.Tag &&
+                matcher.tag(store.heap.tag(externalValue.address).rtt, types.rtt(descriptor.type.typeIndex.toInt()))
     }
+
+    return Ok(matches)
 }

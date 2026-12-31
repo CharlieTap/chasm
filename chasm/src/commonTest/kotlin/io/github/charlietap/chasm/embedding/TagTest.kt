@@ -19,6 +19,6 @@ class TagTest {
         val actual = tag(store, type)
 
         assertEquals(type, actual.type)
-        assertEquals(tagType(), runtime.heap.tag(Address.Tag(0)).type)
+        assertEquals(runtime.types.rtt(type.type), runtime.heap.tag(Address.Tag(0)).rtt)
     }
 }

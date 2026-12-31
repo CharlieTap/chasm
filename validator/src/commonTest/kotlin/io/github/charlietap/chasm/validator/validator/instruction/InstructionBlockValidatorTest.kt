@@ -16,11 +16,11 @@ import io.github.charlietap.chasm.type.FunctionType
 import io.github.charlietap.chasm.type.NumberType
 import io.github.charlietap.chasm.type.ResultType
 import io.github.charlietap.chasm.type.ValueType
+import io.github.charlietap.chasm.type.table.CanonicalResultType
 import io.github.charlietap.chasm.validator.context.Label
 import io.github.charlietap.chasm.validator.context.LabelKind
 import io.github.charlietap.chasm.validator.context.ModuleValidationContext
 import io.github.charlietap.chasm.validator.error.TypeValidatorError
-import io.github.charlietap.chasm.validator.type.CanonicalResultType
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

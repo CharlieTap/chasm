@@ -1,12 +1,11 @@
 package io.github.charlietap.chasm.embedding.internal
 
-import io.github.charlietap.chasm.host.HostGcType
 import io.github.charlietap.chasm.reference.ArrayReference
 import io.github.charlietap.chasm.reference.ExceptionReference
 import io.github.charlietap.chasm.reference.FunctionReference
 import io.github.charlietap.chasm.reference.I31Reference
 import io.github.charlietap.chasm.reference.StructReference
-import io.github.charlietap.chasm.runtime.encoder.HeapTypeEncoder
+import io.github.charlietap.chasm.runtime.encoder.RV_NULL
 import io.github.charlietap.chasm.runtime.encoder.RV_SHIFT_BITS
 import io.github.charlietap.chasm.runtime.encoder.RV_TYPE_ARRAY
 import io.github.charlietap.chasm.runtime.encoder.RV_TYPE_EXCEPTION
@@ -18,35 +17,24 @@ import io.github.charlietap.chasm.runtime.encoder.RV_TYPE_MASK
 import io.github.charlietap.chasm.runtime.encoder.RV_TYPE_NULL
 import io.github.charlietap.chasm.runtime.encoder.RV_TYPE_STRUCT
 import io.github.charlietap.chasm.runtime.heap.WasmHeap
-import io.github.charlietap.chasm.runtime.type.RTT
-import io.github.charlietap.chasm.type.AbstractHeapType
-import io.github.charlietap.chasm.type.CompositeType
-import io.github.charlietap.chasm.type.ConcreteHeapType
-import io.github.charlietap.chasm.type.HeapType
+import io.github.charlietap.chasm.runtime.type.ReferenceTypeTest
 import io.github.charlietap.chasm.type.ReferenceType
-import io.github.charlietap.chasm.type.ValueType
+import io.github.charlietap.chasm.type.table.RTT
+import io.github.charlietap.chasm.type.table.TypeWord
 
 internal interface ReferenceCodec {
 
     fun decode(raw: Long): Any?
 
     fun encode(
-        type: ResolvedReferenceType,
+        type: TypeWord,
         value: Any?,
     ): Long
 
     fun matches(
-        type: ResolvedReferenceType,
+        type: TypeWord,
         raw: Long,
     ): Boolean
-
-    fun resolve(type: ReferenceType): ResolvedReferenceType
-
-    fun slots(types: List<ValueType>): ReferenceSlots
-
-    fun structFieldTypes(type: HostGcType): Array<ResolvedReferenceType?>
-
-    fun arrayElementType(type: HostGcType): ResolvedReferenceType
 
     fun struct(reference: StructReference): HeldStruct
 
@@ -64,9 +52,6 @@ internal class InterpreterReferenceCodec(
     private val heap: WasmHeap,
 ) : ReferenceCodec {
 
-    private var structFieldTypes = arrayOfNulls<Array<ResolvedReferenceType?>>(0)
-    private var arrayElementTypes = arrayOfNulls<ResolvedReferenceType>(0)
-
     override fun decode(raw: Long): Any? {
         return when (raw and RV_TYPE_MASK) {
             RV_TYPE_NULL -> null
@@ -82,42 +67,42 @@ internal class InterpreterReferenceCodec(
     }
 
     override fun encode(
-        type: ResolvedReferenceType,
+        type: TypeWord,
         value: Any?,
     ): Long {
 
         if (value == null) {
-            require(type.nullable) { "null is not a value of ${type.referenceType}" }
-            return type.nullWord
+            require(type.isNullable) { "null is not a value of ${described(type)}" }
+            return RV_NULL
         }
 
-        val heapType = type.referenceType.heapType
-        if (heapType == AbstractHeapType.Extern) {
+        val isAbstract = !type.isConcrete
+        if (isAbstract && type.code == TypeWord.EXTERN) {
             return externalized(value)
         }
 
-        if (heapType == AbstractHeapType.Any && hostObject(value)) {
+        if (isAbstract && type.code == TypeWord.ANY && hostObject(value)) {
             return scopedExtern(value) shr RV_SHIFT_BITS
         }
 
         val raw = internal(value)
-        require(matches(type, raw)) { "$value is not a value of ${type.referenceType}" }
+        require(matches(type, raw)) { "$value is not a value of ${described(type)}" }
 
         return raw
     }
 
     override fun matches(
-        type: ResolvedReferenceType,
+        type: TypeWord,
         raw: Long,
     ): Boolean {
 
         val tag = raw and RV_TYPE_MASK
         if (tag == RV_TYPE_NULL) {
-            return type.nullable
+            return type.isNullable
         }
 
-        if (type.runtimeType == NO_RUNTIME_TYPE) {
-            return type.acceptedTags and tagBit(tag) != 0
+        if (!type.isConcrete) {
+            return ReferenceTypeTest.from(type).acceptedReferenceTags and (1 shl tag.toInt()) != 0
         }
 
         val actual = when (tag) {
@@ -127,74 +112,7 @@ internal class InterpreterReferenceCodec(
             else -> NO_RUNTIME_TYPE
         }
 
-        return actual == type.runtimeType ||
-            actual != NO_RUNTIME_TYPE && heap.matchesRuntimeType(RTT(actual), RTT(type.runtimeType))
-    }
-
-    override fun resolve(type: ReferenceType): ResolvedReferenceType {
-
-        val heapType = type.heapType
-        val runtimeType = if (heapType is ConcreteHeapType.Defined) {
-            heap.registerRuntimeType(heapType.definedType).value
-        } else {
-            NO_RUNTIME_TYPE
-        }
-
-        return ResolvedReferenceType(
-            referenceType = type,
-            nullable = type is ReferenceType.RefNull,
-            nullWord = (HeapTypeEncoder(nullHeapType(heapType)).toLong() shl RV_SHIFT_BITS) or RV_TYPE_NULL,
-            acceptedTags = acceptedTags(heapType),
-            runtimeType = runtimeType,
-        )
-    }
-
-    override fun slots(types: List<ValueType>): ReferenceSlots {
-
-        val valueIndices = types.indices.filter { index -> referenceType(types[index]) != null }.toIntArray()
-        val resolved = Array(valueIndices.size) { position ->
-            resolve(requireNotNull(referenceType(types[valueIndices[position]])))
-        }
-
-        return ReferenceSlots(types.size, valueIndices, resolved)
-    }
-
-    override fun structFieldTypes(type: HostGcType): Array<ResolvedReferenceType?> {
-
-        val id = type.id
-        if (id >= structFieldTypes.size) {
-            structFieldTypes = structFieldTypes.copyOf(maxOf(id + 1, structFieldTypes.size * 2))
-        }
-
-        val cached = structFieldTypes[id]
-        if (cached != null) {
-            return cached
-        }
-
-        val resolved = Array(heap.structFieldCount(type)) { index ->
-            referenceType(heap.runtimeStructFieldType(type, index))?.let(::resolve)
-        }
-        structFieldTypes[id] = resolved
-
-        return resolved
-    }
-
-    override fun arrayElementType(type: HostGcType): ResolvedReferenceType {
-
-        val id = type.id
-        if (id >= arrayElementTypes.size) {
-            arrayElementTypes = arrayElementTypes.copyOf(maxOf(id + 1, arrayElementTypes.size * 2))
-        }
-
-        val cached = arrayElementTypes[id]
-        if (cached != null) {
-            return cached
-        }
-
-        val resolved = resolve(requireNotNull(referenceType(heap.runtimeArrayFieldType(type))) { "the array type holds numbers" })
-        arrayElementTypes[id] = resolved
-
-        return resolved
+        return actual != NO_RUNTIME_TYPE && store.store.types.isSubType(RTT(actual), RTT(type.id))
     }
 
     override fun struct(reference: StructReference): HeldStruct {
@@ -274,37 +192,8 @@ internal class InterpreterReferenceCodec(
         return function.rtt.value
     }
 
-    private fun nullHeapType(heapType: HeapType): HeapType {
-        return when (heapType) {
-            is ConcreteHeapType.Defined -> {
-                val definedType = heapType.definedType
-                when (definedType.recursiveType.subTypes[definedType.recursiveTypeIndex].compositeType) {
-                    is CompositeType.Function -> AbstractHeapType.NoFunc
-                    is CompositeType.Struct, is CompositeType.Array -> AbstractHeapType.None
-                }
-            }
-            is ConcreteHeapType.RecursiveTypeIndex -> AbstractHeapType.None
-            else -> heapType
-        }
-    }
-
-    private fun acceptedTags(heapType: HeapType): Int {
-        return when (heapType) {
-            AbstractHeapType.Func -> tagBit(RV_TYPE_FUNCTION)
-            AbstractHeapType.Extern -> tagBit(RV_TYPE_EXTERN)
-            AbstractHeapType.Exception -> tagBit(RV_TYPE_EXCEPTION)
-            AbstractHeapType.Any -> tagBit(RV_TYPE_I31) or tagBit(RV_TYPE_STRUCT) or tagBit(RV_TYPE_ARRAY) or tagBit(RV_TYPE_HOST)
-            AbstractHeapType.Eq -> tagBit(RV_TYPE_I31) or tagBit(RV_TYPE_STRUCT) or tagBit(RV_TYPE_ARRAY)
-            AbstractHeapType.Struct -> tagBit(RV_TYPE_STRUCT)
-            AbstractHeapType.Array -> tagBit(RV_TYPE_ARRAY)
-            AbstractHeapType.I31 -> tagBit(RV_TYPE_I31)
-            is ConcreteHeapType -> tagBit(RV_TYPE_STRUCT) or tagBit(RV_TYPE_ARRAY) or tagBit(RV_TYPE_FUNCTION)
-            else -> NO_TAGS
-        }
-    }
-
-    private fun tagBit(tag: Long): Int {
-        return 1 shl tag.toInt()
+    private fun described(type: TypeWord): ReferenceType {
+        return store.store.types.publicTypes.referenceType(type)
     }
 
     private fun rooted(raw: Long): Long {
@@ -316,6 +205,6 @@ internal class InterpreterReferenceCodec(
     }
 
     private companion object {
-        const val NO_TAGS = 0
+        const val NO_RUNTIME_TYPE = -1
     }
 }

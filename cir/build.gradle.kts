@@ -11,6 +11,12 @@ kotlin {
     }
 
     sourceSets {
+        commonMain {
+            dependencies {
+                api(projects.typeSystem)
+            }
+        }
+
         commonTest {
             dependencies {
                 implementation(projects.test.fixture.cir)

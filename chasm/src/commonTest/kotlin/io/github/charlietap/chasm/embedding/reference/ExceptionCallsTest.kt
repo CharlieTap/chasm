@@ -9,6 +9,7 @@ import io.github.charlietap.chasm.fixture.type.referenceValueType
 import io.github.charlietap.chasm.fixture.type.resultType
 import io.github.charlietap.chasm.fixture.type.tagType
 import io.github.charlietap.chasm.type.AbstractHeapType
+import io.github.charlietap.chasm.type.ext.definedType
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -22,7 +23,7 @@ class ExceptionCallsTest {
         val store = interpreterStore()
         val host = Any()
         val type = functionType(params = resultType(listOf(i64ValueType(), EXTERNREF)))
-        val tag = tag(store, tagType(functionType = type))
+        val tag = tag(store, tagType(type = type.definedType()))
 
         val exception = createException(tag, longArrayOf(117L, 0L), arrayOf(null, host))
 
@@ -37,7 +38,7 @@ class ExceptionCallsTest {
 
         val store = interpreterStore()
         val type = functionType(params = resultType(listOf(i64ValueType(), EXTERNREF)))
-        val exception = createException(tag(store, tagType(functionType = type)), LongArray(2), arrayOfNulls(2))
+        val exception = createException(tag(store, tagType(type = type.definedType())), LongArray(2), arrayOfNulls(2))
 
         assertFailsWith<IllegalArgumentException> { readPayloadReference(exception, 0) }
         assertFailsWith<IllegalArgumentException> { readPayload(exception, 1) }
@@ -49,7 +50,7 @@ class ExceptionCallsTest {
 
         val store = interpreterStore()
         val type = functionType(params = resultType(listOf(i64ValueType(), EXTERNREF)))
-        val tag = tag(store, tagType(functionType = type))
+        val tag = tag(store, tagType(type = type.definedType()))
 
         assertFailsWith<IllegalArgumentException> {
             createException(tag, LongArray(1), arrayOfNulls(1))

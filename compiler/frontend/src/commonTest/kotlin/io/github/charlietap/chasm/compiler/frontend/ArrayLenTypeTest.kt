@@ -28,9 +28,9 @@ import io.github.charlietap.chasm.fixture.type.referenceValueType
 import io.github.charlietap.chasm.fixture.type.resultType
 import io.github.charlietap.chasm.fixture.type.structCompositeType
 import io.github.charlietap.chasm.fixture.type.structType
+import io.github.charlietap.chasm.fixture.type.table.moduleTypes
 import io.github.charlietap.chasm.fixture.type.valueStorageType
 import io.github.charlietap.chasm.type.AbstractHeapType
-import io.github.charlietap.chasm.type.RecursiveType
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -41,23 +41,17 @@ class ArrayLenTypeTest {
     @Test
     fun `array length of a concrete array type carries its element storage`() {
 
-        val ints = definedType(
-            recursiveType = recursiveType(
-                subTypes = listOf(finalSubType(compositeType = arrayCompositeType(arrayType(mutableFieldType(valueStorageType(i32ValueType())))))),
-            ),
-            typeIndex = 0,
+        val ints = recursiveType(
+            subTypes = listOf(finalSubType(compositeType = arrayCompositeType(arrayType(mutableFieldType(valueStorageType(i32ValueType())))))),
         )
-        val length = definedType(
-            recursiveType = functionRecursiveType(
-                functionType(
-                    params = resultType(listOf(referenceValueType(refNonNullReferenceType(concreteDefinedTypeHeapType(ints))))),
-                    results = resultType(listOf(i32ValueType())),
-                ),
+        val length = functionRecursiveType(
+            functionType(
+                params = resultType(listOf(referenceValueType(refNonNullReferenceType(concreteDefinedTypeHeapType(definedType(ints)))))),
+                results = resultType(listOf(i32ValueType())),
             ),
-            typeIndex = 1,
         )
         val module = module(
-            definedTypes = listOf(ints, length),
+            types = moduleTypes(listOf(ints, length)),
             functions = listOf(
                 function(
                     typeIndex = Index.TypeIndex(1u),
@@ -79,21 +73,15 @@ class ArrayLenTypeTest {
                 finalSubType(compositeType = structCompositeType(structType(listOf(immutableFieldType(valueStorageType(referenceValueType(refNonNullReferenceType(concreteRecursiveTypeIndexHeapType(1))))))))),
                 finalSubType(compositeType = arrayCompositeType(arrayType(mutableFieldType(packedStorageType(i16PackedType()))))),
             ),
-            state = RecursiveType.State.CLOSED,
         )
-        val holder = definedType(recursiveType = group, recursiveTypeIndex = 0, typeIndex = 0)
-        val ints = definedType(recursiveType = group, recursiveTypeIndex = 1, typeIndex = 1)
-        val length = definedType(
-            recursiveType = functionRecursiveType(
-                functionType(
-                    params = resultType(listOf(referenceValueType(refNonNullReferenceType(concreteDefinedTypeHeapType(holder))))),
-                    results = resultType(listOf(i32ValueType())),
-                ),
+        val length = functionRecursiveType(
+            functionType(
+                params = resultType(listOf(referenceValueType(refNonNullReferenceType(concreteDefinedTypeHeapType(definedType(group)))))),
+                results = resultType(listOf(i32ValueType())),
             ),
-            typeIndex = 2,
         )
         val module = module(
-            definedTypes = listOf(holder, ints, length),
+            types = moduleTypes(listOf(group, length)),
             functions = listOf(
                 function(
                     typeIndex = Index.TypeIndex(2u),
@@ -116,16 +104,14 @@ class ArrayLenTypeTest {
     @Test
     fun `array length of an abstract array reference carries no element storage`() {
 
-        val length = definedType(
-            recursiveType = functionRecursiveType(
-                functionType(
-                    params = resultType(listOf(referenceValueType(refNullReferenceType(AbstractHeapType.Array)))),
-                    results = resultType(listOf(i32ValueType())),
-                ),
+        val length = functionRecursiveType(
+            functionType(
+                params = resultType(listOf(referenceValueType(refNullReferenceType(AbstractHeapType.Array)))),
+                results = resultType(listOf(i32ValueType())),
             ),
         )
         val module = module(
-            definedTypes = listOf(length),
+            types = moduleTypes(listOf(length)),
             functions = listOf(function(body = Expression(listOf(VariableInstruction.LocalGet(Index.LocalIndex(0u)), AggregateInstruction.ArrayLen)))),
         )
 

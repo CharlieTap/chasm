@@ -188,4 +188,21 @@ class TypesTest {
 
         assertEquals(listOf(TypeWord.I32, TypeWord.I64) to listOf(TypeWord.F32), parameters to results)
     }
+
+    @Test
+    fun `a function type holds the parameters and results of its row`() {
+
+        val canonicalizer = TypeCanonicalizer(seed = 0)
+        val id = canonicalizer.recursiveType(1) {
+            subType(CompositeKind.Function, final = true, superType = Types.NO_SUPER_TYPE)
+            count(1)
+            put(TypeWord.number(TypeWord.I32))
+            put(TypeWord.number(TypeWord.F64))
+            endSubType()
+        }
+
+        val actual = canonicalizer.types.functionType(id)
+
+        assertEquals(TypeWord.I32 to TypeWord.F64, actual.parameters[0].code to actual.results[0].code)
+    }
 }

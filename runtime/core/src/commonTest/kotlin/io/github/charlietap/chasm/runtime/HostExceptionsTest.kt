@@ -3,17 +3,12 @@ package io.github.charlietap.chasm.runtime
 import io.github.charlietap.chasm.fixture.runtime.stack.vstack
 import io.github.charlietap.chasm.fixture.runtime.store
 import io.github.charlietap.chasm.fixture.runtime.type.rtt
-import io.github.charlietap.chasm.fixture.type.functionType
-import io.github.charlietap.chasm.fixture.type.refNullReferenceType
-import io.github.charlietap.chasm.fixture.type.referenceValueType
-import io.github.charlietap.chasm.fixture.type.resultType
 import io.github.charlietap.chasm.host.UnsafeHostApi
 import io.github.charlietap.chasm.runtime.exception.HostRaisedWasmException
 import io.github.charlietap.chasm.runtime.host.HostException
 import io.github.charlietap.chasm.runtime.host.HostTag
 import io.github.charlietap.chasm.runtime.store.Store
 import io.github.charlietap.chasm.runtime.store.withLiveStack
-import io.github.charlietap.chasm.runtime.type.RTT
 import io.github.charlietap.chasm.type.AbstractHeapType
 import io.github.charlietap.chasm.type.ArrayType
 import io.github.charlietap.chasm.type.CompositeType
@@ -28,9 +23,8 @@ import io.github.charlietap.chasm.type.ResultType
 import io.github.charlietap.chasm.type.StorageType
 import io.github.charlietap.chasm.type.StructType
 import io.github.charlietap.chasm.type.SubType
-import io.github.charlietap.chasm.type.TagType
 import io.github.charlietap.chasm.type.ValueType
-import io.github.charlietap.chasm.type.factory.DefinedTypeFactory
+import io.github.charlietap.chasm.type.ext.definedType
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -40,7 +34,6 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import io.github.charlietap.chasm.fixture.runtime.execution.executionContext as executionContextFixture
-import io.github.charlietap.chasm.fixture.type.tagType as tagTypeFixture
 
 class HostExceptionsTest {
 
@@ -48,12 +41,13 @@ class HostExceptionsTest {
     fun `host exceptions preserve payload bits and buffer offsets`() {
         val store = Store()
         val tagAddress = store.heap.registerTag(
-            RTT(0),
-            tagType(
-                ValueType.Number(NumberType.I32),
-                ValueType.Number(NumberType.I64),
-                ValueType.Number(NumberType.F32),
-                ValueType.Number(NumberType.F64),
+            store.types.rtt(
+                tagType(
+                    ValueType.Number(NumberType.I32),
+                    ValueType.Number(NumberType.I64),
+                    ValueType.Number(NumberType.F32),
+                    ValueType.Number(NumberType.F64),
+                ),
             ),
         )
         val context = executionContext(store)
@@ -92,11 +86,8 @@ class HostExceptionsTest {
     @Test
     fun `pending and scoped exceptions preserve reference payloads`() {
         val store = Store()
-        val runtimeType = store.heap.registerRuntimeType(emptyStructType())
-        val tagAddress = store.heap.registerTag(
-            RTT(1),
-            tagType(ValueType.Reference(ReferenceType.RefNull(AbstractHeapType.Any))),
-        )
+        val runtimeType = store.types.rtt(emptyStructType())
+        val tagAddress = store.heap.registerTag(store.types.rtt(tagType(ValueType.Reference(ReferenceType.RefNull(AbstractHeapType.Any)))))
         val context = executionContext(store)
         val callbackMarker = store.heap.beginScope()
         val struct = store.heap.allocateStruct(runtimeType, LongArray(0))
@@ -131,7 +122,7 @@ class HostExceptionsTest {
     @Test
     fun `raise and raise pending use the same exception`() {
         val store = Store()
-        val tagAddress = store.heap.registerTag(RTT(0), tagType())
+        val tagAddress = store.heap.registerTag(store.types.rtt(tagType()))
         val exception = HostException(store.heap.allocateException(tagAddress, LongArray(0)))
 
         assertFailsWith<HostRaisedWasmException> {
@@ -151,17 +142,12 @@ class HostExceptionsTest {
     fun `collection sees references in the host stack payload`() {
 
         val store = store()
-        val runtimeType = store.heap.registerRuntimeType(emptyStructType())
+        val runtimeType = store.types.rtt(emptyStructType())
         val struct = store.heap.allocateStruct(runtimeType, LongArray(0))
         val garbageLength = 8 * 1024 * 1024 / Long.SIZE_BYTES
-        val garbage = store.heap.allocateArrayFilled(store.heap.registerRuntimeType(numberArrayType()), garbageLength, 0L)
+        val garbage = store.heap.allocateArrayFilled(store.types.rtt(numberArrayType()), garbageLength, 0L)
         val tagAddress = store.heap.registerTag(
-            rtt(1),
-            tagTypeFixture(
-                functionType = functionType(
-                    params = resultType(listOf(referenceValueType(refNullReferenceType(AbstractHeapType.Any)))),
-                ),
-            ),
+            store.types.rtt(tagType(ValueType.Reference(ReferenceType.RefNull(AbstractHeapType.Any)))),
         )
         val stack = vstack().apply { push(struct) }
         val context = executionContextFixture(vstack = stack, store = store)
@@ -181,44 +167,36 @@ class HostExceptionsTest {
 
     private fun executionContext(store: Store) = executionContextFixture(store = store)
 
-    private fun emptyStructType() = DefinedTypeFactory(
-        listOf(
+    private fun emptyStructType() = DefinedType(
+        RecursiveType(
+            subTypes = listOf(
+                SubType.Final(
+                    superTypes = emptyList(),
+                    compositeType = CompositeType.Struct(StructType(emptyList())),
+                ),
+            ),
+        ),
+        0,
+    )
+
+    private fun numberArrayType(): DefinedType {
+        return DefinedType(
             RecursiveType(
                 subTypes = listOf(
                     SubType.Final(
                         superTypes = emptyList(),
-                        compositeType = CompositeType.Struct(StructType(emptyList())),
-                    ),
-                ),
-                state = RecursiveType.State.SYNTAX,
-            ),
-        ),
-    )[0]
-
-    private fun numberArrayType(): DefinedType {
-        return DefinedTypeFactory(
-            listOf(
-                RecursiveType(
-                    subTypes = listOf(
-                        SubType.Final(
-                            superTypes = emptyList(),
-                            compositeType = CompositeType.Array(
-                                ArrayType(FieldType(StorageType.Value(ValueType.Number(NumberType.I64)), Mutability.Var)),
-                            ),
+                        compositeType = CompositeType.Array(
+                            ArrayType(FieldType(StorageType.Value(ValueType.Number(NumberType.I64)), Mutability.Var)),
                         ),
                     ),
-                    state = RecursiveType.State.SYNTAX,
                 ),
             ),
-        )[0]
+            0,
+        )
     }
 
-    private fun tagType(vararg parameters: ValueType) = TagType(
-        attribute = TagType.Attribute.Exception,
-        typeIndex = 0,
-        functionType = FunctionType(
-            params = ResultType(parameters.toList()),
-            results = ResultType(emptyList()),
-        ),
-    )
+    private fun tagType(vararg parameters: ValueType) = FunctionType(
+        params = ResultType(parameters.toList()),
+        results = ResultType(emptyList()),
+    ).definedType()
 }

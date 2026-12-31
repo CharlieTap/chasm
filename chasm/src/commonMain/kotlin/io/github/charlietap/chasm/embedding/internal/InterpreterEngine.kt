@@ -54,6 +54,7 @@ import io.github.charlietap.chasm.type.MemoryType
 import io.github.charlietap.chasm.type.TableType
 import io.github.charlietap.chasm.type.TagType
 import io.github.charlietap.chasm.type.ValueType
+import io.github.charlietap.chasm.type.ext.definedType
 
 internal class InterpreterEngine(
     private val storeRuntime: StoreRuntime,
@@ -104,7 +105,12 @@ internal class InterpreterEngine(
         type: FunctionType,
         function: HostFunction,
     ): Function {
-        return handles.function(storeRuntime.function(type, hostCalls.adapt(type, function)).address)
+
+        val types = storeRuntime.store.types
+        val rtt = types.rtt(type.definedType())
+        val hostCall = hostCalls.adapt(types.table.functionType(rtt.value), function)
+
+        return handles.function(storeRuntime.function(rtt, hostCall).address)
     }
 
     override fun memory(type: MemoryType): Memory {
@@ -131,7 +137,7 @@ internal class InterpreterEngine(
     ): Table {
         return withAccessorFailures {
             heap.withScope {
-                handles.table(storeRuntime.table(type, codec.encode(codec.resolve(type.referenceType), initial)).address)
+                handles.table(storeRuntime.table(type, codec.encode(storeRuntime.store.types.word(type.referenceType), initial)).address)
             }
         }
     }
@@ -816,15 +822,9 @@ internal class InterpreterEngine(
         references: Array<Any?>,
     ): ChasmResult<Unit, InvocationError>? {
 
-        val valueIndices = call.parameterSlots.valueIndices
-        val types = call.parameterSlots.types
-
-        for (position in valueIndices.indices) {
-
-            val index = valueIndices[position]
-
+        for (index in call.parameterSlots.valueIndices) {
             try {
-                words[index] = codec.encode(types[position], references[index])
+                words[index] = codec.encode(call.parameterSlots.type(index), references[index])
             } catch (exception: IllegalArgumentException) {
                 throw IllegalArgumentException("argument $index: ${exception.message}")
             } catch (exception: InvocationException) {
@@ -864,15 +864,16 @@ internal class InterpreterEngine(
     ): Function {
 
         val function = storeRuntime.store.functions[address.address]
-        val type = function.functionType
+        val types = storeRuntime.store.types
+        val type = types.table.functionType(function.rtt.value)
         val call = FunctionCall(
             instance = instance,
             function = function,
-            parameterSlots = codec.slots(type.params.types),
-            resultSlots = codec.slots(type.results.types),
+            parameterSlots = ReferenceSlots(type.parameters),
+            resultSlots = ReferenceSlots(type.results),
         )
 
-        return _function(this, ExternalValue.Function(address), type, call)
+        return _function(this, ExternalValue.Function(address), types.publicTypes.functionType(function.rtt.value), call)
     }
 
     private fun word(
@@ -881,7 +882,7 @@ internal class InterpreterEngine(
     ): Long {
         return when (value) {
             is NumberValue<*> -> values.word(value)
-            is ReferenceValue -> codec.encode(codec.resolve(requireNotNull(referenceType(type))), values.reference(value))
+            is ReferenceValue -> codec.encode(storeRuntime.store.types.word(type), values.reference(value))
             is VectorValue -> throw IllegalArgumentException("a v128 global cannot be created from the embedding")
         }
     }

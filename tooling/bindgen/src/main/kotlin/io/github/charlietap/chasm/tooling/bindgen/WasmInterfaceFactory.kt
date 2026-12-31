@@ -4,8 +4,8 @@ import com.squareup.kotlinpoet.NameAllocator
 import io.github.charlietap.chasm.embedding.shapes.ExportDefinition
 import io.github.charlietap.chasm.embedding.shapes.FunctionNameData
 import io.github.charlietap.chasm.embedding.shapes.ModuleInfo
-import io.github.charlietap.chasm.runtime.type.ExternalType
 import io.github.charlietap.chasm.tooling.bindgen.ext.asType
+import io.github.charlietap.chasm.type.ExternalType
 import io.github.charlietap.chasm.type.FunctionType
 import io.github.charlietap.chasm.type.GlobalType
 import io.github.charlietap.chasm.type.Mutability

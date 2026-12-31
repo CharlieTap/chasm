@@ -2,7 +2,7 @@ package io.github.charlietap.chasm.compiler.frontend.context
 
 import io.github.charlietap.chasm.compiler.frontend.operand.Operand
 import io.github.charlietap.chasm.compiler.frontend.operand.OperandSourceKind
-import io.github.charlietap.chasm.type.ValueType
+import io.github.charlietap.chasm.type.table.TypeWord
 
 internal class OperandStack(
     private val pool: ObjectPool<Operand> = ObjectPool(),
@@ -21,7 +21,7 @@ internal class OperandStack(
     }
 
     fun push(
-        type: ValueType?,
+        type: TypeWord,
         reservedSlot: Int,
         sourceKind: OperandSourceKind,
         sourceBits: Long,

@@ -8,10 +8,8 @@ import io.github.charlietap.chasm.fixture.runtime.stack.vstack
 import io.github.charlietap.chasm.fixture.runtime.store
 import io.github.charlietap.chasm.fixture.type.f32ValueType
 import io.github.charlietap.chasm.fixture.type.f64ValueType
-import io.github.charlietap.chasm.fixture.type.functionType
 import io.github.charlietap.chasm.fixture.type.i32ValueType
 import io.github.charlietap.chasm.fixture.type.i64ValueType
-import io.github.charlietap.chasm.fixture.type.resultType
 import io.github.charlietap.chasm.host.readF32
 import io.github.charlietap.chasm.host.readF64
 import io.github.charlietap.chasm.host.readI32
@@ -97,10 +95,8 @@ class HostFunctionCallTest {
         }
         val context = executionContext(store = store, vstack = vstack)
         val function = hostFunctionInstance(
-            functionType = functionType(
-                params = resultType(listOf(i32ValueType(), i32ValueType())),
-                results = resultType(listOf(i32ValueType())),
-            ),
+            parameterCount = 2,
+            resultCount = 1,
             function = RawHostFunction { parameters, results ->
                 val actualCaller = contextOf<RawHostModuleInstance>()
                 val actualContext = contextOf<RawHostResources>()
@@ -141,10 +137,8 @@ class HostFunctionCallTest {
         val context = executionContext(store = store, vstack = vstack)
         val numericTypes = listOf(i32ValueType(), i64ValueType(), f32ValueType(), f64ValueType())
         val function = hostFunctionInstance(
-            functionType = functionType(
-                params = resultType(numericTypes),
-                results = resultType(numericTypes),
-            ),
+            parameterCount = numericTypes.size,
+            resultCount = numericTypes.size,
             function = RawHostFunction { parameters, results ->
                 results.writeI32(0, parameters.readI32(0))
                 results.writeI64(1, parameters.readI64(1))
@@ -183,10 +177,8 @@ class HostFunctionCallTest {
         }
         val context = executionContext(store = store, vstack = vstack)
         val function = hostFunctionInstance(
-            functionType = functionType(
-                params = resultType(listOf(i32ValueType())),
-                results = resultType(listOf(i32ValueType())),
-            ),
+            parameterCount = 1,
+            resultCount = 1,
             function = RawHostFunction { parameters, results ->
                 results.writeI32(0, parameters.readI32(0) + 1)
             },

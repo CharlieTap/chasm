@@ -7,13 +7,11 @@ import com.github.michaelbull.result.fold
 import io.github.charlietap.chasm.InternalChasmApi
 import io.github.charlietap.chasm.ast.module.Function
 import io.github.charlietap.chasm.ast.module.Module
-import io.github.charlietap.chasm.ast.module.typeResolver
 import io.github.charlietap.chasm.cir.CirFunction
 import io.github.charlietap.chasm.cir.CirModule
 import io.github.charlietap.chasm.compiler.frontend.context.CompilerContext
 import io.github.charlietap.chasm.compiler.frontend.context.FunctionCompilerWorkspace
 import io.github.charlietap.chasm.compiler.frontend.context.createCompilerContext
-import io.github.charlietap.chasm.declarations.ModuleTypeResolver
 import io.github.charlietap.chasm.parallel.EarliestFailure
 import io.github.charlietap.chasm.parallel.ParallelTaskExecutor
 import io.github.charlietap.chasm.parallel.ParallelTaskScope
@@ -25,19 +23,17 @@ import io.github.charlietap.chasm.parallel.executeWorkers
 import io.github.charlietap.chasm.parallel.workersForBatches
 
 @InternalChasmApi
-typealias ParallelModuleCompiler = suspend (Module, ModuleTypeResolver, ParallelTaskExecutor) -> Result<CirModule, CompilationError>
+typealias ParallelModuleCompiler = suspend (Module, ParallelTaskExecutor) -> Result<CirModule, CompilationError>
 
 @InternalChasmApi
 suspend fun ParallelModuleCompiler(
     module: Module,
-    types: ModuleTypeResolver = module.typeResolver(),
     taskExecutor: ParallelTaskExecutor,
     devirtualiseIndirectCalls: Boolean = false,
     recordProvenance: Boolean = false,
 ): Result<CirModule, CompilationError> {
     return ParallelModuleCompiler(
         module = module,
-        types = types,
         taskExecutor = taskExecutor,
         mode = CompilationMode.AUTO,
         availableProcessors = taskExecutor.parallelism,
@@ -49,7 +45,6 @@ suspend fun ParallelModuleCompiler(
 
 internal suspend fun ParallelModuleCompiler(
     module: Module,
-    types: ModuleTypeResolver,
     taskExecutor: ParallelTaskExecutor,
     mode: CompilationMode,
     availableProcessors: Int,
@@ -59,22 +54,20 @@ internal suspend fun ParallelModuleCompiler(
 ): Result<CirModule, CompilationError> {
     return ParallelModuleCompiler(
         module = module,
-        types = types,
         taskExecutor = taskExecutor,
         mode = mode,
         availableProcessors = availableProcessors,
         policy = policy,
         devirtualiseIndirectCalls = devirtualiseIndirectCalls,
         functionCompiler = { context, function, workspace -> FunctionCompiler(context, function, workspace, recordProvenance) },
-        moduleCompiler = { source, resolver ->
-            ModuleCompiler(source, resolver, recordProvenance = recordProvenance, devirtualiseIndirectCalls = devirtualiseIndirectCalls)
+        moduleCompiler = { source ->
+            ModuleCompiler(source, recordProvenance = recordProvenance, devirtualiseIndirectCalls = devirtualiseIndirectCalls)
         },
     )
 }
 
 internal suspend fun ParallelModuleCompiler(
     module: Module,
-    types: ModuleTypeResolver,
     taskExecutor: ParallelTaskExecutor,
     mode: CompilationMode,
     availableProcessors: Int,
@@ -91,12 +84,12 @@ internal suspend fun ParallelModuleCompiler(
         selectedWorkers
     }
     if (workerCount <= 1) {
-        return moduleCompiler(module, types)
+        return moduleCompiler(module)
     }
 
     val functionBatches = checkNotNull(batches)
-    val targets = if (devirtualiseIndirectCalls) parallelIndirectCallTargets(module, types, taskExecutor, workerCount, functionBatches) else null
-    val context = createCompilerContext(module, types, targets)
+    val targets = if (devirtualiseIndirectCalls) parallelIndirectCallTargets(module, taskExecutor, workerCount, functionBatches) else null
+    val context = createCompilerContext(module, targets)
     val compilation = ParallelCompilation(module.functions, functionBatches)
     taskExecutor.executeWorkers(workerCount) { compileFunctions(context, compilation, functionCompiler) }
     return when (val failure = compilation.failures.error) {
@@ -111,7 +104,6 @@ internal suspend fun ParallelModuleCompiler(
 
 internal suspend fun parallelIndirectCallTargets(
     module: Module,
-    types: ModuleTypeResolver,
     taskExecutor: ParallelTaskExecutor,
     workerCount: Int,
     batches: WorkBatches,
@@ -125,7 +117,7 @@ internal suspend fun parallelIndirectCallTargets(
         scan
     }
 
-    return indirectCallTargets(module, types, scans)
+    return indirectCallTargets(module, scans)
 }
 
 private class ParallelCompilation(

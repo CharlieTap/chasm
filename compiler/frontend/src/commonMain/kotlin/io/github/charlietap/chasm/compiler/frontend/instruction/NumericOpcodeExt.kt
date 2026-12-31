@@ -5,7 +5,7 @@ import io.github.charlietap.chasm.compiler.frontend.F32_TYPE
 import io.github.charlietap.chasm.compiler.frontend.F64_TYPE
 import io.github.charlietap.chasm.compiler.frontend.I32_TYPE
 import io.github.charlietap.chasm.compiler.frontend.I64_TYPE
-import io.github.charlietap.chasm.type.ValueType
+import io.github.charlietap.chasm.type.table.TypeWord
 
 internal val NumericOpcode.isBitcast: Boolean
     get() = when (this) {
@@ -310,7 +310,7 @@ internal val NumericOpcode.resultArity: Int
         -> 2
     }
 
-internal val NumericOpcode.singleResultType: ValueType
+internal val NumericOpcode.singleResultType: TypeWord
     get() = when (this) {
         NumericOpcode.I32Eqz,
         NumericOpcode.I32Eq,

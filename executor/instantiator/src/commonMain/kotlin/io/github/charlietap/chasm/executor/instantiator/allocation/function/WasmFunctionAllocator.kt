@@ -13,7 +13,8 @@ import io.github.charlietap.chasm.runtime.function.WasmFunctionCallStrategy
 import io.github.charlietap.chasm.runtime.instance.FunctionInstance
 import io.github.charlietap.chasm.runtime.instance.ModuleInstance
 import io.github.charlietap.chasm.runtime.store.Store
-import io.github.charlietap.chasm.type.ext.functionType
+import io.github.charlietap.chasm.type.table.CompositeKind
+import io.github.charlietap.chasm.type.table.TypeWord
 
 internal typealias WasmFunctionAllocator = (ModuleDeclarations, ModuleInstance, Int, Store) -> Result<Unit, ModuleTrapError>
 
@@ -24,20 +25,23 @@ internal fun WasmFunctionAllocator(
     store: Store,
 ): Result<Unit, ModuleTrapError> = binding {
 
-    val type = module.definedTypes.getOrNull(typeIndex)
-        ?: Err(InstantiationError.FailedToResolveFunctionType(Index.TypeIndex(typeIndex.toUInt()))).bind()
-    val rtt = moduleInstance.runtimeTypes[typeIndex]
-    val functionType = type.functionType()
-        ?: Err(InstantiationError.FailedToResolveFunctionType(Index.TypeIndex(typeIndex.toUInt()))).bind()
+    val id = module.types.id(typeIndex)
+    if (id == TypeWord.UNKNOWN_ID || module.types.types.compositeKind(id) != CompositeKind.Function) {
+        Err(InstantiationError.FailedToResolveFunctionType(Index.TypeIndex(typeIndex.toUInt()))).bind<Unit>()
+    }
+
+    val parameterCount = module.types.types.parameterCount(id)
+    val resultCount = module.types.types.resultCount(id)
 
     // Function bodies may reference functions with higher indices, so allocate every
     // function instance before compiling any body.
     val instance = FunctionInstance.WasmFunction(
-        rtt = rtt,
-        functionType = functionType,
+        rtt = moduleInstance.types.rtt(typeIndex),
+        parameterCount = parameterCount,
+        resultCount = resultCount,
         module = moduleInstance,
         callStrategy = WasmFunctionCallStrategy(
-            interfaceSlotCount = maxOf(functionType.params.types.size, functionType.results.types.size),
+            interfaceSlotCount = maxOf(parameterCount, resultCount),
         ),
     )
     store.functions.add(instance)

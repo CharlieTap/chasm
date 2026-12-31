@@ -1,6 +1,5 @@
 package io.github.charlietap.chasm.tools.compilerbaseline
 
-import io.github.charlietap.chasm.cir.AbstractHeapType
 import io.github.charlietap.chasm.cir.AdminInstruction
 import io.github.charlietap.chasm.cir.CirFunction
 import io.github.charlietap.chasm.cir.CirModule
@@ -8,7 +7,6 @@ import io.github.charlietap.chasm.cir.CirTag
 import io.github.charlietap.chasm.cir.Frame
 import io.github.charlietap.chasm.cir.FunctionIndex
 import io.github.charlietap.chasm.cir.FusedOperand
-import io.github.charlietap.chasm.cir.HeapType
 import io.github.charlietap.chasm.cir.Instruction
 import io.github.charlietap.chasm.cir.InstructionIndex
 import io.github.charlietap.chasm.cir.MemArg
@@ -17,10 +15,10 @@ import io.github.charlietap.chasm.cir.MemoryInstruction
 import io.github.charlietap.chasm.cir.NumericCondition
 import io.github.charlietap.chasm.cir.NumericInstruction
 import io.github.charlietap.chasm.cir.ReferenceInstruction
-import io.github.charlietap.chasm.cir.ReferenceType
 import io.github.charlietap.chasm.cir.TransferSource
 import io.github.charlietap.chasm.cir.TypeIndex
 import io.github.charlietap.chasm.fixture.cir.allInstructions
+import io.github.charlietap.chasm.type.table.TypeWord
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
@@ -138,6 +136,6 @@ class CirRendererTest {
     )
 
     private companion object {
-        val funcRef = ReferenceType(nullable = true, heapType = HeapType.Abstract(AbstractHeapType.Func))
+        val funcRef = TypeWord.abstract(TypeWord.FUNC, nullable = true)
     }
 }

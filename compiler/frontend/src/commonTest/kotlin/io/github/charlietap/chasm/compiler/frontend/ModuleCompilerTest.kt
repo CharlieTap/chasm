@@ -8,8 +8,8 @@ import io.github.charlietap.chasm.ast.instruction.VectorInstruction
 import io.github.charlietap.chasm.ast.module.Index
 import io.github.charlietap.chasm.fixture.ast.module.function
 import io.github.charlietap.chasm.fixture.ast.module.module
-import io.github.charlietap.chasm.fixture.type.definedType
 import io.github.charlietap.chasm.fixture.type.functionRecursiveType
+import io.github.charlietap.chasm.fixture.type.table.moduleTypes
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -18,7 +18,7 @@ class ModuleCompilerTest {
     @Test
     fun `fails with the unsupported threads error of a later function`() {
         val module = module(
-            definedTypes = listOf(definedType(recursiveType = functionRecursiveType())),
+            types = moduleTypes(listOf(functionRecursiveType())),
             functions = listOf(
                 function(body = Expression(ControlInstruction.Nop)),
                 function(idx = Index.FunctionIndex(1u), body = Expression(AtomicMemoryInstruction.Fence)),
@@ -31,7 +31,7 @@ class ModuleCompilerTest {
     @Test
     fun `fails with the unsupported SIMD error for a vector instruction`() {
         val module = module(
-            definedTypes = listOf(definedType(recursiveType = functionRecursiveType())),
+            types = moduleTypes(listOf(functionRecursiveType())),
             functions = listOf(function(body = Expression(VectorInstruction.V128Const(ByteArray(16))))),
         )
 

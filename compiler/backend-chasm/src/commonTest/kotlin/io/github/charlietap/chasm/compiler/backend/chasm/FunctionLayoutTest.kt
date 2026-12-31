@@ -14,6 +14,7 @@ import io.github.charlietap.chasm.config.RuntimeConfig
 import io.github.charlietap.chasm.config.fuel
 import io.github.charlietap.chasm.fixture.runtime.instance.moduleInstance
 import io.github.charlietap.chasm.fixture.runtime.store
+import io.github.charlietap.chasm.fixture.type.table.types
 import io.github.charlietap.chasm.runtime.store.Fuel
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -87,7 +88,7 @@ class FunctionLayoutTest {
                 val cpu = if (meterFuel) CpuLimits.Metered(0.fuel) else CpuLimits.Unmetered
                 val store = store(config = RuntimeConfig(interrupts = interruptible, limits = Limits(cpu = cpu)))
                 val layout = FunctionLayout(function, store)
-                val context = createLinkContext(store, moduleInstance(), emptyList())
+                val context = createLinkContext(store, moduleInstance())
                 context.beginFunction(entryIp = 0, function = function)
 
                 val expectedSize = if (meterFuel || interruptible) 6 else 4
@@ -134,7 +135,7 @@ class FunctionLayoutTest {
         linksCheckpoints: Boolean,
     ) = LinkContext(
         instance = moduleInstance(),
-        runtimeTypes = store().heap.registerRuntimeTypes(emptyList()),
+        types = types(),
         functionAddresses = IntArray(0),
         functions = emptyArray(),
         tables = emptyArray(),
@@ -142,7 +143,6 @@ class FunctionLayoutTest {
         globals = emptyArray(),
         elements = emptyArray(),
         data = emptyArray(),
-        definedTypes = emptyList(),
         fuel = if (linksCheckpoints) Fuel(metered = true) else null,
         interrupt = null,
     )

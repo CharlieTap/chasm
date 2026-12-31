@@ -117,7 +117,7 @@ private class InterpreterFrames(
                 if (slots[compiled.addressSlot].isNullableReference()) 0 else 1
             }
             is AggregateInstruction.RefCastStructGetS -> {
-                if (compiled.typeTest.nullable && slots[compiled.referenceSlot].isNullableReference()) 1 else 0
+                if (compiled.typeTest.isNullable && slots[compiled.referenceSlot].isNullableReference()) 1 else 0
             }
             else -> 0
         }
@@ -194,7 +194,7 @@ private class Reconstruction(
     store: RuntimeStore,
 ) {
     val compiler by lazy { DefinedFunctionCompiler(ast) }
-    val linker by lazy { FunctionProvenanceLinker(store, ast, instance) }
+    val linker by lazy { FunctionProvenanceLinker(store, instance) }
 }
 
 private class SourceSite(

@@ -4,18 +4,12 @@ import io.github.charlietap.chasm.fixture.runtime.instance.arrayAddress
 import io.github.charlietap.chasm.fixture.runtime.instance.functionAddress
 import io.github.charlietap.chasm.fixture.runtime.instance.hostAddress
 import io.github.charlietap.chasm.fixture.runtime.instance.structAddress
-import io.github.charlietap.chasm.fixture.type.heapType
 import io.github.charlietap.chasm.runtime.address.Address
 import io.github.charlietap.chasm.runtime.value.ReferenceValue
-import io.github.charlietap.chasm.type.HeapType
 
 fun referenceValue(): ReferenceValue = nullReferenceValue()
 
-fun nullReferenceValue(
-    heapType: HeapType = heapType(),
-) = ReferenceValue.Null(
-    heapType = heapType,
-)
+fun nullReferenceValue() = ReferenceValue.Null
 
 fun i31ReferenceValue(
     value: UInt = 0u,

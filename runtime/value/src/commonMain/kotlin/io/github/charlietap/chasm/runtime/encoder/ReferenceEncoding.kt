@@ -14,6 +14,9 @@ const val RV_TYPE_MASK = 0xFFL
 const val RV_TYPE_NULL: Long = 1
 
 @InternalChasmApi
+const val RV_NULL: Long = RV_TYPE_NULL
+
+@InternalChasmApi
 const val RV_TYPE_I31: Long = 2
 
 @InternalChasmApi

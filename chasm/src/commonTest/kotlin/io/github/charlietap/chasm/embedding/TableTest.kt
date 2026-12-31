@@ -25,7 +25,7 @@ class TableTest {
         val actual = table(store, type, null)
 
         assertEquals(type, actual.type)
-        assertEquals(type, runtime.tables[0].type)
+        assertEquals(runtime.types.tableType(type), runtime.tables[0].type)
         assertEquals(0, runtime.tables[0].elements.size)
     }
 

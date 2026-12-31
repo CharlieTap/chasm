@@ -1,5 +1,6 @@
 package io.github.charlietap.chasm.executor.invoker.instruction.aggregate
 
+import io.github.charlietap.chasm.runtime.encoder.RV_NULL
 import io.github.charlietap.chasm.runtime.error.InvocationError
 import io.github.charlietap.chasm.runtime.exception.InvocationException
 import io.github.charlietap.chasm.runtime.execution.ExecutionContext
@@ -12,9 +13,8 @@ import io.github.charlietap.chasm.runtime.ext.toReferenceValue
 import io.github.charlietap.chasm.runtime.ext.wrapI31
 import io.github.charlietap.chasm.runtime.heap.WasmHeap
 import io.github.charlietap.chasm.runtime.stack.ValueStack
-import io.github.charlietap.chasm.runtime.type.RTT
 import io.github.charlietap.chasm.runtime.value.ReferenceValue
-import io.github.charlietap.chasm.type.AbstractHeapType
+import io.github.charlietap.chasm.type.table.RTT
 
 internal fun executeArrayNewDefault(
     vstack: ValueStack,
@@ -150,7 +150,7 @@ internal inline fun executeAnyConvertExtern(
 ) {
     when {
         referenceValue.isNullableReference() -> {
-            vstack.setFrameSlot(destinationSlot, ReferenceValue.Null(AbstractHeapType.Any).toLong())
+            vstack.setFrameSlot(destinationSlot, RV_NULL)
         }
         referenceValue.isExternReference() -> {
             vstack.setFrameSlot(destinationSlot, referenceValue.toExternReference().referenceValue.toLongFromBoxed())
@@ -166,7 +166,7 @@ internal inline fun executeExternConvertAny(
 ) {
     when {
         referenceValue.isNullableReference() -> {
-            vstack.setFrameSlot(destinationSlot, ReferenceValue.Null(AbstractHeapType.Extern).toLong())
+            vstack.setFrameSlot(destinationSlot, RV_NULL)
         }
         else -> {
             vstack.setFrameSlot(destinationSlot, ReferenceValue.Extern(referenceValue.toReferenceValue()).toLongFromBoxed())

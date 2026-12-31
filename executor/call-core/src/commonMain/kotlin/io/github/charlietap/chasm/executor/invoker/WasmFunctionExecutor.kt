@@ -46,7 +46,7 @@ internal fun RawWasmFunctionExecutor(
 
     val interpreter = store.interpreter
     if (interpreter == null && function.callStrategy.compiledEntry == null) return Err(InvocationError.InterpreterUnavailable)
-    val parameterCount = function.functionType.params.types.size
+    val parameterCount = function.parameterCount
 
     return ThreadInvocation(
         config = config,

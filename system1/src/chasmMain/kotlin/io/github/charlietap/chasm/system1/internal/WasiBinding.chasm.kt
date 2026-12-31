@@ -12,7 +12,6 @@ import io.github.charlietap.chasm.embedding.shapes.Store
 import io.github.charlietap.chasm.embedding.shapes.map
 import io.github.charlietap.chasm.embedding.value.ExecutionValue
 import io.github.charlietap.chasm.host.ModuleIndex
-import io.github.charlietap.chasm.runtime.type.ExternalType
 import io.github.charlietap.chasm.system1.PlatformFileSystem
 import io.github.charlietap.chasm.system1.PreopenError
 import io.github.charlietap.chasm.system1.SyncError
@@ -29,6 +28,7 @@ import io.github.charlietap.chasm.system1.internal.syscall.RandomSyscalls
 import io.github.charlietap.chasm.system1.internal.syscall.SocketSyscalls
 import io.github.charlietap.chasm.system1.internal.syscall.StringArraySyscalls
 import io.github.charlietap.chasm.system1.internal.syscall.Subscriptions
+import io.github.charlietap.chasm.type.ExternalType
 import io.github.charlietap.chasm.wasi.internal.path.MAX_LINK_EXPANSIONS
 import io.github.charlietap.chasm.wasi.internal.path.PathResolver
 import kotlinx.coroutines.CancellationException

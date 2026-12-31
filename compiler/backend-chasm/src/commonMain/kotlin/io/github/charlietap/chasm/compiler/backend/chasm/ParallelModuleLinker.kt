@@ -1,7 +1,6 @@
 package io.github.charlietap.chasm.compiler.backend.chasm
 
 import io.github.charlietap.chasm.InternalChasmApi
-import io.github.charlietap.chasm.ast.module.Module
 import io.github.charlietap.chasm.cir.CirModule
 import io.github.charlietap.chasm.compiler.backend.chasm.link.LinkContext
 import io.github.charlietap.chasm.compiler.backend.chasm.link.PendingWasmCall
@@ -24,19 +23,17 @@ import io.github.charlietap.chasm.runtime.instance.ModuleInstance
 import io.github.charlietap.chasm.runtime.store.Store
 
 @InternalChasmApi
-typealias ParallelModuleLinker = suspend (Store, ModuleInstance, Module, CirModule, ParallelTaskExecutor) -> Unit
+typealias ParallelModuleLinker = suspend (Store, ModuleInstance, CirModule, ParallelTaskExecutor) -> Unit
 
 @InternalChasmApi
 suspend fun ParallelModuleLinker(
     store: Store,
     instance: ModuleInstance,
-    module: Module,
     code: CirModule,
     taskExecutor: ParallelTaskExecutor,
 ) = ParallelModuleLinker(
     store = store,
     instance = instance,
-    module = module,
     code = code,
     taskExecutor = taskExecutor,
     availableProcessors = taskExecutor.parallelism,
@@ -50,7 +47,6 @@ suspend fun ParallelModuleLinker(
 internal suspend fun ParallelModuleLinker(
     store: Store,
     instance: ModuleInstance,
-    module: Module,
     code: CirModule,
     taskExecutor: ParallelTaskExecutor,
     availableProcessors: Int,
@@ -69,12 +65,12 @@ internal suspend fun ParallelModuleLinker(
         if (functionWork > largestFunction) largestFunction = functionWork
     }
     val selectedWorkers = selectWorkerCount(work, largestFunction, functions.size, policy, availableProcessors)
-    if (selectedWorkers <= 1) return moduleLinker(store, instance, module, code)
+    if (selectedWorkers <= 1) return moduleLinker(store, instance, code)
     val batches = workBatches(functions.size, BATCH_WORK) { index -> linkingWork(functions[index].instructions.size) }
     val workerCount = workersForBatches(selectedWorkers, batches.count, policy)
-    if (workerCount <= 1) return moduleLinker(store, instance, module, code)
+    if (workerCount <= 1) return moduleLinker(store, instance, code)
 
-    val context = createLinkContext(store, instance, module.definedTypes)
+    val context = createLinkContext(store, instance)
     val plan = layoutBuilder(context, code, store.program.size)
     val parallelLinking = ParallelLinking(batches)
     val pendingWasmCalls = taskExecutor.executeWorkers(workerCount) {

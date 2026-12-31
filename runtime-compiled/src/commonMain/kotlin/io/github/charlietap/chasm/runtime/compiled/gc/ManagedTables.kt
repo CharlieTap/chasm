@@ -6,7 +6,7 @@ import io.github.charlietap.chasm.InternalChasmApi
 import io.github.charlietap.chasm.runtime.error.InvocationError
 import io.github.charlietap.chasm.runtime.exception.InvocationException
 import io.github.charlietap.chasm.runtime.execution.ExecutionContext
-import io.github.charlietap.chasm.runtime.type.RTT
+import io.github.charlietap.chasm.type.table.RTT
 import kotlin.jvm.JvmName
 
 @InternalChasmApi

@@ -5,10 +5,10 @@ import io.github.charlietap.chasm.ast.module.Module
 import io.github.charlietap.chasm.ast.module.ModuleTagType
 import io.github.charlietap.chasm.config.ModuleConfig
 import io.github.charlietap.chasm.type.MemoryType
+import io.github.charlietap.chasm.type.table.CanonicalResultType
 import io.github.charlietap.chasm.type.table.CanonicalTableType
 import io.github.charlietap.chasm.type.table.ModuleTypes
 import io.github.charlietap.chasm.type.table.TypeWord
-import io.github.charlietap.chasm.validator.type.CanonicalResultType
 import io.github.charlietap.chasm.validator.type.InstructionType
 
 internal class ModuleValidationContext private constructor(

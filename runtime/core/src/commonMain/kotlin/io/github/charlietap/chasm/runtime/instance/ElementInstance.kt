@@ -1,11 +1,11 @@
 package io.github.charlietap.chasm.runtime.instance
 
 import io.github.charlietap.chasm.InternalChasmApi
-import io.github.charlietap.chasm.type.ReferenceType
+import io.github.charlietap.chasm.type.table.TypeWord
 
 @InternalChasmApi
 data class ElementInstance(
-    var type: ReferenceType,
+    var type: TypeWord,
     var elements: LongArray,
 ) {
     override fun equals(other: Any?): Boolean {

@@ -41,8 +41,6 @@ internal suspend fun ParallelModuleAllocator(
     val installation = codeInstaller(
         context.store,
         instance,
-        context.runtimeTypes,
-        context.types,
         taskExecutor,
     )
     if (installation.isErr) return installation.asErr()

@@ -12,7 +12,7 @@ internal fun interpreterEngine(
     val binding = EngineBinding()
     val heldReferences = HeldReferenceTable(binding)
     val codec = InterpreterReferenceCodec(binding, storeRuntime, heldReferences, heap)
-    val handles = InterpreterHandles(binding, storeRuntime, codec)
+    val handles = InterpreterHandles(binding, storeRuntime)
     val allocator = EmbeddingAllocator(storeRuntime)
     val resources = InterpreterHostResources(binding, handles)
 
@@ -31,7 +31,7 @@ internal fun interpreterEngine(
         tables = InterpreterTables(handles, codec, heap),
         structs = InterpreterStructs(codec, heldReferences, allocator, heap),
         arrays = InterpreterArrays(codec, heldReferences, allocator, heap),
-        exceptions = InterpreterExceptions(handles, codec, heldReferences, allocator, heap),
+        exceptions = InterpreterExceptions(handles, codec, heldReferences, allocator, heap, storeRuntime.store.types.table),
     )
     binding.bind(engine)
     heap.heldRoots = heldReferences

@@ -1,7 +1,7 @@
 package io.github.charlietap.chasm.compiler.frontend
 
+import io.github.charlietap.chasm.ast.instruction.BlockType
 import io.github.charlietap.chasm.ast.instruction.ControlInstruction
-import io.github.charlietap.chasm.ast.instruction.Instruction
 import io.github.charlietap.chasm.ast.instruction.ReferenceInstruction
 import io.github.charlietap.chasm.ast.instruction.VariableInstruction
 import io.github.charlietap.chasm.ast.module.Index
@@ -13,13 +13,11 @@ import io.github.charlietap.chasm.compiler.frontend.context.BlockContext
 import io.github.charlietap.chasm.compiler.frontend.context.BlockKind
 import io.github.charlietap.chasm.compiler.frontend.context.FunctionCompilationContext
 import io.github.charlietap.chasm.compiler.frontend.context.function
-import io.github.charlietap.chasm.compiler.frontend.context.functionType
 import io.github.charlietap.chasm.compiler.frontend.context.table
 import io.github.charlietap.chasm.compiler.frontend.context.tag
-import io.github.charlietap.chasm.compiler.frontend.context.tagType
+import io.github.charlietap.chasm.compiler.frontend.context.tagParameterCount
 import io.github.charlietap.chasm.compiler.frontend.context.type
 import io.github.charlietap.chasm.compiler.frontend.emptyIntArray
-import io.github.charlietap.chasm.compiler.frontend.ext.toCir
 import io.github.charlietap.chasm.compiler.frontend.instruction.BranchOutcome
 import io.github.charlietap.chasm.compiler.frontend.instruction.callFrameOffset
 import io.github.charlietap.chasm.compiler.frontend.instruction.emitBranchIf
@@ -47,10 +45,8 @@ import io.github.charlietap.chasm.compiler.frontend.operand.i32Immediate
 import io.github.charlietap.chasm.compiler.frontend.operand.isImmediate
 import io.github.charlietap.chasm.compiler.frontend.operand.sourceSlot
 import io.github.charlietap.chasm.compiler.frontend.program.ProgramTarget
-import io.github.charlietap.chasm.type.BlockType
-import io.github.charlietap.chasm.type.ValueType
+import io.github.charlietap.chasm.type.table.CanonicalResultType
 import io.github.charlietap.chasm.cir.ControlInstruction as CirControlInstruction
-import io.github.charlietap.chasm.cir.ReferenceType as CirReferenceType
 
 internal fun beginFunctionControl(state: FunctionCompilationContext) {
     val target = state.program.target()
@@ -62,7 +58,7 @@ internal fun beginFunctionControl(state: FunctionCompilationContext) {
         parameterSlots = emptyIntArray,
         branchTypes = state.layout.resultTypes,
         resultTypes = state.layout.resultTypes,
-        parameterTypes = emptyList(),
+        parameterTypes = CanonicalResultType.Empty,
         branchTarget = target,
         continuationTarget = target,
     )
@@ -165,12 +161,12 @@ private fun enterBlock(
     }
 
     val type = state.blockType(blockType)
-    val parameterCount = type.params.types.size
+    val parameterCount = type.parameters.size
     val baseHeight = state.operands.size - parameterCount
     check(baseHeight >= 0)
     state.materializeBelow(parameterCount)
 
-    val resultSlots = state.resultRegionSlots(baseHeight, type.results.types.size)
+    val resultSlots = state.resultRegionSlots(baseHeight, type.results.size)
     val parameterSlots = if (parameterCount == 0) {
         emptyIntArray
     } else {
@@ -203,9 +199,9 @@ private fun enterBlock(
         branchSlots = branchSlots,
         resultSlots = resultSlots,
         parameterSlots = parameterSlots,
-        branchTypes = if (kind == BlockKind.Loop) type.params.types else type.results.types,
-        resultTypes = type.results.types,
-        parameterTypes = type.params.types,
+        branchTypes = if (kind == BlockKind.Loop) type.parameters else type.results,
+        resultTypes = type.results,
+        parameterTypes = type.parameters,
         branchTarget = branchTarget,
         continuationTarget = continuationTarget,
     )
@@ -276,13 +272,13 @@ private inline fun enterIf(
     emitCondition: (ProgramTarget) -> BranchOutcome,
 ) {
     val type = state.blockType(instruction.blockType)
-    val parameterCount = type.params.types.size
+    val parameterCount = type.parameters.size
     val baseHeight = state.operands.size - parameterCount
     check(baseHeight >= 0)
     state.materializeBelow(0)
     state.rewindFrame()
 
-    val resultSlots = state.resultRegionSlots(baseHeight, type.results.types.size)
+    val resultSlots = state.resultRegionSlots(baseHeight, type.results.size)
     val parameterSlots = if (parameterCount == 0) {
         emptyIntArray
     } else {
@@ -298,9 +294,9 @@ private inline fun enterIf(
         branchSlots = resultSlots,
         resultSlots = resultSlots,
         parameterSlots = parameterSlots,
-        branchTypes = type.results.types,
-        resultTypes = type.results.types,
-        parameterTypes = type.params.types,
+        branchTypes = type.results,
+        resultTypes = type.results,
+        parameterTypes = type.parameters,
         branchTarget = continuationTarget,
         continuationTarget = continuationTarget,
     )
@@ -335,8 +331,8 @@ private fun enterTryTable(
         val includeReference = handler is ControlInstruction.CatchHandler.CatchRef ||
             handler is ControlInstruction.CatchHandler.CatchAllRef
         val payloadArity = when (handler) {
-            is ControlInstruction.CatchHandler.Catch -> state.compiler.tagType(handler.tagIndex).functionType.params.types.size
-            is ControlInstruction.CatchHandler.CatchRef -> state.compiler.tagType(handler.tagIndex).functionType.params.types.size + 1
+            is ControlInstruction.CatchHandler.Catch -> state.compiler.tagParameterCount(handler.tagIndex)
+            is ControlInstruction.CatchHandler.CatchRef -> state.compiler.tagParameterCount(handler.tagIndex) + 1
             is ControlInstruction.CatchHandler.CatchAll -> 0
             is ControlInstruction.CatchHandler.CatchAllRef -> 1
         }
@@ -383,7 +379,7 @@ private fun transitionToElse(
     state.bind(frame.elseTarget)
     state.unwindToHeight(frame.baseHeight)
     state.frame.restore(frame.entryFrameHeight)
-    for (index in frame.parameterTypes.indices) {
+    for (index in 0 until frame.parameterTypes.size) {
         state.pushFrame(frame.parameterTypes[index], frame.parameterSlots[index])
     }
     state.reachable = frame.elseReachableFromCondition
@@ -597,7 +593,7 @@ private fun compileBranchOnCast(
         operand = operand,
         target = target.branchTarget,
         transfer = state.slotTransferTo(target.branchSlots),
-        typeTest = destinationType.toCir(),
+        typeTest = destinationType,
         onSuccess = onSuccess,
     )
     target.reachedByBranch = true
@@ -607,7 +603,7 @@ private fun compileThrow(
     state: FunctionCompilationContext,
     instruction: ControlInstruction.Throw,
 ) {
-    val payloads = state.pop(state.compiler.tagType(instruction.tagIndex).functionType.params.types.size)
+    val payloads = state.pop(state.compiler.tagParameterCount(instruction.tagIndex))
     val contiguousSource = state.contiguousFrameSourceOrNull(payloads)
     val materializedPayloads = payloads.isNotEmpty() && contiguousSource == null
     val firstPayloadSlot = contiguousSource ?: if (payloads.isEmpty()) {
@@ -632,32 +628,32 @@ private fun compileCall(
     state: FunctionCompilationContext,
     instruction: ControlInstruction.Call,
 ) {
-    val type = state.compiler.functionType(instruction.functionIndex)
-    val operands = state.pop(type.params.types.size)
+    val type = state.functionType(instruction.functionIndex)
+    val operands = state.pop(type.parameters.size)
     val callFrameOffset = state.callFrameOffset()
-    val interfaceSlotCount = maxOf(type.params.types.size, type.results.types.size)
+    val interfaceSlotCount = maxOf(type.parameters.size, type.results.size)
     reserveCallInterface(state, callFrameOffset, interfaceSlotCount)
-    val destination = callResultDestination(state, type.results.types)
+    val destination = callResultDestination(state, type.results)
     state.emitCall(
         function = state.compiler.function(instruction.functionIndex),
         operands = operands,
         callFrameOffset = callFrameOffset,
         resultDestinationSlot = destination?.slot,
     )
-    completeCallResults(state, type.results.types, callFrameOffset, destination)
+    completeCallResults(state, type.results, callFrameOffset, destination)
 }
 
 private fun compileCallIndirect(
     state: FunctionCompilationContext,
     instruction: ControlInstruction.CallIndirect,
 ) {
-    val type = state.compiler.functionTypeAt(instruction.typeIndex.toInt())
+    val type = state.functionType(instruction.typeIndex)
     val elementIndex = state.pop()
-    val operands = state.pop(type.params.types.size)
+    val operands = state.pop(type.parameters.size)
     val callFrameOffset = state.callFrameOffset()
-    val interfaceSlotCount = maxOf(type.params.types.size, type.results.types.size)
+    val interfaceSlotCount = maxOf(type.parameters.size, type.results.size)
     reserveCallInterface(state, callFrameOffset, interfaceSlotCount)
-    val destination = callResultDestination(state, type.results.types)
+    val destination = callResultDestination(state, type.results)
     val call = IndirectCall(instruction, elementIndex, operands, callFrameOffset, destination?.slot)
     val arms = state.compiler.indirectCallTargets?.at(instruction.tableIndex.toInt(), instruction.typeIndex.toInt())
     if (arms == null) {
@@ -665,7 +661,7 @@ private fun compileCallIndirect(
     } else {
         emitDevirtualisedCall(state, call, arms)
     }
-    completeCallResults(state, type.results.types, callFrameOffset, destination)
+    completeCallResults(state, type.results, callFrameOffset, destination)
 }
 
 private data class IndirectCall(
@@ -737,13 +733,13 @@ private fun compileCallRef(
     state: FunctionCompilationContext,
     instruction: ControlInstruction.CallRef,
 ) {
-    val type = state.compiler.functionTypeAt(instruction.typeIndex.toInt())
+    val type = state.functionType(instruction.typeIndex)
     val functionReference = state.pop()
-    val operands = state.pop(type.params.types.size)
+    val operands = state.pop(type.parameters.size)
     val callFrameOffset = state.callFrameOffset()
-    val interfaceSlotCount = maxOf(type.params.types.size, type.results.types.size)
+    val interfaceSlotCount = maxOf(type.parameters.size, type.results.size)
     reserveCallInterface(state, callFrameOffset, interfaceSlotCount)
-    val destination = callResultDestination(state, type.results.types)
+    val destination = callResultDestination(state, type.results)
     check(!functionReference.isImmediate)
     state.emitCallRef(
         functionSlot = functionReference.sourceSlot,
@@ -752,7 +748,7 @@ private fun compileCallRef(
         callFrameOffset = callFrameOffset,
         resultDestinationSlot = destination?.slot,
     )
-    completeCallResults(state, type.results.types, callFrameOffset, destination)
+    completeCallResults(state, type.results, callFrameOffset, destination)
 }
 
 internal fun compileKnownReferenceCall(
@@ -760,26 +756,26 @@ internal fun compileKnownReferenceCall(
     reference: ReferenceInstruction.RefFunc,
     instruction: ControlInstruction.CallRef,
 ) {
-    val type = state.compiler.functionTypeAt(instruction.typeIndex.toInt())
-    val operands = state.pop(type.params.types.size)
+    val type = state.functionType(instruction.typeIndex)
+    val operands = state.pop(type.parameters.size)
     val callFrameOffset = state.callFrameOffset()
-    val interfaceSlotCount = maxOf(type.params.types.size, type.results.types.size)
+    val interfaceSlotCount = maxOf(type.parameters.size, type.results.size)
     reserveCallInterface(state, callFrameOffset, interfaceSlotCount)
-    val destination = callResultDestination(state, type.results.types)
+    val destination = callResultDestination(state, type.results)
     state.emitCall(
         function = state.compiler.function(reference.funcIdx),
         operands = operands,
         callFrameOffset = callFrameOffset,
         resultDestinationSlot = destination?.slot,
     )
-    completeCallResults(state, type.results.types, callFrameOffset, destination)
+    completeCallResults(state, type.results, callFrameOffset, destination)
 }
 
 private fun compileReturnCall(
     state: FunctionCompilationContext,
     instruction: ControlInstruction.ReturnCall,
 ) {
-    val operands = state.pop(state.compiler.functionType(instruction.functionIndex).params.types.size)
+    val operands = state.pop(state.functionType(instruction.functionIndex).parameters.size)
     state.emitReturnCall(state.compiler.function(instruction.functionIndex), operands, state.callFrameOffset())
     state.exceptionTableBuilder?.excludeTailCall(state.program.size - 1)
     state.reachable = false
@@ -789,11 +785,11 @@ private fun compileReturnCallIndirect(
     state: FunctionCompilationContext,
     instruction: ControlInstruction.ReturnCallIndirect,
 ) {
-    val type = state.compiler.functionTypeAt(instruction.typeIndex.toInt())
+    val type = state.functionType(instruction.typeIndex)
     val elementIndex = state.pop()
-    val operands = state.pop(type.params.types.size)
+    val operands = state.pop(type.parameters.size)
     val callFrameOffset = state.callFrameOffset()
-    reserveCallInterface(state, callFrameOffset, type.params.types.size)
+    reserveCallInterface(state, callFrameOffset, type.parameters.size)
     state.emitReturnCallIndirect(
         elementIndex = elementIndex,
         operands = operands,
@@ -809,11 +805,11 @@ private fun compileReturnCallRef(
     state: FunctionCompilationContext,
     instruction: ControlInstruction.ReturnCallRef,
 ) {
-    val type = state.compiler.functionTypeAt(instruction.typeIndex.toInt())
+    val type = state.functionType(instruction.typeIndex)
     val functionReference = state.pop()
-    val operands = state.pop(type.params.types.size)
+    val operands = state.pop(type.parameters.size)
     val callFrameOffset = state.callFrameOffset()
-    reserveCallInterface(state, callFrameOffset, type.params.types.size)
+    reserveCallInterface(state, callFrameOffset, type.parameters.size)
     state.emitReturnCallRef(
         functionSlot = state.materialize(functionReference),
         operands = operands,
@@ -829,8 +825,8 @@ internal fun compileKnownReferenceReturnCall(
     reference: ReferenceInstruction.RefFunc,
     instruction: ControlInstruction.ReturnCallRef,
 ) {
-    val type = state.compiler.functionTypeAt(instruction.typeIndex.toInt())
-    val operands = state.pop(type.params.types.size)
+    val type = state.functionType(instruction.typeIndex)
+    val operands = state.pop(type.parameters.size)
     state.emitReturnCall(state.compiler.function(reference.funcIdx), operands, state.callFrameOffset())
     state.exceptionTableBuilder?.excludeTailCall(state.program.size - 1)
     state.reachable = false
@@ -842,17 +838,17 @@ private fun reserveCallInterface(state: FunctionCompilationContext, base: Int, s
 
 private fun pushCallResults(
     state: FunctionCompilationContext,
-    types: List<ValueType>,
+    types: CanonicalResultType,
     slotBase: Int,
 ) {
-    for (index in types.indices) {
+    for (index in 0 until types.size) {
         state.pushFrame(types[index], slotBase + index)
     }
 }
 
 private fun callResultDestination(
     state: FunctionCompilationContext,
-    types: List<ValueType>,
+    types: CanonicalResultType,
 ): Destination? = if (
     types.size == 1 &&
     state.instructions.next().let { next -> next is VariableInstruction.LocalSet || next is VariableInstruction.LocalTee }
@@ -864,14 +860,14 @@ private fun callResultDestination(
 
 private fun completeCallResults(
     state: FunctionCompilationContext,
-    types: List<ValueType>,
+    types: CanonicalResultType,
     slotBase: Int,
     destination: Destination?,
 ) {
     if (destination == null) {
         pushCallResults(state, types, slotBase)
     } else {
-        completeDestination(state, types.single(), destination)
+        completeDestination(state, types[0], destination)
     }
 }
 

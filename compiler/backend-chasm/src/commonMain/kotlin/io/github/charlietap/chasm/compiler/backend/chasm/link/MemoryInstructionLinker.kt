@@ -497,7 +497,7 @@ internal fun linkInstructions11(
     }
     575 -> {
         val i = instruction as AggregateInstruction.ArrayNewIi
-        ArrayNewIiDispatcher(i.size, i.value, i.destinationSlot, context.runtimeTypes[i.type.index])
+        ArrayNewIiDispatcher(i.size, i.value, i.destinationSlot, context.rtt(i.type))
     }
     else -> error("opcode $opcode is not linked here")
 }

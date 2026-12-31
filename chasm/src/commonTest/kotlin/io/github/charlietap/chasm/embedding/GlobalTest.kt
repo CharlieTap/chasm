@@ -24,7 +24,7 @@ class GlobalTest {
         val actual = global(store, type, NumberValue.I32(117))
 
         assertEquals(type, actual.type)
-        assertEquals(globalType(), runtime.globals[0].type)
+        assertEquals(runtime.types.word(type), runtime.globals[0].type)
         assertEquals(117L, runtime.globals[0].value)
     }
 

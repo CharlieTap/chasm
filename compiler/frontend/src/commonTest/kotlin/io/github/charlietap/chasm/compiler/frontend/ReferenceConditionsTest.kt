@@ -1,6 +1,7 @@
 package io.github.charlietap.chasm.compiler.frontend
 
 import com.github.michaelbull.result.unwrap
+import io.github.charlietap.chasm.ast.instruction.BlockType
 import io.github.charlietap.chasm.ast.instruction.ControlInstruction
 import io.github.charlietap.chasm.ast.instruction.Expression
 import io.github.charlietap.chasm.ast.instruction.Instruction
@@ -12,15 +13,15 @@ import io.github.charlietap.chasm.ast.module.Index
 import io.github.charlietap.chasm.cir.AdminInstruction
 import io.github.charlietap.chasm.fixture.ast.module.function
 import io.github.charlietap.chasm.fixture.ast.module.module
-import io.github.charlietap.chasm.fixture.type.definedType
 import io.github.charlietap.chasm.fixture.type.functionRecursiveType
 import io.github.charlietap.chasm.fixture.type.functionType
 import io.github.charlietap.chasm.fixture.type.i32ValueType
 import io.github.charlietap.chasm.fixture.type.refNullReferenceType
 import io.github.charlietap.chasm.fixture.type.referenceValueType
 import io.github.charlietap.chasm.fixture.type.resultType
+import io.github.charlietap.chasm.fixture.type.table.i32TypeWord
+import io.github.charlietap.chasm.fixture.type.table.moduleTypes
 import io.github.charlietap.chasm.type.AbstractHeapType
-import io.github.charlietap.chasm.type.BlockType
 import io.github.charlietap.chasm.type.HeapType
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -39,7 +40,7 @@ class ReferenceConditionsTest {
             listOf(
                 VariableInstruction.LocalGet(Index.LocalIndex(0u)),
                 ReferenceInstruction.RefIsNull,
-                ControlInstruction.If(BlockType.ValType(i32ValueType())),
+                ControlInstruction.If(BlockType.ValType(i32TypeWord())),
                 NumericInstruction.I32Const(1),
                 ControlInstruction.Else,
                 NumericInstruction.I32Const(0),
@@ -58,7 +59,7 @@ class ReferenceConditionsTest {
             AbstractHeapType.Eq,
             AbstractHeapType.Eq,
             listOf(
-                ControlInstruction.Block(BlockType.ValType(i32ValueType())),
+                ControlInstruction.Block(BlockType.ValType(i32TypeWord())),
                 NumericInstruction.I32Const(7),
                 VariableInstruction.LocalGet(Index.LocalIndex(0u)),
                 ReferenceInstruction.RefIsNull,
@@ -122,15 +123,13 @@ class ReferenceConditionsTest {
         body: List<Instruction>,
     ): List<CirInstruction> {
 
-        val type = definedType(
-            recursiveType = functionRecursiveType(
-                functionType(
-                    params = resultType(listOf(referenceValueType(refNullReferenceType(first)), referenceValueType(refNullReferenceType(second)))),
-                    results = resultType(listOf(i32ValueType())),
-                ),
+        val type = functionRecursiveType(
+            functionType(
+                params = resultType(listOf(referenceValueType(refNullReferenceType(first)), referenceValueType(refNullReferenceType(second)))),
+                results = resultType(listOf(i32ValueType())),
             ),
         )
-        val module = module(definedTypes = listOf(type), functions = listOf(function(body = Expression(body))))
+        val module = module(types = moduleTypes(listOf(type)), functions = listOf(function(body = Expression(body))))
 
         return ModuleCompiler(module).unwrap().functions[0].instructions.toList()
     }

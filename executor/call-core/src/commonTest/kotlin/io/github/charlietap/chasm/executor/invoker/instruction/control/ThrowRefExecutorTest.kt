@@ -12,10 +12,11 @@ import io.github.charlietap.chasm.fixture.runtime.stack.vstack
 import io.github.charlietap.chasm.fixture.runtime.store
 import io.github.charlietap.chasm.fixture.runtime.type.rtt
 import io.github.charlietap.chasm.fixture.runtime.value.nullReferenceValue
+import io.github.charlietap.chasm.fixture.type.definedType
+import io.github.charlietap.chasm.fixture.type.functionRecursiveType
 import io.github.charlietap.chasm.fixture.type.functionType
 import io.github.charlietap.chasm.fixture.type.i64ValueType
 import io.github.charlietap.chasm.fixture.type.resultType
-import io.github.charlietap.chasm.fixture.type.tagType
 import io.github.charlietap.chasm.runtime.error.InvocationError
 import io.github.charlietap.chasm.runtime.exception.CompiledCatch
 import io.github.charlietap.chasm.runtime.exception.ExceptionRegion
@@ -34,12 +35,7 @@ class ThrowRefExecutorTest {
     fun `writes matched catch payloads and returns the continuation address`() {
         val store = store()
         val tag = store.heap.registerTag(
-            rtt(),
-            tagType(
-                functionType = functionType(
-                    params = resultType(listOf(i64ValueType(), i64ValueType())),
-                ),
-            ),
+            store.types.rtt(definedType(functionRecursiveType(functionType(params = resultType(listOf(i64ValueType(), i64ValueType())))))),
         )
         val ref = store.heap.allocateException(tag, longArrayOf(11L, 22L))
         store.program.install(
@@ -65,7 +61,7 @@ class ThrowRefExecutorTest {
     @Test
     fun `nonmatching inner region searches parent and ordered catches`() {
         val store = store()
-        val tag = store.heap.registerTag(rtt(), tagType())
+        val tag = store.heap.registerTag(store.types.rtt(definedType(functionRecursiveType())))
         val ref = store.heap.allocateException(tag, longArrayOf())
         store.program.install(
             arrayOf(
@@ -93,7 +89,7 @@ class ThrowRefExecutorTest {
     @Test
     fun `region end is exclusive and root exit is recognized before return flag decoding`() {
         val store = store()
-        val tag = store.heap.registerTag(rtt(), tagType())
+        val tag = store.heap.registerTag(store.types.rtt(definedType(functionRecursiveType())))
         val ref = store.heap.allocateException(tag, longArrayOf())
         store.program.install(
             arrayOf(
@@ -122,7 +118,7 @@ class ThrowRefExecutorTest {
     fun `walks EH free callee frames with ordinary and destination encoded returns`() {
         for (results in listOf(0, 1, 2)) {
             val store = store()
-            val tag = store.heap.registerTag(rtt(), tagType())
+            val tag = store.heap.registerTag(store.types.rtt(definedType(functionRecursiveType())))
             val ref = store.heap.allocateException(tag, longArrayOf())
             store.program.install(
                 arrayOf(
@@ -139,10 +135,8 @@ class ThrowRefExecutorTest {
             )
             store.program.append(Array(20) { dispatchableInstruction() })
             val callee = wasmFunctionInstance(
-                functionType = functionType(
-                    params = resultType(List(3) { i64ValueType() }),
-                    results = resultType(List(results) { i64ValueType() }),
-                ),
+                parameterCount = 3,
+                resultCount = results,
                 function = runtimeFunction(body = runtimeExpression(40)),
             )
             // Imports may alias the same function; store order is not program order.
@@ -165,7 +159,7 @@ class ThrowRefExecutorTest {
     @Test
     fun `tail call site cannot select eliminated caller handler`() {
         val store = store()
-        val tag = store.heap.registerTag(rtt(), tagType())
+        val tag = store.heap.registerTag(store.types.rtt(definedType(functionRecursiveType())))
         val ref = store.heap.allocateException(tag, longArrayOf())
         store.program.install(
             arrayOf(
@@ -194,7 +188,7 @@ class ThrowRefExecutorTest {
     @Test
     fun `escaping throw preserves the exact exception for the host`() {
         val store = store()
-        val tag = store.heap.registerTag(rtt(), tagType())
+        val tag = store.heap.registerTag(store.types.rtt(definedType(functionRecursiveType())))
         val ref = store.heap.allocateException(tag, LongArray(0))
         val stack = vstack()
         val failure = assertFailsWith<InvocationException> {
@@ -220,7 +214,7 @@ class ThrowRefExecutorTest {
     fun `invalid activation links fail instead of looping or escaping through a fake root`() {
         for ((returnIp, delta) in listOf(11 to 0, 11 to 9, Int.MAX_VALUE to 0)) {
             val store = store()
-            val tag = store.heap.registerTag(rtt(), tagType())
+            val tag = store.heap.registerTag(store.types.rtt(definedType(functionRecursiveType())))
             val ref = store.heap.allocateException(tag, longArrayOf())
             store.program.install(emptyArray())
             val stack = vstack().apply {

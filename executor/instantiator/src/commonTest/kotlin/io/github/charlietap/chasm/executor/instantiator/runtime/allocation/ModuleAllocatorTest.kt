@@ -40,17 +40,17 @@ class ModuleAllocatorTest {
             context = context,
             instance = instance,
             tableInitValues = longArrayOf(),
-            constantExpressionEvaluator = { _, _, _, _ -> Ok((++evaluationCount).toLong()) },
+            constantExpressionEvaluator = { _, _, _ -> Ok((++evaluationCount).toLong()) },
             tableAllocator = { _, _, _ -> error("unexpected table allocation") },
             memoryAllocator = { _, _ -> error("unexpected memory allocation") },
-            tagAllocator = { _, _, _ -> error("unexpected tag allocation") },
+            tagAllocator = { _, _ -> error("unexpected tag allocation") },
             globalAllocator = { _, _, _ -> error("unexpected global allocation") },
             elementAllocator = { _, _, values ->
                 allocatedElements.add(values)
                 Address.Element(allocatedElements.lastIndex)
             },
             dataAllocator = { _, _ -> error("unexpected data allocation") },
-            codeInstaller = { _, _, _, _ -> Ok(Unit) },
+            codeInstaller = { _, _ -> Ok(Unit) },
             exportAllocator = { _, _ -> error("unexpected export allocation") },
         )
 
@@ -75,17 +75,17 @@ class ModuleAllocatorTest {
             context = context,
             instance = instance,
             tableInitValues = longArrayOf(),
-            constantExpressionEvaluator = { _, _, _, _ -> error("unexpected expression evaluation") },
+            constantExpressionEvaluator = { _, _, _ -> error("unexpected expression evaluation") },
             tableAllocator = { _, _, _ -> error("unexpected table allocation") },
             memoryAllocator = { _, _ ->
                 steps.add("memory")
                 Address.Memory(0)
             },
-            tagAllocator = { _, _, _ -> error("unexpected tag allocation") },
+            tagAllocator = { _, _ -> error("unexpected tag allocation") },
             globalAllocator = { _, _, _ -> error("unexpected global allocation") },
             elementAllocator = { _, _, _ -> error("unexpected element allocation") },
             dataAllocator = { _, _ -> error("unexpected data allocation") },
-            codeInstaller = { _, _, _, _ ->
+            codeInstaller = { _, _ ->
                 steps.add("install")
                 Ok(Unit)
             },
@@ -114,14 +114,14 @@ class ModuleAllocatorTest {
             context = context,
             instance = instance,
             tableInitValues = longArrayOf(),
-            constantExpressionEvaluator = { _, _, _, _ -> error("unexpected expression evaluation") },
+            constantExpressionEvaluator = { _, _, _ -> error("unexpected expression evaluation") },
             tableAllocator = { _, _, _ -> error("unexpected table allocation") },
             memoryAllocator = { _, _ -> error("unexpected memory allocation") },
-            tagAllocator = { _, _, _ -> error("unexpected tag allocation") },
+            tagAllocator = { _, _ -> error("unexpected tag allocation") },
             globalAllocator = { _, _, _ -> error("unexpected global allocation") },
             elementAllocator = { _, _, _ -> error("unexpected element allocation") },
             dataAllocator = { _, _ -> error("unexpected data allocation") },
-            codeInstaller = { _, _, _, _ -> Err(failure) },
+            codeInstaller = { _, _ -> Err(failure) },
             exportAllocator = { _, _ -> error("unexpected export allocation") },
         )
 

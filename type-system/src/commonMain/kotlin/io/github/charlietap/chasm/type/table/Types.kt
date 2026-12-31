@@ -66,6 +66,17 @@ class Types internal constructor() {
         return TypeWord(words[starts[id] + 3 + parameterCount(id) + index])
     }
 
+    fun functionType(id: Int): CanonicalFunctionType {
+
+        val parameters = starts[id] + 3
+        val results = parameters + parameterCount(id)
+
+        return CanonicalFunctionType(
+            parameters = CanonicalResultType(words.copyOfRange(parameters, results)),
+            results = CanonicalResultType(words.copyOfRange(results, starts[id + 1])),
+        )
+    }
+
     fun fieldCount(id: Int): Int {
         return starts[id + 1] - starts[id] - 2
     }
@@ -160,6 +171,34 @@ class Types internal constructor() {
             }
         }
         return true
+    }
+
+    fun isValueType(word: TypeWord): Boolean {
+        return isValueType(word, size)
+    }
+
+    internal fun isValueType(
+        word: TypeWord,
+        end: Int,
+    ): Boolean {
+        return when {
+            word.isConcrete -> word == TypeWord.concrete(word.id, word.isNullable) && word.id < end
+            word.isReference -> word == TypeWord.abstract(word.code, word.isNullable) && word.code in TypeWord.EXN..TypeWord.NO_EXN
+            else -> word.bits in TypeWord.V128..TypeWord.I32
+        }
+    }
+
+    fun recursiveTypes(): IntArray {
+
+        val recursiveTypes = IntArray(size)
+        var count = 0
+        var first = 0
+        while (first < size) {
+            recursiveTypes[count++] = first
+            first += subTypeCount(first)
+        }
+
+        return recursiveTypes.copyOf(count)
     }
 
     fun toInts(): IntArray {

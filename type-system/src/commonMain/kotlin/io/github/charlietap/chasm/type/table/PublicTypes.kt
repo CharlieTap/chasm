@@ -20,6 +20,7 @@ import io.github.charlietap.chasm.type.SubType
 import io.github.charlietap.chasm.type.TableType
 import io.github.charlietap.chasm.type.ValueType
 import io.github.charlietap.chasm.type.VectorType
+import io.github.charlietap.chasm.type.ext.asFunctionType
 
 @InternalChasmApi
 class PublicTypes(private val types: Types) {
@@ -32,6 +33,10 @@ class PublicTypes(private val types: Types) {
         val recursiveType = recursiveType(id - index)
 
         return DefinedType(recursiveType, index)
+    }
+
+    fun functionType(id: Int): FunctionType {
+        return definedType(id).subType.compositeType.asFunctionType()
     }
 
     fun valueType(word: TypeWord): ValueType {

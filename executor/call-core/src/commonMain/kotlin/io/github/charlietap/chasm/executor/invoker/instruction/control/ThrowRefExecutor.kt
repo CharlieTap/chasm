@@ -63,7 +63,7 @@ fun ThrowRefValueExecutor(
             } else {
                 val function = findOwningFunction(context.store, ip)
                 interfaceSlotCount = function.callStrategy.interfaceSlotCount
-                resultCount = function.functionType.results.types.size
+                resultCount = function.resultCount
             }
             previousIp = ip
         }

@@ -17,8 +17,8 @@ import io.github.charlietap.chasm.executor.invoker.instruction.aggregate.structR
 import io.github.charlietap.chasm.runtime.error.InvocationError
 import io.github.charlietap.chasm.runtime.exception.InvocationException
 import io.github.charlietap.chasm.runtime.operations.Caster
-import io.github.charlietap.chasm.runtime.type.RTT
 import io.github.charlietap.chasm.runtime.type.ReferenceTypeTest
+import io.github.charlietap.chasm.type.table.RTT
 
 @InternalChasmApi
 fun ArrayCopyIiiDispatcher(

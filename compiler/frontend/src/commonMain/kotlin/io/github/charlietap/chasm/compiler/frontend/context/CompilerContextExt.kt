@@ -10,23 +10,11 @@ import io.github.charlietap.chasm.cir.MemoryIndex
 import io.github.charlietap.chasm.cir.TableIndex
 import io.github.charlietap.chasm.cir.TagIndex
 import io.github.charlietap.chasm.cir.TypeIndex
-import io.github.charlietap.chasm.type.ArrayType
-import io.github.charlietap.chasm.type.FunctionType
-import io.github.charlietap.chasm.type.GlobalType
-import io.github.charlietap.chasm.type.StructType
-import io.github.charlietap.chasm.type.TableType
-import io.github.charlietap.chasm.type.TagType
-import io.github.charlietap.chasm.type.ext.arrayType
-import io.github.charlietap.chasm.type.ext.functionType
-import io.github.charlietap.chasm.type.ext.structType
+import io.github.charlietap.chasm.type.table.TypeWord
 
 internal fun CompilerContext.function(
     index: Index.FunctionIndex,
 ): FunctionIndex = FunctionIndex(index.toInt())
-
-internal fun CompilerContext.functionType(
-    index: Index.FunctionIndex,
-): FunctionType = functionType(index.toInt())
 
 internal fun CompilerContext.isDefined(
     index: Index.FunctionIndex,
@@ -38,7 +26,7 @@ internal fun CompilerContext.table(
 
 internal fun CompilerContext.tableType(
     index: Index.TableIndex,
-): TableType = tableTypes[index.toInt()]
+): TypeWord = TypeWord(tableTypes[index.toInt()])
 
 internal fun CompilerContext.memory(
     index: Index.MemoryIndex,
@@ -48,9 +36,9 @@ internal fun CompilerContext.tag(
     index: Index.TagIndex,
 ): TagIndex = TagIndex(index.toInt())
 
-internal fun CompilerContext.tagType(
+internal fun CompilerContext.tagParameterCount(
     index: Index.TagIndex,
-): TagType = tagTypes[index.toInt()]
+): Int = types.parameterCount(tagTypes[index.toInt()])
 
 internal fun CompilerContext.global(
     index: Index.GlobalIndex,
@@ -58,7 +46,7 @@ internal fun CompilerContext.global(
 
 internal fun CompilerContext.globalType(
     index: Index.GlobalIndex,
-): GlobalType = globalTypes[index.toInt()]
+): TypeWord = TypeWord(globalTypes[index.toInt()]).storage
 
 internal fun CompilerContext.element(
     index: Index.ElementIndex,
@@ -72,14 +60,15 @@ internal fun CompilerContext.type(
     index: Index.TypeIndex,
 ): TypeIndex = TypeIndex(index.toInt())
 
-internal fun CompilerContext.arrayType(
+internal fun CompilerContext.typeId(
     index: Index.TypeIndex,
-): ArrayType =
-    module.definedTypes[index.toInt()].asSubType.compositeType.arrayType()
-        ?: error("type ${index.idx} is not an array type")
+): Int = moduleTypes.id(index.toInt())
 
-internal fun CompilerContext.structType(
+internal fun CompilerContext.arrayElement(
     index: Index.TypeIndex,
-): StructType =
-    module.definedTypes[index.toInt()].asSubType.compositeType.structType()
-        ?: error("type ${index.idx} is not a struct type")
+): TypeWord = types.field(typeId(index), 0)
+
+internal fun CompilerContext.structField(
+    typeIndex: Index.TypeIndex,
+    fieldIndex: Index.FieldIndex,
+): TypeWord = types.field(typeId(typeIndex), fieldIndex.toInt())

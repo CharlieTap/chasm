@@ -21,10 +21,11 @@ import io.github.charlietap.chasm.fixture.runtime.instance.wasmFunctionInstance
 import io.github.charlietap.chasm.fixture.runtime.instruction.operandTransfer
 import io.github.charlietap.chasm.fixture.runtime.store
 import io.github.charlietap.chasm.fixture.runtime.type.rtt
+import io.github.charlietap.chasm.fixture.type.definedType
+import io.github.charlietap.chasm.fixture.type.functionRecursiveType
 import io.github.charlietap.chasm.fixture.type.functionType
 import io.github.charlietap.chasm.fixture.type.i64ValueType
 import io.github.charlietap.chasm.fixture.type.resultType
-import io.github.charlietap.chasm.fixture.type.tagType
 import io.github.charlietap.chasm.host.writeI64
 import io.github.charlietap.chasm.runtime.dispatch.DispatchableInstruction
 import io.github.charlietap.chasm.runtime.error.InvocationError
@@ -47,19 +48,14 @@ class HostExceptionIntegrationTest {
         val program = Program()
         val runtimeStore = store(program = program).also { store -> store.interpreter = Interpreter }
         val tagAddress = runtimeStore.heap.registerTag(
-            rtt(),
-            tagType(
-                functionType = functionType(
-                    params = resultType(listOf(i64ValueType())),
-                ),
-            ),
+            runtimeStore.types.rtt(definedType(functionRecursiveType(functionType(params = resultType(listOf(i64ValueType())))))),
         )
         val module = moduleInstance(tagAddresses = mutableListOf(tagAddress))
         val exceptionReference = runtimeStore.heap.allocateException(tagAddress, longArrayOf(42L))
         val nested = escapingFunction(program, module, exceptionReference)
         runtimeStore.functions.add(nested)
         val bridge = hostFunctionInstance(
-            functionType = functionType(results = resultType(listOf(i64ValueType()))),
+            resultCount = 1,
             function = RawHostFunction { _, results ->
                 val invocation = FunctionInvoker(config, runtimeStore, module, nested, emptyList())
                 assertEquals(Err(InvocationError.ThrownException), invocation)
@@ -89,8 +85,9 @@ class HostExceptionIntegrationTest {
             ),
         )
         val outer = wasmFunctionInstance(
+            rtt = runtimeStore.types.rtt(definedType(functionRecursiveType(functionType(results = resultType(listOf(i64ValueType())))))),
             module = module,
-            functionType = functionType(results = resultType(listOf(i64ValueType()))),
+            resultCount = 1,
             function = runtimeFunction(
                 body = runtimeExpression(entryIp),
                 frameSlots = 1,
@@ -110,7 +107,7 @@ class HostExceptionIntegrationTest {
         val config = runtimeConfig()
         val program = Program()
         val runtimeStore = store(program = program).also { store -> store.interpreter = Interpreter }
-        val tagAddress = runtimeStore.heap.registerTag(rtt(), tagType())
+        val tagAddress = runtimeStore.heap.registerTag(runtimeStore.types.rtt(definedType(functionRecursiveType())))
         val module = moduleInstance(tagAddresses = mutableListOf(tagAddress))
         val exceptionReference = runtimeStore.heap.allocateException(tagAddress, LongArray(0))
         val nested = escapingFunction(program, module, exceptionReference)
@@ -151,8 +148,9 @@ class HostExceptionIntegrationTest {
             ),
         )
         val outer = wasmFunctionInstance(
+            rtt = runtimeStore.types.rtt(definedType(functionRecursiveType(functionType(results = resultType(listOf(i64ValueType())))))),
             module = module,
-            functionType = functionType(results = resultType(listOf(i64ValueType()))),
+            resultCount = 1,
             function = runtimeFunction(
                 body = runtimeExpression(entryIp),
                 frameSlots = 1,

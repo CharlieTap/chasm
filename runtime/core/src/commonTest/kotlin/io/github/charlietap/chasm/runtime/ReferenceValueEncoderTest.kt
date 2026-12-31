@@ -1,13 +1,11 @@
 package io.github.charlietap.chasm.runtime
 
 import io.github.charlietap.chasm.runtime.address.Address
-import io.github.charlietap.chasm.runtime.encoder.HeapTypeEncoder
+import io.github.charlietap.chasm.runtime.encoder.RV_NULL
 import io.github.charlietap.chasm.runtime.encoder.ReferenceValueDecoder
 import io.github.charlietap.chasm.runtime.encoder.ReferenceValueEncoder
 import io.github.charlietap.chasm.runtime.exception.InvocationException
 import io.github.charlietap.chasm.runtime.value.ReferenceValue
-import io.github.charlietap.chasm.type.AbstractHeapType
-import io.github.charlietap.chasm.type.ConcreteHeapType
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -16,54 +14,30 @@ class ReferenceValueEncoderTest {
 
     @Test
     fun `encode and decode ReferenceValue Null`() {
-        val original = ReferenceValue.Null(AbstractHeapType.Any)
+        val original = ReferenceValue.Null
         val encoded = ReferenceValueEncoder(original)
         val decoded = ReferenceValueDecoder(encoded)
         assertEquals(original, decoded)
     }
 
     @Test
-    fun `encode and decode ReferenceValue Null with HeapTypeFunc`() {
-        val original = ReferenceValue.Null(AbstractHeapType.Func)
-        val encoded = ReferenceValueEncoder(original)
-        val decoded = ReferenceValueDecoder(encoded)
-        assertEquals(original, decoded)
-    }
-
-    @Test
-    fun `encode ReferenceValue Null with HeapTypeExtern`() {
-        val referenceValue = ReferenceValue.Null(AbstractHeapType.Extern)
+    fun `encode ReferenceValue Null`() {
+        val referenceValue = ReferenceValue.Null
         val encoded = ReferenceValueEncoder(referenceValue)
 
-        val expected = (HeapTypeEncoder(AbstractHeapType.Extern).toLong() shl 8) or 1L
+        val expected = RV_NULL
 
-        assertEquals(expected, encoded, "Encoding of ReferenceValue.Null with HeapTypeExtern is incorrect")
+        assertEquals(expected, encoded, "Encoding of ReferenceValue.Null is incorrect")
     }
 
     @Test
-    fun `decode ReferenceValue Null with HeapTypeExtern`() {
-        val expectedEncoded = (HeapTypeEncoder(AbstractHeapType.Extern).toLong() shl 8) or 1L
+    fun `decode ReferenceValue Null`() {
+        val expectedEncoded = RV_NULL
 
         val decoded = ReferenceValueDecoder(expectedEncoded)
-        val expectedDecoded = ReferenceValue.Null(AbstractHeapType.Extern)
+        val expectedDecoded = ReferenceValue.Null
 
-        assertEquals(expectedDecoded, decoded, "Decoding of ReferenceValue.Null with HeapTypeExtern is incorrect")
-    }
-
-    @Test
-    fun `encode and decode ReferenceValue Null with HeapTypeExtern`() {
-        val original = ReferenceValue.Null(AbstractHeapType.Extern)
-        val encoded = ReferenceValueEncoder(original)
-        val decoded = ReferenceValueDecoder(encoded)
-        assertEquals(original, decoded)
-    }
-
-    @Test
-    fun `encode and decode ReferenceValue Null with ConcreteTypeIndex`() {
-        val original = ReferenceValue.Null(ConcreteHeapType.TypeIndex(117))
-        val encoded = ReferenceValueEncoder(original)
-        val decoded = ReferenceValueDecoder(encoded)
-        assertEquals(original, decoded)
+        assertEquals(expectedDecoded, decoded, "Decoding of ReferenceValue.Null is incorrect")
     }
 
     @Test

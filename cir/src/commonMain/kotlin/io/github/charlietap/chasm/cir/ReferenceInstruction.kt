@@ -1,6 +1,7 @@
 package io.github.charlietap.chasm.cir
 
 import io.github.charlietap.chasm.InternalChasmApi
+import io.github.charlietap.chasm.type.table.TypeWord
 
 @InternalChasmApi
 sealed class ReferenceInstruction : Instruction() {
@@ -9,7 +10,7 @@ sealed class ReferenceInstruction : Instruction() {
     data class RefCastS(
         val referenceSlot: Int,
         val destinationSlot: Int,
-        val typeTest: ReferenceType,
+        val typeTest: TypeWord,
     ) : ReferenceInstruction() {
         init {
             opcode = 665
@@ -50,7 +51,6 @@ sealed class ReferenceInstruction : Instruction() {
 
     @CirTag("reference.ref_null")
     data class RefNullS(
-        val heapType: HeapType,
         val destinationSlot: Int,
     ) : ReferenceInstruction() {
         init {
@@ -72,7 +72,7 @@ sealed class ReferenceInstruction : Instruction() {
     data class RefTestS(
         val referenceSlot: Int,
         val destinationSlot: Int,
-        val typeTest: ReferenceType,
+        val typeTest: TypeWord,
     ) : ReferenceInstruction() {
         init {
             opcode = 671

@@ -65,8 +65,8 @@ private fun invokeRaw(
     return when (function) {
         is FunctionInstance.HostFunction -> {
 
-            val parameterCount = function.functionType.params.types.size
-            val resultCount = function.functionType.results.types.size
+            val parameterCount = function.parameterCount
+            val resultCount = function.resultCount
             val stack = hostValueStack(maxOf(parameterCount, resultCount), store.maxStackSlots)
                 ?: return Err(InvocationError.CallStackExhausted)
             stack.push(words.copyOf(parameterCount))

@@ -1,20 +1,19 @@
 package io.github.charlietap.chasm.compiled.format
 
-import io.github.charlietap.chasm.fixture.type.constMutability
-import io.github.charlietap.chasm.fixture.type.functionType
-import io.github.charlietap.chasm.fixture.type.globalType
+import io.github.charlietap.chasm.fixture.type.fieldType
+import io.github.charlietap.chasm.fixture.type.finalSubType
+import io.github.charlietap.chasm.fixture.type.functionRecursiveType
 import io.github.charlietap.chasm.fixture.type.i32AddressType
-import io.github.charlietap.chasm.fixture.type.i32ValueType
 import io.github.charlietap.chasm.fixture.type.limits
 import io.github.charlietap.chasm.fixture.type.memoryType
-import io.github.charlietap.chasm.fixture.type.refNullReferenceType
+import io.github.charlietap.chasm.fixture.type.recursiveType
+import io.github.charlietap.chasm.fixture.type.structCompositeType
 import io.github.charlietap.chasm.fixture.type.structType
-import io.github.charlietap.chasm.type.AbstractHeapType
-import io.github.charlietap.chasm.type.CompositeType
-import io.github.charlietap.chasm.type.ConcreteHeapType
-import io.github.charlietap.chasm.type.DefinedType
-import io.github.charlietap.chasm.type.RecursiveType
-import io.github.charlietap.chasm.type.SubType
+import io.github.charlietap.chasm.fixture.type.table.abstractTypeWord
+import io.github.charlietap.chasm.fixture.type.table.i32TypeWord
+import io.github.charlietap.chasm.fixture.type.table.moduleTypes
+import io.github.charlietap.chasm.type.table.ModuleTypes
+import io.github.charlietap.chasm.type.table.TypeWord
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.test.Test
@@ -27,7 +26,7 @@ class ModuleTableEnvelopeTest {
 
         val resource = ModuleTableWriter().write(
             ModuleTableContent(
-                types = TypeSection(emptyList(), emptyList()),
+                types = TypeSection(ModuleTypes.Empty, emptyList()),
                 imports = emptyList(),
                 exports = emptyList(),
                 functions = FunctionSection(null, intArrayOf()),
@@ -46,7 +45,7 @@ class ModuleTableEnvelopeTest {
             byteArrayOf(),
         )
 
-        assertFailsWith<MalformedModuleTableException> { ModuleTableReader(HeapTypeDecoder()).header(resource.bytes.copyOf(31)) }
+        assertFailsWith<MalformedModuleTableException> { ModuleTableReader().header(resource.bytes.copyOf(31)) }
     }
 
     @Test
@@ -54,7 +53,7 @@ class ModuleTableEnvelopeTest {
 
         val resource = ModuleTableWriter().write(
             ModuleTableContent(
-                types = TypeSection(emptyList(), emptyList()),
+                types = TypeSection(ModuleTypes.Empty, emptyList()),
                 imports = emptyList(),
                 exports = emptyList(),
                 functions = FunctionSection(null, intArrayOf()),
@@ -72,9 +71,9 @@ class ModuleTableEnvelopeTest {
             ),
             byteArrayOf(),
         )
-        ByteBuffer.wrap(resource.bytes).order(ByteOrder.LITTLE_ENDIAN).putInt(VERSION_OFFSET, 2)
+        ByteBuffer.wrap(resource.bytes).order(ByteOrder.LITTLE_ENDIAN).putInt(VERSION_OFFSET, 3)
 
-        assertFailsWith<MalformedModuleTableException> { ModuleTableReader(HeapTypeDecoder()).header(resource.bytes) }
+        assertFailsWith<MalformedModuleTableException> { ModuleTableReader().header(resource.bytes) }
     }
 
     @Test
@@ -82,7 +81,7 @@ class ModuleTableEnvelopeTest {
 
         val resource = ModuleTableWriter().write(
             ModuleTableContent(
-                types = TypeSection(emptyList(), emptyList()),
+                types = TypeSection(ModuleTypes.Empty, emptyList()),
                 imports = emptyList(),
                 exports = emptyList(),
                 functions = FunctionSection(null, intArrayOf()),
@@ -102,7 +101,7 @@ class ModuleTableEnvelopeTest {
         )
         ByteBuffer.wrap(resource.bytes).order(ByteOrder.LITTLE_ENDIAN).putInt(SECTION_COUNT_OFFSET, 14)
 
-        assertFailsWith<MalformedModuleTableException> { ModuleTableReader(HeapTypeDecoder()).header(resource.bytes) }
+        assertFailsWith<MalformedModuleTableException> { ModuleTableReader().header(resource.bytes) }
     }
 
     @Test
@@ -110,7 +109,7 @@ class ModuleTableEnvelopeTest {
 
         val resource = ModuleTableWriter().write(
             ModuleTableContent(
-                types = TypeSection(emptyList(), emptyList()),
+                types = TypeSection(ModuleTypes.Empty, emptyList()),
                 imports = emptyList(),
                 exports = emptyList(),
                 functions = FunctionSection(null, intArrayOf()),
@@ -130,7 +129,7 @@ class ModuleTableEnvelopeTest {
         )
         ByteBuffer.wrap(resource.bytes).order(ByteOrder.LITTLE_ENDIAN).putInt(TABLE_LENGTH_OFFSET, SECTIONS_START.toInt() - 1)
 
-        assertFailsWith<MalformedModuleTableException> { ModuleTableReader(HeapTypeDecoder()).header(resource.bytes) }
+        assertFailsWith<MalformedModuleTableException> { ModuleTableReader().header(resource.bytes) }
     }
 
     @Test
@@ -138,7 +137,7 @@ class ModuleTableEnvelopeTest {
 
         val resource = ModuleTableWriter().write(
             ModuleTableContent(
-                types = TypeSection(emptyList(), emptyList()),
+                types = TypeSection(ModuleTypes.Empty, emptyList()),
                 imports = emptyList(),
                 exports = emptyList(),
                 functions = FunctionSection(null, intArrayOf()),
@@ -158,7 +157,7 @@ class ModuleTableEnvelopeTest {
         )
         ByteBuffer.wrap(resource.bytes).order(ByteOrder.LITTLE_ENDIAN).putInt(TABLE_LENGTH_OFFSET, resource.bytes.size + 1)
 
-        assertFailsWith<MalformedModuleTableException> { ModuleTableReader(HeapTypeDecoder()).header(resource.bytes) }
+        assertFailsWith<MalformedModuleTableException> { ModuleTableReader().header(resource.bytes) }
     }
 
     @Test
@@ -166,7 +165,7 @@ class ModuleTableEnvelopeTest {
 
         val resource = ModuleTableWriter().write(
             ModuleTableContent(
-                types = TypeSection(emptyList(), emptyList()),
+                types = TypeSection(ModuleTypes.Empty, emptyList()),
                 imports = emptyList(),
                 exports = emptyList(),
                 functions = FunctionSection(null, intArrayOf()),
@@ -188,7 +187,7 @@ class ModuleTableEnvelopeTest {
         val entry = MODULE_TABLE_HEADER_BYTES + ModuleSection.NAMES.ordinal * DIRECTORY_ENTRY_BYTES
         buffer.putInt(entry + Int.SIZE_BYTES, buffer.getInt(entry + Int.SIZE_BYTES) + 1)
 
-        assertFailsWith<MalformedModuleTableException> { ModuleTableReader(HeapTypeDecoder()).table(resource.bytes) }
+        assertFailsWith<MalformedModuleTableException> { ModuleTableReader().table(resource.bytes) }
     }
 
     @Test
@@ -196,7 +195,7 @@ class ModuleTableEnvelopeTest {
 
         val resource = ModuleTableWriter().write(
             ModuleTableContent(
-                types = TypeSection(emptyList(), emptyList()),
+                types = TypeSection(ModuleTypes.Empty, emptyList()),
                 imports = emptyList(),
                 exports = emptyList(),
                 functions = FunctionSection(null, intArrayOf()),
@@ -218,7 +217,7 @@ class ModuleTableEnvelopeTest {
         val entry = MODULE_TABLE_HEADER_BYTES + ModuleSection.TAGS.ordinal * DIRECTORY_ENTRY_BYTES
         buffer.putInt(entry + Int.SIZE_BYTES, -buffer.getInt(entry))
 
-        assertFailsWith<MalformedModuleTableException> { ModuleTableReader(HeapTypeDecoder()).table(resource.bytes) }
+        assertFailsWith<MalformedModuleTableException> { ModuleTableReader().table(resource.bytes) }
     }
 
     @Test
@@ -226,7 +225,7 @@ class ModuleTableEnvelopeTest {
 
         val resource = ModuleTableWriter().write(
             ModuleTableContent(
-                types = TypeSection(emptyList(), emptyList()),
+                types = TypeSection(ModuleTypes.Empty, emptyList()),
                 imports = emptyList(),
                 exports = emptyList(),
                 functions = FunctionSection(null, intArrayOf()),
@@ -248,7 +247,7 @@ class ModuleTableEnvelopeTest {
         val section = buffer.getInt(MODULE_TABLE_HEADER_BYTES + ModuleSection.TAGS.ordinal * DIRECTORY_ENTRY_BYTES)
         buffer.putInt(section, 0x7FFFFFFF)
 
-        assertFailsWith<MalformedModuleTableException> { ModuleTableReader(HeapTypeDecoder()).table(resource.bytes).tags() }
+        assertFailsWith<MalformedModuleTableException> { ModuleTableReader().table(resource.bytes).tags() }
     }
 
     @Test
@@ -256,7 +255,7 @@ class ModuleTableEnvelopeTest {
 
         val resource = ModuleTableWriter().write(
             ModuleTableContent(
-                types = TypeSection(emptyList(), emptyList()),
+                types = TypeSection(ModuleTypes.Empty, emptyList()),
                 imports = listOf(ImportRow.Function("env", "f", 0)),
                 exports = emptyList(),
                 functions = FunctionSection(null, intArrayOf()),
@@ -278,7 +277,7 @@ class ModuleTableEnvelopeTest {
         val entry = MODULE_TABLE_HEADER_BYTES + ModuleSection.IMPORTS.ordinal * DIRECTORY_ENTRY_BYTES
         buffer.putInt(entry + Int.SIZE_BYTES, buffer.getInt(entry + Int.SIZE_BYTES) - 1)
 
-        assertFailsWith<MalformedModuleTableException> { ModuleTableReader(HeapTypeDecoder()).table(resource.bytes).imports(emptyList()) }
+        assertFailsWith<MalformedModuleTableException> { ModuleTableReader().table(resource.bytes).imports(ModuleTypes.Empty.types) }
     }
 
     @Test
@@ -286,7 +285,7 @@ class ModuleTableEnvelopeTest {
 
         val resource = ModuleTableWriter().write(
             ModuleTableContent(
-                types = TypeSection(emptyList(), emptyList()),
+                types = TypeSection(ModuleTypes.Empty, emptyList()),
                 imports = emptyList(),
                 exports = emptyList(),
                 functions = FunctionSection(null, intArrayOf()),
@@ -308,7 +307,7 @@ class ModuleTableEnvelopeTest {
             .getInt(MODULE_TABLE_HEADER_BYTES + ModuleSection.TABLE_STEPS.ordinal * DIRECTORY_ENTRY_BYTES)
         resource.bytes[section + Int.SIZE_BYTES] = 3
 
-        assertFailsWith<MalformedModuleTableException> { ModuleTableReader(HeapTypeDecoder()).table(resource.bytes).tableSteps() }
+        assertFailsWith<MalformedModuleTableException> { ModuleTableReader().table(resource.bytes).tableSteps() }
     }
 
     @Test
@@ -316,7 +315,7 @@ class ModuleTableEnvelopeTest {
 
         val resource = ModuleTableWriter().write(
             ModuleTableContent(
-                types = TypeSection(emptyList(), emptyList()),
+                types = TypeSection(ModuleTypes.Empty, emptyList()),
                 imports = emptyList(),
                 exports = emptyList(),
                 functions = FunctionSection(null, intArrayOf()),
@@ -338,7 +337,7 @@ class ModuleTableEnvelopeTest {
             .getInt(MODULE_TABLE_HEADER_BYTES + ModuleSection.MEMORY_STEPS.ordinal * DIRECTORY_ENTRY_BYTES)
         resource.bytes[section + 2 * Int.SIZE_BYTES] = 4
 
-        assertFailsWith<MalformedModuleTableException> { ModuleTableReader(HeapTypeDecoder()).table(resource.bytes).memorySteps() }
+        assertFailsWith<MalformedModuleTableException> { ModuleTableReader().table(resource.bytes).memorySteps() }
     }
 
     @Test
@@ -346,7 +345,7 @@ class ModuleTableEnvelopeTest {
 
         val resource = ModuleTableWriter().write(
             ModuleTableContent(
-                types = TypeSection(emptyList(), emptyList()),
+                types = TypeSection(ModuleTypes.Empty, emptyList()),
                 imports = listOf(ImportRow.Function("a", "b", 0)),
                 exports = emptyList(),
                 functions = FunctionSection(null, intArrayOf()),
@@ -368,7 +367,7 @@ class ModuleTableEnvelopeTest {
             .getInt(MODULE_TABLE_HEADER_BYTES + ModuleSection.IMPORTS.ordinal * DIRECTORY_ENTRY_BYTES)
         resource.bytes[section + 14] = 5
 
-        assertFailsWith<MalformedModuleTableException> { ModuleTableReader(HeapTypeDecoder()).table(resource.bytes).imports(emptyList()) }
+        assertFailsWith<MalformedModuleTableException> { ModuleTableReader().table(resource.bytes).imports(ModuleTypes.Empty.types) }
     }
 
     @Test
@@ -376,7 +375,7 @@ class ModuleTableEnvelopeTest {
 
         val resource = ModuleTableWriter().write(
             ModuleTableContent(
-                types = TypeSection(emptyList(), emptyList()),
+                types = TypeSection(ModuleTypes.Empty, emptyList()),
                 imports = emptyList(),
                 exports = listOf(ExportRow.Tag("a", 0, 0)),
                 functions = FunctionSection(null, intArrayOf()),
@@ -398,7 +397,7 @@ class ModuleTableEnvelopeTest {
             .getInt(MODULE_TABLE_HEADER_BYTES + ModuleSection.EXPORTS.ordinal * DIRECTORY_ENTRY_BYTES)
         resource.bytes[section + 9] = 5
 
-        assertFailsWith<MalformedModuleTableException> { ModuleTableReader(HeapTypeDecoder()).table(resource.bytes).exports(emptyList()) }
+        assertFailsWith<MalformedModuleTableException> { ModuleTableReader().table(resource.bytes).exports(ModuleTypes.Empty.types) }
     }
 
     @Test
@@ -406,7 +405,7 @@ class ModuleTableEnvelopeTest {
 
         val resource = ModuleTableWriter().write(
             ModuleTableContent(
-                types = TypeSection(emptyList(), emptyList()),
+                types = TypeSection(ModuleTypes.Empty, emptyList()),
                 imports = emptyList(),
                 exports = listOf(ExportRow.Function("a", 0, 0, null, null)),
                 functions = FunctionSection(null, intArrayOf()),
@@ -428,7 +427,7 @@ class ModuleTableEnvelopeTest {
         val section = buffer.getInt(MODULE_TABLE_HEADER_BYTES + ModuleSection.EXPORTS.ordinal * DIRECTORY_ENTRY_BYTES)
         buffer.putInt(section + 19, -2)
 
-        assertFailsWith<MalformedModuleTableException> { ModuleTableReader(HeapTypeDecoder()).table(resource.bytes).exports(emptyList()) }
+        assertFailsWith<MalformedModuleTableException> { ModuleTableReader().table(resource.bytes).exports(ModuleTypes.Empty.types) }
     }
 
     @Test
@@ -436,7 +435,7 @@ class ModuleTableEnvelopeTest {
 
         val resource = ModuleTableWriter().write(
             ModuleTableContent(
-                types = TypeSection(emptyList(), emptyList()),
+                types = TypeSection(ModuleTypes.Empty, emptyList()),
                 imports = emptyList(),
                 exports = listOf(ExportRow.Function("a", 0, 0, null, listOf("x"))),
                 functions = FunctionSection(null, intArrayOf()),
@@ -458,7 +457,7 @@ class ModuleTableEnvelopeTest {
         val section = buffer.getInt(MODULE_TABLE_HEADER_BYTES + ModuleSection.EXPORTS.ordinal * DIRECTORY_ENTRY_BYTES)
         buffer.putInt(section + 19, 2)
 
-        assertFailsWith<MalformedModuleTableException> { ModuleTableReader(HeapTypeDecoder()).table(resource.bytes).exports(emptyList()) }
+        assertFailsWith<MalformedModuleTableException> { ModuleTableReader().table(resource.bytes).exports(ModuleTypes.Empty.types) }
     }
 
     @Test
@@ -466,7 +465,7 @@ class ModuleTableEnvelopeTest {
 
         val resource = ModuleTableWriter().write(
             ModuleTableContent(
-                types = TypeSection(emptyList(), emptyList()),
+                types = TypeSection(ModuleTypes.Empty, emptyList()),
                 imports = emptyList(),
                 exports = emptyList(),
                 functions = FunctionSection(null, intArrayOf()),
@@ -474,7 +473,7 @@ class ModuleTableEnvelopeTest {
                 memories = emptyList(),
                 tags = intArrayOf(),
                 globals = GlobalSection(emptyList(), emptyList()),
-                elements = listOf(ElementRow(0, refNullReferenceType(AbstractHeapType.Func), emptyList())),
+                elements = listOf(ElementRow(0, abstractTypeWord(TypeWord.FUNC, nullable = true), emptyList())),
                 data = emptyList(),
                 tableSteps = emptyList(),
                 memorySteps = emptyList(),
@@ -486,9 +485,9 @@ class ModuleTableEnvelopeTest {
         )
         val section = ByteBuffer.wrap(resource.bytes).order(ByteOrder.LITTLE_ENDIAN)
             .getInt(MODULE_TABLE_HEADER_BYTES + ModuleSection.ELEMENTS.ordinal * DIRECTORY_ENTRY_BYTES)
-        resource.bytes[section + 9] = 4
+        resource.bytes[section + 8] = 4
 
-        assertFailsWith<MalformedModuleTableException> { ModuleTableReader(HeapTypeDecoder()).table(resource.bytes).elements(emptyList()) }
+        assertFailsWith<MalformedModuleTableException> { ModuleTableReader().table(resource.bytes).elements(ModuleTypes.Empty.types) }
     }
 
     @Test
@@ -496,14 +495,14 @@ class ModuleTableEnvelopeTest {
 
         val resource = ModuleTableWriter().write(
             ModuleTableContent(
-                types = TypeSection(emptyList(), emptyList()),
+                types = TypeSection(ModuleTypes.Empty, emptyList()),
                 imports = emptyList(),
                 exports = emptyList(),
                 functions = FunctionSection(null, intArrayOf()),
                 tables = emptyList(),
                 memories = emptyList(),
                 tags = intArrayOf(),
-                globals = GlobalSection(listOf(globalType(i32ValueType(), constMutability())), emptyList()),
+                globals = GlobalSection(listOf(i32TypeWord()), emptyList()),
                 elements = emptyList(),
                 data = emptyList(),
                 tableSteps = emptyList(),
@@ -518,16 +517,15 @@ class ModuleTableEnvelopeTest {
             .getInt(MODULE_TABLE_HEADER_BYTES + ModuleSection.GLOBALS.ordinal * DIRECTORY_ENTRY_BYTES)
         resource.bytes[section + Int.SIZE_BYTES] = 9
 
-        assertFailsWith<MalformedModuleTableException> { ModuleTableReader(HeapTypeDecoder()).table(resource.bytes).globals(emptyList()) }
+        assertFailsWith<MalformedModuleTableException> { ModuleTableReader().table(resource.bytes).globals(ModuleTypes.Empty.types) }
     }
 
     @Test
     fun `an unknown composite type tag is rejected`() {
 
-        val group = RecursiveType(listOf(SubType.Final(emptyList(), CompositeType.Function(functionType()))), RecursiveType.State.CLOSED)
         val resource = ModuleTableWriter().write(
             ModuleTableContent(
-                types = TypeSection(listOf(DefinedType(group, 0, 0)), listOf(TypeGroupKey(0L, 0L))),
+                types = TypeSection(moduleTypes(listOf(functionRecursiveType())), listOf(TypeGroupKey(0L, 0L))),
                 imports = emptyList(),
                 exports = emptyList(),
                 functions = FunctionSection(null, intArrayOf()),
@@ -547,9 +545,9 @@ class ModuleTableEnvelopeTest {
         )
         val section = ByteBuffer.wrap(resource.bytes).order(ByteOrder.LITTLE_ENDIAN)
             .getInt(MODULE_TABLE_HEADER_BYTES + ModuleSection.TYPES.ordinal * DIRECTORY_ENTRY_BYTES)
-        resource.bytes[section + 29] = 3
+        resource.bytes[section + 32] = 3
 
-        assertFailsWith<MalformedModuleTableException> { ModuleTableReader(HeapTypeDecoder()).table(resource.bytes).types() }
+        assertFailsWith<MalformedModuleTableException> { ModuleTableReader().table(resource.bytes).types() }
     }
 
     @Test
@@ -557,7 +555,7 @@ class ModuleTableEnvelopeTest {
 
         val resource = ModuleTableWriter().write(
             ModuleTableContent(
-                types = TypeSection(emptyList(), emptyList()),
+                types = TypeSection(ModuleTypes.Empty, emptyList()),
                 imports = emptyList(),
                 exports = emptyList(),
                 functions = FunctionSection(null, intArrayOf()),
@@ -579,22 +577,22 @@ class ModuleTableEnvelopeTest {
             .getInt(MODULE_TABLE_HEADER_BYTES + ModuleSection.MEMORIES.ordinal * DIRECTORY_ENTRY_BYTES)
         resource.bytes[section + 13] = 2
 
-        assertFailsWith<MalformedModuleTableException> { ModuleTableReader(HeapTypeDecoder()).table(resource.bytes).memories() }
+        assertFailsWith<MalformedModuleTableException> { ModuleTableReader().table(resource.bytes).memories() }
     }
 
     @Test
-    fun `a mutability ordinal of 9 is rejected`() {
+    fun `a value type with an unused bit is rejected`() {
 
         val resource = ModuleTableWriter().write(
             ModuleTableContent(
-                types = TypeSection(emptyList(), emptyList()),
+                types = TypeSection(ModuleTypes.Empty, emptyList()),
                 imports = emptyList(),
                 exports = emptyList(),
                 functions = FunctionSection(null, intArrayOf()),
                 tables = emptyList(),
                 memories = emptyList(),
                 tags = intArrayOf(),
-                globals = GlobalSection(listOf(globalType(i32ValueType(), constMutability())), emptyList()),
+                globals = GlobalSection(listOf(i32TypeWord()), emptyList()),
                 elements = emptyList(),
                 data = emptyList(),
                 tableSteps = emptyList(),
@@ -607,23 +605,18 @@ class ModuleTableEnvelopeTest {
         )
         val section = ByteBuffer.wrap(resource.bytes).order(ByteOrder.LITTLE_ENDIAN)
             .getInt(MODULE_TABLE_HEADER_BYTES + ModuleSection.GLOBALS.ordinal * DIRECTORY_ENTRY_BYTES)
-        resource.bytes[section + 5] = 9
+        resource.bytes[section + 7] = Byte.MIN_VALUE
 
-        assertFailsWith<MalformedModuleTableException> { ModuleTableReader(HeapTypeDecoder()).table(resource.bytes).globals(emptyList()) }
+        assertFailsWith<MalformedModuleTableException> { ModuleTableReader().table(resource.bytes).globals(ModuleTypes.Empty.types) }
     }
 
     @Test
     fun `a defined heap type that names a type of a later group is rejected`() {
 
-        val later = RecursiveType(listOf(SubType.Final(emptyList(), CompositeType.Function(functionType()))), RecursiveType.State.CLOSED)
-        val laterType = DefinedType(later, 0, 1)
-        val earlier = RecursiveType(
-            listOf(SubType.Open(listOf(ConcreteHeapType.Defined(laterType)), CompositeType.Struct(structType()))),
-            RecursiveType.State.CLOSED,
-        )
+        val struct = recursiveType(listOf(finalSubType(compositeType = structCompositeType(structType(listOf(fieldType()))))))
         val resource = ModuleTableWriter().write(
             ModuleTableContent(
-                types = TypeSection(listOf(DefinedType(earlier, 0, 0), laterType), listOf(TypeGroupKey(0L, 0L), TypeGroupKey(0L, 1L))),
+                types = TypeSection(moduleTypes(listOf(struct, functionRecursiveType())), listOf(TypeGroupKey(0L, 0L), TypeGroupKey(0L, 1L))),
                 imports = emptyList(),
                 exports = emptyList(),
                 functions = FunctionSection(null, intArrayOf()),
@@ -641,8 +634,11 @@ class ModuleTableEnvelopeTest {
             ),
             byteArrayOf(),
         )
+        val buffer = ByteBuffer.wrap(resource.bytes).order(ByteOrder.LITTLE_ENDIAN)
+        val section = buffer.getInt(MODULE_TABLE_HEADER_BYTES + ModuleSection.TYPES.ordinal * DIRECTORY_ENTRY_BYTES)
+        buffer.putInt(section + 52, TypeWord.concrete(1, nullable = true).bits)
 
-        assertFailsWith<MalformedModuleTableException> { ModuleTableReader(HeapTypeDecoder()).table(resource.bytes).types() }
+        assertFailsWith<MalformedModuleTableException> { ModuleTableReader().table(resource.bytes).types() }
     }
 
     @Test
@@ -650,7 +646,7 @@ class ModuleTableEnvelopeTest {
 
         val resource = ModuleTableWriter().write(
             ModuleTableContent(
-                types = TypeSection(emptyList(), emptyList()),
+                types = TypeSection(ModuleTypes.Empty, emptyList()),
                 imports = emptyList(),
                 exports = emptyList(),
                 functions = FunctionSection(null, intArrayOf()),
@@ -672,7 +668,7 @@ class ModuleTableEnvelopeTest {
         val section = buffer.getInt(MODULE_TABLE_HEADER_BYTES + ModuleSection.NAMES.ordinal * DIRECTORY_ENTRY_BYTES)
         buffer.putInt(section + 1, 1000)
 
-        assertFailsWith<MalformedModuleTableException> { ModuleTableReader(HeapTypeDecoder()).table(resource.bytes).checkNames() }
+        assertFailsWith<MalformedModuleTableException> { ModuleTableReader().table(resource.bytes).checkNames() }
     }
 
     @Test
@@ -680,7 +676,7 @@ class ModuleTableEnvelopeTest {
 
         val resource = ModuleTableWriter().write(
             ModuleTableContent(
-                types = TypeSection(emptyList(), emptyList()),
+                types = TypeSection(ModuleTypes.Empty, emptyList()),
                 imports = emptyList(),
                 exports = emptyList(),
                 functions = FunctionSection(null, intArrayOf()),
@@ -702,6 +698,6 @@ class ModuleTableEnvelopeTest {
         val entry = MODULE_TABLE_HEADER_BYTES + ModuleSection.NAMES.ordinal * DIRECTORY_ENTRY_BYTES
         buffer.putInt(entry + Int.SIZE_BYTES, buffer.getInt(entry + Int.SIZE_BYTES) - 10)
 
-        assertFailsWith<MalformedModuleTableException> { ModuleTableReader(HeapTypeDecoder()).table(resource.bytes).checkNames() }
+        assertFailsWith<MalformedModuleTableException> { ModuleTableReader().table(resource.bytes).checkNames() }
     }
 }

@@ -7,9 +7,9 @@ import io.github.charlietap.chasm.runtime.function.LocalInitialization
 import io.github.charlietap.chasm.runtime.instruction.OperandTransfer
 import io.github.charlietap.chasm.runtime.stack.decodeActivationCallerFrameDelta
 import io.github.charlietap.chasm.runtime.stack.decodeActivationReturnIp
-import io.github.charlietap.chasm.runtime.type.RTT
 import io.github.charlietap.chasm.runtime.type.ReferenceTypeTest
 import io.github.charlietap.chasm.runtime.value.ReferenceValue
+import io.github.charlietap.chasm.type.table.RTT
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -171,7 +171,7 @@ internal class DispatcherRenderer(
 
     private fun referenceTypeTest(test: ReferenceTypeTest): JsonObject = buildJsonObject {
         put("nullable", test.nullable)
-        if (test.isDefined) {
+        if (test.isConcrete) {
             put("type", symbols.type(test.rtt))
         } else {
             put("accepted_reference_tags", test.acceptedReferenceTags)

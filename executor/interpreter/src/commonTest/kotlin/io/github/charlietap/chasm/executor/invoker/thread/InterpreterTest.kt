@@ -20,11 +20,11 @@ import io.github.charlietap.chasm.fixture.runtime.instruction.operandTransfer
 import io.github.charlietap.chasm.fixture.runtime.store
 import io.github.charlietap.chasm.fixture.runtime.type.rtt
 import io.github.charlietap.chasm.fixture.runtime.value.i32
+import io.github.charlietap.chasm.fixture.type.definedType
+import io.github.charlietap.chasm.fixture.type.functionRecursiveType
 import io.github.charlietap.chasm.fixture.type.functionType
-import io.github.charlietap.chasm.fixture.type.i32ValueType
 import io.github.charlietap.chasm.fixture.type.i64ValueType
 import io.github.charlietap.chasm.fixture.type.resultType
-import io.github.charlietap.chasm.fixture.type.tagType
 import io.github.charlietap.chasm.gc.GuestHeapOutOfMemoryException
 import io.github.charlietap.chasm.runtime.dispatch.DispatchableInstruction
 import io.github.charlietap.chasm.runtime.error.InvocationError
@@ -37,7 +37,6 @@ import io.github.charlietap.chasm.runtime.value.ExecutionValue
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertTrue
 
 class InterpreterTest {
 
@@ -46,12 +45,7 @@ class InterpreterTest {
         val program = Program()
         val store = store(program = program)
         val tagAddress = store.heap.registerTag(
-            rtt = rtt(),
-            type = tagType(
-                functionType = functionType(
-                    params = resultType(listOf(i64ValueType())),
-                ),
-            ),
+            store.types.rtt(definedType(functionRecursiveType(functionType(params = resultType(listOf(i64ValueType())))))),
         )
         val exceptionReference = store.heap.allocateException(
             tagAddress = tagAddress,
@@ -90,7 +84,7 @@ class InterpreterTest {
         )
         val function = wasmFunctionInstance(
             module = module,
-            functionType = functionType(results = resultType(listOf(i64ValueType()))),
+            resultCount = 1,
             function = runtimeFunction(
                 body = runtimeExpression(entryIp),
                 frameSlots = 2,
@@ -109,8 +103,7 @@ class InterpreterTest {
         val store = store(program = program)
         val exceptionReference = store.heap.allocateException(
             tagAddress = store.heap.registerTag(
-                rtt = rtt(),
-                type = tagType(),
+                store.types.rtt(definedType(functionRecursiveType())),
             ),
             fields = LongArray(0),
         )
@@ -170,10 +163,8 @@ class InterpreterTest {
         val module = moduleInstance()
         val function = wasmFunctionInstance(
             module = module,
-            functionType = functionType(
-                params = resultType(listOf(i32ValueType(), i32ValueType())),
-                results = resultType(listOf(i32ValueType())),
-            ),
+            parameterCount = 2,
+            resultCount = 1,
             function = runtimeFunction(
                 body = runtimeExpression(entryIp),
                 frameSlots = 3,
@@ -205,9 +196,7 @@ class InterpreterTest {
         )
         val function = wasmFunctionInstance(
             module = moduleInstance(),
-            functionType = functionType(
-                results = resultType(listOf(i32ValueType(), i32ValueType())),
-            ),
+            resultCount = 2,
             function = runtimeFunction(
                 body = runtimeExpression(entryIp),
                 frameSlots = 3,

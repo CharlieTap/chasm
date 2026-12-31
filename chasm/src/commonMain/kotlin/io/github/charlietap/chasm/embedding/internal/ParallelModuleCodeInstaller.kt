@@ -11,8 +11,8 @@ import io.github.charlietap.chasm.executor.instantiator.ParallelModuleCodeInstal
 internal fun ParallelModuleCodeInstaller(
     module: Module,
 ): ParallelModuleCodeInstaller =
-    { store, instance, _, types, taskExecutor ->
-        ParallelModuleCompiler(module, types, taskExecutor)
+    { store, instance, taskExecutor ->
+        ParallelModuleCompiler(module, taskExecutor)
             .mapError { error -> error.toModuleTrapError() }
-            .map { code -> ParallelModuleLinker(store, instance, module, code, taskExecutor) }
+            .map { code -> ParallelModuleLinker(store, instance, code, taskExecutor) }
     }

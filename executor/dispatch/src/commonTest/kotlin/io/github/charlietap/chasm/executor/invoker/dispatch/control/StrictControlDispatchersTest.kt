@@ -113,10 +113,8 @@ class StrictControlDispatchersTest {
     fun `invokes a host function through a function reference`() {
         val module = moduleInstance()
         val function = hostFunctionInstance(
-            functionType = functionType(
-                params = resultType(listOf(i32ValueType())),
-                results = resultType(listOf(i32ValueType())),
-            ),
+            parameterCount = 1,
+            resultCount = 1,
         ) { parameters, results ->
             val caller = contextOf<RawHostModuleInstance>()
             assertEquals(module, caller)
@@ -150,10 +148,11 @@ class StrictControlDispatchersTest {
             results = resultType(listOf(i32ValueType())),
         )
         val store = store()
-        val runtimeType = store.heap.registerRuntimeType(definedType(functionRecursiveType(functionType)))
+        val runtimeType = store.types.rtt(definedType(functionRecursiveType(functionType)))
         val function = hostFunctionInstance(
             rtt = runtimeType,
-            functionType = functionType,
+            parameterCount = 1,
+            resultCount = 1,
         ) { parameters, results ->
             val caller = contextOf<RawHostModuleInstance>()
             assertEquals(module, caller)
@@ -191,10 +190,11 @@ class StrictControlDispatchersTest {
             results = resultType(listOf(i32ValueType())),
         )
         val store = store()
-        val runtimeType = store.heap.registerRuntimeType(definedType(functionRecursiveType(functionType)))
+        val runtimeType = store.types.rtt(definedType(functionRecursiveType(functionType)))
         val function = hostFunctionInstance(
             rtt = runtimeType,
-            functionType = functionType,
+            parameterCount = 1,
+            resultCount = 1,
         ) { parameters, results ->
             results.writeI32(0, parameters.readI32(0) + 1)
         }
@@ -228,11 +228,11 @@ class StrictControlDispatchersTest {
         val program = Program()
         val store = store(program = program)
         val type = functionType(results = resultType(listOf(i32ValueType())))
-        val runtimeType = store.heap.registerRuntimeType(definedType(functionRecursiveType(type)))
+        val runtimeType = store.types.rtt(definedType(functionRecursiveType(type)))
         val function = wasmFunctionInstance(
             module = module,
             rtt = runtimeType,
-            functionType = type,
+            resultCount = 1,
             function = runtimeFunction(
                 body = runtimeExpression(entryIp = 4),
                 frameSlots = 2,
@@ -275,7 +275,7 @@ class StrictControlDispatchersTest {
         val module = moduleInstance()
         val function = wasmFunctionInstance(
             module = module,
-            functionType = functionType(params = resultType(listOf(i32ValueType()))),
+            parameterCount = 1,
             function = runtimeFunction(
                 body = runtimeExpression(entryIp = 37),
                 frameSlots = 1,

@@ -3,10 +3,10 @@ package io.github.charlietap.chasm.executor.instantiator.runtime.allocation.elem
 import io.github.charlietap.chasm.executor.instantiator.allocation.element.ElementAllocator
 import io.github.charlietap.chasm.fixture.runtime.instance.elementInstance
 import io.github.charlietap.chasm.fixture.runtime.store
-import io.github.charlietap.chasm.fixture.type.refNullReferenceType
+import io.github.charlietap.chasm.fixture.type.table.abstractTypeWord
 import io.github.charlietap.chasm.runtime.address.Address
 import io.github.charlietap.chasm.runtime.instance.ElementInstance
-import io.github.charlietap.chasm.type.AbstractHeapType
+import io.github.charlietap.chasm.type.table.TypeWord
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -20,7 +20,7 @@ class ElementAllocatorTest {
             elements = elements,
         )
 
-        val refType = refNullReferenceType(AbstractHeapType.Func)
+        val refType = abstractTypeWord(TypeWord.FUNC, nullable = true)
 
         val expected = elementInstance(
             type = refType,

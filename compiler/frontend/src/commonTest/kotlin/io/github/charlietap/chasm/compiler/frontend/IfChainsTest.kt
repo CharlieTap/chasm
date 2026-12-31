@@ -1,6 +1,7 @@
 package io.github.charlietap.chasm.compiler.frontend
 
 import com.github.michaelbull.result.unwrap
+import io.github.charlietap.chasm.ast.instruction.BlockType
 import io.github.charlietap.chasm.ast.instruction.ControlInstruction
 import io.github.charlietap.chasm.ast.instruction.Expression
 import io.github.charlietap.chasm.ast.instruction.Instruction
@@ -12,12 +13,12 @@ import io.github.charlietap.chasm.cir.FusedOperand
 import io.github.charlietap.chasm.cir.NumericCondition
 import io.github.charlietap.chasm.fixture.ast.module.function
 import io.github.charlietap.chasm.fixture.ast.module.module
-import io.github.charlietap.chasm.fixture.type.definedType
 import io.github.charlietap.chasm.fixture.type.functionRecursiveType
 import io.github.charlietap.chasm.fixture.type.functionType
 import io.github.charlietap.chasm.fixture.type.i32ValueType
 import io.github.charlietap.chasm.fixture.type.resultType
-import io.github.charlietap.chasm.type.BlockType
+import io.github.charlietap.chasm.fixture.type.table.i32TypeWord
+import io.github.charlietap.chasm.fixture.type.table.moduleTypes
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -26,12 +27,10 @@ import io.github.charlietap.chasm.cir.NumericInstruction as CirNumericInstructio
 
 class IfChainsTest {
 
-    private val binary = definedType(
-        recursiveType = functionRecursiveType(
-            functionType(
-                params = resultType(listOf(i32ValueType(), i32ValueType())),
-                results = resultType(listOf(i32ValueType())),
-            ),
+    private val binary = functionRecursiveType(
+        functionType(
+            params = resultType(listOf(i32ValueType(), i32ValueType())),
+            results = resultType(listOf(i32ValueType())),
         ),
     )
 
@@ -172,7 +171,7 @@ class IfChainsTest {
             body += VariableInstruction.LocalGet(Index.LocalIndex(local.toUInt()))
             body += NumericInstruction.I32Const(constant)
             body += NumericInstruction.I32Eq
-            body += ControlInstruction.If(BlockType.ValType(i32ValueType()))
+            body += ControlInstruction.If(BlockType.ValType(i32TypeWord()))
             body += NumericInstruction.I32Const(ARM + index)
             body += ControlInstruction.Else
         }
@@ -184,14 +183,14 @@ class IfChainsTest {
     private fun compile(
         body: Expression,
     ): List<CirInstruction> {
-        val module = module(definedTypes = listOf(binary), functions = listOf(function(body = body)))
+        val module = module(types = moduleTypes(listOf(binary)), functions = listOf(function(body = body)))
         return ModuleCompiler(module).unwrap().functions[0].instructions.toList()
     }
 
     private fun compileAll(
         bodies: List<Expression>,
     ): List<List<CirInstruction>> {
-        val module = module(definedTypes = listOf(binary), functions = bodies.map { body -> function(body = body) })
+        val module = module(types = moduleTypes(listOf(binary)), functions = bodies.map { body -> function(body = body) })
         return ModuleCompiler(module).unwrap().functions.map { function -> function.instructions.toList() }
     }
 

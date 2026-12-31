@@ -2,8 +2,13 @@ package io.github.charlietap.chasm.type.table
 
 import io.github.charlietap.chasm.fixture.type.concreteDefinedTypeHeapType
 import io.github.charlietap.chasm.fixture.type.finalSubType
+import io.github.charlietap.chasm.fixture.type.limits
+import io.github.charlietap.chasm.fixture.type.memoryType
 import io.github.charlietap.chasm.fixture.type.openSubType
 import io.github.charlietap.chasm.fixture.type.recursiveType
+import io.github.charlietap.chasm.fixture.type.sharedStatus
+import io.github.charlietap.chasm.fixture.type.table.canonicalTableType
+import io.github.charlietap.chasm.fixture.type.unsharedStatus
 import io.github.charlietap.chasm.type.DefinedType
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -58,9 +63,44 @@ class ImportTypeMatcherTest {
     fun `a table needs the same type`() {
 
         val matcher = ImportTypeMatcher(StoreTypes())
-        val none = TypeWord.abstract(TypeWord.NONE, nullable = true)
-        val any = TypeWord.abstract(TypeWord.ANY, nullable = true)
+        val none = canonicalTableType(referenceType = TypeWord.abstract(TypeWord.NONE, nullable = true))
+        val any = canonicalTableType(referenceType = TypeWord.abstract(TypeWord.ANY, nullable = true))
 
         assertEquals(true to false, matcher.table(any, any) to matcher.table(none, any))
+    }
+
+    @Test
+    fun `a table needs at least the required minimum`() {
+
+        val matcher = ImportTypeMatcher(StoreTypes())
+        val required = canonicalTableType(limits = limits(min = 2u))
+        val smaller = canonicalTableType(limits = limits(min = 1u))
+        val larger = canonicalTableType(limits = limits(min = 3u))
+
+        assertEquals(false to true, matcher.table(smaller, required) to matcher.table(larger, required))
+    }
+
+    @Test
+    fun `a memory needs a maximum no larger than the required one`() {
+
+        val matcher = ImportTypeMatcher(StoreTypes())
+        val required = memoryType(limits = limits(max = 2u))
+        val unlimited = memoryType(limits = limits())
+        val larger = memoryType(limits = limits(max = 3u))
+        val same = memoryType(limits = limits(max = 2u))
+
+        val actual = listOf(unlimited, larger, same).map { memory -> matcher.memory(memory, required) }
+
+        assertEquals(listOf(false, false, true), actual)
+    }
+
+    @Test
+    fun `a memory needs the same sharing`() {
+
+        val matcher = ImportTypeMatcher(StoreTypes())
+        val shared = memoryType(shared = sharedStatus())
+        val unshared = memoryType(shared = unsharedStatus())
+
+        assertEquals(false, matcher.memory(shared, unshared))
     }
 }

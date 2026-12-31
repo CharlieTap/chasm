@@ -27,7 +27,6 @@ internal class MemoryPayload(
 internal class GlobalPayload(
     override val external: ExternalValue.Global,
     val instance: GlobalInstance,
-    val referenceType: ResolvedReferenceType?,
 ) : InstancePayload {
 
     override fun equals(other: Any?): Boolean {
@@ -42,7 +41,6 @@ internal class GlobalPayload(
 internal class TablePayload(
     override val external: ExternalValue.Table,
     val instance: TableInstance,
-    val referenceType: ResolvedReferenceType,
 ) : InstancePayload {
 
     override fun equals(other: Any?): Boolean {

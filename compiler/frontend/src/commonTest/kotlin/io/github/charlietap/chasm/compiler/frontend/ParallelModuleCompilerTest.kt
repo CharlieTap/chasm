@@ -8,12 +8,11 @@ import io.github.charlietap.chasm.ast.instruction.ControlInstruction
 import io.github.charlietap.chasm.ast.instruction.Expression
 import io.github.charlietap.chasm.ast.module.Index
 import io.github.charlietap.chasm.ast.module.Module
-import io.github.charlietap.chasm.ast.module.typeResolver
 import io.github.charlietap.chasm.cir.CirModule
 import io.github.charlietap.chasm.fixture.ast.module.function
 import io.github.charlietap.chasm.fixture.ast.module.module
-import io.github.charlietap.chasm.fixture.type.definedType
 import io.github.charlietap.chasm.fixture.type.functionRecursiveType
+import io.github.charlietap.chasm.fixture.type.table.moduleTypes
 import io.github.charlietap.chasm.parallel.ParallelTaskExecutor
 import io.github.charlietap.chasm.parallel.ParallelTaskScope
 import io.github.charlietap.chasm.parallel.ParallelismPolicy
@@ -29,7 +28,7 @@ import kotlin.test.fail
 class ParallelModuleCompilerTest {
 
     private val module = module(
-        definedTypes = listOf(definedType(recursiveType = functionRecursiveType())),
+        types = moduleTypes(listOf(functionRecursiveType())),
         functions = List(4) { index -> function(idx = Index.FunctionIndex(index.toUInt()), body = Expression(ControlInstruction.Nop)) },
     )
 
@@ -81,7 +80,6 @@ class ParallelModuleCompilerTest {
     private suspend fun compileRecordingProvenance(mode: CompilationMode): Result<CirModule, CompilationError> {
         return ParallelModuleCompiler(
             module = module,
-            types = module.typeResolver(),
             taskExecutor = SequentialTaskExecutor(),
             mode = mode,
             availableProcessors = 2,
@@ -96,14 +94,13 @@ class ParallelModuleCompilerTest {
         functionCompiler: FunctionCompiler,
     ) = ParallelModuleCompiler(
         module = module,
-        types = module.typeResolver(),
         taskExecutor = SequentialTaskExecutor(),
         mode = CompilationMode.PARALLEL,
         availableProcessors = 2,
         policy = ParallelismPolicy(minimumWork = 0, workPerWorker = 1),
         devirtualiseIndirectCalls = false,
         functionCompiler = functionCompiler,
-        moduleCompiler = { _, _ -> fail("the parallel path compiles the module") },
+        moduleCompiler = { _ -> fail("the parallel path compiles the module") },
     )
 
     private class SequentialTaskExecutor : ParallelTaskExecutor {

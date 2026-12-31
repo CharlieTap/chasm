@@ -1,6 +1,7 @@
 package io.github.charlietap.chasm.cir
 
 import io.github.charlietap.chasm.InternalChasmApi
+import io.github.charlietap.chasm.type.table.TypeWord
 
 @InternalChasmApi
 sealed class AggregateInstruction : Instruction() {
@@ -856,7 +857,7 @@ sealed class AggregateInstruction : Instruction() {
     data class RefCastStructGetS(
         val referenceSlot: Int,
         val destinationSlot: Int,
-        val typeTest: ReferenceType,
+        val typeTest: TypeWord,
         val type: TypeIndex,
         val fieldIndex: Int,
     ) : AggregateInstruction() {

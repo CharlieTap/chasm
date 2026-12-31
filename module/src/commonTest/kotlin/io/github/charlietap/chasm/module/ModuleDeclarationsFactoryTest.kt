@@ -35,13 +35,14 @@ import io.github.charlietap.chasm.declarations.ModuleDeclarations
 import io.github.charlietap.chasm.declarations.ModuleNames
 import io.github.charlietap.chasm.declarations.TableDeclaration
 import io.github.charlietap.chasm.fixture.ast.module.module
-import io.github.charlietap.chasm.fixture.type.definedType
-import io.github.charlietap.chasm.fixture.type.globalType
+import io.github.charlietap.chasm.fixture.ast.module.moduleTagType
+import io.github.charlietap.chasm.fixture.type.functionRecursiveType
 import io.github.charlietap.chasm.fixture.type.memoryType
-import io.github.charlietap.chasm.fixture.type.tableType
-import io.github.charlietap.chasm.fixture.type.tagType
-import io.github.charlietap.chasm.type.AbstractHeapType
-import io.github.charlietap.chasm.type.ReferenceType
+import io.github.charlietap.chasm.fixture.type.table.abstractTypeWord
+import io.github.charlietap.chasm.fixture.type.table.canonicalTableType
+import io.github.charlietap.chasm.fixture.type.table.moduleTypes
+import io.github.charlietap.chasm.fixture.type.table.typeWord
+import io.github.charlietap.chasm.type.table.TypeWord
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertSame
@@ -51,13 +52,13 @@ class ModuleDeclarationsFactoryTest {
 
     @Test
     fun `every declaration is carried over in index order`() {
-        val types = listOf(definedType(typeIndex = 0), definedType(typeIndex = 1))
+        val types = moduleTypes(listOf(functionRecursiveType(), functionRecursiveType()))
         val functionImport = Import(NameValue("env"), NameValue("f"), Import.Descriptor.Function(Index.TypeIndex(1u)))
         val memoryImport = Import(NameValue("env"), NameValue("m"), Import.Descriptor.Memory(memoryType()))
-        val table = tableType()
+        val table = canonicalTableType()
         val memory = memoryType()
-        val tag = tagType()
-        val global = globalType()
+        val tag = moduleTagType()
+        val global = typeWord()
         val bytes = ubyteArrayOf(1u, 2u, 255u)
         val exports = listOf(
             Export(NameValue("run"), Export.Descriptor.Function(Index.FunctionIndex(2u))),
@@ -67,10 +68,10 @@ class ModuleDeclarationsFactoryTest {
             Export(NameValue("tag"), Export.Descriptor.Tag(Index.TagIndex(0u))),
         )
         val module = module(
-            definedTypes = types,
+            types = types,
             imports = listOf(functionImport, memoryImport),
             functions = listOf(function(index = 1, typeIndex = 0), function(index = 2, typeIndex = 1)),
-            tables = listOf(Table(Index.TableIndex(0u), table, expression(ReferenceInstruction.RefNull(AbstractHeapType.Func)))),
+            tables = listOf(Table(Index.TableIndex(0u), table, expression(ReferenceInstruction.RefNull(abstractTypeWord(TypeWord.FUNC, nullable = true))))),
             memories = listOf(Memory(Index.MemoryIndex(1u), memory)),
             tags = listOf(Tag(Index.TagIndex(0u), tag)),
             globals = listOf(Global(Index.GlobalIndex(0u), global, expression(NumericInstruction.I32Const(7)))),
@@ -79,14 +80,14 @@ class ModuleDeclarationsFactoryTest {
             elementSegments = listOf(
                 ElementSegment(
                     Index.ElementIndex(0u),
-                    ReferenceType.Ref(AbstractHeapType.Func),
+                    abstractTypeWord(TypeWord.FUNC),
                     listOf(expression(ReferenceInstruction.RefFunc(Index.FunctionIndex(2u)))),
                     ElementSegment.Mode.Active(Index.TableIndex(0u), expression(NumericInstruction.I32Const(3))),
                 ),
-                ElementSegment(Index.ElementIndex(1u), ReferenceType.Ref(AbstractHeapType.Func), emptyList(), ElementSegment.Mode.Passive),
+                ElementSegment(Index.ElementIndex(1u), abstractTypeWord(TypeWord.FUNC), emptyList(), ElementSegment.Mode.Passive),
                 ElementSegment(
                     Index.ElementIndex(2u),
-                    ReferenceType.Ref(AbstractHeapType.Func),
+                    abstractTypeWord(TypeWord.FUNC),
                     emptyList(),
                     ElementSegment.Mode.Declarative,
                 ),
@@ -102,10 +103,10 @@ class ModuleDeclarationsFactoryTest {
         )
 
         val expected = ModuleDeclarations(
-            definedTypes = types,
+            types = types,
             imports = listOf(functionImport, memoryImport),
             functionTypeIndices = intArrayOf(0, 1),
-            tables = listOf(TableDeclaration(table, constantExpression(ConstantInstruction.RefNull(AbstractHeapType.Func)))),
+            tables = listOf(TableDeclaration(table, constantExpression(ConstantInstruction.RefNull(abstractTypeWord(TypeWord.FUNC, nullable = true))))),
             memories = listOf(memory),
             tags = listOf(tag),
             globals = listOf(GlobalDeclaration(global, constantExpression(ConstantInstruction.I32Const(7)))),
@@ -113,13 +114,13 @@ class ModuleDeclarationsFactoryTest {
             startFunction = Index.FunctionIndex(1u),
             elementSegments = listOf(
                 ElementSegmentDeclaration(
-                    ReferenceType.Ref(AbstractHeapType.Func),
+                    abstractTypeWord(TypeWord.FUNC),
                     listOf(constantExpression(ConstantInstruction.RefFunc(Index.FunctionIndex(2u)))),
                     ElementSegmentDeclaration.Mode.Active(Index.TableIndex(0u), constantExpression(ConstantInstruction.I32Const(3))),
                 ),
-                ElementSegmentDeclaration(ReferenceType.Ref(AbstractHeapType.Func), emptyList(), ElementSegmentDeclaration.Mode.Passive),
+                ElementSegmentDeclaration(abstractTypeWord(TypeWord.FUNC), emptyList(), ElementSegmentDeclaration.Mode.Passive),
                 ElementSegmentDeclaration(
-                    ReferenceType.Ref(AbstractHeapType.Func),
+                    abstractTypeWord(TypeWord.FUNC),
                     emptyList(),
                     ElementSegmentDeclaration.Mode.Declarative,
                 ),
@@ -140,7 +141,7 @@ class ModuleDeclarationsFactoryTest {
         val actual = ModuleDeclarationsFactory(module)
 
         assertEquals(expected, actual)
-        assertSame(types, actual.definedTypes)
+        assertSame(types, actual.types)
     }
 
     @Test
@@ -158,7 +159,7 @@ class ModuleDeclarationsFactoryTest {
             NumericInstruction.I64Mul,
             VectorInstruction.V128Const(ByteArray(16) { index -> (index + 1).toByte() }),
             VariableInstruction.GlobalGet(Index.GlobalIndex(4u)),
-            ReferenceInstruction.RefNull(AbstractHeapType.Extern),
+            ReferenceInstruction.RefNull(abstractTypeWord(TypeWord.EXTERN, nullable = true)),
             ReferenceInstruction.RefFunc(Index.FunctionIndex(5u)),
             AggregateInstruction.StructNew(Index.TypeIndex(6u)),
             AggregateInstruction.StructNewDefault(Index.TypeIndex(7u)),
@@ -182,7 +183,7 @@ class ModuleDeclarationsFactoryTest {
             ConstantInstruction.I64Mul,
             ConstantInstruction.V128Const(low = 0x0807060504030201, high = 0x100F0E0D0C0B0A09),
             ConstantInstruction.GlobalGet(Index.GlobalIndex(4u)),
-            ConstantInstruction.RefNull(AbstractHeapType.Extern),
+            ConstantInstruction.RefNull(abstractTypeWord(TypeWord.EXTERN, nullable = true)),
             ConstantInstruction.RefFunc(Index.FunctionIndex(5u)),
             ConstantInstruction.StructNew(Index.TypeIndex(6u)),
             ConstantInstruction.StructNewDefault(Index.TypeIndex(7u)),
@@ -193,7 +194,7 @@ class ModuleDeclarationsFactoryTest {
             ConstantInstruction.AnyConvertExtern,
             ConstantInstruction.ExternConvertAny,
         )
-        val module = module(globals = listOf(Global(Index.GlobalIndex(0u), globalType(), Expression(instructions))))
+        val module = module(globals = listOf(Global(Index.GlobalIndex(0u), typeWord(), Expression(instructions))))
 
         val actual = ModuleDeclarationsFactory(module).globals.single().initExpression
 
@@ -203,7 +204,7 @@ class ModuleDeclarationsFactoryTest {
     @Test
     fun `instructions no constant expression may hold are left out`() {
         val expression = Expression(listOf(NumericInstruction.I32Const(1), ControlInstruction.Nop, NumericInstruction.I32Const(2)))
-        val module = module(globals = listOf(Global(Index.GlobalIndex(0u), globalType(), expression)))
+        val module = module(globals = listOf(Global(Index.GlobalIndex(0u), typeWord(), expression)))
 
         val actual = ModuleDeclarationsFactory(module).globals.single().initExpression
 

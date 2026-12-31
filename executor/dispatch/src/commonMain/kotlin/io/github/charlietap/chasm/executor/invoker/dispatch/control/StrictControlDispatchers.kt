@@ -24,7 +24,7 @@ import io.github.charlietap.chasm.runtime.instruction.TailCallOperandTransfer
 import io.github.charlietap.chasm.runtime.instruction.TransferSource
 import io.github.charlietap.chasm.runtime.stack.ValueStack
 import io.github.charlietap.chasm.runtime.stack.activationHeader
-import io.github.charlietap.chasm.runtime.type.RTT
+import io.github.charlietap.chasm.type.table.RTT
 
 private const val NO_RESULT_DESTINATION = -1
 private const val RESULT_CALL_SITE_IP_LIMIT = 1 shl 30
@@ -1120,7 +1120,7 @@ fun ReturnHostCallDispatcher(
         operands.isInPlace -> DispatchableInstruction { vstack, context, nextIp ->
             withHostExceptionHandling(vstack, context, nextIp) {
                 HostFunctionCall(vstack, context, caller, function, callFrameOffset, 0)
-                ReturnExecutor(vstack, context, function.functionType.results.types.size, activationHeaderSlot)
+                ReturnExecutor(vstack, context, function.resultCount, activationHeaderSlot)
             }
         }
         operand is TransferSource.Immediate -> {
@@ -1129,7 +1129,7 @@ fun ReturnHostCallDispatcher(
                 vstack.setFrameSlot(callFrameOffset, value)
                 withHostExceptionHandling(vstack, context, nextIp) {
                     HostFunctionCall(vstack, context, caller, function, callFrameOffset, 0)
-                    ReturnExecutor(vstack, context, function.functionType.results.types.size, activationHeaderSlot)
+                    ReturnExecutor(vstack, context, function.resultCount, activationHeaderSlot)
                 }
             }
         }
@@ -1139,7 +1139,7 @@ fun ReturnHostCallDispatcher(
                 vstack.setFrameSlot(callFrameOffset, vstack.getFrameSlot(sourceSlot))
                 withHostExceptionHandling(vstack, context, nextIp) {
                     HostFunctionCall(vstack, context, caller, function, callFrameOffset, 0)
-                    ReturnExecutor(vstack, context, function.functionType.results.types.size, activationHeaderSlot)
+                    ReturnExecutor(vstack, context, function.resultCount, activationHeaderSlot)
                 }
             }
         }
@@ -1152,7 +1152,7 @@ fun ReturnHostCallDispatcher(
             )
             withHostExceptionHandling(vstack, context, nextIp) {
                 HostFunctionCall(vstack, context, caller, function, callFrameOffset, 0)
-                ReturnExecutor(vstack, context, function.functionType.results.types.size, activationHeaderSlot)
+                ReturnExecutor(vstack, context, function.resultCount, activationHeaderSlot)
             }
         }
     }

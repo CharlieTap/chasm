@@ -5,11 +5,11 @@ import io.github.charlietap.chasm.host.HostGcType
 import io.github.charlietap.chasm.reference.I31Reference
 import io.github.charlietap.chasm.runtime.heap.WasmHeap
 import io.github.charlietap.chasm.runtime.store.Store
-import io.github.charlietap.chasm.runtime.type.RTT
 import io.github.charlietap.chasm.type.AbstractHeapType
 import io.github.charlietap.chasm.type.ConcreteHeapType
 import io.github.charlietap.chasm.type.DefinedType
 import io.github.charlietap.chasm.type.ReferenceType
+import io.github.charlietap.chasm.type.table.RTT
 
 internal interface ReferenceChecks {
 

@@ -11,6 +11,7 @@ import io.github.charlietap.chasm.ast.instruction.BlockType
 import io.github.charlietap.chasm.ast.module.Index
 import io.github.charlietap.chasm.ast.module.ModuleTagType
 import io.github.charlietap.chasm.type.MemoryType
+import io.github.charlietap.chasm.type.table.CanonicalResultType
 import io.github.charlietap.chasm.type.table.CanonicalTableType
 import io.github.charlietap.chasm.type.table.CompositeKind
 import io.github.charlietap.chasm.type.table.TypeWord
@@ -19,7 +20,6 @@ import io.github.charlietap.chasm.validator.error.FunctionValidatorError
 import io.github.charlietap.chasm.validator.error.InstructionValidatorError
 import io.github.charlietap.chasm.validator.error.ModuleValidatorError
 import io.github.charlietap.chasm.validator.error.TypeValidatorError
-import io.github.charlietap.chasm.validator.type.CanonicalResultType
 import io.github.charlietap.chasm.validator.type.InitializationStatus
 import io.github.charlietap.chasm.validator.type.InstructionType
 import io.github.charlietap.chasm.validator.type.LocalType

@@ -40,7 +40,7 @@ internal inline fun MemoryInitializer(
     val store = context.store
     context.module.dataSegments.forEachIndexed { segmentIndex, segment ->
         val mode = segment.mode as? DataSegmentDeclaration.Mode.Active ?: return@forEachIndexed
-        val offset = constantExpressionEvaluator(store, instance, context.types, mode.offset).bind().toInt()
+        val offset = constantExpressionEvaluator(store, instance, mode.offset).bind().toInt()
 
         val memoryAddress = instance.memoryAddress(mode.memoryIndex.toInt()).bind()
         val memoryInstance = store.memory(memoryAddress)

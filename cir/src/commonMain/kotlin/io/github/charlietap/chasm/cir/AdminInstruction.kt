@@ -1,6 +1,7 @@
 package io.github.charlietap.chasm.cir
 
 import io.github.charlietap.chasm.InternalChasmApi
+import io.github.charlietap.chasm.type.table.TypeWord
 
 @InternalChasmApi
 sealed class AdminInstruction : Instruction() {
@@ -251,7 +252,7 @@ sealed class AdminInstruction : Instruction() {
     data class JumpOnCastI(
         val operand: Long,
         val target: InstructionIndex,
-        val typeTest: ReferenceType,
+        val typeTest: TypeWord,
     ) : AdminInstruction() {
         init {
             opcode = 704
@@ -262,7 +263,7 @@ sealed class AdminInstruction : Instruction() {
     data class JumpOnCastS(
         val operandSlot: Int,
         val target: InstructionIndex,
-        val typeTest: ReferenceType,
+        val typeTest: TypeWord,
     ) : AdminInstruction() {
         init {
             opcode = 705
@@ -273,7 +274,7 @@ sealed class AdminInstruction : Instruction() {
     data class JumpOnCastFailI(
         val operand: Long,
         val target: InstructionIndex,
-        val typeTest: ReferenceType,
+        val typeTest: TypeWord,
     ) : AdminInstruction() {
         init {
             opcode = 706
@@ -284,7 +285,7 @@ sealed class AdminInstruction : Instruction() {
     data class JumpOnCastFailS(
         val operandSlot: Int,
         val target: InstructionIndex,
-        val typeTest: ReferenceType,
+        val typeTest: TypeWord,
     ) : AdminInstruction() {
         init {
             opcode = 707

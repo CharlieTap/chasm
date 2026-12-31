@@ -10,14 +10,15 @@ import io.github.charlietap.chasm.runtime.instance.ModuleInstance
 import io.github.charlietap.chasm.runtime.instruction.OperandTransfer
 import io.github.charlietap.chasm.runtime.instruction.TransferSource
 import io.github.charlietap.chasm.runtime.store.Store
-import io.github.charlietap.chasm.runtime.type.RuntimeTypeMap
+import io.github.charlietap.chasm.type.table.InstanceTypes
+import io.github.charlietap.chasm.type.table.ModuleTypes
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class DispatcherRendererTest {
 
-    private val renderer = DispatcherRenderer(ModuleSymbols(ModuleInstance(RuntimeTypeMap.Empty), Store()))
+    private val renderer = DispatcherRenderer(ModuleSymbols(ModuleInstance(InstanceTypes(ModuleTypes.Empty, intArrayOf())), Store()))
 
     @Test
     fun `dispatchers are named after the factory that built them`() {

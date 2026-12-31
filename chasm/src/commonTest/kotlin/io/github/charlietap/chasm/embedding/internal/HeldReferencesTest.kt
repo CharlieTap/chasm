@@ -16,6 +16,7 @@ import io.github.charlietap.chasm.fixture.type.resultType
 import io.github.charlietap.chasm.fixture.type.tagType
 import io.github.charlietap.chasm.reference.ExceptionReference
 import io.github.charlietap.chasm.type.AbstractHeapType
+import io.github.charlietap.chasm.type.ext.definedType
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotSame
@@ -43,7 +44,7 @@ class HeldReferencesTest {
         val store = interpreterStore()
         val exnref = referenceValueType(refNullReferenceType(AbstractHeapType.Exception))
         val inner = createException(tag(store, tagType()), LongArray(0), arrayOfNulls(0))
-        val outerTag = tag(store, tagType(functionType = functionType(params = resultType(listOf(exnref)))))
+        val outerTag = tag(store, tagType(type = functionType(params = resultType(listOf(exnref))).definedType()))
         val outer = createException(outerTag, LongArray(1), arrayOf(inner))
         var highestSlot = 0
 
@@ -80,7 +81,7 @@ class HeldReferencesTest {
         val store = interpreterStore()
         val exnref = referenceValueType(refNullReferenceType(AbstractHeapType.Exception))
         val inner = createException(tag(store, tagType()), LongArray(0), arrayOfNulls(0))
-        val outerTag = tag(store, tagType(functionType = functionType(params = resultType(listOf(exnref)))))
+        val outerTag = tag(store, tagType(type = functionType(params = resultType(listOf(exnref))).definedType()))
         val outer = createException(outerTag, LongArray(1), arrayOf(inner))
 
         val first = readPayloadReference(outer, 0)

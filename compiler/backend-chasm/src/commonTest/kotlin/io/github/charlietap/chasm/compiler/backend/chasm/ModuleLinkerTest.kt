@@ -13,8 +13,8 @@ import io.github.charlietap.chasm.fixture.runtime.instance.functionAddress
 import io.github.charlietap.chasm.fixture.runtime.instance.moduleInstance
 import io.github.charlietap.chasm.fixture.runtime.instance.wasmFunctionInstance
 import io.github.charlietap.chasm.fixture.runtime.store
-import io.github.charlietap.chasm.fixture.type.definedType
 import io.github.charlietap.chasm.fixture.type.functionRecursiveType
+import io.github.charlietap.chasm.fixture.type.table.moduleTypes
 import io.github.charlietap.chasm.runtime.exception.FunctionExceptionTable
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -26,7 +26,7 @@ class ModuleLinkerTest {
     @Test
     fun `failed linking removes new code and entries while preserving installed functions`() {
         val module = module(
-            definedTypes = listOf(definedType(recursiveType = functionRecursiveType())),
+            types = moduleTypes(listOf(functionRecursiveType())),
             functions = listOf(
                 function(body = Expression(ControlInstruction.Nop)),
                 function(idx = Index.FunctionIndex(1u), body = Expression(ControlInstruction.Call(Index.FunctionIndex(2u)))),
@@ -43,9 +43,8 @@ class ModuleLinkerTest {
         store.program.registerExceptionTable(existingTable)
         store.functions.add(existingFunction)
 
-        val types = store.heap.registerRuntimeTypes(module.definedTypes)
         val instance = moduleInstance(
-            runtimeTypes = types,
+            types = store.types.allocate(module.types)!!,
             functionAddresses = mutableListOf(functionAddress(1), functionAddress(2)),
         )
         val functions = List(2) {
@@ -53,7 +52,7 @@ class ModuleLinkerTest {
         }
         store.functions.addAll(functions)
 
-        assertFailsWith<IndexOutOfBoundsException> { ModuleLinker(store, instance, module, linked) }
+        assertFailsWith<IndexOutOfBoundsException> { ModuleLinker(store, instance, linked) }
 
         assertEquals(1, store.program.size)
         assertSame(existingInstruction, store.program.instructions[0])
@@ -65,7 +64,7 @@ class ModuleLinkerTest {
     @Test
     fun `a function that fails to link leaves the program as it was`() {
         val module = module(
-            definedTypes = listOf(definedType(recursiveType = functionRecursiveType())),
+            types = moduleTypes(listOf(functionRecursiveType())),
             functions = listOf(
                 function(body = Expression(ControlInstruction.Nop)),
                 function(idx = Index.FunctionIndex(1u), body = Expression(ControlInstruction.Nop)),
@@ -76,7 +75,7 @@ class ModuleLinkerTest {
         val existingInstruction = dispatchableInstruction()
         store.program.append(existingInstruction)
         val instance = moduleInstance(
-            runtimeTypes = store.heap.registerRuntimeTypes(module.definedTypes),
+            types = store.types.allocate(module.types)!!,
             functionAddresses = mutableListOf(functionAddress(0), functionAddress(1)),
         )
         val functions = List(2) {
@@ -90,7 +89,6 @@ class ModuleLinkerTest {
             ModuleLinker(
                 store = store,
                 instance = instance,
-                module = module,
                 code = code,
                 layoutBuilder = ::ModuleLayoutBuilder,
                 functionLinker = { context, function, entryIp, output, baseIp ->

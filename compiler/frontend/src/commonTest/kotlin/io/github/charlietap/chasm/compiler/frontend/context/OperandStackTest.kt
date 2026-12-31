@@ -2,6 +2,7 @@ package io.github.charlietap.chasm.compiler.frontend.context
 
 import io.github.charlietap.chasm.compiler.frontend.operand.Operand
 import io.github.charlietap.chasm.compiler.frontend.operand.OperandSourceKind
+import io.github.charlietap.chasm.type.table.TypeWord
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -113,14 +114,14 @@ class OperandStackTest {
 }
 
 private fun OperandStack.push(reservedSlot: Int): Operand = push(
-    type = null,
+    type = TypeWord.Absent,
     reservedSlot = reservedSlot,
     sourceKind = OperandSourceKind.I32Immediate,
     sourceBits = reservedSlot.toLong(),
 )
 
 private fun OperandStack.pushFrame(reservedSlot: Int): Operand = push(
-    type = null,
+    type = TypeWord.Absent,
     reservedSlot = reservedSlot,
     sourceKind = OperandSourceKind.Frame,
     sourceBits = reservedSlot.toLong(),

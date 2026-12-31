@@ -14,7 +14,6 @@ import io.github.charlietap.chasm.ast.module.Import
 import io.github.charlietap.chasm.ast.module.Index
 import io.github.charlietap.chasm.ast.module.Module
 import io.github.charlietap.chasm.ast.module.Table
-import io.github.charlietap.chasm.ast.module.typeResolver
 import io.github.charlietap.chasm.cir.AdminInstruction
 import io.github.charlietap.chasm.cir.FunctionIndex
 import io.github.charlietap.chasm.fixture.ast.module.activeElementSegmentMode
@@ -27,19 +26,20 @@ import io.github.charlietap.chasm.fixture.ast.module.module
 import io.github.charlietap.chasm.fixture.ast.module.table
 import io.github.charlietap.chasm.fixture.ast.module.tableExportDescriptor
 import io.github.charlietap.chasm.fixture.ast.module.tableImportDescriptor
-import io.github.charlietap.chasm.fixture.type.definedType
 import io.github.charlietap.chasm.fixture.type.functionRecursiveType
 import io.github.charlietap.chasm.fixture.type.functionType
 import io.github.charlietap.chasm.fixture.type.i32ValueType
 import io.github.charlietap.chasm.fixture.type.i64AddressType
 import io.github.charlietap.chasm.fixture.type.limits
 import io.github.charlietap.chasm.fixture.type.resultType
-import io.github.charlietap.chasm.fixture.type.tableType
+import io.github.charlietap.chasm.fixture.type.table.abstractTypeWord
+import io.github.charlietap.chasm.fixture.type.table.canonicalTableType
+import io.github.charlietap.chasm.fixture.type.table.moduleTypes
 import io.github.charlietap.chasm.parallel.ParallelTaskExecutor
 import io.github.charlietap.chasm.parallel.ParallelTaskScope
 import io.github.charlietap.chasm.parallel.ParallelismPolicy
 import io.github.charlietap.chasm.parallel.availableParallelProcessors
-import io.github.charlietap.chasm.type.AbstractHeapType
+import io.github.charlietap.chasm.type.table.TypeWord
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -49,19 +49,14 @@ import io.github.charlietap.chasm.cir.ControlInstruction as CirControlInstructio
 
 class IndirectCallTargetsTest {
 
-    private val binary = definedType(
-        recursiveType = functionRecursiveType(
-            functionType(
-                params = resultType(listOf(i32ValueType(), i32ValueType())),
-                results = resultType(listOf(i32ValueType())),
-            ),
+    private val binary = functionRecursiveType(
+        functionType(
+            params = resultType(listOf(i32ValueType(), i32ValueType())),
+            results = resultType(listOf(i32ValueType())),
         ),
     )
-    private val nullary = definedType(recursiveType = functionRecursiveType(functionType(results = resultType(listOf(i32ValueType())))), typeIndex = 1)
-    private val pair = definedType(
-        recursiveType = functionRecursiveType(functionType(results = resultType(listOf(i32ValueType(), i32ValueType())))),
-        typeIndex = 2,
-    )
+    private val nullary = functionRecursiveType(functionType(results = resultType(listOf(i32ValueType()))))
+    private val pair = functionRecursiveType(functionType(results = resultType(listOf(i32ValueType(), i32ValueType()))))
     private val binarySite = ControlInstruction.CallIndirect(Index.TypeIndex(0u), Index.TableIndex(0u))
     private val nullarySite = ControlInstruction.CallIndirect(Index.TypeIndex(1u), Index.TableIndex(0u))
 
@@ -94,7 +89,7 @@ class IndirectCallTargetsTest {
     @Test
     fun `null and computed entries are left to the indirect call`() {
         val unknown = Expression(VariableInstruction.GlobalGet(Index.GlobalIndex(0u)))
-        val absent = Expression(ReferenceInstruction.RefNull(AbstractHeapType.Func))
+        val absent = Expression(ReferenceInstruction.RefNull(abstractTypeWord(TypeWord.FUNC, nullable = true)))
         val module = fixture(
             segments = listOf(
                 elementSegment(
@@ -171,12 +166,12 @@ class IndirectCallTargetsTest {
 
     @Test
     fun `a table indexed by i64 is left alone`() {
-        assertNoTargets(fixture(tables = listOf(table(type = tableType(addressType = i64AddressType(), limits = limits(min = 4u))))))
+        assertNoTargets(fixture(tables = listOf(table(type = canonicalTableType(addressType = i64AddressType(), limits = limits(min = 4u))))))
     }
 
     @Test
     fun `a site with more than four matching entries is left alone`() {
-        assertNoTargets(fixture(tables = listOf(table(type = tableType(limits = limits(min = 8u)))), segments = listOf(segment(0, 0, 1, 0, 1, 0))))
+        assertNoTargets(fixture(tables = listOf(table(type = canonicalTableType(limits = limits(min = 8u)))), segments = listOf(segment(0, 0, 1, 0, 1, 0))))
     }
 
     @Test
@@ -221,20 +216,18 @@ class IndirectCallTargetsTest {
     fun `parallel compilation devirtualises the same calls as serial compilation`() = runTest {
         val selector = VariableInstruction.LocalGet(Index.LocalIndex(0u))
         val module = fixture(caller = listOf(NumericInstruction.I32Const(1), NumericInstruction.I32Const(2), selector, binarySite), callerType = 0)
-        val types = module.typeResolver()
 
-        val serial = ModuleCompiler(module, types, recordProvenance = false, devirtualiseIndirectCalls = true)
+        val serial = ModuleCompiler(module, recordProvenance = false, devirtualiseIndirectCalls = true)
             .getOrThrow { error -> IllegalStateException(error.toString()) }
         val parallel = ParallelModuleCompiler(
             module = module,
-            types = types,
             taskExecutor = SequentialTaskExecutor(),
             mode = CompilationMode.PARALLEL,
             availableProcessors = 2,
             policy = ParallelismPolicy(minimumWork = 0, workPerWorker = 1),
             devirtualiseIndirectCalls = true,
             functionCompiler = ::FunctionCompiler,
-            moduleCompiler = { _, _ -> fail("the parallel path compiles the module") },
+            moduleCompiler = { _ -> fail("the parallel path compiles the module") },
         ).getOrThrow { error -> IllegalStateException(error.toString()) }
 
         assertEquals(serial.functions.map { function -> function.instructions.toList() }, parallel.functions.map { function -> function.instructions.toList() })
@@ -244,15 +237,22 @@ class IndirectCallTargetsTest {
     fun `the public parallel compiler devirtualises when it falls back to serial compilation`() = runTest {
         val selector = VariableInstruction.LocalGet(Index.LocalIndex(0u))
         val module = fixture(caller = listOf(NumericInstruction.I32Const(1), NumericInstruction.I32Const(2), selector, binarySite), callerType = 0)
-        val types = module.typeResolver()
 
-        val serial = ModuleCompiler(module, types, recordProvenance = false, devirtualiseIndirectCalls = true)
+        val serial = ModuleCompiler(module, recordProvenance = false, devirtualiseIndirectCalls = true)
             .getOrThrow { error -> IllegalStateException(error.toString()) }
-        val fallback = ParallelModuleCompiler(module, types, SequentialTaskExecutor(), devirtualiseIndirectCalls = true)
+        val fallback = ParallelModuleCompiler(module, SequentialTaskExecutor(), devirtualiseIndirectCalls = true)
             .getOrThrow { error -> IllegalStateException(error.toString()) }
 
         assertEquals(serial.functions.map { function -> function.instructions.toList() }, fallback.functions.map { function -> function.instructions.toList() })
         assertEquals(2, fallback.functions[3].instructions.count { instruction -> instruction is CirControlInstruction.Call })
+    }
+
+    @Test
+    fun `a site targets entries whose equal type is written twice`() {
+        val twin = ControlInstruction.CallIndirect(Index.TypeIndex(3u), Index.TableIndex(0u))
+        val module = fixture(caller = listOf(NumericInstruction.I32Const(1), NumericInstruction.I32Const(2), NumericInstruction.I32Const(7), twin))
+
+        assertArms(module, table = 0, type = 3, indices = listOf(1, 2), functions = listOf(0, 1))
     }
 
     @Test
@@ -277,21 +277,21 @@ class IndirectCallTargetsTest {
         indices: List<Int>,
         functions: List<Int>,
     ) {
-        val arms = checkNotNull(indirectCallTargets(module, module.typeResolver())?.at(table, type)) { "no targets" }
+        val arms = checkNotNull(indirectCallTargets(module)?.at(table, type)) { "no targets" }
 
         assertEquals(indices, arms.indices.toList())
         assertEquals(functions, arms.functions.toList())
     }
 
     private fun assertNoTargets(module: Module) {
-        assertNull(indirectCallTargets(module, module.typeResolver()))
+        assertNull(indirectCallTargets(module))
     }
 
     private fun compiledCaller(
         module: Module,
         devirtualise: Boolean = true,
     ): List<Any> {
-        val compiled = ModuleCompiler(module, module.typeResolver(), recordProvenance = false, devirtualiseIndirectCalls = devirtualise)
+        val compiled = ModuleCompiler(module, recordProvenance = false, devirtualiseIndirectCalls = devirtualise)
             .getOrThrow { error -> IllegalStateException(error.toString()) }
         return compiled.functions[3].instructions.toList()
     }
@@ -309,7 +309,7 @@ class IndirectCallTargetsTest {
     private fun closedTable(
         index: Int = 0,
     ): Table {
-        return table(idx = Index.TableIndex(index.toUInt()), type = tableType(limits = limits(min = 4u)))
+        return table(idx = Index.TableIndex(index.toUInt()), type = canonicalTableType(limits = limits(min = 4u)))
     }
 
     private fun segment(
@@ -333,7 +333,7 @@ class IndirectCallTargetsTest {
         callerType: Int = 1,
     ): Module {
         return module(
-            definedTypes = listOf(binary, nullary, pair),
+            types = moduleTypes(listOf(binary, nullary, pair, binary)),
             imports = imports,
             exports = exports,
             tables = tables,

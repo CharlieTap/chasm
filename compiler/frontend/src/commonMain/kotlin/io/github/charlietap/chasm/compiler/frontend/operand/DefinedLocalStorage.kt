@@ -4,9 +4,7 @@ import io.github.charlietap.chasm.ast.instruction.ControlInstruction
 import io.github.charlietap.chasm.ast.instruction.VariableInstruction
 import io.github.charlietap.chasm.ast.module.Local
 import io.github.charlietap.chasm.ast.module.toInt
-import io.github.charlietap.chasm.compiler.frontend.ext.toCir
-import io.github.charlietap.chasm.type.ValueType
-import io.github.charlietap.chasm.cir.ValueType as CirValueType
+import io.github.charlietap.chasm.type.table.TypeWord
 
 /** Compiler-selected storage and default initialization for defined locals. */
 internal class DefinedLocalStorage(
@@ -17,7 +15,7 @@ internal class DefinedLocalStorage(
 ) {
 
     private val slots = IntArray(locals.size)
-    private val slotTypes = arrayOfNulls<ValueType>(locals.size)
+    private val slotTypes = IntArray(locals.size)
     private val readFirstEnd: Int
     private val untouchedEnd: Int
     private var untouchedUsed = false
@@ -40,7 +38,7 @@ internal class DefinedLocalStorage(
         assignSlots(firstAccess, WRITTEN, locals, firstSlot = untouchedEnd)
     }
 
-    fun types(): List<CirValueType> = List(slotCount) { slot -> checkNotNull(slotTypes[slot]).toCir() }
+    fun types(): List<TypeWord> = List(slotCount) { slot -> TypeWord(slotTypes[slot]) }
 
     fun initialisedCount(): Int = if (untouchedUsed) untouchedEnd else readFirstEnd
 
@@ -62,7 +60,7 @@ internal class DefinedLocalStorage(
         for (index in slots.indices) {
             if (firstAccess[index] != access) continue
             slots[index] = nextSlot
-            slotTypes[nextSlot] = locals[index].type
+            slotTypes[nextSlot] = locals[index].type.bits
             nextSlot++
         }
         return nextSlot

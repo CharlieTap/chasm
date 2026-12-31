@@ -3,13 +3,13 @@ package io.github.charlietap.chasm.executor.instantiator.allocation.element
 import io.github.charlietap.chasm.runtime.address.Address
 import io.github.charlietap.chasm.runtime.instance.ElementInstance
 import io.github.charlietap.chasm.runtime.store.Store
-import io.github.charlietap.chasm.type.ReferenceType
+import io.github.charlietap.chasm.type.table.TypeWord
 
-internal typealias ElementAllocator = (Store, ReferenceType, LongArray) -> Address.Element
+internal typealias ElementAllocator = (Store, TypeWord, LongArray) -> Address.Element
 
 internal fun ElementAllocator(
     store: Store,
-    type: ReferenceType,
+    type: TypeWord,
     values: LongArray,
 ): Address.Element {
 

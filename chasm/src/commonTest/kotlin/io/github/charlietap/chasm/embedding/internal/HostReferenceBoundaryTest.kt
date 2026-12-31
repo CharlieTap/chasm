@@ -51,6 +51,7 @@ import io.github.charlietap.chasm.type.SharedStatus
 import io.github.charlietap.chasm.type.StorageType
 import io.github.charlietap.chasm.type.TableType
 import io.github.charlietap.chasm.type.ValueType
+import io.github.charlietap.chasm.type.ext.definedType
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -236,7 +237,7 @@ class HostReferenceBoundaryTest {
         val runtime = store()
         val store = interpreterStore(runtime)
         val i32 = ValueType.Number(NumberType.I32)
-        val tag = tag(store, tagType(functionType = FunctionType(ResultType(listOf(i32)), ResultType(emptyList()))))
+        val tag = tag(store, tagType(type = FunctionType(ResultType(listOf(i32)), ResultType(emptyList())).definedType()))
 
         val struct = allocateStruct(store, numericStructType(runtime), longArrayOf(7L), arrayOfNulls(0))
         val exception = createException(tag, longArrayOf(9L), arrayOfNulls(0))
@@ -281,7 +282,7 @@ class HostReferenceBoundaryTest {
 
         val type = FunctionType(ResultType(List(parameters) { ValueType.Reference(EXTERNREF) }), ResultType(emptyList()))
 
-        return tag(store, tagType(functionType = type))
+        return tag(store, tagType(type = type.definedType()))
     }
 
     private fun numericStructType(runtime: RuntimeStore): HostGcType {

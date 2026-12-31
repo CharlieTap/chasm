@@ -9,7 +9,7 @@ const val MODULE_TABLE_HEADER_BYTES = 32
 const val NULL_FUNCTION = -1
 
 internal const val MODULE_TABLE_MAGIC = 0x4D534843
-internal const val MODULE_TABLE_VERSION = 1
+internal const val MODULE_TABLE_VERSION = 2
 internal const val DIRECTORY_ENTRY_BYTES = 8
 internal const val MAGIC_OFFSET = 0
 internal const val VERSION_OFFSET = 4

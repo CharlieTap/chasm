@@ -20,6 +20,7 @@ import io.github.charlietap.chasm.runtime.address.Address
 import io.github.charlietap.chasm.runtime.instance.ExternalValue
 import io.github.charlietap.chasm.runtime.instance.MemoryInstance
 import io.github.charlietap.chasm.runtime.instance.ModuleInstance
+import io.github.charlietap.chasm.type.TagType
 
 internal interface EngineHandles {
 
@@ -56,11 +57,12 @@ internal interface EngineHandles {
 internal class InterpreterHandles(
     private val binding: EngineBinding,
     private val store: StoreRuntime,
-    private val codec: ReferenceCodec,
 ) : EngineHandles {
 
+    private val publicTypes = store.store.types.publicTypes
+
     override fun function(address: Address.Function): Function {
-        return _function(binding.engine, ExternalValue.Function(address), store.store.functions[address.address].functionType, null)
+        return _function(binding.engine, ExternalValue.Function(address), publicTypes.functionType(store.store.functions[address.address].rtt.value), null)
     }
 
     override fun memory(address: Address.Memory): Memory {
@@ -73,22 +75,22 @@ internal class InterpreterHandles(
     override fun global(address: Address.Global): Global {
 
         val instance = store.store.globals[address.address]
-        val referenceType = referenceType(instance.type.valueType)?.let(codec::resolve)
-        val payload = GlobalPayload(ExternalValue.Global(address), instance, referenceType)
 
-        return _global(binding.engine, payload, instance.type)
+        return _global(binding.engine, GlobalPayload(ExternalValue.Global(address), instance), publicTypes.globalType(instance.type))
     }
 
     override fun table(address: Address.Table): Table {
 
         val instance = store.store.tables[address.address]
-        val payload = TablePayload(ExternalValue.Table(address), instance, codec.resolve(instance.type.referenceType))
 
-        return _table(binding.engine, payload, instance.type)
+        return _table(binding.engine, TablePayload(ExternalValue.Table(address), instance), publicTypes.tableType(instance.type))
     }
 
     override fun tag(address: Address.Tag): Tag {
-        return _tag(binding.engine, ExternalValue.Tag(address), store.store.heap.tag(address).type)
+
+        val type = publicTypes.definedType(store.store.heap.tag(address).rtt.value)
+
+        return _tag(binding.engine, ExternalValue.Tag(address), TagType(TagType.Attribute.Exception, type))
     }
 
     override fun context(
