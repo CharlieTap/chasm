@@ -90,16 +90,12 @@ internal class ManagedStore(
 
     @Synchronized
     fun referenceGlobal(global: GlobalInstance): ReferenceGlobal {
-        return globals.getOrPut(global) {
-            require(store.globals.any { candidate -> candidate === global }) { "not a global of this store" }
-            ReferenceGlobal(decodeReference(global.value), global)
-        }
+        return globals.getOrPut(global) { ReferenceGlobal(decodeReference(global.value), global) }
     }
 
     @Synchronized
     fun referenceTable(table: TableInstance): ReferenceTable {
         return tables.getOrPut(table) {
-            require(store.tables.any { candidate -> candidate === table }) { "not a table of this store" }
             ReferenceTable(
                 Array(table.elements.size) { index -> decodeReference(table.elements[index]) },
                 table,
