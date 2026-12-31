@@ -1,5 +1,6 @@
 package io.github.charlietap.chasm.compiler.backend.analysis
 
+import io.github.charlietap.chasm.type.table.TypeCode
 import io.github.charlietap.chasm.type.table.TypeWord
 
 internal class WriteKinds private constructor() {
@@ -28,9 +29,9 @@ internal class WriteKinds private constructor() {
             }
 
             return when (type.bits) {
-                TypeWord.I32 -> INT
-                TypeWord.F32 -> FLOAT
-                TypeWord.F64 -> DOUBLE
+                TypeCode.I32 -> INT
+                TypeCode.F32 -> FLOAT
+                TypeCode.F64 -> DOUBLE
                 else -> LONG
             }
         }

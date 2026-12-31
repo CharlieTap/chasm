@@ -9,7 +9,7 @@ import io.github.charlietap.chasm.validator.context.ModuleValidationContext
 import io.github.charlietap.chasm.validator.error.ModuleValidatorError
 import io.github.charlietap.chasm.validator.error.TypeValidatorError
 import io.github.charlietap.chasm.validator.ext.arrayElement
-import io.github.charlietap.chasm.validator.ext.arrayType
+import io.github.charlietap.chasm.validator.ext.arrayTypeId
 import io.github.charlietap.chasm.validator.ext.matches
 import io.github.charlietap.chasm.validator.ext.pop
 import io.github.charlietap.chasm.validator.ext.popI32
@@ -20,7 +20,7 @@ internal fun ArrayInitElemInstructionValidator(
     instruction: AggregateInstruction.ArrayInitElement,
 ): Result<Unit, ModuleValidatorError> = binding {
 
-    val id = context.arrayType(instruction.typeIndex).bind()
+    val id = context.arrayTypeId(instruction.typeIndex).bind()
     val element = context.arrayElement(id)
 
     if (!element.isMutable) {

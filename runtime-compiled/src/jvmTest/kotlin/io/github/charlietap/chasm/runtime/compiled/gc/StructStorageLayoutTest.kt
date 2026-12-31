@@ -9,6 +9,7 @@ import io.github.charlietap.chasm.fixture.type.table.i32TypeWord
 import io.github.charlietap.chasm.fixture.type.table.i64TypeWord
 import io.github.charlietap.chasm.fixture.type.table.i8TypeWord
 import io.github.charlietap.chasm.runtime.compiled.gc.storage.Struct_I23_R18__I_II_II_IRx18_Spill
+import io.github.charlietap.chasm.type.table.TypeCode
 import io.github.charlietap.chasm.type.table.TypeWord
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -144,7 +145,7 @@ class StructStorageLayoutTest {
             field(i64TypeWord(), lane(3), lane(4)),
             field(f32TypeWord(), lane(5)),
             field(f64TypeWord(), lane(6), lane(7)),
-            field(abstractTypeWord(TypeWord.ANY, nullable = true), lane(0)),
+            field(abstractTypeWord(TypeCode.ANY, nullable = true), lane(0)),
             field(i32TypeWord(), lane(8)),
             field(i32TypeWord(), lane(22)),
             field(i32TypeWord(), spilled(0)),

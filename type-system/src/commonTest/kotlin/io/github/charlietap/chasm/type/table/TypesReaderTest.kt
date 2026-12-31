@@ -1,5 +1,6 @@
 package io.github.charlietap.chasm.type.table
 
+import io.github.charlietap.chasm.fixture.type.table.typesInts
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -13,15 +14,15 @@ class TypesReaderTest {
 
         val canonicalizer = TypeCanonicalizer(seed = 0)
         val _ = canonicalizer.recursiveType(2) {
-            subType(CompositeKind.Struct, final = false, superType = Types.NO_SUPER_TYPE)
-            put(TypeWord.number(TypeWord.I8).mutable())
-            put(TypeWord.concrete(first + 1, nullable = true))
-            endSubType()
-            subType(CompositeKind.Function, final = true, superType = Types.NO_SUPER_TYPE)
-            count(1)
-            put(TypeWord.concrete(first, nullable = false))
-            put(TypeWord.number(TypeWord.V128))
-            endSubType()
+            subType(CompositeKind.Struct, final = false, superType = Types.NO_SUPER_TYPE) {
+                type(TypeWord.I8.mutable())
+                type(TypeWord.concrete(firstId + 1, nullable = true))
+            }
+            subType(CompositeKind.Function, final = true, superType = Types.NO_SUPER_TYPE) {
+                parameterCount(1)
+                type(TypeWord.concrete(firstId, nullable = false))
+                type(TypeWord.V128)
+            }
         }
         val ints = canonicalizer.types.toInts()
 
@@ -36,8 +37,7 @@ class TypesReaderTest {
         val canonicalizer = TypeCanonicalizer(seed = 0)
         repeat(3) { index ->
             val _ = canonicalizer.recursiveType(1) {
-                subType(CompositeKind.Struct, final = false, superType = index - 1)
-                endSubType()
+                subType(CompositeKind.Struct, final = false, superType = index - 1) {}
             }
         }
 
@@ -54,57 +54,65 @@ class TypesReaderTest {
     @Test
     fun `a header that does not fit the array is refused`() {
 
-        val arrays = listOf(
-            intArrayOf(),
-            intArrayOf(0, 0),
-            intArrayOf(-1, 0, 0),
-            intArrayOf(0, -1, 0),
-            intArrayOf(1, 2, 1, 0, 2, 1),
-            intArrayOf(1, 2, 1, 0, 2, 1, 0, 0),
-            intArrayOf(Int.MAX_VALUE, 0, 0),
-            intArrayOf(0, Int.MAX_VALUE, 0),
+        val tables = mapOf(
+            "no ints" to intArrayOf(),
+            "no starts" to intArrayOf(0, 0),
+            "a negative size" to typesInts(size = -1),
+            "a negative end" to typesInts(end = -1),
+            "fewer words than the end" to typesInts(words = intArrayOf(1), end = 2),
+            "more words than the end" to typesInts(words = intArrayOf(1, 0, 0), end = 2),
+            "the largest size" to typesInts(size = Int.MAX_VALUE),
+            "the largest end" to typesInts(end = Int.MAX_VALUE),
         )
 
-        assertEquals(emptyList(), arrays.mapNotNull(Types::read))
+        val actual = tables.filterValues { ints -> Types.read(ints) != null }.keys
+
+        assertEquals(emptySet(), actual)
     }
 
     @Test
     fun `rows that do not tile the words are refused`() {
 
-        val arrays = listOf(
-            intArrayOf(1, 2, 1, 1, 2, 1, 0),
-            intArrayOf(1, 3, 1, 0, 2, 1, 0, 0x7F),
-            intArrayOf(1, 1, 1, 0, 1, 1),
-            intArrayOf(2, 4, 1, 1, 0, 6, 4, 1, 0, 1, 0),
-            intArrayOf(2, 4, 1, 1, 0, -2, 4, 1, 0, 1, 0),
+        val tables = mapOf(
+            "a first row that starts late" to typesInts(starts = intArrayOf(1, 2)),
+            "a last row that ends early" to typesInts(words = intArrayOf(1, 0, 0x7F)),
+            "a row without a super type" to typesInts(starts = intArrayOf(0, 1), words = intArrayOf(1)),
+            "a row that starts past the end" to typesInts(intArrayOf(1, 1), intArrayOf(0, 6, 4), intArrayOf(1, 0, 1, 0)),
+            "a row that starts before the words" to typesInts(intArrayOf(1, 1), intArrayOf(0, -2, 4), intArrayOf(1, 0, 1, 0)),
         )
 
-        assertEquals(emptyList(), arrays.mapNotNull(Types::read))
+        val actual = tables.filterValues { ints -> Types.read(ints) != null }.keys
+
+        assertEquals(emptySet(), actual)
     }
 
     @Test
     fun `recursive types that do not tile the table are refused`() {
 
-        val arrays = listOf(
-            intArrayOf(1, 2, 0, 0, 2, 1, 0),
-            intArrayOf(1, 2, 2, 0, 2, 1, 0),
-            intArrayOf(1, 2, -1, 0, 2, 1, 0),
-            intArrayOf(2, 4, 2, 1, 0, 2, 4, 1, 0, 1, 0),
+        val tables = mapOf(
+            "no sub types" to typesInts(subTypeCounts = intArrayOf(0)),
+            "more sub types than rows" to typesInts(subTypeCounts = intArrayOf(2)),
+            "a negative count" to typesInts(subTypeCounts = intArrayOf(-1)),
+            "a second sub type with another count" to typesInts(intArrayOf(2, 1), intArrayOf(0, 2, 4), intArrayOf(1, 0, 1, 0)),
         )
 
-        assertEquals(emptyList(), arrays.mapNotNull(Types::read))
+        val actual = tables.filterValues { ints -> Types.read(ints) != null }.keys
+
+        assertEquals(emptySet(), actual)
     }
 
     @Test
     fun `an unknown composite kind or flag is refused`() {
 
-        val arrays = listOf(
-            intArrayOf(1, 2, 1, 0, 2, 3, 0),
-            intArrayOf(1, 2, 1, 0, 2, 8 + 1, 0),
-            intArrayOf(1, 2, 1, 0, 2, Int.MIN_VALUE + 1, 0),
+        val tables = mapOf(
+            "an unknown kind" to typesInts(words = intArrayOf(3, 0)),
+            "an unknown flag" to typesInts(words = intArrayOf(8 + 1, 0)),
+            "the sign bit" to typesInts(words = intArrayOf(Int.MIN_VALUE + 1, 0)),
         )
 
-        assertEquals(emptyList(), arrays.mapNotNull(Types::read))
+        val actual = tables.filterValues { ints -> Types.read(ints) != null }.keys
+
+        assertEquals(emptySet(), actual)
     }
 
     @Test
@@ -113,11 +121,11 @@ class TypesReaderTest {
         val superTypes = listOf(
             TypeWord.concrete(0, nullable = false),
             TypeWord.concrete(1, nullable = false),
-            TypeWord.abstract(TypeWord.ANY, nullable = false),
-            TypeWord.number(TypeWord.I32),
+            TypeWord.abstract(TypeCode.ANY, nullable = false),
+            TypeWord.I32,
         )
 
-        val actual = superTypes.mapNotNull { superType -> Types.read(intArrayOf(1, 2, 1, 0, 2, 1, superType.bits)) }
+        val actual = superTypes.mapNotNull { superType -> Types.read(typesInts(words = intArrayOf(1, superType.bits))) }
 
         assertEquals(emptyList(), actual)
     }
@@ -130,7 +138,9 @@ class TypesReaderTest {
             TypeWord.concrete(0, nullable = false).mutable(),
         )
 
-        val actual = superTypes.mapNotNull { superType -> Types.read(intArrayOf(2, 4, 1, 1, 0, 2, 4, 1, 0, 1, superType.bits)) }
+        val actual = superTypes.mapNotNull { superType ->
+            Types.read(typesInts(intArrayOf(1, 1), intArrayOf(0, 2, 4), intArrayOf(1, 0, 1, superType.bits)))
+        }
 
         assertEquals(emptyList(), actual)
     }
@@ -149,30 +159,34 @@ class TypesReaderTest {
             }
         }
 
-        assertNull(Types.read(intArrayOf(size, size * 2) + counts + starts + words))
+        assertNull(Types.read(typesInts(counts, starts, words)))
     }
 
     @Test
     fun `a function without a valid parameter count is refused`() {
 
-        val arrays = listOf(
-            intArrayOf(1, 2, 1, 0, 2, 0, 0),
-            intArrayOf(1, 3, 1, 0, 3, 0, 0, 1),
-            intArrayOf(1, 3, 1, 0, 3, 0, 0, -1),
+        val tables = mapOf(
+            "no count" to typesInts(words = intArrayOf(0, 0)),
+            "more parameters than types" to typesInts(starts = intArrayOf(0, 3), words = intArrayOf(0, 0, 1)),
+            "a negative count" to typesInts(starts = intArrayOf(0, 3), words = intArrayOf(0, 0, -1)),
         )
 
-        assertEquals(emptyList(), arrays.mapNotNull(Types::read))
+        val actual = tables.filterValues { ints -> Types.read(ints) != null }.keys
+
+        assertEquals(emptySet(), actual)
     }
 
     @Test
     fun `an array without exactly one field is refused`() {
 
-        val arrays = listOf(
-            intArrayOf(1, 2, 1, 0, 2, 2, 0),
-            intArrayOf(1, 4, 1, 0, 4, 2, 0, 0x7F, 0x7F),
+        val tables = mapOf(
+            "no field" to typesInts(words = intArrayOf(2, 0)),
+            "two fields" to typesInts(starts = intArrayOf(0, 4), words = intArrayOf(2, 0, 0x7F, 0x7F)),
         )
 
-        assertEquals(emptyList(), arrays.mapNotNull(Types::read))
+        val actual = tables.filterValues { ints -> Types.read(ints) != null }.keys
+
+        assertEquals(emptySet(), actual)
     }
 
     @Test
@@ -180,19 +194,21 @@ class TypesReaderTest {
 
         val fields = listOf(
             0,
-            TypeWord.BOTTOM,
+            TypeCode.BOTTOM,
             0x79,
             0x80,
             -1,
-            TypeWord.NULLABLE or TypeWord.I32,
+            TypeWord.NULLABLE or TypeCode.I32,
             TypeWord.CONCRETE,
-            TypeWord.abstract(TypeWord.BOTTOM, nullable = true).bits,
-            TypeWord.abstract(TypeWord.I32, nullable = true).bits,
+            TypeWord.abstract(TypeCode.BOTTOM, nullable = true).bits,
+            TypeWord.abstract(TypeCode.I32, nullable = true).bits,
             TypeWord.concrete(1, nullable = true).bits,
             TypeWord.concrete(TypeWord.UNKNOWN_ID, nullable = true).bits,
         )
 
-        val actual = fields.filter { field -> Types.read(intArrayOf(1, 3, 1, 0, 3, 1, 0, field)) != null }
+        val actual = fields.filter { field ->
+            Types.read(typesInts(starts = intArrayOf(0, 3), words = intArrayOf(1, 0, field))) != null
+        }
 
         assertEquals(emptyList(), actual)
     }
@@ -201,12 +217,14 @@ class TypesReaderTest {
     fun `a packed or mutable parameter is refused`() {
 
         val parameters = listOf(
-            TypeWord.number(TypeWord.I8),
-            TypeWord.number(TypeWord.I16),
-            TypeWord.number(TypeWord.I32).mutable(),
+            TypeWord.I8,
+            TypeWord.I16,
+            TypeWord.I32.mutable(),
         )
 
-        val actual = parameters.mapNotNull { parameter -> Types.read(intArrayOf(1, 4, 1, 0, 4, 0, 0, 1, parameter.bits)) }
+        val actual = parameters.mapNotNull { parameter ->
+            Types.read(typesInts(starts = intArrayOf(0, 4), words = intArrayOf(0, 0, 1, parameter.bits)))
+        }
 
         assertEquals(emptyList(), actual)
     }

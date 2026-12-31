@@ -15,6 +15,7 @@ import io.github.charlietap.chasm.fixture.type.table.canonicalTableType
 import io.github.charlietap.chasm.type.AddressType
 import io.github.charlietap.chasm.type.Limits
 import io.github.charlietap.chasm.type.SharedStatus
+import io.github.charlietap.chasm.type.table.TypeCode
 import io.github.charlietap.chasm.type.table.TypeWord
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -30,7 +31,7 @@ class TableTypeDecoderTest {
         }
         val context = decoderContext(reader)
 
-        val refType = abstractTypeWord(TypeWord.FUNC, nullable = true)
+        val refType = abstractTypeWord(TypeCode.FUNC, nullable = true)
         val referenceTypeDecoder: Decoder<TypeWord> = { _context ->
             assertEquals(context, _context)
             Ok(refType)

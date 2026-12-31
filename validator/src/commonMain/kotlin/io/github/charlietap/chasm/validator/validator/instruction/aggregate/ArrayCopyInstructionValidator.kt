@@ -9,7 +9,7 @@ import io.github.charlietap.chasm.validator.context.ModuleValidationContext
 import io.github.charlietap.chasm.validator.error.ModuleValidatorError
 import io.github.charlietap.chasm.validator.error.TypeValidatorError
 import io.github.charlietap.chasm.validator.ext.arrayElement
-import io.github.charlietap.chasm.validator.ext.arrayType
+import io.github.charlietap.chasm.validator.ext.arrayTypeId
 import io.github.charlietap.chasm.validator.ext.matches
 import io.github.charlietap.chasm.validator.ext.pop
 import io.github.charlietap.chasm.validator.ext.popI32
@@ -19,10 +19,10 @@ internal fun ArrayCopyInstructionValidator(
     instruction: AggregateInstruction.ArrayCopy,
 ): Result<Unit, ModuleValidatorError> = binding {
 
-    val src = context.arrayType(instruction.sourceTypeIndex).bind()
+    val src = context.arrayTypeId(instruction.sourceTypeIndex).bind()
     val srcElement = context.arrayElement(src)
 
-    val dst = context.arrayType(instruction.destinationTypeIndex).bind()
+    val dst = context.arrayTypeId(instruction.destinationTypeIndex).bind()
     val dstElement = context.arrayElement(dst)
 
     if (!dstElement.isMutable || !context.matches(srcElement.storage, dstElement.storage)) {

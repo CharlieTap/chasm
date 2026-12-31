@@ -22,11 +22,11 @@ class StoreTypes(
 
     fun allocate(types: ModuleTypes): InstanceTypes? {
 
-        if (!canonicalizer.hasRoom(types.types.size)) {
+        if (!canonicalizer.hasRoom(types.table.size)) {
             return null
         }
 
-        return InstanceTypes(types, canonicalizer.addAll(types.types))
+        return InstanceTypes(types, canonicalizer.addAll(types.table))
     }
 
     fun rtt(type: DefinedType): RTT {

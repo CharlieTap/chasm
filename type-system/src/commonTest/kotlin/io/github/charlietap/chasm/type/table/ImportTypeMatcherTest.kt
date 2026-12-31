@@ -53,8 +53,8 @@ class ImportTypeMatcherTest {
     fun `an immutable global accepts a sub type and a mutable one does not`() {
 
         val matcher = ImportTypeMatcher(StoreTypes())
-        val none = TypeWord.abstract(TypeWord.NONE, nullable = true)
-        val any = TypeWord.abstract(TypeWord.ANY, nullable = true)
+        val none = TypeWord.abstract(TypeCode.NONE, nullable = true)
+        val any = TypeWord.abstract(TypeCode.ANY, nullable = true)
 
         assertEquals(true to false, matcher.global(none, any) to matcher.global(none.mutable(), any.mutable()))
     }
@@ -63,8 +63,8 @@ class ImportTypeMatcherTest {
     fun `a table needs the same type`() {
 
         val matcher = ImportTypeMatcher(StoreTypes())
-        val none = canonicalTableType(referenceType = TypeWord.abstract(TypeWord.NONE, nullable = true))
-        val any = canonicalTableType(referenceType = TypeWord.abstract(TypeWord.ANY, nullable = true))
+        val none = canonicalTableType(referenceType = TypeWord.abstract(TypeCode.NONE, nullable = true))
+        val any = canonicalTableType(referenceType = TypeWord.abstract(TypeCode.ANY, nullable = true))
 
         assertEquals(true to false, matcher.table(any, any) to matcher.table(none, any))
     }

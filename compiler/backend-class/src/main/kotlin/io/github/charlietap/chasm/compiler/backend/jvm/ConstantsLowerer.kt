@@ -38,7 +38,7 @@ import io.github.charlietap.chasm.compiler.backend.module.bindingDescriptor
 import io.github.charlietap.chasm.runtime.execution.I31_BYTES
 import io.github.charlietap.chasm.runtime.execution.arrayBytes
 import io.github.charlietap.chasm.runtime.execution.maximumArrayLength
-import io.github.charlietap.chasm.type.table.TypeWord
+import io.github.charlietap.chasm.type.table.TypeCode
 import io.github.charlietap.klaas.ClassAccess
 import io.github.charlietap.klaas.Instruction
 import io.github.charlietap.klaas.LocalKind
@@ -252,7 +252,7 @@ private class ConstantsWriter(
                 return
             }
 
-            val kind = if (type.bits == TypeWord.I32 || type.bits == TypeWord.F32) StackValueKind.NARROW else StackValueKind.WIDE
+            val kind = if (type.bits == TypeCode.I32 || type.bits == TypeCode.F32) StackValueKind.NARROW else StackValueKind.WIDE
             push(kind) {
                 emit.pushResource(Resource.Global(global))
                 emit.getField(GLOBAL_VALUE)

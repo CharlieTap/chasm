@@ -7,7 +7,7 @@ enum class CompositeKind(
     val top: Int,
     val bottom: Int,
 ) {
-    Function(TypeWord.FUNC, TypeWord.NO_FUNC),
-    Struct(TypeWord.STRUCT, TypeWord.NONE),
-    Array(TypeWord.ARRAY, TypeWord.NONE),
+    Function(TypeCode.FUNC, TypeCode.NO_FUNC),
+    Struct(TypeCode.STRUCT, TypeCode.NONE),
+    Array(TypeCode.ARRAY, TypeCode.NONE),
 }

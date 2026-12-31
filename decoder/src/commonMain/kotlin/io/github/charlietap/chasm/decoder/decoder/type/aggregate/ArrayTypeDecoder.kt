@@ -24,5 +24,5 @@ internal inline fun ArrayTypeDecoder(
     crossinline fieldTypeDecoder: Decoder<TypeWord>,
 ): Result<Unit, WasmDecodeError> = binding {
 
-    writer.put(fieldTypeDecoder(context).bind())
+    writer.type(fieldTypeDecoder(context).bind())
 }

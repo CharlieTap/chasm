@@ -14,6 +14,7 @@ import io.github.charlietap.chasm.declarations.ModuleNames
 import io.github.charlietap.chasm.declarations.TableDeclaration
 import io.github.charlietap.chasm.type.MemoryType
 import io.github.charlietap.chasm.type.table.ModuleTypes
+import io.github.charlietap.chasm.type.table.TypeCode
 import io.github.charlietap.chasm.type.table.TypeWord
 
 fun moduleDeclarations(
@@ -49,7 +50,7 @@ fun constantExpression(
 ) = ConstantExpression(instructions.toList())
 
 fun elementSegmentDeclaration(
-    type: TypeWord = TypeWord.abstract(TypeWord.FUNC, nullable = true),
+    type: TypeWord = TypeWord.abstract(TypeCode.FUNC, nullable = true),
     initExpressions: List<ConstantExpression> = emptyList(),
     mode: ElementSegmentDeclaration.Mode = ElementSegmentDeclaration.Mode.Passive,
 ) = ElementSegmentDeclaration(type, initExpressions, mode)

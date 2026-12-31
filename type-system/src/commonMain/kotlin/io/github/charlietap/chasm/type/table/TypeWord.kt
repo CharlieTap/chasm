@@ -20,7 +20,7 @@ value class TypeWord(val bits: Int) {
         get() = (bits and MUTABLE) != 0
 
     val isPacked: Boolean
-        get() = !isReference && (code == I8 || code == I16)
+        get() = !isReference && (code == TypeCode.I8 || code == TypeCode.I16)
 
     val isUnknown: Boolean
         get() = isConcrete && id == UNKNOWN_ID
@@ -31,21 +31,14 @@ value class TypeWord(val bits: Int) {
     val code: Int
         get() = bits and PAYLOAD
 
-    val kind: WordKind
-        get() = when {
-            isConcrete -> WordKind.ConcreteReference
-            isReference -> WordKind.AbstractReference
-            code == BOTTOM -> WordKind.Bottom
-            code == V128 -> WordKind.Vector
-            code == I8 || code == I16 -> WordKind.Packed
-            else -> WordKind.Number
-        }
+    val isNumber: Boolean
+        get() = !isReference && code in TypeCode.F64..TypeCode.I32
 
     val storage: TypeWord
         get() = TypeWord(bits and MUTABLE.inv())
 
     val unpacked: TypeWord
-        get() = if (isPacked) I32_WORD else storage
+        get() = if (isPacked) I32 else storage
 
     fun mutable(): TypeWord {
         return TypeWord(bits or MUTABLE)
@@ -65,40 +58,25 @@ value class TypeWord(val bits: Int) {
 
     @InternalChasmApi
     companion object {
-        const val REFERENCE = 1 shl 30
-        const val NULLABLE = 1 shl 29
-        const val CONCRETE = 1 shl 28
-        const val MUTABLE = 1 shl 27
-        const val PAYLOAD = MUTABLE - 1
+        internal const val REFERENCE = 1 shl 30
+        internal const val NULLABLE = 1 shl 29
+        internal const val CONCRETE = 1 shl 28
+        internal const val MUTABLE = 1 shl 27
+        internal const val PAYLOAD = MUTABLE - 1
 
         const val MAX_ID = PAYLOAD - 1
         const val UNKNOWN_ID = PAYLOAD
 
-        const val BOTTOM = 0x01
-        const val I32 = 0x7F
-        const val I64 = 0x7E
-        const val F32 = 0x7D
-        const val F64 = 0x7C
-        const val V128 = 0x7B
-        const val I8 = 0x78
-        const val I16 = 0x77
-
-        const val NO_EXN = 0x74
-        const val NO_FUNC = 0x73
-        const val NO_EXTERN = 0x72
-        const val NONE = 0x71
-        const val FUNC = 0x70
-        const val EXTERN = 0x6F
-        const val ANY = 0x6E
-        const val EQ = 0x6D
-        const val I31 = 0x6C
-        const val STRUCT = 0x6B
-        const val ARRAY = 0x6A
-        const val EXN = 0x69
-
         val Absent = TypeWord(0)
-        val Bottom = TypeWord(BOTTOM)
-        val I32_WORD = TypeWord(I32)
+        val Bottom = TypeWord(TypeCode.BOTTOM)
+
+        val I32 = TypeWord(TypeCode.I32)
+        val I64 = TypeWord(TypeCode.I64)
+        val F32 = TypeWord(TypeCode.F32)
+        val F64 = TypeWord(TypeCode.F64)
+        val V128 = TypeWord(TypeCode.V128)
+        val I8 = TypeWord(TypeCode.I8)
+        val I16 = TypeWord(TypeCode.I16)
 
         fun number(code: Int): TypeWord {
             return TypeWord(code)

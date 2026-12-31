@@ -13,7 +13,7 @@ import io.github.charlietap.chasm.runtime.compiled.gc.storage.I8Array
 import io.github.charlietap.chasm.runtime.compiled.gc.storage.RefArray
 import io.github.charlietap.chasm.runtime.compiled.gc.storage.Struct_I0_R1__R
 import io.github.charlietap.chasm.runtime.compiled.gc.storage.Struct_I23_R18__I_II_II_IRx18_Spill
-import io.github.charlietap.chasm.type.table.TypeWord
+import io.github.charlietap.chasm.type.table.TypeCode
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -167,7 +167,7 @@ class LiveHeapWalkTest {
     private companion object {
         const val NODE_BYTES = 16
         const val SPILLED_BYTES = 200
-        val NEXT = abstractTypeWord(TypeWord.ANY, nullable = true).mutable()
+        val NEXT = abstractTypeWord(TypeCode.ANY, nullable = true).mutable()
         val I8_ELEMENT = i8TypeWord().mutable()
         val I64_ELEMENT = i64TypeWord().mutable()
     }

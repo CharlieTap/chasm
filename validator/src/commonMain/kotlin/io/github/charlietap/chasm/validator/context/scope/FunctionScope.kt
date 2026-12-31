@@ -25,15 +25,15 @@ internal fun FunctionScope(
     }
     val label = Label(
         kind = LabelKind.Function,
-        inputs = functionType.inputs,
-        outputs = functionType.outputs,
+        inputs = functionType.parameters,
+        outputs = functionType.results,
         operandsDepth = context.operands.depth(),
         localChangesDepth = context.localChanges.size,
         unreachable = false,
     )
 
-    for (index in 0 until functionType.inputs.size) {
-        context.locals += LocalType(InitializationStatus.SET, functionType.inputs[index])
+    for (index in 0 until functionType.parameters.size) {
+        context.locals += LocalType(InitializationStatus.SET, functionType.parameters[index])
     }
     function.locals.forEach { local ->
         val status = if (local.type.isDefaultable) InitializationStatus.SET else InitializationStatus.UNSET
@@ -43,7 +43,7 @@ internal fun FunctionScope(
     val resultType = context.functionContext.result
 
     context.functionContext.labels.push(label)
-    context.functionContext.result = functionType.outputs
+    context.functionContext.result = functionType.results
 
     return try {
         block(context)

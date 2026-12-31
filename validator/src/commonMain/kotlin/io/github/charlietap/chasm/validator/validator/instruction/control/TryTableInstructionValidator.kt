@@ -35,7 +35,7 @@ internal inline fun TryTableInstructionValidator(
     blockTypeValidator(context, instruction.blockType).bind()
 
     val functionType = context.functionType(instruction.blockType).bind()
-    context.popValues(functionType.inputs).bind()
+    context.popValues(functionType.parameters).bind()
 
     instruction.handlers.forEach { handler ->
         catchHandlerValidator(context, handler).bind()
@@ -43,13 +43,13 @@ internal inline fun TryTableInstructionValidator(
 
     val exceptionHandler = Label(
         kind = LabelKind.TryTable,
-        inputs = functionType.inputs,
-        outputs = functionType.outputs,
+        inputs = functionType.parameters,
+        outputs = functionType.results,
         operandsDepth = context.operands.depth(),
         localChangesDepth = context.localChanges.size,
         unreachable = false,
     )
 
     context.labels.push(exceptionHandler)
-    context.pushValues(functionType.inputs)
+    context.pushValues(functionType.parameters)
 }

@@ -20,6 +20,7 @@ import io.github.charlietap.chasm.runtime.error.ModuleTrapError
 import io.github.charlietap.chasm.runtime.instance.Import
 import io.github.charlietap.chasm.runtime.instance.ModuleInstance
 import io.github.charlietap.chasm.runtime.store.Store
+import io.github.charlietap.chasm.type.table.ImportTypeMatcher
 
 @InternalChasmApi
 typealias ModuleInstantiator = (
@@ -141,7 +142,7 @@ internal inline fun PrepareModuleInstantiation(
     try {
         val types = typeAllocator(module, store).bind()
 
-        val context = InstantiationContext(config, store, module, types, data)
+        val context = InstantiationContext(config, store, module, types, ImportTypeMatcher(store.types), data)
         val partialInstance = partialAllocator(context, imports).bind()
 
         val tableInitValues = LongArray(module.tables.size) { tableIndex ->

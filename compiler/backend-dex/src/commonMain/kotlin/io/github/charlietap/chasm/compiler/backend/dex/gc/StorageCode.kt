@@ -11,6 +11,7 @@ import io.github.charlietap.chasm.compiler.backend.analysis.gc.StructStorage
 import io.github.charlietap.chasm.compiler.backend.dex.lower.LowerContext
 import io.github.charlietap.chasm.compiler.backend.dex.lower.Registers
 import io.github.charlietap.chasm.compiler.backend.dex.lower.loadObject
+import io.github.charlietap.chasm.type.table.TypeCode
 import io.github.charlietap.chasm.type.table.TypeWord
 import io.github.charlietap.dexter.ArrayKind
 import io.github.charlietap.dexter.BinaryOp
@@ -113,8 +114,8 @@ internal fun LowerContext.extendPacked(
     }
 
     when (type.storage.bits) {
-        TypeWord.I8 -> emit.convert(Conversion.IntToByte, register, register)
-        TypeWord.I16 -> emit.convert(Conversion.IntToShort, register, register)
+        TypeCode.I8 -> emit.convert(Conversion.IntToByte, register, register)
+        TypeCode.I16 -> emit.convert(Conversion.IntToShort, register, register)
         else -> Unit
     }
 }
@@ -124,8 +125,8 @@ internal fun LowerContext.maskPacked(
     register: Int,
 ) {
     when (type.storage.bits) {
-        TypeWord.I8 -> emit.literal(LiteralOp.AndInt, register, register, BYTE_MASK)
-        TypeWord.I16 -> emit.convert(Conversion.IntToChar, register, register)
+        TypeCode.I8 -> emit.literal(LiteralOp.AndInt, register, register, BYTE_MASK)
+        TypeCode.I16 -> emit.convert(Conversion.IntToChar, register, register)
         else -> Unit
     }
 }

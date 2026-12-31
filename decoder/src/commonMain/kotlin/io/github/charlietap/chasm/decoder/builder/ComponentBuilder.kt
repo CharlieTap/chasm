@@ -19,10 +19,12 @@ internal class ComponentBuilder(private val version: Version) {
         }
     }
 
-    fun build(coreTypes: Types) = Component(
-        version = version,
-        coreTypes = coreTypes,
-        definitions = definitions,
-        customs = customs,
-    )
+    fun build(coreTypes: Types): Component {
+        return Component(
+            version = version,
+            coreTypes = coreTypes,
+            definitions = definitions,
+            customs = customs,
+        )
+    }
 }

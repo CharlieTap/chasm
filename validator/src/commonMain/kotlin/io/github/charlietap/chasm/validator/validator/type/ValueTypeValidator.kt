@@ -12,5 +12,9 @@ internal fun ValueTypeValidator(
     @Suppress("UNUSED_PARAMETER") context: TypeContext,
     type: TypeWord,
 ): Result<Unit, ModuleValidatorError> {
-    return if (type.isUnknown) Err(FunctionValidatorError.UnknownType) else Ok(Unit)
+    return if (type.isUnknown) {
+        Err(FunctionValidatorError.UnknownType)
+    } else {
+        Ok(Unit)
+    }
 }

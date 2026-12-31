@@ -3,9 +3,9 @@ package io.github.charlietap.chasm.compiler.backend.analysis.gc
 import io.github.charlietap.chasm.InternalChasmApi
 import io.github.charlietap.chasm.type.table.CompositeKind
 import io.github.charlietap.chasm.type.table.ModuleTypes
+import io.github.charlietap.chasm.type.table.TypeCode
 import io.github.charlietap.chasm.type.table.TypeWord
 import io.github.charlietap.chasm.type.table.Types
-import io.github.charlietap.chasm.type.table.WordKind
 
 @InternalChasmApi
 data class FieldStorage(
@@ -41,7 +41,7 @@ class StoragePlans(
     private val moduleTypes: ModuleTypes,
     private val family: StorageFamily,
 ) {
-    private val types = moduleTypes.types
+    private val types = moduleTypes.table
     private val structs = arrayOfNulls<StructStorage>(types.size)
     private val arrays = arrayOfNulls<ArrayStorage>(types.size)
     private val unsupported = arrayOfNulls<String>(types.size)
@@ -182,8 +182,8 @@ class StoragePlans(
     private fun laneKinds(field: TypeWord): List<LaneKind> {
         return when {
             field.isReference -> ONE_REFERENCE
-            field.code == TypeWord.I64 || field.code == TypeWord.F64 -> TWO_INTS
-            field.code == TypeWord.V128 -> throw UnsupportedShape("v128 fields cannot be stored in a struct")
+            field.code == TypeCode.I64 || field.code == TypeCode.F64 -> TWO_INTS
+            field.code == TypeCode.V128 -> throw UnsupportedShape("v128 fields cannot be stored in a struct")
             else -> ONE_INT
         }
     }
@@ -203,7 +203,7 @@ class StoragePlans(
     private fun arrayStorage(id: Int): ArrayStorage {
 
         val element = types.field(id, 0)
-        if (element.kind == WordKind.Vector) {
+        if (element.storage == TypeWord.V128) {
             throw UnsupportedShape("v128 elements cannot be stored in an array")
         }
 

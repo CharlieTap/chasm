@@ -22,7 +22,7 @@ class InstanceTypesTest {
     fun `instantiating any other word leaves it alone`() {
 
         val instanceTypes = InstanceTypes(moduleTypes(), intArrayOf())
-        val words = listOf(TypeWord.number(TypeWord.I32), TypeWord.abstract(TypeWord.ANY, nullable = true))
+        val words = listOf(TypeWord.I32, TypeWord.abstract(TypeCode.ANY, nullable = true))
 
         assertEquals(words, words.map { word -> instanceTypes.instantiate(word) })
     }

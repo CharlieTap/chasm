@@ -12,10 +12,14 @@ import io.github.charlietap.chasm.ast.module.Index.TypeIndex as ModuleTypeIndex
 @InternalChasmApi
 sealed interface CoreTypeDefinition {
 
-    data class DefinedType(
-        val id: Int,
-        val rejection: Rejection?,
-    ) : CoreTypeDefinition
+    sealed interface DefinedType : CoreTypeDefinition {
+
+        data class Canonical(val id: Int) : DefinedType
+
+        data class Rejected(val reason: Rejection) : DefinedType
+
+        data object Empty : DefinedType
+    }
 
     data class ModuleType(val declarations: List<CoreModuleDeclaration>) : CoreTypeDefinition
 }

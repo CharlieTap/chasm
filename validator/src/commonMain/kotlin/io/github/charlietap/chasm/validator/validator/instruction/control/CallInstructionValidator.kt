@@ -15,6 +15,6 @@ internal fun CallInstructionValidator(
 ): Result<Unit, ModuleValidatorError> = binding {
     val functionType = context.functionType(instruction.functionIndex).bind()
 
-    context.popValues(functionType.inputs).bind()
-    context.pushValues(functionType.outputs)
+    context.popValues(functionType.parameters).bind()
+    context.pushValues(functionType.results)
 }

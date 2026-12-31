@@ -8,6 +8,7 @@ import io.github.charlietap.chasm.runtime.compiled.gc.storage.I32Array
 import io.github.charlietap.chasm.runtime.compiled.gc.storage.I64Array
 import io.github.charlietap.chasm.runtime.compiled.gc.storage.I8Array
 import io.github.charlietap.chasm.runtime.compiled.gc.storage.RefArray
+import io.github.charlietap.chasm.type.table.TypeCode
 import io.github.charlietap.chasm.type.table.TypeWord
 
 @InternalChasmApi
@@ -212,8 +213,8 @@ internal class StructStorageLayout(
 
     private fun packedMask(type: TypeWord): Int {
         return when (type.storage.bits) {
-            TypeWord.I8 -> I8_MASK
-            TypeWord.I16 -> I16_MASK
+            TypeCode.I8 -> I8_MASK
+            TypeCode.I16 -> I16_MASK
             else -> ALL_BITS
         }
     }

@@ -36,7 +36,6 @@ class CompositeTypeDecoderTest {
                 arrayTypeDecoder,
             )
             assertEquals(Ok(Unit), actual)
-            endSubType()
         }
 
         assertEquals(CompositeKind.Array, canonicalizer.types.compositeKind(id))
@@ -65,7 +64,6 @@ class CompositeTypeDecoderTest {
                 arrayTypeDecoder(),
             )
             assertEquals(Ok(Unit), actual)
-            endSubType()
         }
 
         assertEquals(CompositeKind.Function, canonicalizer.types.compositeKind(id))
@@ -94,7 +92,6 @@ class CompositeTypeDecoderTest {
                 arrayTypeDecoder(),
             )
             assertEquals(Ok(Unit), actual)
-            endSubType()
         }
 
         assertEquals(CompositeKind.Struct, canonicalizer.types.compositeKind(id))

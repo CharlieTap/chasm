@@ -24,12 +24,12 @@ internal class FunctionAllocator {
         for (index in imported until plan.functionTypes.size) {
             val typeIndex = plan.functionTypes[index]
             val id = types.id(typeIndex)
-            if (types.types.compositeKind(id) != CompositeKind.Function) {
+            if (types.table.compositeKind(id) != CompositeKind.Function) {
                 return Err(InstantiationError.FailedToResolveFunctionType(Index.TypeIndex(typeIndex.toUInt())))
             }
 
-            val parameterCount = types.types.parameterCount(id)
-            val resultCount = types.types.resultCount(id)
+            val parameterCount = types.table.parameterCount(id)
+            val resultCount = types.table.resultCount(id)
             val function = FunctionInstance.WasmFunction(
                 rtt = scope.instance.types.rtt(typeIndex),
                 parameterCount = parameterCount,

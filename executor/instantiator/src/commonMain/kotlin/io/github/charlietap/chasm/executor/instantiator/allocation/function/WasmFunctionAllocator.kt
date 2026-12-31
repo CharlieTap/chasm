@@ -26,12 +26,12 @@ internal fun WasmFunctionAllocator(
 ): Result<Unit, ModuleTrapError> = binding {
 
     val id = module.types.id(typeIndex)
-    if (id == TypeWord.UNKNOWN_ID || module.types.types.compositeKind(id) != CompositeKind.Function) {
+    if (id == TypeWord.UNKNOWN_ID || module.types.table.compositeKind(id) != CompositeKind.Function) {
         Err(InstantiationError.FailedToResolveFunctionType(Index.TypeIndex(typeIndex.toUInt()))).bind<Unit>()
     }
 
-    val parameterCount = module.types.types.parameterCount(id)
-    val resultCount = module.types.types.resultCount(id)
+    val parameterCount = module.types.table.parameterCount(id)
+    val resultCount = module.types.table.resultCount(id)
 
     // Function bodies may reference functions with higher indices, so allocate every
     // function instance before compiling any body.

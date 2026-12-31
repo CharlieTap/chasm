@@ -42,7 +42,7 @@ import io.github.charlietap.chasm.fixture.type.table.abstractTypeWord
 import io.github.charlietap.chasm.fixture.type.table.canonicalTableType
 import io.github.charlietap.chasm.fixture.type.table.moduleTypes
 import io.github.charlietap.chasm.fixture.type.table.typeWord
-import io.github.charlietap.chasm.type.table.TypeWord
+import io.github.charlietap.chasm.type.table.TypeCode
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertSame
@@ -71,7 +71,7 @@ class ModuleDeclarationsFactoryTest {
             types = types,
             imports = listOf(functionImport, memoryImport),
             functions = listOf(function(index = 1, typeIndex = 0), function(index = 2, typeIndex = 1)),
-            tables = listOf(Table(Index.TableIndex(0u), table, expression(ReferenceInstruction.RefNull(abstractTypeWord(TypeWord.FUNC, nullable = true))))),
+            tables = listOf(Table(Index.TableIndex(0u), table, expression(ReferenceInstruction.RefNull(abstractTypeWord(TypeCode.FUNC, nullable = true))))),
             memories = listOf(Memory(Index.MemoryIndex(1u), memory)),
             tags = listOf(Tag(Index.TagIndex(0u), tag)),
             globals = listOf(Global(Index.GlobalIndex(0u), global, expression(NumericInstruction.I32Const(7)))),
@@ -80,14 +80,14 @@ class ModuleDeclarationsFactoryTest {
             elementSegments = listOf(
                 ElementSegment(
                     Index.ElementIndex(0u),
-                    abstractTypeWord(TypeWord.FUNC),
+                    abstractTypeWord(TypeCode.FUNC),
                     listOf(expression(ReferenceInstruction.RefFunc(Index.FunctionIndex(2u)))),
                     ElementSegment.Mode.Active(Index.TableIndex(0u), expression(NumericInstruction.I32Const(3))),
                 ),
-                ElementSegment(Index.ElementIndex(1u), abstractTypeWord(TypeWord.FUNC), emptyList(), ElementSegment.Mode.Passive),
+                ElementSegment(Index.ElementIndex(1u), abstractTypeWord(TypeCode.FUNC), emptyList(), ElementSegment.Mode.Passive),
                 ElementSegment(
                     Index.ElementIndex(2u),
-                    abstractTypeWord(TypeWord.FUNC),
+                    abstractTypeWord(TypeCode.FUNC),
                     emptyList(),
                     ElementSegment.Mode.Declarative,
                 ),
@@ -114,13 +114,13 @@ class ModuleDeclarationsFactoryTest {
             startFunction = Index.FunctionIndex(1u),
             elementSegments = listOf(
                 ElementSegmentDeclaration(
-                    abstractTypeWord(TypeWord.FUNC),
+                    abstractTypeWord(TypeCode.FUNC),
                     listOf(constantExpression(ConstantInstruction.RefFunc(Index.FunctionIndex(2u)))),
                     ElementSegmentDeclaration.Mode.Active(Index.TableIndex(0u), constantExpression(ConstantInstruction.I32Const(3))),
                 ),
-                ElementSegmentDeclaration(abstractTypeWord(TypeWord.FUNC), emptyList(), ElementSegmentDeclaration.Mode.Passive),
+                ElementSegmentDeclaration(abstractTypeWord(TypeCode.FUNC), emptyList(), ElementSegmentDeclaration.Mode.Passive),
                 ElementSegmentDeclaration(
-                    abstractTypeWord(TypeWord.FUNC),
+                    abstractTypeWord(TypeCode.FUNC),
                     emptyList(),
                     ElementSegmentDeclaration.Mode.Declarative,
                 ),
@@ -159,7 +159,7 @@ class ModuleDeclarationsFactoryTest {
             NumericInstruction.I64Mul,
             VectorInstruction.V128Const(ByteArray(16) { index -> (index + 1).toByte() }),
             VariableInstruction.GlobalGet(Index.GlobalIndex(4u)),
-            ReferenceInstruction.RefNull(abstractTypeWord(TypeWord.EXTERN, nullable = true)),
+            ReferenceInstruction.RefNull(abstractTypeWord(TypeCode.EXTERN, nullable = true)),
             ReferenceInstruction.RefFunc(Index.FunctionIndex(5u)),
             AggregateInstruction.StructNew(Index.TypeIndex(6u)),
             AggregateInstruction.StructNewDefault(Index.TypeIndex(7u)),

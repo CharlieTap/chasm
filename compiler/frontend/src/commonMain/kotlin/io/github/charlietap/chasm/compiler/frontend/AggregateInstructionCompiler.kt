@@ -42,6 +42,7 @@ import io.github.charlietap.chasm.compiler.frontend.operand.OperandSourceKind
 import io.github.charlietap.chasm.compiler.frontend.operand.isImmediate
 import io.github.charlietap.chasm.compiler.frontend.operand.sourceSlot
 import io.github.charlietap.chasm.type.table.CompositeKind
+import io.github.charlietap.chasm.type.table.TypeCode
 import io.github.charlietap.chasm.type.table.TypeWord
 import io.github.charlietap.chasm.type.table.Types
 
@@ -321,7 +322,7 @@ internal fun compileAggregateInstruction(
         val address = state.pop()
         val destination = destination(state, address)
         state.emitArrayLen(state.operandSlot(address), destination.slot, concreteArrayElement(address.type, state.compiler.types))
-        completeDestination(state, I32_TYPE, destination)
+        completeDestination(state, TypeWord.I32, destination)
     }
     is AggregateInstruction.ArrayFill -> {
         val elements = state.pop()
@@ -384,14 +385,14 @@ internal fun compileAggregateInstruction(
         val value = state.pop()
         val destination = destination(state, value)
         state.emitI31Get(instruction is AggregateInstruction.I31GetSigned, state.operandSlot(value), destination.slot)
-        completeDestination(state, I32_TYPE, destination)
+        completeDestination(state, TypeWord.I32, destination)
     }
     is AggregateInstruction.AnyConvertExtern,
     is AggregateInstruction.ExternConvertAny,
     -> {
         val value = state.pop()
         val destination = destination(state, value)
-        val outputHeapType = if (instruction is AggregateInstruction.AnyConvertExtern) TypeWord.ANY else TypeWord.EXTERN
+        val outputHeapType = if (instruction is AggregateInstruction.AnyConvertExtern) TypeCode.ANY else TypeCode.EXTERN
         if (instruction is AggregateInstruction.AnyConvertExtern) {
             state.emitAnyConvertExtern(state.operandSlot(value), destination.slot)
         } else {
@@ -412,23 +413,23 @@ private fun completeReferenceDestination(
     completeDestination(state, TypeWord.concrete(state.compiler.typeId(typeIndex), nullable = false), destination)
 }
 
-private val I31_REFERENCE_TYPE = TypeWord.abstract(TypeWord.I31, nullable = false)
+private val I31_REFERENCE_TYPE = TypeWord.abstract(TypeCode.I31, nullable = false)
 
 private fun packedType(field: TypeWord): PackedType? {
     return when (field.storage.bits) {
-        TypeWord.I8 -> PackedType.I8
-        TypeWord.I16 -> PackedType.I16
+        TypeCode.I8 -> PackedType.I8
+        TypeCode.I16 -> PackedType.I16
         else -> null
     }
 }
 
 private fun byteWidth(element: TypeWord): Int {
     return when (element.storage.bits) {
-        TypeWord.I8 -> Byte.SIZE_BYTES
-        TypeWord.I16 -> Short.SIZE_BYTES
-        TypeWord.I32, TypeWord.F32 -> Int.SIZE_BYTES
-        TypeWord.I64, TypeWord.F64 -> Long.SIZE_BYTES
-        TypeWord.V128 -> 2 * Long.SIZE_BYTES
+        TypeCode.I8 -> Byte.SIZE_BYTES
+        TypeCode.I16 -> Short.SIZE_BYTES
+        TypeCode.I32, TypeCode.F32 -> Int.SIZE_BYTES
+        TypeCode.I64, TypeCode.F64 -> Long.SIZE_BYTES
+        TypeCode.V128 -> 2 * Long.SIZE_BYTES
         else -> error("a reference has no width in bytes")
     }
 }
@@ -446,12 +447,12 @@ private fun concreteArrayElement(
 
     return when {
         element.isReference -> ArrayElement.REFERENCE
-        element.bits == TypeWord.I8 -> ArrayElement.I8
-        element.bits == TypeWord.I16 -> ArrayElement.I16
-        element.bits == TypeWord.I32 -> ArrayElement.I32
-        element.bits == TypeWord.I64 -> ArrayElement.I64
-        element.bits == TypeWord.F32 -> ArrayElement.F32
-        element.bits == TypeWord.F64 -> ArrayElement.F64
+        element.bits == TypeCode.I8 -> ArrayElement.I8
+        element.bits == TypeCode.I16 -> ArrayElement.I16
+        element.bits == TypeCode.I32 -> ArrayElement.I32
+        element.bits == TypeCode.I64 -> ArrayElement.I64
+        element.bits == TypeCode.F32 -> ArrayElement.F32
+        element.bits == TypeCode.F64 -> ArrayElement.F64
         else -> null
     }
 }

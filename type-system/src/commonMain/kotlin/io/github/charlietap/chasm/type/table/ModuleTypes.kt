@@ -4,7 +4,7 @@ import io.github.charlietap.chasm.InternalChasmApi
 
 @InternalChasmApi
 class ModuleTypes(
-    val types: Types,
+    val table: Types,
     private val ids: IntArray,
     val invalid: InvalidType?,
 ) {
@@ -24,14 +24,14 @@ class ModuleTypes(
         return this === other || other is ModuleTypes &&
             ids.contentEquals(other.ids) &&
             invalid == other.invalid &&
-            types == other.types
+            table == other.table
     }
 
     override fun hashCode(): Int {
 
         var hash = ids.contentHashCode()
         hash = 31 * hash + invalid.hashCode()
-        hash = 31 * hash + types.hashCode()
+        hash = 31 * hash + table.hashCode()
 
         return hash
     }

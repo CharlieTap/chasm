@@ -4,6 +4,7 @@ import io.github.charlietap.chasm.fixture.type.abstractHeapType
 import io.github.charlietap.chasm.fixture.type.concreteDefinedTypeHeapType
 import io.github.charlietap.chasm.fixture.type.concreteRecursiveTypeIndexHeapType
 import io.github.charlietap.chasm.fixture.type.finalSubType
+import io.github.charlietap.chasm.fixture.type.functionCompositeType
 import io.github.charlietap.chasm.fixture.type.openSubType
 import io.github.charlietap.chasm.fixture.type.recursiveType
 import io.github.charlietap.chasm.fixture.type.refNullReferenceType
@@ -71,5 +72,38 @@ class PublicTypeCanonicalizerTest {
         val canonicalizer = PublicTypeCanonicalizer(TypeCanonicalizer(seed = 0))
 
         val _ = assertFailsWith<IllegalArgumentException> { canonicalizer.id(DefinedType(recursiveType(), 1)) }
+    }
+
+    @Test
+    fun `a nested defined type outside its recursive type is refused`() {
+
+        val canonicalizer = PublicTypeCanonicalizer(TypeCanonicalizer(seed = 0))
+        val nested = DefinedType(recursiveType(), 1)
+
+        val _ = assertFailsWith<IllegalArgumentException> {
+            canonicalizer.word(refNullReferenceType(concreteDefinedTypeHeapType(nested)))
+        }
+    }
+
+    @Test
+    fun `a sub type of a final type is refused`() {
+
+        val canonicalizer = PublicTypeCanonicalizer(TypeCanonicalizer(seed = 0))
+        val superType = concreteDefinedTypeHeapType(DefinedType(recursiveType(listOf(finalSubType())), 0))
+        val type = DefinedType(recursiveType(listOf(openSubType(listOf(superType)))), 0)
+
+        val _ = assertFailsWith<IllegalArgumentException> { canonicalizer.id(type) }
+    }
+
+    @Test
+    fun `a sub type of another kind than its super type is refused`() {
+
+        val canonicalizer = PublicTypeCanonicalizer(TypeCanonicalizer(seed = 0))
+        val struct = openSubType(compositeType = structCompositeType())
+        val function = openSubType(listOf(concreteRecursiveTypeIndexHeapType(0)), functionCompositeType())
+
+        val _ = assertFailsWith<IllegalArgumentException> {
+            canonicalizer.id(DefinedType(recursiveType(listOf(struct, function)), 1))
+        }
     }
 }

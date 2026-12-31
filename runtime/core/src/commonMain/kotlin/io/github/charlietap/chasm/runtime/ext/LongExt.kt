@@ -14,6 +14,7 @@ import io.github.charlietap.chasm.runtime.exception.InvocationException
 import io.github.charlietap.chasm.runtime.value.ExecutionValue
 import io.github.charlietap.chasm.runtime.value.NumberValue
 import io.github.charlietap.chasm.runtime.value.ReferenceValue
+import io.github.charlietap.chasm.type.table.TypeCode
 import io.github.charlietap.chasm.type.table.TypeWord
 
 @InternalChasmApi
@@ -56,10 +57,10 @@ fun Long.toExecutionValue(
     type: TypeWord,
 ): ExecutionValue {
     return when (type.bits) {
-        TypeWord.I32 -> NumberValue.I32(toInt())
-        TypeWord.I64 -> NumberValue.I64(this)
-        TypeWord.F32 -> NumberValue.F32(Float.fromBits(toInt()))
-        TypeWord.F64 -> NumberValue.F64(Double.fromBits(this))
+        TypeCode.I32 -> NumberValue.I32(toInt())
+        TypeCode.I64 -> NumberValue.I64(this)
+        TypeCode.F32 -> NumberValue.F32(Float.fromBits(toInt()))
+        TypeCode.F64 -> NumberValue.F64(Double.fromBits(this))
         else -> toReferenceValue()
     }
 }

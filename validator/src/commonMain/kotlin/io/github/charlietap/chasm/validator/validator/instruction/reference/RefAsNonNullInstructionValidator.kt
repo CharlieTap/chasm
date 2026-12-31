@@ -5,7 +5,6 @@ import com.github.michaelbull.result.binding
 import io.github.charlietap.chasm.ast.instruction.ReferenceInstruction
 import io.github.charlietap.chasm.validator.context.ModuleValidationContext
 import io.github.charlietap.chasm.validator.error.ModuleValidatorError
-import io.github.charlietap.chasm.validator.ext.nonNull
 import io.github.charlietap.chasm.validator.ext.popReference
 import io.github.charlietap.chasm.validator.ext.push
 
@@ -14,5 +13,5 @@ internal fun RefAsNonNullInstructionValidator(
     instruction: ReferenceInstruction.RefAsNonNull,
 ): Result<Unit, ModuleValidatorError> = binding {
     val referenceType = context.popReference().bind()
-    context.push(referenceType.nonNull)
+    context.push(referenceType.nonNull())
 }

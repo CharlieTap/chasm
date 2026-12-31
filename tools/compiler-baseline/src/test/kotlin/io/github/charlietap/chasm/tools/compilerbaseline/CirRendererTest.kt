@@ -18,6 +18,7 @@ import io.github.charlietap.chasm.cir.ReferenceInstruction
 import io.github.charlietap.chasm.cir.TransferSource
 import io.github.charlietap.chasm.cir.TypeIndex
 import io.github.charlietap.chasm.fixture.cir.allInstructions
+import io.github.charlietap.chasm.type.table.TypeCode
 import io.github.charlietap.chasm.type.table.TypeWord
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -136,6 +137,6 @@ class CirRendererTest {
     )
 
     private companion object {
-        val funcRef = TypeWord.abstract(TypeWord.FUNC, nullable = true)
+        val funcRef = TypeWord.abstract(TypeCode.FUNC, nullable = true)
     }
 }

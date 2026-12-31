@@ -12,8 +12,8 @@ internal fun PackedTypeDecoder(
     context: ModuleDecoderContext,
 ): Result<TypeWord, WasmDecodeError> = binding {
     when (val encoded = context.reader.ubyte()) {
-        PACKED_TYPE_I8 -> TypeWord.number(TypeWord.I8)
-        PACKED_TYPE_I16 -> TypeWord.number(TypeWord.I16)
+        PACKED_TYPE_I8 -> TypeWord.I8
+        PACKED_TYPE_I16 -> TypeWord.I16
         else -> Err(TypeDecodeError.InvalidPackedType(encoded)).bind<TypeWord>()
     }
 }

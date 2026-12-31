@@ -37,17 +37,17 @@ internal inline fun IfInstructionValidator(
     val functionType = context.functionType(instruction.blockType).bind()
 
     context.popI32().bind()
-    context.popValues(functionType.inputs).bind()
+    context.popValues(functionType.parameters).bind()
 
     val label = Label(
         kind = LabelKind.IfThen,
-        inputs = functionType.inputs,
-        outputs = functionType.outputs,
+        inputs = functionType.parameters,
+        outputs = functionType.results,
         operandsDepth = context.operands.depth(),
         localChangesDepth = context.localChanges.size,
         unreachable = false,
     )
 
     context.labels.push(label)
-    context.pushValues(functionType.inputs)
+    context.pushValues(functionType.parameters)
 }

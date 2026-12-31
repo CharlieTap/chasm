@@ -20,6 +20,7 @@ import io.github.charlietap.chasm.decoder.reader.IOErrorWasmFileReader
 import io.github.charlietap.chasm.fixture.ast.module.elementIndex
 import io.github.charlietap.chasm.fixture.ast.module.functionIndex
 import io.github.charlietap.chasm.fixture.type.table.abstractTypeWord
+import io.github.charlietap.chasm.type.table.TypeCode
 import io.github.charlietap.chasm.type.table.TypeWord
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -47,7 +48,7 @@ class ElementSegmentDecoderTest {
         val expected = Ok(
             ElementSegment(
                 elementIndex,
-                abstractTypeWord(TypeWord.FUNC),
+                abstractTypeWord(TypeCode.FUNC),
                 listOf(
                     Expression(ReferenceInstruction.RefFunc(functionIndex1)),
                     Expression(ReferenceInstruction.RefFunc(functionIndex2)),
@@ -97,7 +98,7 @@ class ElementSegmentDecoderTest {
         val expected = Ok(
             ElementSegment(
                 elementIndex,
-                abstractTypeWord(TypeWord.FUNC),
+                abstractTypeWord(TypeCode.FUNC),
                 listOf(
                     Expression(ReferenceInstruction.RefFunc(functionIndex1)),
                     Expression(ReferenceInstruction.RefFunc(functionIndex2)),
@@ -149,7 +150,7 @@ class ElementSegmentDecoderTest {
         val expected = Ok(
             ElementSegment(
                 elementIndex,
-                abstractTypeWord(TypeWord.FUNC),
+                abstractTypeWord(TypeCode.FUNC),
                 listOf(
                     Expression(ReferenceInstruction.RefFunc(functionIndex1)),
                     Expression(ReferenceInstruction.RefFunc(functionIndex2)),
@@ -208,7 +209,7 @@ class ElementSegmentDecoderTest {
         val expected = Ok(
             ElementSegment(
                 elementIndex,
-                abstractTypeWord(TypeWord.FUNC),
+                abstractTypeWord(TypeCode.FUNC),
                 listOf(
                     Expression(ReferenceInstruction.RefFunc(functionIndex1)),
                     Expression(ReferenceInstruction.RefFunc(functionIndex2)),
@@ -261,7 +262,7 @@ class ElementSegmentDecoderTest {
         val expected = Ok(
             ElementSegment(
                 elementIndex,
-                abstractTypeWord(TypeWord.FUNC, nullable = true),
+                abstractTypeWord(TypeCode.FUNC, nullable = true),
                 emptyList(),
                 mode,
             ),
@@ -315,7 +316,7 @@ class ElementSegmentDecoderTest {
         val expected = Ok(
             ElementSegment(
                 elementIndex,
-                abstractTypeWord(TypeWord.FUNC, nullable = true),
+                abstractTypeWord(TypeCode.FUNC, nullable = true),
                 emptyList(),
                 mode,
             ),
@@ -323,7 +324,7 @@ class ElementSegmentDecoderTest {
 
         val referenceTypeDecoder: Decoder<TypeWord> = { _context ->
             assertEquals(context, _context)
-            Ok(abstractTypeWord(TypeWord.FUNC, nullable = true))
+            Ok(abstractTypeWord(TypeCode.FUNC, nullable = true))
         }
 
         val vectorExpressionDecoder: VectorDecoder<Expression> = { _, _ ->
@@ -372,7 +373,7 @@ class ElementSegmentDecoderTest {
         val expected = Ok(
             ElementSegment(
                 elementIndex,
-                abstractTypeWord(TypeWord.FUNC, nullable = true),
+                abstractTypeWord(TypeCode.FUNC, nullable = true),
                 emptyList(),
                 mode,
             ),
@@ -384,7 +385,7 @@ class ElementSegmentDecoderTest {
 
         val referenceTypeDecoder: Decoder<TypeWord> = { _context ->
             assertEquals(context, _context)
-            Ok(abstractTypeWord(TypeWord.FUNC, nullable = true))
+            Ok(abstractTypeWord(TypeCode.FUNC, nullable = true))
         }
 
         val tableIndexDecoder: Decoder<Index.TableIndex> = { _ ->
@@ -435,7 +436,7 @@ class ElementSegmentDecoderTest {
         val expected = Ok(
             ElementSegment(
                 elementIndex,
-                abstractTypeWord(TypeWord.FUNC, nullable = true),
+                abstractTypeWord(TypeCode.FUNC, nullable = true),
                 emptyList(),
                 mode,
             ),
@@ -443,7 +444,7 @@ class ElementSegmentDecoderTest {
 
         val referenceTypeDecoder: Decoder<TypeWord> = { _context ->
             assertEquals(context, _context)
-            Ok(abstractTypeWord(TypeWord.FUNC, nullable = true))
+            Ok(abstractTypeWord(TypeCode.FUNC, nullable = true))
         }
 
         val vectorExpressionDecoder: VectorDecoder<Expression> = { _, _ ->

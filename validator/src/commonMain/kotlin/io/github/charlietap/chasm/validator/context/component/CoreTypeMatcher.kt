@@ -2,26 +2,22 @@ package io.github.charlietap.chasm.validator.context.component
 
 import io.github.charlietap.chasm.type.DefinedType
 import io.github.charlietap.chasm.type.GlobalType
-import io.github.charlietap.chasm.type.Limits
 import io.github.charlietap.chasm.type.MemoryType
-import io.github.charlietap.chasm.type.Mutability
 import io.github.charlietap.chasm.type.TableType
 import io.github.charlietap.chasm.type.TagType
-import io.github.charlietap.chasm.type.table.PublicTypeCanonicalizer
-import io.github.charlietap.chasm.type.table.TypeCanonicalizer
-import io.github.charlietap.chasm.type.table.TypeWord
-import io.github.charlietap.chasm.validator.ext.word
+import io.github.charlietap.chasm.type.table.ImportTypeMatcher
+import io.github.charlietap.chasm.type.table.StoreTypes
 
-internal class CoreTypeMatcher {
-
-    private val canonicalizer = TypeCanonicalizer()
-    private val publicTypes = PublicTypeCanonicalizer(canonicalizer)
+internal class CoreTypeMatcher(
+    private val types: StoreTypes,
+    private val importTypeMatcher: ImportTypeMatcher,
+) {
 
     fun function(
         actual: DefinedType,
         expected: DefinedType,
     ): Boolean {
-        return canonicalizer.types.isSubType(publicTypes.id(actual), publicTypes.id(expected))
+        return importTypeMatcher.function(types.rtt(actual), types.rtt(expected))
     }
 
     fun table(
@@ -29,24 +25,21 @@ internal class CoreTypeMatcher {
         expected: TableType,
     ): Boolean {
         return actual.addressType == expected.addressType &&
-            publicTypes.word(actual.referenceType) == publicTypes.word(expected.referenceType) &&
-            limits(actual.limits, expected.limits)
+            importTypeMatcher.table(types.tableType(actual), types.tableType(expected))
     }
 
     fun memory(
         actual: MemoryType,
         expected: MemoryType,
     ): Boolean {
-        return actual.addressType == expected.addressType &&
-            actual.shared == expected.shared &&
-            limits(actual.limits, expected.limits)
+        return actual.addressType == expected.addressType && importTypeMatcher.memory(actual, expected)
     }
 
     fun global(
         actual: GlobalType,
         expected: GlobalType,
     ): Boolean {
-        return canonicalizer.types.matchesField(word(actual), word(expected))
+        return importTypeMatcher.global(types.word(actual), types.word(expected))
     }
 
     fun tag(
@@ -54,23 +47,6 @@ internal class CoreTypeMatcher {
         expected: TagType,
     ): Boolean {
         return actual.attribute == expected.attribute &&
-            canonicalizer.types.matchesComposite(publicTypes.id(actual.type), publicTypes.id(expected.type))
-    }
-
-    private fun word(type: GlobalType): TypeWord {
-        val word = publicTypes.word(type.valueType)
-        return if (type.mutability == Mutability.Var) word.mutable() else word
-    }
-
-    private fun limits(
-        actual: Limits,
-        expected: Limits,
-    ): Boolean {
-
-        val actualMax = actual.max
-        val expectedMax = expected.max
-
-        return actual.min >= expected.min &&
-            (expectedMax == null || actualMax != null && actualMax <= expectedMax)
+            types.table.matchesComposite(types.rtt(actual.type).value, types.rtt(expected.type).value)
     }
 }

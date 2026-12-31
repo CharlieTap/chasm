@@ -35,7 +35,7 @@ internal inline fun ComponentResourceTypeResolver(
             .bind<Unit>()
     }
 
-    if (type.representation != TypeWord.I32_WORD) {
+    if (type.representation != TypeWord.I32) {
         Err(ComponentValidatorError.InvalidType("resource representation must be i32")).bind<Unit>()
     }
     type.destructor?.let { destructor ->

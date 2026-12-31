@@ -16,6 +16,7 @@ import io.github.charlietap.chasm.decoder.decoder.type.reference.ReferenceTypeDe
 import io.github.charlietap.chasm.decoder.decoder.vector.VectorDecoder
 import io.github.charlietap.chasm.decoder.error.SectionDecodeError
 import io.github.charlietap.chasm.decoder.error.WasmDecodeError
+import io.github.charlietap.chasm.type.table.TypeCode
 import io.github.charlietap.chasm.type.table.TypeWord
 
 internal fun ElementSegmentDecoder(
@@ -56,14 +57,14 @@ internal inline fun ElementSegmentDecoder(
                 Expression(listOf(ReferenceInstruction.RefFunc(idx)))
             }
 
-            ElementSegment(elemIndexPlaceholder, TypeWord.abstract(TypeWord.FUNC, nullable = false), expressions, mode)
+            ElementSegment(elemIndexPlaceholder, TypeWord.abstract(TypeCode.FUNC, nullable = false), expressions, mode)
         }
         SEGMENT_TYPE_PASSIVE_FUNCREFS -> {
 
             val elemKind = elementKindDecoder(context).bind()
             val refType = elemKind.let { kind ->
                 when (kind) {
-                    ElementKind.FuncRef -> TypeWord.abstract(TypeWord.FUNC, nullable = false)
+                    ElementKind.FuncRef -> TypeWord.abstract(TypeCode.FUNC, nullable = false)
                 }
             }
 
@@ -86,7 +87,7 @@ internal inline fun ElementSegmentDecoder(
             val elemKind = elementKindDecoder(context).bind()
             val refType = elemKind.let { kind ->
                 when (kind) {
-                    ElementKind.FuncRef -> TypeWord.abstract(TypeWord.FUNC, nullable = false)
+                    ElementKind.FuncRef -> TypeWord.abstract(TypeCode.FUNC, nullable = false)
                 }
             }
 
@@ -102,7 +103,7 @@ internal inline fun ElementSegmentDecoder(
             val elemKind = elementKindDecoder(context).bind()
             val refType = elemKind.let { kind ->
                 when (kind) {
-                    ElementKind.FuncRef -> TypeWord.abstract(TypeWord.FUNC, nullable = false)
+                    ElementKind.FuncRef -> TypeWord.abstract(TypeCode.FUNC, nullable = false)
                 }
             }
 
@@ -122,7 +123,7 @@ internal inline fun ElementSegmentDecoder(
 
             val expressions = expressionVectorDecoder(context, expressionDecoder).bind()
 
-            ElementSegment(elemIndexPlaceholder, TypeWord.abstract(TypeWord.FUNC, nullable = true), expressions.vector, mode)
+            ElementSegment(elemIndexPlaceholder, TypeWord.abstract(TypeCode.FUNC, nullable = true), expressions.vector, mode)
         }
         SEGMENT_TYPE_PASSIVE_MANY_EXPRESSIONS -> {
 

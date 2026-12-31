@@ -59,6 +59,7 @@ import io.github.charlietap.chasm.type.TableType
 import io.github.charlietap.chasm.type.TagType
 import io.github.charlietap.chasm.type.ValueType
 import io.github.charlietap.chasm.type.ext.definedType
+import io.github.charlietap.chasm.type.table.RTT
 
 internal class ManagedStoreEngine(
     private val storeRuntime: StoreRuntime,
@@ -656,7 +657,7 @@ internal class ManagedStoreEngine(
         actual: HostGcType,
         expected: HostGcType,
     ): Boolean {
-        return managedStore.rtts.isSubType(actual.id, expected.id)
+        return managedStore.rtts.isSubType(RTT(actual.id), RTT(expected.id))
     }
 
     override fun allocateStruct(

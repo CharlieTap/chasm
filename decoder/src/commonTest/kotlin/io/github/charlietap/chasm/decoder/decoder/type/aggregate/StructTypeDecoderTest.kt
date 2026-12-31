@@ -42,9 +42,9 @@ class StructTypeDecoderTest {
 
         val canonicalizer = TypeCanonicalizer()
         val _ = canonicalizer.recursiveType(1) {
-            subType(CompositeKind.Struct, final = true, superType = Types.NO_SUPER_TYPE)
-            assertEquals(Ok(Unit), StructTypeDecoder(context, this, fieldTypeDecoder, vectorLengthDecoder))
-            endSubType()
+            subType(CompositeKind.Struct, final = true, superType = Types.NO_SUPER_TYPE) {
+                assertEquals(Ok(Unit), StructTypeDecoder(context, this, fieldTypeDecoder, vectorLengthDecoder))
+            }
         }
 
         val structType = structType(

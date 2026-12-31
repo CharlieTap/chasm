@@ -14,10 +14,13 @@ class ModuleTypesBuilderTest {
     fun `a type index inside the recursive type being read is the id it will get`() {
 
         val builder = ModuleTypesBuilder()
+        val actual = mutableListOf<Int>()
         builder.declare(5)
-        builder.beginRecursiveType(2)
 
-        val actual = List(4) { typeIndex -> builder.id(typeIndex) }
+        val _ = builder.recursiveType(2) {
+            repeat(4) { typeIndex -> actual += builder.id(typeIndex) }
+            reject(Rejection.UnknownType)
+        }
 
         assertEquals(listOf(5, 0, 1, TypeWord.UNKNOWN_ID), actual)
     }
@@ -27,14 +30,11 @@ class ModuleTypesBuilderTest {
 
         val builder = ModuleTypesBuilder()
         repeat(2) {
-            builder.beginRecursiveType(2)
-            val id = builder.canonicalizer.recursiveType(2) {
+            val _ = builder.recursiveType(2) {
                 repeat(2) {
-                    subType(CompositeKind.Struct, final = false, superType = Types.NO_SUPER_TYPE)
-                    endSubType()
+                    subType(CompositeKind.Struct, final = false, superType = Types.NO_SUPER_TYPE) {}
                 }
             }
-            builder.endRecursiveType(id)
         }
 
         assertEquals(listOf(0, 1, 0, 1), builder.build().ids().toList())
@@ -45,15 +45,22 @@ class ModuleTypesBuilderTest {
 
         val builder = ModuleTypesBuilder()
         listOf(Rejection.TooManySuperTypes, Rejection.UnknownType).forEach { rejection ->
-            builder.beginRecursiveType(2)
-            val id = builder.canonicalizer.recursiveType(2) {
+            val _ = builder.recursiveType(2) {
                 reject(rejection)
             }
-            builder.endRecursiveType(id)
         }
-        val actual = builder.build()
 
-        assertEquals(InvalidType(0, Rejection.TooManySuperTypes), actual.invalid)
-        assertEquals(List(4) { TypeWord.UNKNOWN_ID }, actual.ids().toList())
+        assertEquals(InvalidType(0, Rejection.TooManySuperTypes), builder.build().invalid)
+    }
+
+    @Test
+    fun `the types of a rejected recursive type are unknown`() {
+
+        val builder = ModuleTypesBuilder()
+        val _ = builder.recursiveType(2) {
+            reject(Rejection.UnknownType)
+        }
+
+        assertEquals(List(2) { TypeWord.UNKNOWN_ID }, builder.build().ids().toList())
     }
 }

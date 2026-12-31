@@ -20,7 +20,7 @@ class RttTests(
 
     fun test(typeIndex: Int): RttTest {
 
-        val types = moduleTypes.types
+        val types = moduleTypes.table
         val id = moduleTypes.id(typeIndex)
         val baseClass = if (types.compositeKind(id) == CompositeKind.Array) COMPILED_ARRAY else COMPILED_STRUCT
 

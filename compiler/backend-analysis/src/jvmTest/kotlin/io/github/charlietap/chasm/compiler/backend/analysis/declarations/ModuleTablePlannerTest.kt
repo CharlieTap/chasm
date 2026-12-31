@@ -57,7 +57,7 @@ import io.github.charlietap.chasm.fixture.type.table.i32TypeWord
 import io.github.charlietap.chasm.fixture.type.table.i64TypeWord
 import io.github.charlietap.chasm.fixture.type.table.moduleTypes
 import io.github.charlietap.chasm.type.table.ModuleTypes
-import io.github.charlietap.chasm.type.table.TypeWord
+import io.github.charlietap.chasm.type.table.TypeCode
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -75,7 +75,7 @@ class ModuleTablePlannerTest {
         )
         val planner = moduleTablePlanner(
             declarations,
-            TypeNames(ModuleTypes.Empty.types),
+            TypeNames(ModuleTypes.Empty.table),
             StructLanes(StoragePlans(ModuleTypes.Empty, STORAGE_FAMILY), ModuleTypes.Empty, StructSizes(ArtifactTarget.HOTSPOT)),
             ReferencedSegments(
                 BindingPlan(ModuleIndexSpaces(module()), FunctionCensus(booleanArrayOf()), FunctionCensus(booleanArrayOf()), BindingLimits(8_000, 200)),
@@ -110,7 +110,7 @@ class ModuleTablePlannerTest {
             listOf(finalSubType(compositeType = functionCompositeType(functionType(results = resultType(listOf(i64ValueType())))))),
         )
         val types = moduleTypes(listOf(pair, single, pair))
-        val names = TypeNames(types.types)
+        val names = TypeNames(types.table)
         val planner = moduleTablePlanner(
             moduleDeclarations(types = types),
             names,
@@ -134,7 +134,7 @@ class ModuleTablePlannerTest {
         val declarations = moduleDeclarations(
             imports = listOf(
                 Import(nameValue("env"), nameValue("f"), functionImportDescriptor(typeIndex(3u))),
-                Import(nameValue("env"), nameValue("t"), tableImportDescriptor(canonicalTableType(i32AddressType(), abstractTypeWord(TypeWord.FUNC, nullable = true), limits(1u)))),
+                Import(nameValue("env"), nameValue("t"), tableImportDescriptor(canonicalTableType(i32AddressType(), abstractTypeWord(TypeCode.FUNC, nullable = true), limits(1u)))),
                 Import(nameValue("env"), nameValue("m"), memoryImportDescriptor(memoryType(i32AddressType(), limits(1u)))),
                 Import(nameValue("env"), nameValue("g"), globalImportDescriptor(i32TypeWord())),
                 Import(nameValue("env"), nameValue("e"), tagImportDescriptor(moduleTagType(typeIndex = typeIndex(5u)))),
@@ -142,7 +142,7 @@ class ModuleTablePlannerTest {
             functionTypeIndices = intArrayOf(4),
             tables = listOf(
                 TableDeclaration(
-                    canonicalTableType(i32AddressType(), abstractTypeWord(TypeWord.EXTERN, nullable = true), limits(2u)),
+                    canonicalTableType(i32AddressType(), abstractTypeWord(TypeCode.EXTERN, nullable = true), limits(2u)),
                     constantExpression(ConstantInstruction.RefNull),
                 ),
             ),
@@ -164,7 +164,7 @@ class ModuleTablePlannerTest {
         )
         val planner = moduleTablePlanner(
             declarations,
-            TypeNames(ModuleTypes.Empty.types),
+            TypeNames(ModuleTypes.Empty.table),
             StructLanes(StoragePlans(ModuleTypes.Empty, STORAGE_FAMILY), ModuleTypes.Empty, StructSizes(ArtifactTarget.HOTSPOT)),
             ReferencedSegments(
                 BindingPlan(ModuleIndexSpaces(module()), FunctionCensus(booleanArrayOf()), FunctionCensus(booleanArrayOf()), BindingLimits(8_000, 200)),
@@ -179,8 +179,8 @@ class ModuleTablePlannerTest {
             listOf(
                 ExportRow.Function("f0", 0, 3, null, null),
                 ExportRow.Function("f1", 1, 4, null, null),
-                ExportRow.Table("t0", 0, canonicalTableType(i32AddressType(), abstractTypeWord(TypeWord.FUNC, nullable = true), limits(1u))),
-                ExportRow.Table("t1", 1, canonicalTableType(i32AddressType(), abstractTypeWord(TypeWord.EXTERN, nullable = true), limits(2u))),
+                ExportRow.Table("t0", 0, canonicalTableType(i32AddressType(), abstractTypeWord(TypeCode.FUNC, nullable = true), limits(1u))),
+                ExportRow.Table("t1", 1, canonicalTableType(i32AddressType(), abstractTypeWord(TypeCode.EXTERN, nullable = true), limits(2u))),
                 ExportRow.Memory("m0", 0, memoryType(i32AddressType(), limits(1u))),
                 ExportRow.Memory("m1", 1, memoryType(i32AddressType(), limits(2u))),
                 ExportRow.Global("g0", 0, i32TypeWord()),

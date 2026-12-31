@@ -84,7 +84,12 @@ class EntryPlanner(
         val groupOf = IntArray(spaces.functionCount) { NO_GROUP }
         val idOf = IntArray(spaces.functionCount) { NO_GROUP }
         for ((bucket, members) in buckets) {
-            val limit = if (bucket.kind == BucketKind.Residual) limits.residualGroup else limits.calledTypeGroup
+            val limit = when (bucket) {
+                is EntryBucket.Residual -> limits.residualGroup
+                is EntryBucket.NamedType,
+                is EntryBucket.NamedAncestor,
+                -> limits.calledTypeGroup
+            }
             for (chunk in members.chunked(limit)) {
                 val number = groups.size
                 val signature = signatures.id(spaces.functionTypeIndex(FunctionIndex(chunk.first())))
@@ -109,20 +114,20 @@ class EntryPlanner(
     ): EntryBucket {
 
         if (limits.grouping == EntryGrouping.Shape || (limits.referencedOnly && !referenced[function])) {
-            return EntryBucket(shape, BucketKind.Residual, Types.NO_TYPE)
+            return EntryBucket.Residual(shape)
         }
 
         val id = types.id(type)
         if (named[id]) {
-            return EntryBucket(shape, BucketKind.NamedType, id)
+            return EntryBucket.NamedType(shape, id)
         }
 
-        val ancestor = nearestAncestor(id, types.types, named)
-        if (ancestor != Types.NO_SUPER_TYPE) {
-            return EntryBucket(shape, BucketKind.NamedAncestor, ancestor)
+        val ancestor = nearestAncestor(id, types.table, named)
+        if (ancestor != null) {
+            return EntryBucket.NamedAncestor(shape, ancestor)
         }
 
-        return EntryBucket(shape, BucketKind.Residual, Types.NO_TYPE)
+        return EntryBucket.Residual(shape)
     }
 
     private fun namedTypes(
@@ -130,7 +135,7 @@ class EntryPlanner(
         types: ModuleTypes,
     ): BooleanArray {
 
-        val named = BooleanArray(types.types.size)
+        val named = BooleanArray(types.table.size)
         for (summary in summaries) {
             for (type in summary.indirectTypes) {
                 named[types.id(type)] = true
@@ -144,14 +149,14 @@ class EntryPlanner(
         id: Int,
         types: Types,
         named: BooleanArray,
-    ): Int {
+    ): Int? {
 
         var ancestor = types.superType(id)
         while (ancestor != Types.NO_SUPER_TYPE && !named[ancestor]) {
             ancestor = types.superType(ancestor)
         }
 
-        return ancestor
+        return ancestor.takeUnless { id -> id == Types.NO_SUPER_TYPE }
     }
 
     private fun referencedFunctions(
@@ -169,17 +174,22 @@ class EntryPlanner(
         return referenced
     }
 
-    private enum class BucketKind {
-        NamedType,
-        NamedAncestor,
-        Residual,
-    }
+    private sealed interface EntryBucket {
 
-    private data class EntryBucket(
-        val shape: EntryShape,
-        val kind: BucketKind,
-        val type: Int,
-    )
+        val shape: EntryShape
+
+        data class NamedType(
+            override val shape: EntryShape,
+            val id: Int,
+        ) : EntryBucket
+
+        data class NamedAncestor(
+            override val shape: EntryShape,
+            val id: Int,
+        ) : EntryBucket
+
+        data class Residual(override val shape: EntryShape) : EntryBucket
+    }
 
     private companion object {
         const val NO_GROUP = -1

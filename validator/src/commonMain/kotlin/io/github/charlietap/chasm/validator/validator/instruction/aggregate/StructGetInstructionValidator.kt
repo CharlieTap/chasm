@@ -11,14 +11,14 @@ import io.github.charlietap.chasm.validator.error.TypeValidatorError
 import io.github.charlietap.chasm.validator.ext.pop
 import io.github.charlietap.chasm.validator.ext.push
 import io.github.charlietap.chasm.validator.ext.structField
-import io.github.charlietap.chasm.validator.ext.structType
+import io.github.charlietap.chasm.validator.ext.structTypeId
 
 internal fun StructGetInstructionValidator(
     context: ModuleValidationContext,
     instruction: AggregateInstruction.StructGet,
 ): Result<Unit, ModuleValidatorError> = binding {
 
-    val id = context.structType(instruction.typeIndex).bind()
+    val id = context.structTypeId(instruction.typeIndex).bind()
     val field = context.structField(id, instruction.fieldIndex).bind()
 
     if (field.isPacked) {

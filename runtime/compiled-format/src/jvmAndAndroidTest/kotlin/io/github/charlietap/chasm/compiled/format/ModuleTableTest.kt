@@ -22,7 +22,7 @@ import io.github.charlietap.chasm.type.StorageType
 import io.github.charlietap.chasm.type.StructType
 import io.github.charlietap.chasm.type.SubType
 import io.github.charlietap.chasm.type.table.ModuleTypes
-import io.github.charlietap.chasm.type.table.TypeWord
+import io.github.charlietap.chasm.type.table.TypeCode
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -37,8 +37,9 @@ class ModuleTableTest {
 
         val subTypes = listOf(
             SubType.Final(emptyList(), CompositeType.Function(functionType(params = resultType(listOf(i32ValueType())), results = resultType(listOf(i64ValueType()))))),
+            SubType.Open(emptyList(), CompositeType.Struct(StructType(emptyList()))),
             SubType.Open(
-                listOf(ConcreteHeapType.RecursiveTypeIndex(0)),
+                listOf(ConcreteHeapType.RecursiveTypeIndex(1)),
                 CompositeType.Struct(StructType(listOf(FieldType(StorageType.Packed(PackedType.I8), Mutability.Var)))),
             ),
         )
@@ -54,14 +55,14 @@ class ModuleTableTest {
                 ExportRow.Memory("memory", 0, memoryType(i32AddressType(), limits(1u, 2u))),
             ),
             functions = FunctionSection(1, intArrayOf(0)),
-            tables = listOf(TableRow(canonicalTableType(i32AddressType(), abstractTypeWord(TypeWord.FUNC, nullable = true), limits(4u)), ValueSource.Program(0))),
+            tables = listOf(TableRow(canonicalTableType(i32AddressType(), abstractTypeWord(TypeCode.FUNC, nullable = true), limits(4u)), ValueSource.Program(0))),
             memories = listOf(memoryType(i32AddressType(), limits(1u, 2u))),
             tags = intArrayOf(0),
             globals = GlobalSection(
                 listOf(i64TypeWord().mutable()),
                 listOf(GlobalRow(0, ValueSource.Bits(-7L)), GlobalRow(0, ValueSource.Global(0))),
             ),
-            elements = listOf(ElementRow(3, abstractTypeWord(TypeWord.FUNC, nullable = true), listOf(ValueSource.Function(1), ValueSource.Program(0)))),
+            elements = listOf(ElementRow(3, abstractTypeWord(TypeCode.FUNC, nullable = true), listOf(ValueSource.Function(1), ValueSource.Program(0)))),
             data = listOf(DataRow(2, 4L, 2)),
             tableSteps = listOf(
                 TableStep.CopyElement(0, ValueSource.Bits(0L), 0),
@@ -78,7 +79,7 @@ class ModuleTableTest {
         val header = reader.header(resource.bytes)
         val table = reader.table(resource.bytes.copyOf(header.tableLength))
         val section = table.types()
-        val types = section.moduleTypes.types
+        val types = section.moduleTypes.table
 
         assertEquals(resource.key, header.key)
         assertEquals(resource.bytes.size.toLong(), header.resourceLength)

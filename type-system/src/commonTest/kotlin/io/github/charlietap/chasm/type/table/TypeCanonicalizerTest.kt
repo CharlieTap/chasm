@@ -3,9 +3,7 @@ package io.github.charlietap.chasm.type.table
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
-import kotlin.test.assertTrue
 
 class TypeCanonicalizerTest {
 
@@ -16,9 +14,9 @@ class TypeCanonicalizerTest {
 
         val ids = List(2) {
             canonicalizer.recursiveType(1) {
-                subType(CompositeKind.Struct, final = true, superType = Types.NO_SUPER_TYPE)
-                put(TypeWord.number(TypeWord.I32))
-                endSubType()
+                subType(CompositeKind.Struct, final = true, superType = Types.NO_SUPER_TYPE) {
+                    type(TypeWord.I32)
+                }
             }
         }
 
@@ -32,9 +30,9 @@ class TypeCanonicalizerTest {
 
         repeat(2) {
             val _ = canonicalizer.recursiveType(1) {
-                subType(CompositeKind.Array, final = true, superType = Types.NO_SUPER_TYPE)
-                put(TypeWord.number(TypeWord.I8))
-                endSubType()
+                subType(CompositeKind.Array, final = true, superType = Types.NO_SUPER_TYPE) {
+                    type(TypeWord.I8)
+                }
             }
         }
 
@@ -45,22 +43,22 @@ class TypeCanonicalizerTest {
     fun `one difference in a struct makes a different type`() {
 
         val canonicalizer = TypeCanonicalizer(seed = 0)
-        val i32 = TypeWord.number(TypeWord.I32)
-        val any = TypeWord.abstract(TypeWord.ANY, nullable = true)
+        val i32 = TypeWord.I32
+        val any = TypeWord.abstract(TypeCode.ANY, nullable = true)
         val variants = listOf(
             true to listOf(i32, any),
             false to listOf(i32, any),
             true to listOf(any, i32),
             true to listOf(i32.mutable(), any),
-            true to listOf(i32, TypeWord.abstract(TypeWord.ANY, nullable = false)),
+            true to listOf(i32, TypeWord.abstract(TypeCode.ANY, nullable = false)),
             true to listOf(i32),
         )
 
         val ids = variants.map { (final, fields) ->
             canonicalizer.recursiveType(1) {
-                subType(CompositeKind.Struct, final, Types.NO_SUPER_TYPE)
-                fields.forEach { field -> put(field) }
-                endSubType()
+                subType(CompositeKind.Struct, final, Types.NO_SUPER_TYPE) {
+                    fields.forEach { field -> type(field) }
+                }
             }
         }
 
@@ -74,10 +72,10 @@ class TypeCanonicalizerTest {
 
         val ids = listOf(1, 0).map { parameterCount ->
             canonicalizer.recursiveType(1) {
-                subType(CompositeKind.Function, final = true, superType = Types.NO_SUPER_TYPE)
-                count(parameterCount)
-                put(TypeWord.number(TypeWord.I32))
-                endSubType()
+                subType(CompositeKind.Function, final = true, superType = Types.NO_SUPER_TYPE) {
+                    parameterCount(parameterCount)
+                    type(TypeWord.I32)
+                }
             }
         }
 
@@ -93,11 +91,11 @@ class TypeCanonicalizerTest {
         val ids = listOf(kinds, kinds.reversed()).map { order ->
             canonicalizer.recursiveType(2) {
                 order.forEach { kind ->
-                    subType(kind, final = true, superType = Types.NO_SUPER_TYPE)
-                    if (kind == CompositeKind.Function) {
-                        count(0)
+                    subType(kind, final = true, superType = Types.NO_SUPER_TYPE) {
+                        if (kind == CompositeKind.Function) {
+                            parameterCount(0)
+                        }
                     }
-                    endSubType()
                 }
             }
         }
@@ -110,15 +108,14 @@ class TypeCanonicalizerTest {
 
         val canonicalizer = TypeCanonicalizer(seed = 0)
         val _ = canonicalizer.recursiveType(1) {
-            subType(CompositeKind.Struct, final = true, superType = Types.NO_SUPER_TYPE)
-            endSubType()
+            subType(CompositeKind.Struct, final = true, superType = Types.NO_SUPER_TYPE) {}
         }
 
         val ids = List(2) {
             canonicalizer.recursiveType(1) {
-                subType(CompositeKind.Struct, final = true, superType = Types.NO_SUPER_TYPE)
-                put(TypeWord.concrete(first, nullable = true))
-                endSubType()
+                subType(CompositeKind.Struct, final = true, superType = Types.NO_SUPER_TYPE) {
+                    type(TypeWord.concrete(firstId, nullable = true))
+                }
             }
         }
 
@@ -130,15 +127,15 @@ class TypeCanonicalizerTest {
 
         val canonicalizer = TypeCanonicalizer(seed = 0)
         val itself = canonicalizer.recursiveType(1) {
-            subType(CompositeKind.Struct, final = true, superType = Types.NO_SUPER_TYPE)
-            put(TypeWord.concrete(first, nullable = true))
-            endSubType()
+            subType(CompositeKind.Struct, final = true, superType = Types.NO_SUPER_TYPE) {
+                type(TypeWord.concrete(firstId, nullable = true))
+            }
         }
 
         val outside = canonicalizer.recursiveType(1) {
-            subType(CompositeKind.Struct, final = true, superType = Types.NO_SUPER_TYPE)
-            put(TypeWord.concrete(itself, nullable = true))
-            endSubType()
+            subType(CompositeKind.Struct, final = true, superType = Types.NO_SUPER_TYPE) {
+                type(TypeWord.concrete(itself, nullable = true))
+            }
         }
 
         assertNotEquals(itself, outside)
@@ -148,19 +145,19 @@ class TypeCanonicalizerTest {
     fun `references to different earlier types make different types`() {
 
         val canonicalizer = TypeCanonicalizer(seed = 0)
-        val earlier = listOf(TypeWord.I32, TypeWord.I64).map { code ->
+        val earlier = listOf(TypeCode.I32, TypeCode.I64).map { code ->
             canonicalizer.recursiveType(1) {
-                subType(CompositeKind.Array, final = true, superType = Types.NO_SUPER_TYPE)
-                put(TypeWord.number(code))
-                endSubType()
+                subType(CompositeKind.Array, final = true, superType = Types.NO_SUPER_TYPE) {
+                    type(TypeWord.number(code))
+                }
             }
         }
 
         val ids = earlier.map { id ->
             canonicalizer.recursiveType(1) {
-                subType(CompositeKind.Array, final = true, superType = Types.NO_SUPER_TYPE)
-                put(TypeWord.concrete(id, nullable = true))
-                endSubType()
+                subType(CompositeKind.Array, final = true, superType = Types.NO_SUPER_TYPE) {
+                    type(TypeWord.concrete(id, nullable = true))
+                }
             }
         }
 
@@ -183,9 +180,9 @@ class TypeCanonicalizerTest {
         val canonicalizer = TypeCanonicalizer(seed = 0)
 
         val id = canonicalizer.recursiveType(1) {
-            subType(CompositeKind.Struct, final = true, superType = Types.NO_SUPER_TYPE)
-            put(TypeWord.concrete(TypeWord.UNKNOWN_ID, nullable = true))
-            endSubType()
+            subType(CompositeKind.Struct, final = true, superType = Types.NO_SUPER_TYPE) {
+                type(TypeWord.concrete(TypeWord.UNKNOWN_ID, nullable = true))
+            }
         }
 
         assertEquals(Types.NO_TYPE to Rejection.UnknownType, id to canonicalizer.rejection)
@@ -197,8 +194,7 @@ class TypeCanonicalizerTest {
         val canonicalizer = TypeCanonicalizer(seed = 0)
 
         val id = canonicalizer.recursiveType(1) {
-            subType(CompositeKind.Struct, final = true, superType = TypeWord.UNKNOWN_ID)
-            endSubType()
+            subType(CompositeKind.Struct, final = true, superType = TypeWord.UNKNOWN_ID) {}
         }
 
         assertEquals(Types.NO_TYPE to Rejection.UnknownType, id to canonicalizer.rejection)
@@ -210,8 +206,7 @@ class TypeCanonicalizerTest {
         val canonicalizer = TypeCanonicalizer(seed = 0)
 
         val id = canonicalizer.recursiveType(1) {
-            subType(CompositeKind.Struct, final = false, superType = first)
-            endSubType()
+            subType(CompositeKind.Struct, final = false, superType = firstId) {}
         }
 
         assertEquals(Types.NO_TYPE to Rejection.SuperTypeNotEarlier, id to canonicalizer.rejection)
@@ -222,13 +217,11 @@ class TypeCanonicalizerTest {
 
         val canonicalizer = TypeCanonicalizer(seed = 0)
         val _ = canonicalizer.recursiveType(1) {
-            subType(CompositeKind.Struct, final = false, superType = first)
-            endSubType()
+            subType(CompositeKind.Struct, final = false, superType = firstId) {}
         }
 
         val id = canonicalizer.recursiveType(1) {
-            subType(CompositeKind.Struct, final = false, superType = Types.NO_SUPER_TYPE)
-            endSubType()
+            subType(CompositeKind.Struct, final = false, superType = Types.NO_SUPER_TYPE) {}
         }
 
         assertEquals(0 to null, id to canonicalizer.rejection)
@@ -241,8 +234,7 @@ class TypeCanonicalizerTest {
 
         val ids = List(MAX_SUB_TYPE_DEPTH + 2) { depth ->
             canonicalizer.recursiveType(1) {
-                subType(CompositeKind.Struct, final = false, superType = depth - 1)
-                endSubType()
+                subType(CompositeKind.Struct, final = false, superType = depth - 1) {}
             }
         }
 
@@ -258,8 +250,7 @@ class TypeCanonicalizerTest {
 
         val _ = canonicalizer.recursiveType(subTypeCount) {
             repeat(subTypeCount) { index ->
-                subType(CompositeKind.Struct, final = false, superType = if (index == 0) Types.NO_SUPER_TYPE else first + index - 1)
-                endSubType()
+                subType(CompositeKind.Struct, final = false, superType = if (index == 0) Types.NO_SUPER_TYPE else firstId + index - 1) {}
             }
         }
 
@@ -280,9 +271,9 @@ class TypeCanonicalizerTest {
         val source = TypeCanonicalizer(seed = 0)
         repeat(300) { index ->
             val _ = source.recursiveType(1) {
-                subType(CompositeKind.Struct, final = true, superType = index - 1 - index % 3)
-                repeat(index) { put(TypeWord.concrete(first, nullable = true)) }
-                endSubType()
+                subType(CompositeKind.Struct, final = true, superType = index - 1 - index % 3) {
+                    repeat(index) { type(TypeWord.concrete(firstId, nullable = true)) }
+                }
             }
         }
 
@@ -297,10 +288,10 @@ class TypeCanonicalizerTest {
         val source = TypeCanonicalizer(seed = 0)
         repeat(2) { parameterCount ->
             val _ = source.recursiveType(1) {
-                subType(CompositeKind.Function, final = true, superType = Types.NO_SUPER_TYPE)
-                count(parameterCount)
-                repeat(parameterCount) { put(TypeWord.concrete(first - 1, nullable = true)) }
-                endSubType()
+                subType(CompositeKind.Function, final = true, superType = Types.NO_SUPER_TYPE) {
+                    parameterCount(parameterCount)
+                    repeat(parameterCount) { type(TypeWord.concrete(firstId - 1, nullable = true)) }
+                }
             }
         }
         val canonicalizer = TypeCanonicalizer(seed = 1)
@@ -316,13 +307,13 @@ class TypeCanonicalizerTest {
 
         val canonicalizer = TypeCanonicalizer(seed = 0)
 
-        val ids = listOf(listOf(TypeWord.I32, TypeWord.I64), listOf(TypeWord.I64, TypeWord.I32)).map { codes ->
+        val ids = listOf(listOf(TypeCode.I32, TypeCode.I64), listOf(TypeCode.I64, TypeCode.I32)).map { codes ->
             val source = TypeCanonicalizer(seed = 1)
             codes.forEach { code ->
                 val _ = source.recursiveType(1) {
-                    subType(CompositeKind.Array, final = true, superType = Types.NO_SUPER_TYPE)
-                    put(TypeWord.number(code))
-                    endSubType()
+                    subType(CompositeKind.Array, final = true, superType = Types.NO_SUPER_TYPE) {
+                        type(TypeWord.number(code))
+                    }
                 }
             }
             canonicalizer.addAll(source.types).toList()
@@ -338,46 +329,13 @@ class TypeCanonicalizerTest {
             val canonicalizer = TypeCanonicalizer(seed)
             List(400) { index ->
                 canonicalizer.recursiveType(1) {
-                    subType(CompositeKind.Struct, final = true, superType = Types.NO_SUPER_TYPE)
-                    repeat(index % 150) { put(TypeWord.number(TypeWord.I32)) }
-                    endSubType()
+                    subType(CompositeKind.Struct, final = true, superType = Types.NO_SUPER_TYPE) {
+                        repeat(index % 150) { type(TypeWord.I32) }
+                    }
                 }
             }
         }
 
         assertEquals(ids[0], ids[1])
-    }
-
-    @Test
-    fun `isSubType follows the chain of super types`() {
-
-        val canonicalizer = TypeCanonicalizer(seed = 0)
-        repeat(3) { index ->
-            val _ = canonicalizer.recursiveType(1) {
-                subType(CompositeKind.Struct, final = false, superType = index - 1)
-                endSubType()
-            }
-        }
-
-        val types = canonicalizer.types
-
-        assertTrue(types.isSubType(2, 0) && types.isSubType(2, 1) && types.isSubType(2, 2))
-    }
-
-    @Test
-    fun `isSubType is false for a super type and for a sibling`() {
-
-        val canonicalizer = TypeCanonicalizer(seed = 0)
-        listOf(Types.NO_SUPER_TYPE, 0, 0).forEachIndexed { index, superType ->
-            val _ = canonicalizer.recursiveType(1) {
-                subType(CompositeKind.Struct, final = false, superType)
-                repeat(index) { put(TypeWord.number(TypeWord.I32)) }
-                endSubType()
-            }
-        }
-
-        val types = canonicalizer.types
-
-        assertFalse(types.isSubType(0, 1) || types.isSubType(1, 2) || types.isSubType(2, 1))
     }
 }

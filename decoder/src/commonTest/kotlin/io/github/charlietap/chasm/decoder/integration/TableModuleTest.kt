@@ -17,7 +17,7 @@ import io.github.charlietap.chasm.fixture.type.table.types
 import io.github.charlietap.chasm.type.Limits
 import io.github.charlietap.chasm.type.table.CanonicalTableType
 import io.github.charlietap.chasm.type.table.ModuleTypes
-import io.github.charlietap.chasm.type.table.TypeWord
+import io.github.charlietap.chasm.type.table.TypeCode
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -35,10 +35,10 @@ class TableModuleTest {
             idx = Index.TableIndex(0u),
             type = CanonicalTableType(
                 addressType = i32AddressType(),
-                referenceType = abstractTypeWord(TypeWord.FUNC, nullable = true),
+                referenceType = abstractTypeWord(TypeCode.FUNC, nullable = true),
                 limits = Limits(1u, 2u),
             ),
-            initExpression = Expression(listOf(ReferenceInstruction.RefNull(abstractTypeWord(TypeWord.FUNC, nullable = true)))),
+            initExpression = Expression(listOf(ReferenceInstruction.RefNull(abstractTypeWord(TypeCode.FUNC, nullable = true)))),
         )
 
         val expected = Ok(

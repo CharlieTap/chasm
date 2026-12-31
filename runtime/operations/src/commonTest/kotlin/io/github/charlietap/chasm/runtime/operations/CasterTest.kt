@@ -26,7 +26,7 @@ import io.github.charlietap.chasm.type.StorageType
 import io.github.charlietap.chasm.type.StructType
 import io.github.charlietap.chasm.type.SubType
 import io.github.charlietap.chasm.type.ValueType
-import io.github.charlietap.chasm.type.table.TypeWord
+import io.github.charlietap.chasm.type.table.TypeCode
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -36,18 +36,18 @@ class CasterTest {
     fun `abstract reference tests use the expected runtime tags`() {
         val context = executionContext()
         val cases = listOf(
-            TypeWord.FUNC to setOf(RV_TYPE_FUNCTION),
-            TypeWord.EXTERN to setOf(RV_TYPE_EXTERN),
-            TypeWord.EXN to setOf(RV_TYPE_EXCEPTION),
-            TypeWord.ANY to setOf(RV_TYPE_I31, RV_TYPE_STRUCT, RV_TYPE_ARRAY, RV_TYPE_HOST),
-            TypeWord.EQ to setOf(RV_TYPE_I31, RV_TYPE_STRUCT, RV_TYPE_ARRAY),
-            TypeWord.I31 to setOf(RV_TYPE_I31),
-            TypeWord.STRUCT to setOf(RV_TYPE_STRUCT),
-            TypeWord.ARRAY to setOf(RV_TYPE_ARRAY),
-            TypeWord.NO_FUNC to emptySet(),
-            TypeWord.NO_EXTERN to emptySet(),
-            TypeWord.NO_EXN to emptySet(),
-            TypeWord.NONE to emptySet(),
+            TypeCode.FUNC to setOf(RV_TYPE_FUNCTION),
+            TypeCode.EXTERN to setOf(RV_TYPE_EXTERN),
+            TypeCode.EXN to setOf(RV_TYPE_EXCEPTION),
+            TypeCode.ANY to setOf(RV_TYPE_I31, RV_TYPE_STRUCT, RV_TYPE_ARRAY, RV_TYPE_HOST),
+            TypeCode.EQ to setOf(RV_TYPE_I31, RV_TYPE_STRUCT, RV_TYPE_ARRAY),
+            TypeCode.I31 to setOf(RV_TYPE_I31),
+            TypeCode.STRUCT to setOf(RV_TYPE_STRUCT),
+            TypeCode.ARRAY to setOf(RV_TYPE_ARRAY),
+            TypeCode.NO_FUNC to emptySet(),
+            TypeCode.NO_EXTERN to emptySet(),
+            TypeCode.NO_EXN to emptySet(),
+            TypeCode.NONE to emptySet(),
         )
 
         cases.forEach { (heapType, acceptedTags) ->
@@ -61,8 +61,8 @@ class CasterTest {
     @Test
     fun `null only passes nullable reference tests`() {
         val context = executionContext()
-        val nonNull = referenceTypeTest(abstractTypeWord(TypeWord.ANY))
-        val nullable = referenceTypeTest(abstractTypeWord(TypeWord.ANY, nullable = true))
+        val nonNull = referenceTypeTest(abstractTypeWord(TypeCode.ANY))
+        val nullable = referenceTypeTest(abstractTypeWord(TypeCode.ANY, nullable = true))
 
         assertEquals(false, Caster(RV_TYPE_NULL, nonNull, context))
         assertEquals(true, Caster(RV_TYPE_NULL, nullable, context))
@@ -146,7 +146,7 @@ class CasterTest {
         fun recursiveStruct(parent: DefinedType?) = RecursiveType(
             subTypes = listOf(
                 SubType.Open(
-                    superTypes = parent?.let { listOf(ConcreteHeapType.Defined(it)) }.orEmpty(),
+                    superTypes = parent?.let { superType -> listOf(ConcreteHeapType.Defined(superType)) }.orEmpty(),
                     compositeType = CompositeType.Struct(StructType(emptyList())),
                 ),
             ),

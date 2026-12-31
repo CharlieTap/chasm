@@ -34,10 +34,10 @@ internal class InterpreterHostCallAdapters(
         val parameterSlots = ReferenceSlots(type.parameters)
         val resultSlots = ReferenceSlots(type.results)
 
-        return if (parameterSlots.isEmpty && resultSlots.isEmpty) {
-            NumericHostCall(function, resources)
-        } else {
+        return if (parameterSlots.hasReferences || resultSlots.hasReferences) {
             ReferenceHostCall(function, parameterSlots, resultSlots, codec, lanes, resources)
+        } else {
+            NumericHostCall(function, resources)
         }
     }
 }
@@ -105,7 +105,7 @@ internal class ReferenceHostCall(
         lane: Array<Any?>,
         parameters: HostParameters,
     ) {
-        for (index in parameterSlots.valueIndices) {
+        for (index in parameterSlots.referenceIndices) {
             val slot = parameters + index
             lane[slot] = codec.decode(stack[slot])
         }
@@ -116,7 +116,7 @@ internal class ReferenceHostCall(
         lane: Array<Any?>,
         results: HostResults,
     ) {
-        for (index in resultSlots.valueIndices) {
+        for (index in resultSlots.referenceIndices) {
             val slot = results + index
             stack[slot] = encodeResult(resultSlots.type(index), lane[slot], index)
         }

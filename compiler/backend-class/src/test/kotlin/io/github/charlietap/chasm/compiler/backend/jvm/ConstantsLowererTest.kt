@@ -113,11 +113,11 @@ class ConstantsLowererTest {
 
     private class ConstantsInstallation : CodeInstallation() {
 
-        private val plain = GlobalInstance(TypeWord.number(TypeWord.I32), 7L)
+        private val plain = GlobalInstance(TypeWord.I32, 7L)
 
         val numbers = Rtt(0, unusedEngine(), null)
 
-        val built = ReferenceGlobal(null, GlobalInstance(TypeWord.number(TypeWord.I32), 0L))
+        val built = ReferenceGlobal(null, GlobalInstance(TypeWord.I32, 0L))
 
         override val instance: ModuleInstance
             get() {

@@ -38,10 +38,10 @@ class ResultTypeDecoderTest {
 
         val canonicalizer = TypeCanonicalizer()
         val _ = canonicalizer.recursiveType(1) {
-            subType(CompositeKind.Function, final = true, superType = Types.NO_SUPER_TYPE)
-            count(0)
-            assertEquals(Ok(Unit), ResultTypeDecoder(context, this, 2, valueTypeDecoder))
-            endSubType()
+            subType(CompositeKind.Function, final = true, superType = Types.NO_SUPER_TYPE) {
+                parameterCount(0)
+                assertEquals(Ok(Unit), ResultTypeDecoder(context, this, 2, valueTypeDecoder))
+            }
         }
 
         val functionType = functionType(

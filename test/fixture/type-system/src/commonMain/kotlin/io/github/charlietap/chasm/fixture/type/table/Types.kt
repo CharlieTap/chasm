@@ -9,7 +9,7 @@ import io.github.charlietap.chasm.type.table.TypeCanonicalizer
 import io.github.charlietap.chasm.type.table.Types
 
 fun types(recursiveTypes: List<RecursiveType> = emptyList()): Types {
-    return moduleTypes(recursiveTypes).types
+    return moduleTypes(recursiveTypes).table
 }
 
 fun moduleTypes(
@@ -18,10 +18,10 @@ fun moduleTypes(
 ): ModuleTypes {
 
     val canonicalizer = TypeCanonicalizer(seed = 0)
-    val publicTypes = PublicTypeCanonicalizer(canonicalizer)
+    val publicTypeCanonicalizer = PublicTypeCanonicalizer(canonicalizer)
 
     val ids = recursiveTypes.flatMap { recursiveType ->
-        val id = publicTypes.id(DefinedType(recursiveType, 0))
+        val id = publicTypeCanonicalizer.id(DefinedType(recursiveType, 0))
         List(recursiveType.subTypes.size) { index -> id + index }
     }
 

@@ -15,6 +15,7 @@ import io.github.charlietap.chasm.compiler.frontend.instruction.emitRefFunc
 import io.github.charlietap.chasm.compiler.frontend.instruction.emitRefIsNull
 import io.github.charlietap.chasm.compiler.frontend.instruction.emitRefNull
 import io.github.charlietap.chasm.compiler.frontend.instruction.emitRefTest
+import io.github.charlietap.chasm.type.table.TypeCode
 import io.github.charlietap.chasm.type.table.TypeWord
 
 internal fun compileGlobalGetInstruction(
@@ -31,7 +32,7 @@ internal fun compileReferenceInstruction(
     state: FunctionCompilationContext,
     instruction: ReferenceInstruction,
 ) {
-    val i32Type = I32_TYPE
+    val i32Type = TypeWord.I32
     val destination: Destination
     val resultType: TypeWord
 
@@ -95,6 +96,6 @@ private fun mayHoldI31(type: TypeWord): Boolean {
     return when {
         !type.isReference -> true
         type.isConcrete -> false
-        else -> type.code == TypeWord.I31 || type.code == TypeWord.EQ || type.code == TypeWord.ANY
+        else -> type.code == TypeCode.I31 || type.code == TypeCode.EQ || type.code == TypeCode.ANY
     }
 }

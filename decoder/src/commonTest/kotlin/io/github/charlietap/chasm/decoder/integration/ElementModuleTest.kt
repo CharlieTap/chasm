@@ -29,7 +29,7 @@ import io.github.charlietap.chasm.fixture.type.table.moduleTypes
 import io.github.charlietap.chasm.fixture.type.table.types
 import io.github.charlietap.chasm.type.FunctionType
 import io.github.charlietap.chasm.type.Limits
-import io.github.charlietap.chasm.type.table.TypeWord
+import io.github.charlietap.chasm.type.table.TypeCode
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -61,8 +61,8 @@ class ElementModuleTest {
 
         val table = table(
             idx = tableIndex(0u),
-            type = canonicalTableType(i32AddressType(), abstractTypeWord(TypeWord.FUNC, nullable = true), Limits(1u)),
-            initExpression = expression(listOf(ReferenceInstruction.RefNull(abstractTypeWord(TypeWord.FUNC, nullable = true)))),
+            type = canonicalTableType(i32AddressType(), abstractTypeWord(TypeCode.FUNC, nullable = true), Limits(1u)),
+            initExpression = expression(listOf(ReferenceInstruction.RefNull(abstractTypeWord(TypeCode.FUNC, nullable = true)))),
         )
 
         val elementSegment = ElementSegment(

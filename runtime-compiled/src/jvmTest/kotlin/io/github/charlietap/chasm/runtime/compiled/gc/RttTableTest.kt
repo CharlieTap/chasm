@@ -69,7 +69,7 @@ class RttTableTest {
 
         val store = ManagedStore(store()).apply { engine = fakeEngine() }
 
-        assertFailsWith<IllegalArgumentException> { store.rtts.rtt(0) }
+        assertFailsWith<IllegalArgumentException> { store.rtts[RTT(0)] }
     }
 
     private fun rtts(
@@ -79,7 +79,7 @@ class RttTableTest {
 
         val types = checkNotNull(store.withTypes { types -> types.allocate(moduleTypes(recursiveTypes)) })
 
-        return List(types.count) { typeIndex -> store.rtts.rtt(types.rtt(typeIndex).value) }
+        return List(types.count) { typeIndex -> store.rtts[types.rtt(typeIndex)] }
     }
 
     private companion object {

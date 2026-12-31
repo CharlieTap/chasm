@@ -6,6 +6,7 @@ import io.github.charlietap.chasm.runtime.store.Store
 import io.github.charlietap.chasm.type.table.CanonicalFunctionType
 import io.github.charlietap.chasm.type.table.CanonicalResultType
 import io.github.charlietap.chasm.type.table.RTT
+import io.github.charlietap.chasm.type.table.TypeCode
 import io.github.charlietap.chasm.type.table.TypeWord
 
 internal interface ReferenceChecks {
@@ -50,7 +51,7 @@ internal class StoreReferenceChecks(
         val reference = type.storage
 
         return if (reference.isConcrete) {
-            ConcreteReferenceCheck(reference, managedStore.rtts.rtt(reference.id), managedStore.rtts, functions)
+            ConcreteReferenceCheck(reference, managedStore.rtts[RTT(reference.id)], managedStore.rtts, functions)
         } else {
             AbstractReferenceCheck(reference, this)
         }
@@ -108,7 +109,7 @@ private class AbstractReferenceCheck(
     private val checks: ReferenceChecks,
 ) : ReferenceCheck {
 
-    override val admitsUncheckedWrites: Boolean = type.isNullable && (type.code == TypeWord.ANY || type.code == TypeWord.EXTERN)
+    override val admitsUncheckedWrites: Boolean = type.isNullable && (type.code == TypeCode.ANY || type.code == TypeCode.EXTERN)
 
     override fun accepts(value: Any?): Boolean {
 
@@ -121,13 +122,13 @@ private class AbstractReferenceCheck(
         }
 
         return when (type.code) {
-            TypeWord.FUNC -> value is ManagedFunction
-            TypeWord.EXTERN, TypeWord.ANY -> value !is ManagedFunction && value !is WasmException
-            TypeWord.EQ -> value is ManagedStruct || value is ManagedArray || value is I31Reference
-            TypeWord.STRUCT -> value is ManagedStruct
-            TypeWord.ARRAY -> value is ManagedArray
-            TypeWord.I31 -> value is I31Reference
-            TypeWord.EXN -> value is WasmException
+            TypeCode.FUNC -> value is ManagedFunction
+            TypeCode.EXTERN, TypeCode.ANY -> value !is ManagedFunction && value !is WasmException
+            TypeCode.EQ -> value is ManagedStruct || value is ManagedArray || value is I31Reference
+            TypeCode.STRUCT -> value is ManagedStruct
+            TypeCode.ARRAY -> value is ManagedArray
+            TypeCode.I31 -> value is I31Reference
+            TypeCode.EXN -> value is WasmException
             else -> false
         }
     }
@@ -147,7 +148,7 @@ private class ConcreteReferenceCheck(
             null -> type.isNullable
             is CompiledStruct -> value.rtt.isSubTypeOf(expected)
             is CompiledArray -> value.rtt.isSubTypeOf(expected)
-            is ManagedFunction -> functions.owns(value) && rtts.rtt(value.rtt).isSubTypeOf(expected)
+            is ManagedFunction -> functions.owns(value) && rtts[RTT(value.rtt)].isSubTypeOf(expected)
             else -> false
         }
     }

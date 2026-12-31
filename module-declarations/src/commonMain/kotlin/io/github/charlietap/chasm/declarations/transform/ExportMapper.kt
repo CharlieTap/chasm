@@ -23,7 +23,7 @@ internal typealias ExportMapper = (ModuleDeclarations, PublicTypes, Export) -> E
 
 internal fun ExportMapper(
     module: ModuleDeclarations,
-    types: PublicTypes,
+    publicTypes: PublicTypes,
     input: Export,
 ): ExportDefinition {
     return when (val descriptor = input.descriptor) {
@@ -31,7 +31,7 @@ internal fun ExportMapper(
             ExportDefinition(
                 name = input.name.name,
                 index = ModuleIndex.FunctionIndex(descriptor.functionIndex.toInt()),
-                type = ExternalType.Function(exportedFunctionType(module, types, descriptor.functionIndex)),
+                type = ExternalType.Function(exportedFunctionType(module, publicTypes, descriptor.functionIndex)),
                 nameData = functionNameData(module, descriptor.functionIndex),
             )
         }
@@ -39,7 +39,7 @@ internal fun ExportMapper(
             ExportDefinition(
                 name = input.name.name,
                 index = ModuleIndex.GlobalIndex(descriptor.globalIndex.toInt()),
-                type = ExternalType.Global(exportedGlobalType(module, types, descriptor.globalIndex)),
+                type = ExternalType.Global(exportedGlobalType(module, publicTypes, descriptor.globalIndex)),
             )
         }
         is Export.Descriptor.Memory -> {
@@ -53,14 +53,14 @@ internal fun ExportMapper(
             ExportDefinition(
                 name = input.name.name,
                 index = ModuleIndex.TableIndex(descriptor.tableIndex.toInt()),
-                type = ExternalType.Table(exportedTableType(module, types, descriptor.tableIndex)),
+                type = ExternalType.Table(exportedTableType(module, publicTypes, descriptor.tableIndex)),
             )
         }
         is Export.Descriptor.Tag -> {
             ExportDefinition(
                 name = input.name.name,
                 index = ModuleIndex.TagIndex(descriptor.tagIndex.toInt()),
-                type = ExternalType.Tag(exportedTagType(module, types, descriptor.tagIndex)),
+                type = ExternalType.Tag(exportedTagType(module, publicTypes, descriptor.tagIndex)),
             )
         }
     }
@@ -68,7 +68,7 @@ internal fun ExportMapper(
 
 private fun exportedFunctionType(
     module: ModuleDeclarations,
-    types: PublicTypes,
+    publicTypes: PublicTypes,
     index: Index.FunctionIndex,
 ): DefinedType {
     val typeIndex = module.resolve<Import.Descriptor.Function, Int>(
@@ -76,19 +76,19 @@ private fun exportedFunctionType(
         imported = { descriptor -> descriptor.typeIndex.toInt() },
         defined = { position -> module.functionTypeIndices.getOrNull(position) },
     )
-    return typeIndex?.let { types.definedType(module.types.id(it)) }
+    return typeIndex?.let { resolved -> publicTypes.definedType(module.types.id(resolved)) }
         ?: throw NoSuchElementException("No function found for exported index ${index.idx}")
 }
 
 private fun exportedGlobalType(
     module: ModuleDeclarations,
-    types: PublicTypes,
+    publicTypes: PublicTypes,
     index: Index.GlobalIndex,
 ): GlobalType = module.resolve<Import.Descriptor.Global, TypeWord>(
     position = index.toInt(),
     imported = { descriptor -> descriptor.type },
     defined = { position -> module.globals.getOrNull(position)?.type },
-)?.let(types::globalType) ?: throw NoSuchElementException("No global found for exported index ${index.idx}")
+)?.let(publicTypes::globalType) ?: throw NoSuchElementException("No global found for exported index ${index.idx}")
 
 private fun exportedMemoryType(
     module: ModuleDeclarations,
@@ -101,24 +101,24 @@ private fun exportedMemoryType(
 
 private fun exportedTableType(
     module: ModuleDeclarations,
-    types: PublicTypes,
+    publicTypes: PublicTypes,
     index: Index.TableIndex,
 ): TableType = module.resolve<Import.Descriptor.Table, CanonicalTableType>(
     position = index.toInt(),
     imported = { descriptor -> descriptor.type },
     defined = { position -> module.tables.getOrNull(position)?.type },
-)?.let(types::tableType) ?: throw NoSuchElementException("No table found for exported index ${index.idx}")
+)?.let(publicTypes::tableType) ?: throw NoSuchElementException("No table found for exported index ${index.idx}")
 
 private fun exportedTagType(
     module: ModuleDeclarations,
-    types: PublicTypes,
+    publicTypes: PublicTypes,
     index: Index.TagIndex,
 ): TagType = module.resolve<Import.Descriptor.Tag, ModuleTagType>(
     position = index.toInt(),
     imported = { descriptor -> descriptor.type },
     defined = { position -> module.tags.getOrNull(position) },
 )?.let { type ->
-    TagType(type.attribute, types.definedType(module.types.id(type.typeIndex.toInt())))
+    TagType(type.attribute, publicTypes.definedType(module.types.id(type.typeIndex.toInt())))
 } ?: throw NoSuchElementException("No tag found for exported index ${index.idx}")
 
 private inline fun <reified T : Import.Descriptor, R> ModuleDeclarations.resolve(

@@ -38,8 +38,8 @@ internal inline fun AtomicLoadInstructionValidator(
 
     context.popMemoryAddress(instruction.memoryIndex).bind()
     val valueType = when (instruction) {
-        is AtomicMemoryInstruction.Load.I32 -> TypeWord.number(TypeWord.I32)
-        is AtomicMemoryInstruction.Load.I64 -> TypeWord.number(TypeWord.I64)
+        is AtomicMemoryInstruction.Load.I32 -> TypeWord.I32
+        is AtomicMemoryInstruction.Load.I64 -> TypeWord.I64
     }
     context.push(valueType)
 }

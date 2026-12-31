@@ -12,6 +12,7 @@ import io.github.charlietap.chasm.compiler.backend.analysis.gc.LaneKind
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.StoragePlans
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.StructStorage
 import io.github.charlietap.chasm.compiler.backend.jvm.lower.Emitter
+import io.github.charlietap.chasm.type.table.TypeCode
 import io.github.charlietap.chasm.type.table.TypeWord
 import io.github.charlietap.klaas.Instruction
 import io.github.charlietap.klaas.JvmType
@@ -138,11 +139,11 @@ internal fun Emitter.getLane(
 
 internal fun Emitter.maskPacked(type: TypeWord) {
     when (type.storage.bits) {
-        TypeWord.I8 -> {
+        TypeCode.I8 -> {
             int(BYTE_MASK)
             insn(Instruction.AndInt)
         }
-        TypeWord.I16 -> {
+        TypeCode.I16 -> {
             int(CHAR_MASK)
             insn(Instruction.AndInt)
         }

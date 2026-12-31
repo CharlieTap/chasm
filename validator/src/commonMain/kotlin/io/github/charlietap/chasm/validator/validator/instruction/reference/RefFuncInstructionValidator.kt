@@ -9,7 +9,7 @@ import io.github.charlietap.chasm.validator.context.ModuleValidationContext
 import io.github.charlietap.chasm.validator.error.InstructionValidatorError
 import io.github.charlietap.chasm.validator.error.ModuleValidatorError
 import io.github.charlietap.chasm.validator.ext.push
-import io.github.charlietap.chasm.validator.ext.type
+import io.github.charlietap.chasm.validator.ext.typeId
 
 internal fun RefFuncInstructionValidator(
     context: ModuleValidationContext,
@@ -19,6 +19,6 @@ internal fun RefFuncInstructionValidator(
     if (instruction.funcIdx !in context.refs) {
         Err(InstructionValidatorError.UnknownReference).bind<Unit>()
     }
-    val id = context.type(instruction.funcIdx).bind()
+    val id = context.typeId(instruction.funcIdx).bind()
     context.push(TypeWord.concrete(id, nullable = false))
 }

@@ -14,7 +14,7 @@ internal fun TagTypeValidator(
     type: ModuleTagType,
 ): Result<Unit, ModuleValidatorError> = binding {
     val functionType = context.functionType(type.typeIndex).bind()
-    if (functionType.outputs.size > 0) {
+    if (functionType.results.size > 0) {
         Err(TagValidatorError.InvalidTagType).bind()
     }
 }

@@ -3,7 +3,6 @@ package io.github.charlietap.chasm.compiler.backend.analysis.declarations
 import io.github.charlietap.chasm.declarations.ConstantExpression
 import io.github.charlietap.chasm.declarations.ConstantInstruction
 import io.github.charlietap.chasm.declarations.GlobalDeclaration
-import io.github.charlietap.chasm.type.table.WordKind
 
 internal class NumberFolder(
     private val globals: List<GlobalDeclaration>,
@@ -69,7 +68,7 @@ internal class NumberFolder(
             folds[defined] = GlobalFold.Unfoldable
 
             val global = globals[defined]
-            val foldable = !global.type.isMutable && global.type.kind == WordKind.Number
+            val foldable = !global.type.isMutable && global.type.isNumber
             val bits = if (foldable) {
                 fold(global.initExpression)
             } else {

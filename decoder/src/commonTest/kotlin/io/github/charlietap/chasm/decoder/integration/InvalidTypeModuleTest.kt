@@ -35,7 +35,7 @@ class InvalidTypeModuleTest {
             0x00,
         )
 
-        val actual = WasmModuleDecoder(moduleConfig(), module).map { it.types.invalid }
+        val actual = WasmModuleDecoder(moduleConfig(), module).map { decoded -> decoded.types.invalid }
 
         assertEquals(Ok(InvalidType(0, Rejection.SuperTypeNotEarlier)), actual)
     }
@@ -83,7 +83,7 @@ class InvalidTypeModuleTest {
             0x00,
         )
 
-        val actual = WasmModuleDecoder(moduleConfig(), module).map { it.types.invalid }
+        val actual = WasmModuleDecoder(moduleConfig(), module).map { decoded -> decoded.types.invalid }
 
         assertEquals(Ok(InvalidType(0, Rejection.SuperTypeNotEarlier)), actual)
     }
@@ -112,7 +112,7 @@ class InvalidTypeModuleTest {
             0x00,
         )
 
-        val actual = WasmModuleDecoder(moduleConfig(), module).map { it.types.invalid }
+        val actual = WasmModuleDecoder(moduleConfig(), module).map { decoded -> decoded.types.invalid }
 
         assertEquals(Ok(InvalidType(1, Rejection.UnknownType)), actual)
     }
@@ -142,7 +142,7 @@ class InvalidTypeModuleTest {
             0x00,
         )
 
-        val actual = WasmModuleDecoder(moduleConfig(), module).map { it.types.count }
+        val actual = WasmModuleDecoder(moduleConfig(), module).map { decoded -> decoded.types.count }
 
         assertEquals(Ok(3), actual)
     }

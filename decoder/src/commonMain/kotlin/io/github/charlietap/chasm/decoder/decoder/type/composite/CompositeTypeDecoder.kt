@@ -43,16 +43,19 @@ internal inline fun CompositeTypeDecoder(
 ): Result<Unit, WasmDecodeError> = binding {
     when (val compositeTypeByte = context.reader.ubyte()) {
         ARRAY_COMPOSITE_TYPE -> {
-            writer.subType(CompositeKind.Array, final, superType)
-            arrayTypeDecoder(context, writer).bind()
+            writer.subType(CompositeKind.Array, final, superType) {
+                arrayTypeDecoder(context, this).bind()
+            }
         }
         STRUCT_COMPOSITE_TYPE -> {
-            writer.subType(CompositeKind.Struct, final, superType)
-            structTypeDecoder(context, writer).bind()
+            writer.subType(CompositeKind.Struct, final, superType) {
+                structTypeDecoder(context, this).bind()
+            }
         }
         FUNCTION_COMPOSITE_TYPE -> {
-            writer.subType(CompositeKind.Function, final, superType)
-            functionTypeDecoder(context, writer).bind()
+            writer.subType(CompositeKind.Function, final, superType) {
+                functionTypeDecoder(context, this).bind()
+            }
         }
         else -> Err(TypeDecodeError.InvalidCompositeType(compositeTypeByte)).bind<Unit>()
     }

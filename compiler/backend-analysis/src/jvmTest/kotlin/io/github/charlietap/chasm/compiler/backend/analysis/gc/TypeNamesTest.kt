@@ -26,7 +26,7 @@ class TypeNamesTest {
 
     private val types = module("rtt_keys").types
 
-    private val names = TypeNames(types.types)
+    private val names = TypeNames(types.table)
 
     @Test
     fun `structurally equal types in different rec group positions have different keys`() {
@@ -37,7 +37,7 @@ class TypeNamesTest {
     fun `a type and its copy in another module share a key`() {
 
         val copyTypes = module("rtt_keys_copy").types
-        val copy = TypeNames(copyTypes.types)
+        val copy = TypeNames(copyTypes.table)
 
         assertEquals(names.key(types.id(LEAF)), copy.key(copyTypes.id(COPIED_LEAF)))
         assertEquals(names.key(types.id(FIRST)), copy.key(copyTypes.id(COPIED_FIRST)))
@@ -50,7 +50,7 @@ class TypeNamesTest {
         val number = moduleTypes(listOf(holder(i32ValueType()), user(holder(i32ValueType()))))
         val wideNumber = moduleTypes(listOf(holder(i64ValueType()), user(holder(i64ValueType()))))
 
-        assertNotEquals(TypeNames(number.types).key(number.id(1)), TypeNames(wideNumber.types).key(wideNumber.id(1)))
+        assertNotEquals(TypeNames(number.table).key(number.id(1)), TypeNames(wideNumber.table).key(wideNumber.id(1)))
     }
 
     private fun holder(type: ValueType): RecursiveType {

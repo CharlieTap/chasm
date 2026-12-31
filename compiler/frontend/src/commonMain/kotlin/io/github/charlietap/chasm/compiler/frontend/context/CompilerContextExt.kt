@@ -34,7 +34,9 @@ internal fun CompilerContext.tag(
 
 internal fun CompilerContext.tagParameterCount(
     index: Index.TagIndex,
-): Int = types.parameterCount(tagTypes[index.toInt()])
+): Int {
+    return types.parameterCount(tagTypes[index.toInt()])
+}
 
 internal fun CompilerContext.global(
     index: Index.GlobalIndex,
@@ -58,13 +60,19 @@ internal fun CompilerContext.type(
 
 internal fun CompilerContext.typeId(
     index: Index.TypeIndex,
-): Int = moduleTypes.id(index.toInt())
+): Int {
+    return moduleTypes.id(index.toInt())
+}
 
 internal fun CompilerContext.arrayElement(
     index: Index.TypeIndex,
-): TypeWord = types.field(typeId(index), 0)
+): TypeWord {
+    return types.field(typeId(index), 0)
+}
 
 internal fun CompilerContext.structField(
     typeIndex: Index.TypeIndex,
     fieldIndex: Index.FieldIndex,
-): TypeWord = types.field(typeId(typeIndex), fieldIndex.toInt())
+): TypeWord {
+    return types.field(typeId(typeIndex), fieldIndex.toInt())
+}

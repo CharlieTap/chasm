@@ -11,9 +11,11 @@ import io.github.charlietap.chasm.ast.instruction.BlockType
 import io.github.charlietap.chasm.ast.module.Index
 import io.github.charlietap.chasm.ast.module.ModuleTagType
 import io.github.charlietap.chasm.type.MemoryType
+import io.github.charlietap.chasm.type.table.CanonicalFunctionType
 import io.github.charlietap.chasm.type.table.CanonicalResultType
 import io.github.charlietap.chasm.type.table.CanonicalTableType
 import io.github.charlietap.chasm.type.table.CompositeKind
+import io.github.charlietap.chasm.type.table.TypeCode
 import io.github.charlietap.chasm.type.table.TypeWord
 import io.github.charlietap.chasm.validator.context.ModuleValidationContext
 import io.github.charlietap.chasm.validator.error.FunctionValidatorError
@@ -21,10 +23,9 @@ import io.github.charlietap.chasm.validator.error.InstructionValidatorError
 import io.github.charlietap.chasm.validator.error.ModuleValidatorError
 import io.github.charlietap.chasm.validator.error.TypeValidatorError
 import io.github.charlietap.chasm.validator.type.InitializationStatus
-import io.github.charlietap.chasm.validator.type.InstructionType
 import io.github.charlietap.chasm.validator.type.LocalType
 
-internal fun ModuleValidationContext.type(typeIndex: Index.TypeIndex): Result<Int, ModuleValidatorError> {
+internal fun ModuleValidationContext.typeId(typeIndex: Index.TypeIndex): Result<Int, ModuleValidatorError> {
 
     val id = types.id(typeIndex.idx.toInt())
 
@@ -35,27 +36,35 @@ internal fun ModuleValidationContext.type(typeIndex: Index.TypeIndex): Result<In
     }
 }
 
-internal fun ModuleValidationContext.type(functionIndex: Index.FunctionIndex): Result<Int, ModuleValidatorError> {
+internal fun ModuleValidationContext.typeId(functionIndex: Index.FunctionIndex): Result<Int, ModuleValidatorError> {
 
     val id = functions.getOrElse(functionIndex.idx.toInt()) { TypeWord.UNKNOWN_ID }
 
-    return if (id == TypeWord.UNKNOWN_ID) Err(FunctionValidatorError.UnknownType) else Ok(id)
+    return if (id == TypeWord.UNKNOWN_ID) {
+        Err(FunctionValidatorError.UnknownType)
+    } else {
+        Ok(id)
+    }
 }
 
-internal fun ModuleValidationContext.structType(typeIndex: Index.TypeIndex): Result<Int, ModuleValidatorError> {
-    return type(typeIndex, CompositeKind.Struct)
+internal fun ModuleValidationContext.structTypeId(typeIndex: Index.TypeIndex): Result<Int, ModuleValidatorError> {
+    return typeId(typeIndex, CompositeKind.Struct)
 }
 
-internal fun ModuleValidationContext.arrayType(typeIndex: Index.TypeIndex): Result<Int, ModuleValidatorError> {
-    return type(typeIndex, CompositeKind.Array)
+internal fun ModuleValidationContext.arrayTypeId(typeIndex: Index.TypeIndex): Result<Int, ModuleValidatorError> {
+    return typeId(typeIndex, CompositeKind.Array)
 }
 
-private fun ModuleValidationContext.type(
+private fun ModuleValidationContext.typeId(
     typeIndex: Index.TypeIndex,
     kind: CompositeKind,
 ): Result<Int, ModuleValidatorError> {
-    return type(typeIndex).andThen { id ->
-        if (types.types.compositeKind(id) == kind) Ok(id) else Err(TypeValidatorError.TypeMismatch)
+    return typeId(typeIndex).andThen { id ->
+        if (types.table.compositeKind(id) == kind) {
+            Ok(id)
+        } else {
+            Err(TypeValidatorError.TypeMismatch)
+        }
     }
 }
 
@@ -66,38 +75,42 @@ internal fun ModuleValidationContext.structField(
 
     val index = fieldIndex.idx.toInt()
 
-    return if (index in 0 until types.types.fieldCount(id)) {
-        Ok(types.types.field(id, index))
+    return if (index in 0 until types.table.fieldCount(id)) {
+        Ok(types.table.field(id, index))
     } else {
         Err(TypeValidatorError.TypeMismatch)
     }
 }
 
 internal fun ModuleValidationContext.arrayElement(id: Int): TypeWord {
-    return types.types.field(id, 0)
+    return types.table.field(id, 0)
 }
 
-internal fun ModuleValidationContext.functionType(functionIndex: Index.FunctionIndex): Result<InstructionType, ModuleValidatorError> {
-    return functionType(functions.getOrElse(functionIndex.idx.toInt()) { TypeWord.UNKNOWN_ID })
+internal fun ModuleValidationContext.functionType(functionIndex: Index.FunctionIndex): Result<CanonicalFunctionType, ModuleValidatorError> {
+    return knownFunctionType(functions.getOrElse(functionIndex.idx.toInt()) { TypeWord.UNKNOWN_ID })
 }
 
-internal fun ModuleValidationContext.functionType(typeIndex: Index.TypeIndex): Result<InstructionType, ModuleValidatorError> {
-    return functionType(types.id(typeIndex.idx.toInt()))
+internal fun ModuleValidationContext.functionType(typeIndex: Index.TypeIndex): Result<CanonicalFunctionType, ModuleValidatorError> {
+    return knownFunctionType(types.id(typeIndex.idx.toInt()))
 }
 
-internal fun ModuleValidationContext.functionType(blockType: BlockType): Result<InstructionType, ModuleValidatorError> {
+internal fun ModuleValidationContext.functionType(blockType: BlockType): Result<CanonicalFunctionType, ModuleValidatorError> {
     return when (blockType) {
-        BlockType.Empty -> Ok(InstructionType(CanonicalResultType.Empty, CanonicalResultType.Empty))
-        is BlockType.ValType -> Ok(InstructionType(CanonicalResultType.Empty, CanonicalResultType(blockType.valueType)))
-        is BlockType.SignedTypeIndex -> functionType(types.id(blockType.typeIndex))
+        BlockType.Empty -> Ok(CanonicalFunctionType(CanonicalResultType.Empty, CanonicalResultType.Empty))
+        is BlockType.ValType -> Ok(CanonicalFunctionType(CanonicalResultType.Empty, CanonicalResultType(blockType.valueType)))
+        is BlockType.SignedTypeIndex -> knownFunctionType(types.id(blockType.typeIndex))
     }
 }
 
-private fun ModuleValidationContext.functionType(id: Int): Result<InstructionType, ModuleValidatorError> {
+private fun ModuleValidationContext.knownFunctionType(id: Int): Result<CanonicalFunctionType, ModuleValidatorError> {
 
-    val known = id != TypeWord.UNKNOWN_ID && types.types.compositeKind(id) == CompositeKind.Function
+    val known = id != TypeWord.UNKNOWN_ID && types.table.compositeKind(id) == CompositeKind.Function
 
-    return if (known) Ok(instructionType(id)) else Err(FunctionValidatorError.UnknownType)
+    return if (known) {
+        Ok(functionType(id))
+    } else {
+        Err(FunctionValidatorError.UnknownType)
+    }
 }
 
 internal inline fun ModuleValidationContext.globalType(
@@ -182,7 +195,7 @@ internal fun ModuleValidationContext.matches(
     actual: TypeWord,
     expected: TypeWord,
 ): Boolean {
-    return types.types.matches(actual, expected)
+    return types.table.matches(actual, expected)
 }
 
 internal fun ModuleValidationContext.matches(
@@ -205,14 +218,14 @@ internal fun ModuleValidationContext.matches(
 
 internal fun ModuleValidationContext.hierarchyTop(word: TypeWord): Result<TypeWord, ModuleValidatorError> {
 
-    val code = if (word.isConcrete) types.types.compositeKind(word.id).top else word.code
+    val code = if (word.isConcrete) types.table.compositeKind(word.id).top else word.code
 
     val top = when (code) {
-        TypeWord.NO_FUNC, TypeWord.FUNC -> TypeWord.FUNC
-        TypeWord.NO_EXTERN, TypeWord.EXTERN -> TypeWord.EXTERN
-        TypeWord.NO_EXN, TypeWord.EXN -> TypeWord.EXN
-        TypeWord.BOTTOM -> return Err(TypeValidatorError.TypeMismatch)
-        else -> TypeWord.ANY
+        TypeCode.NO_FUNC, TypeCode.FUNC -> TypeCode.FUNC
+        TypeCode.NO_EXTERN, TypeCode.EXTERN -> TypeCode.EXTERN
+        TypeCode.NO_EXN, TypeCode.EXN -> TypeCode.EXN
+        TypeCode.BOTTOM -> return Err(TypeValidatorError.TypeMismatch)
+        else -> TypeCode.ANY
     }
 
     return Ok(TypeWord.abstract(top, nullable = true))

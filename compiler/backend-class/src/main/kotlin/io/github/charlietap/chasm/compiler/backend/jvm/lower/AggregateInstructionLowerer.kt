@@ -46,6 +46,7 @@ import io.github.charlietap.chasm.runtime.execution.ARRAY_OVERHEAD
 import io.github.charlietap.chasm.runtime.execution.I31_BYTES
 import io.github.charlietap.chasm.runtime.execution.arrayBytes
 import io.github.charlietap.chasm.runtime.execution.maximumArrayLength
+import io.github.charlietap.chasm.type.table.TypeCode
 import io.github.charlietap.chasm.type.table.TypeWord
 import io.github.charlietap.klaas.Condition
 import io.github.charlietap.klaas.Instruction
@@ -209,8 +210,8 @@ private fun LowerContext.readField(
 
     if (extension == Extension.Signed) {
         when (field.type.storage.bits) {
-            TypeWord.I8 -> emit.insn(Instruction.IntToByte)
-            TypeWord.I16 -> emit.insn(Instruction.IntToShort)
+            TypeCode.I8 -> emit.insn(Instruction.IntToByte)
+            TypeCode.I16 -> emit.insn(Instruction.IntToShort)
             else -> Unit
         }
     }

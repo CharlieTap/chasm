@@ -4,6 +4,7 @@ import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.binding
 import io.github.charlietap.chasm.ast.instruction.AggregateInstruction
+import io.github.charlietap.chasm.type.table.TypeCode
 import io.github.charlietap.chasm.type.table.TypeWord
 import io.github.charlietap.chasm.validator.context.ModuleValidationContext
 import io.github.charlietap.chasm.validator.error.ModuleValidatorError
@@ -18,9 +19,9 @@ internal fun ExternConvertAnyInstructionValidator(
 ): Result<Unit, ModuleValidatorError> = binding {
 
     val actual = context.popReference().bind()
-    if (!context.matches(actual, TypeWord.abstract(TypeWord.ANY, nullable = true))) {
+    if (!context.matches(actual, TypeWord.abstract(TypeCode.ANY, nullable = true))) {
         Err(TypeValidatorError.TypeMismatch).bind<Unit>()
     }
 
-    context.push(TypeWord.abstract(TypeWord.EXTERN, nullable = actual.isNullable))
+    context.push(TypeWord.abstract(TypeCode.EXTERN, nullable = actual.isNullable))
 }

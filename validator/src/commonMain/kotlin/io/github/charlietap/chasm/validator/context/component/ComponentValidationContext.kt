@@ -2,7 +2,9 @@ package io.github.charlietap.chasm.validator.context.component
 
 import io.github.charlietap.chasm.ast.module.Module
 import io.github.charlietap.chasm.config.ComponentConfig
+import io.github.charlietap.chasm.type.table.ImportTypeMatcher
 import io.github.charlietap.chasm.type.table.PublicTypes
+import io.github.charlietap.chasm.type.table.StoreTypes
 import io.github.charlietap.chasm.type.table.Types
 import io.github.charlietap.chasm.validator.context.ModuleValidationContext
 import io.github.charlietap.chasm.validator.type.component.ComponentIdentityAllocator
@@ -11,10 +13,11 @@ internal class ComponentValidationContext(
     val config: ComponentConfig,
     val coreTypes: Types,
     val identities: ComponentIdentityAllocator = ComponentIdentityAllocator(),
+    storeTypes: StoreTypes = StoreTypes(),
+    val coreTypeMatcher: CoreTypeMatcher = CoreTypeMatcher(storeTypes, ImportTypeMatcher(storeTypes)),
 ) {
 
     val publicCoreTypes = PublicTypes(coreTypes)
-    val coreTypeMatcher = CoreTypeMatcher()
 
     private val frames = mutableListOf(ComponentValidationFrame())
     private var moduleContext: ModuleValidationContext? = null

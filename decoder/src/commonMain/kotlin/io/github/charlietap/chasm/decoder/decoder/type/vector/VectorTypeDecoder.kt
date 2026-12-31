@@ -13,7 +13,7 @@ internal fun VectorTypeDecoder(
 ): Result<TypeWord, WasmDecodeError> = binding {
     val encoded = context.reader.ubyte()
     if (encoded == VECTOR_TYPE_128) {
-        TypeWord.number(TypeWord.V128)
+        TypeWord.V128
     } else {
         Err(TypeDecodeError.InvalidVectorType(encoded)).bind<TypeWord>()
     }

@@ -215,7 +215,7 @@ internal class InterpreterEngine(
     ): ChasmResult<Unit, InvocationError> {
 
         val functionCall = call as FunctionCall
-        if (functionCall.parameterSlots.isEmpty) {
+        if (!functionCall.parameterSlots.hasReferences) {
             return execute(functionCall, words, references)
         }
 
@@ -822,7 +822,7 @@ internal class InterpreterEngine(
         references: Array<Any?>,
     ): ChasmResult<Unit, InvocationError>? {
 
-        for (index in call.parameterSlots.valueIndices) {
+        for (index in call.parameterSlots.referenceIndices) {
             try {
                 words[index] = codec.encode(call.parameterSlots.type(index), references[index])
             } catch (exception: IllegalArgumentException) {
@@ -840,7 +840,7 @@ internal class InterpreterEngine(
         words: LongArray,
         references: Array<Any?>,
     ) {
-        for (index in call.resultSlots.valueIndices) {
+        for (index in call.resultSlots.referenceIndices) {
             references[index] = codec.decode(words[index])
         }
     }

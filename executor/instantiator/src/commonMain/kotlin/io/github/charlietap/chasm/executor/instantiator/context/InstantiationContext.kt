@@ -15,8 +15,7 @@ data class InstantiationContext(
     val store: Store,
     val module: ModuleDeclarations,
     val types: InstanceTypes,
+    val importTypeMatcher: ImportTypeMatcher,
     val data: DataPayloads,
     var instance: ModuleInstance? = null,
-) {
-    val importTypeMatcher = ImportTypeMatcher(store.types)
-}
+)

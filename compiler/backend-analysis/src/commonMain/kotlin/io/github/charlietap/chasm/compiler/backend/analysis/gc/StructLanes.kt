@@ -12,7 +12,7 @@ class StructLanes(
 ) {
 
     val structs: Map<Int, StructStorage> = (0 until moduleTypes.count)
-        .filter { index -> moduleTypes.types.compositeKind(moduleTypes.id(index)) == CompositeKind.Struct }
+        .filter { index -> moduleTypes.table.compositeKind(moduleTypes.id(index)) == CompositeKind.Struct }
         .mapNotNull { index -> supported(index)?.let { storage -> index to storage } }
         .toMap()
 

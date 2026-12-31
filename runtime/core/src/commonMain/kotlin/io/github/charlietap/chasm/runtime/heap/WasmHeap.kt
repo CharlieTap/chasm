@@ -44,6 +44,7 @@ import io.github.charlietap.chasm.runtime.store.Store
 import io.github.charlietap.chasm.type.table.CompositeKind
 import io.github.charlietap.chasm.type.table.RTT
 import io.github.charlietap.chasm.type.table.StoreTypes
+import io.github.charlietap.chasm.type.table.TypeCode
 import io.github.charlietap.chasm.type.table.TypeWord
 
 @InternalChasmApi
@@ -1332,13 +1333,13 @@ class WasmHeap internal constructor(
     private fun hostFieldInfo(field: TypeWord): HostGcFieldInfo {
 
         val storageKind = when (field.storage.bits) {
-            TypeWord.I8 -> HostGcFieldInfo.PACKED_I8
-            TypeWord.I16 -> HostGcFieldInfo.PACKED_I16
-            TypeWord.I32 -> HostGcFieldInfo.I32
-            TypeWord.I64 -> HostGcFieldInfo.I64
-            TypeWord.F32 -> HostGcFieldInfo.F32
-            TypeWord.F64 -> HostGcFieldInfo.F64
-            TypeWord.V128 -> HostGcFieldInfo.V128
+            TypeCode.I8 -> HostGcFieldInfo.PACKED_I8
+            TypeCode.I16 -> HostGcFieldInfo.PACKED_I16
+            TypeCode.I32 -> HostGcFieldInfo.I32
+            TypeCode.I64 -> HostGcFieldInfo.I64
+            TypeCode.F32 -> HostGcFieldInfo.F32
+            TypeCode.F64 -> HostGcFieldInfo.F64
+            TypeCode.V128 -> HostGcFieldInfo.V128
             else -> HostGcFieldInfo.REFERENCE
         }
         val mutability = if (field.isMutable) HostGcFieldInfo.MUTABLE_MASK else 0

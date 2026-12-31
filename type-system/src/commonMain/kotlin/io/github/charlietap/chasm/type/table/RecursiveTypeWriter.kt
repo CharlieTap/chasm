@@ -7,21 +7,20 @@ class RecursiveTypeWriter internal constructor(
     private val canonicalizer: TypeCanonicalizer,
 ) {
 
-    var subTypeCount = 0
+    internal var subTypeCount = 0
         private set
-    var cursor = 0
+    internal var cursor = 0
         private set
-    var rejection: Rejection? = null
+    internal var rejection: Rejection? = null
         private set
 
     private var index = 0
     private var depths = IntArray(16)
 
-    val first: Int
+    val firstId: Int
         get() = canonicalizer.types.size
 
     internal fun reset(subTypeCount: Int) {
-
         this.subTypeCount = subTypeCount
         cursor = canonicalizer.types.end
         index = 0
@@ -34,18 +33,54 @@ class RecursiveTypeWriter internal constructor(
         }
     }
 
-    fun subType(
+    inline fun subType(
+        kind: CompositeKind,
+        final: Boolean,
+        superType: Int,
+        write: RecursiveTypeWriter.() -> Unit,
+    ) {
+        beginSubType(kind, final, superType)
+        write()
+        endSubType()
+    }
+
+    fun parameterCount(count: Int) {
+
+        if (count > TypeWord.PAYLOAD) {
+            reject(Rejection.TooManyParameters)
+        }
+
+        put(count)
+    }
+
+    fun type(word: TypeWord) {
+
+        if (word.isUnknown) {
+            reject(Rejection.UnknownType)
+        }
+
+        put(word.bits)
+    }
+
+    @PublishedApi
+    internal fun beginSubType(
         kind: CompositeKind,
         final: Boolean,
         superType: Int,
     ) {
 
-        val id = first + index
+        val id = firstId + index
         val depth = when {
             superType == Types.NO_SUPER_TYPE -> 0
-            superType == TypeWord.UNKNOWN_ID -> rejected(Rejection.UnknownType)
-            superType >= id -> rejected(Rejection.SuperTypeNotEarlier)
-            superType >= first -> depths[superType - first] + 1
+            superType == TypeWord.UNKNOWN_ID -> {
+                reject(Rejection.UnknownType)
+                0
+            }
+            superType >= id -> {
+                reject(Rejection.SuperTypeNotEarlier)
+                0
+            }
+            superType >= firstId -> depths[superType - firstId] + 1
             else -> canonicalizer.types.depth(superType) + 1
         }
         if (depth > MAX_SUB_TYPE_DEPTH) {
@@ -66,38 +101,16 @@ class RecursiveTypeWriter internal constructor(
         put(superTypeWord.bits)
     }
 
-    fun put(word: TypeWord) {
-
-        if (word.isUnknown) {
-            reject(Rejection.UnknownType)
-        }
-
-        put(word.bits)
-    }
-
-    fun count(value: Int) {
-
-        if (value > TypeWord.PAYLOAD) {
-            reject(Rejection.TooManyParameters)
-        }
-
-        put(value)
-    }
-
-    fun endSubType() {
+    @PublishedApi
+    internal fun endSubType() {
 
         index++
 
         val types = canonicalizer.types
-        if (first + index == types.starts.size) {
+        if (firstId + index == types.starts.size) {
             types.starts = types.starts.copyOf(types.starts.size * 2)
         }
-        types.starts[first + index] = cursor
-    }
-
-    private fun rejected(reason: Rejection): Int {
-        reject(reason)
-        return 0
+        types.starts[firstId + index] = cursor
     }
 
     private fun put(word: Int) {

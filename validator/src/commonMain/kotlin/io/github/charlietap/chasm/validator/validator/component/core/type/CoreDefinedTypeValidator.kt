@@ -30,16 +30,16 @@ internal inline fun CoreDefinedTypeValidator(
 ): Result<Unit, ComponentValidatorError> = binding {
 
     val coreTypes = context.frame.coreTypes
-
-    definition.rejection?.let { rejection ->
-        val error = TypeValidatorError.InvalidType(coreTypes.size, rejection)
-        Err(ComponentValidatorError.EmbeddedModule(error)).bind<Unit>()
+    val first = when (definition) {
+        is CoreTypeDefinition.DefinedType.Canonical -> definition.id
+        is CoreTypeDefinition.DefinedType.Rejected -> {
+            val error = TypeValidatorError.InvalidType(coreTypes.size, definition.reason)
+            Err(ComponentValidatorError.EmbeddedModule(error)).bind()
+        }
+        CoreTypeDefinition.DefinedType.Empty -> Err(ComponentValidatorError.InvalidType(EMPTY_RECURSIVE_TYPE)).bind()
     }
-    if (definition.id == Types.NO_TYPE) {
-        Err(ComponentValidatorError.InvalidType(EMPTY_RECURSIVE_TYPE)).bind<Unit>()
-    }
 
-    val ids = definition.id until definition.id + context.coreTypes.subTypeCount(definition.id)
+    val ids = first until first + context.coreTypes.subTypeCount(first)
     for (id in ids) {
         subTypeValidator(context.coreTypes, id)
             .mapError(ComponentValidatorError::EmbeddedModule)

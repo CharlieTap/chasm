@@ -25,8 +25,8 @@ class ModuleIndexSpaces(
 
     val types: ModuleTypes = module.types
 
-    private val functionTypes: Array<CanonicalFunctionType?> = Array(types.types.size) { id ->
-        if (types.types.compositeKind(id) == CompositeKind.Function) types.types.functionType(id) else null
+    private val functionTypes: Array<CanonicalFunctionType?> = Array(types.table.size) { id ->
+        if (types.table.compositeKind(id) == CompositeKind.Function) types.table.functionType(id) else null
     }
 
     private val functionTypeIndices: List<Int> = module.imports.mapNotNull { import ->
@@ -122,17 +122,17 @@ class ModuleIndexSpaces(
     ): Int = tagTypes[index.index].parameters.size
 
     fun structFieldCount(index: TypeIndex): Int {
-        return types.types.fieldCount(types.id(index.index))
+        return types.table.fieldCount(types.id(index.index))
     }
 
     fun structFieldType(
         index: TypeIndex,
         field: Int,
-    ): TypeWord = types.types.field(types.id(index.index), field).unpacked
+    ): TypeWord = types.table.field(types.id(index.index), field).unpacked
 
     fun arrayElement(
         index: TypeIndex,
-    ): TypeWord = types.types.field(types.id(index.index), 0)
+    ): TypeWord = types.table.field(types.id(index.index), 0)
 
     fun arrayElementType(
         index: TypeIndex,

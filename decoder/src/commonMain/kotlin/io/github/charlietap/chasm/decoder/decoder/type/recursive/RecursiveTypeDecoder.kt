@@ -33,17 +33,11 @@ internal inline fun RecursiveTypeDecoder(
         else -> 1
     }
 
-    val types = context.types
-    types.beginRecursiveType(subTypeCount)
-    val id = types.canonicalizer.recursiveType(subTypeCount) {
+    context.types.recursiveType(subTypeCount) {
         repeat(subTypeCount) {
             subTypeDecoder(context, this).bind()
-            endSubType()
         }
     }
-    types.endRecursiveType(id)
-
-    id
 }
 
 internal const val MULTIPLE_SUBTYPES_RECURSIVE_TYPE: UByte = 0x4Eu

@@ -31,7 +31,7 @@ import io.github.charlietap.chasm.type.FunctionType
 import io.github.charlietap.chasm.type.Limits
 import io.github.charlietap.chasm.type.SubType
 import io.github.charlietap.chasm.type.table.CanonicalTableType
-import io.github.charlietap.chasm.type.table.TypeWord
+import io.github.charlietap.chasm.type.table.TypeCode
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -67,11 +67,11 @@ class ExportModuleTest {
             descriptor = Export.Descriptor.Function(Index.FunctionIndex(0u)),
         )
 
-        val expectedTableType = CanonicalTableType(i32AddressType(), abstractTypeWord(TypeWord.FUNC, nullable = true), Limits(1u))
+        val expectedTableType = CanonicalTableType(i32AddressType(), abstractTypeWord(TypeCode.FUNC, nullable = true), Limits(1u))
         val expectedTable = Table(
             idx = Index.TableIndex(0u),
             type = expectedTableType,
-            initExpression = Expression(listOf(ReferenceInstruction.RefNull(abstractTypeWord(TypeWord.FUNC, nullable = true)))),
+            initExpression = Expression(listOf(ReferenceInstruction.RefNull(abstractTypeWord(TypeCode.FUNC, nullable = true)))),
         )
 
         val expectedTableExport = Export(

@@ -10,15 +10,15 @@ import io.github.charlietap.chasm.validator.error.ModuleValidatorError
 import io.github.charlietap.chasm.validator.error.TypeValidatorError
 import io.github.charlietap.chasm.validator.ext.isDefaultable
 import io.github.charlietap.chasm.validator.ext.push
-import io.github.charlietap.chasm.validator.ext.structType
+import io.github.charlietap.chasm.validator.ext.structTypeId
 
 internal fun StructNewDefaultInstructionValidator(
     context: ModuleValidationContext,
     instruction: AggregateInstruction.StructNewDefault,
 ): Result<Unit, ModuleValidatorError> = binding {
 
-    val id = context.structType(instruction.typeIndex).bind()
-    val types = context.types.types
+    val id = context.structTypeId(instruction.typeIndex).bind()
+    val types = context.types.table
 
     for (index in 0 until types.fieldCount(id)) {
         if (!types.field(id, index).isDefaultable) {

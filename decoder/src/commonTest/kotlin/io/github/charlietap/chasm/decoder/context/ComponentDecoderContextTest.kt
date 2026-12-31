@@ -35,26 +35,28 @@ class ComponentDecoderContextTest {
 
     @Test
     fun `an outer core type keeps its id in the inner scope`() {
+
         val context = componentDecoderContext()
         context.moduleContext.types.declare(4)
         context.moduleContext.types.declare(9)
 
-        context.beginScope()
-        context.declareOuterCoreType(1u, 1)
-        context.declareOuterCoreType(0u, 0)
-        context.declareOuterCoreType(2u, 0)
-        val actual = context.moduleContext.types.build().ids().toList()
+        val actual = context.scoped {
+            context.declareOuterCoreType(1u, 1)
+            context.declareOuterCoreType(0u, 0)
+            context.declareOuterCoreType(2u, 0)
+            context.moduleContext.types.build().ids().toList()
+        }
 
         assertEquals(listOf(9, 9, TypeWord.UNKNOWN_ID), actual)
     }
 
     @Test
     fun `leaving a scope brings back the core types of the outer one`() {
+
         val context = componentDecoderContext()
         val types = context.moduleContext.types
 
-        context.beginScope()
-        context.endScope()
+        context.scoped {}
 
         assertSame(types, context.moduleContext.types)
     }

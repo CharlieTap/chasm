@@ -11,5 +11,5 @@ internal class ModuleInterface(
     val exports: List<ExportRow>,
 ) {
 
-    val publicTypes = PublicTypes(types.moduleTypes.types)
+    val publicTypes = PublicTypes(types.moduleTypes.table)
 }

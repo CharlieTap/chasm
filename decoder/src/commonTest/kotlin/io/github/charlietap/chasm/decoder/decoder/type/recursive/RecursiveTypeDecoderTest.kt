@@ -37,7 +37,7 @@ class RecursiveTypeDecoderTest {
         val superTypes = sequenceOf(Types.NO_SUPER_TYPE, 0).iterator()
         val subTypeDecoder: TypeDecoder = { _context, writer ->
             assertEquals(context, _context)
-            writer.subType(CompositeKind.Struct, final = false, superType = superTypes.next())
+            writer.subType(CompositeKind.Struct, final = false, superType = superTypes.next()) {}
             Ok(Unit)
         }
         val vectorLengthDecoder: Decoder<Int> = { _context ->
@@ -72,7 +72,7 @@ class RecursiveTypeDecoderTest {
 
         val subTypeDecoder: TypeDecoder = { _context, writer ->
             assertEquals(context, _context)
-            writer.subType(CompositeKind.Struct, final = false, superType = Types.NO_SUPER_TYPE)
+            writer.subType(CompositeKind.Struct, final = false, superType = Types.NO_SUPER_TYPE) {}
             Ok(Unit)
         }
 

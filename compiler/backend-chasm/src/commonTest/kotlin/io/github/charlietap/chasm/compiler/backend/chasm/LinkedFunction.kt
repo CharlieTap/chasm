@@ -56,8 +56,8 @@ private fun definedFunctionInstances(
         val typeId = module.types.id(typeIndex)
         wasmFunctionInstance(
             rtt = instance.types.rtt(typeIndex),
-            parameterCount = module.types.types.parameterCount(typeId),
-            resultCount = module.types.types.resultCount(typeId),
+            parameterCount = module.types.table.parameterCount(typeId),
+            resultCount = module.types.table.resultCount(typeId),
             module = instance,
         )
     }

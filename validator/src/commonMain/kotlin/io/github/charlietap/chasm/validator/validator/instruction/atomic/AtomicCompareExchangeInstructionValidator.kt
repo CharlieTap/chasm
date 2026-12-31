@@ -38,8 +38,8 @@ internal inline fun AtomicCompareExchangeInstructionValidator(
     memArgValidator(context, instruction.memArg, instruction.memoryIndex, instruction.size(), true).bind()
 
     val valueType = when (instruction) {
-        is AtomicMemoryInstruction.CompareExchange.I32 -> TypeWord.number(TypeWord.I32)
-        is AtomicMemoryInstruction.CompareExchange.I64 -> TypeWord.number(TypeWord.I64)
+        is AtomicMemoryInstruction.CompareExchange.I32 -> TypeWord.I32
+        is AtomicMemoryInstruction.CompareExchange.I64 -> TypeWord.I64
     }
 
     context.pop(valueType).bind()

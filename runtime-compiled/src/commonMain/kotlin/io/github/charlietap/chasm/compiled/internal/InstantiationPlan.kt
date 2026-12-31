@@ -40,7 +40,7 @@ internal class InstantiationPlanReader(
         payloadLength: Long,
     ): InstantiationPlan {
 
-        val types = declared.types.moduleTypes.types
+        val types = declared.types.moduleTypes.table
         val functions = table.functions()
         val importedTypes = declared.imports.mapNotNull { import -> (import as? ImportRow.Function)?.type }
         val elements = table.elements(types)

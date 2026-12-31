@@ -13,6 +13,7 @@ import io.github.charlietap.chasm.fixture.type.table.abstractTypeWord
 import io.github.charlietap.chasm.fixture.type.table.i32TypeWord
 import io.github.charlietap.chasm.fixture.type.table.moduleTypes
 import io.github.charlietap.chasm.type.table.ModuleTypes
+import io.github.charlietap.chasm.type.table.TypeCode
 import io.github.charlietap.chasm.type.table.TypeWord
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -277,7 +278,7 @@ class ModuleTableEnvelopeTest {
         val entry = MODULE_TABLE_HEADER_BYTES + ModuleSection.IMPORTS.ordinal * DIRECTORY_ENTRY_BYTES
         buffer.putInt(entry + Int.SIZE_BYTES, buffer.getInt(entry + Int.SIZE_BYTES) - 1)
 
-        assertFailsWith<MalformedModuleTableException> { ModuleTableReader().table(resource.bytes).imports(ModuleTypes.Empty.types) }
+        assertFailsWith<MalformedModuleTableException> { ModuleTableReader().table(resource.bytes).imports(ModuleTypes.Empty.table) }
     }
 
     @Test
@@ -367,7 +368,7 @@ class ModuleTableEnvelopeTest {
             .getInt(MODULE_TABLE_HEADER_BYTES + ModuleSection.IMPORTS.ordinal * DIRECTORY_ENTRY_BYTES)
         resource.bytes[section + 14] = 5
 
-        assertFailsWith<MalformedModuleTableException> { ModuleTableReader().table(resource.bytes).imports(ModuleTypes.Empty.types) }
+        assertFailsWith<MalformedModuleTableException> { ModuleTableReader().table(resource.bytes).imports(ModuleTypes.Empty.table) }
     }
 
     @Test
@@ -397,7 +398,7 @@ class ModuleTableEnvelopeTest {
             .getInt(MODULE_TABLE_HEADER_BYTES + ModuleSection.EXPORTS.ordinal * DIRECTORY_ENTRY_BYTES)
         resource.bytes[section + 9] = 5
 
-        assertFailsWith<MalformedModuleTableException> { ModuleTableReader().table(resource.bytes).exports(ModuleTypes.Empty.types) }
+        assertFailsWith<MalformedModuleTableException> { ModuleTableReader().table(resource.bytes).exports(ModuleTypes.Empty.table) }
     }
 
     @Test
@@ -427,7 +428,7 @@ class ModuleTableEnvelopeTest {
         val section = buffer.getInt(MODULE_TABLE_HEADER_BYTES + ModuleSection.EXPORTS.ordinal * DIRECTORY_ENTRY_BYTES)
         buffer.putInt(section + 19, -2)
 
-        assertFailsWith<MalformedModuleTableException> { ModuleTableReader().table(resource.bytes).exports(ModuleTypes.Empty.types) }
+        assertFailsWith<MalformedModuleTableException> { ModuleTableReader().table(resource.bytes).exports(ModuleTypes.Empty.table) }
     }
 
     @Test
@@ -457,7 +458,7 @@ class ModuleTableEnvelopeTest {
         val section = buffer.getInt(MODULE_TABLE_HEADER_BYTES + ModuleSection.EXPORTS.ordinal * DIRECTORY_ENTRY_BYTES)
         buffer.putInt(section + 19, 2)
 
-        assertFailsWith<MalformedModuleTableException> { ModuleTableReader().table(resource.bytes).exports(ModuleTypes.Empty.types) }
+        assertFailsWith<MalformedModuleTableException> { ModuleTableReader().table(resource.bytes).exports(ModuleTypes.Empty.table) }
     }
 
     @Test
@@ -473,7 +474,7 @@ class ModuleTableEnvelopeTest {
                 memories = emptyList(),
                 tags = intArrayOf(),
                 globals = GlobalSection(emptyList(), emptyList()),
-                elements = listOf(ElementRow(0, abstractTypeWord(TypeWord.FUNC, nullable = true), emptyList())),
+                elements = listOf(ElementRow(0, abstractTypeWord(TypeCode.FUNC, nullable = true), emptyList())),
                 data = emptyList(),
                 tableSteps = emptyList(),
                 memorySteps = emptyList(),
@@ -487,7 +488,7 @@ class ModuleTableEnvelopeTest {
             .getInt(MODULE_TABLE_HEADER_BYTES + ModuleSection.ELEMENTS.ordinal * DIRECTORY_ENTRY_BYTES)
         resource.bytes[section + 8] = 4
 
-        assertFailsWith<MalformedModuleTableException> { ModuleTableReader().table(resource.bytes).elements(ModuleTypes.Empty.types) }
+        assertFailsWith<MalformedModuleTableException> { ModuleTableReader().table(resource.bytes).elements(ModuleTypes.Empty.table) }
     }
 
     @Test
@@ -517,7 +518,7 @@ class ModuleTableEnvelopeTest {
             .getInt(MODULE_TABLE_HEADER_BYTES + ModuleSection.GLOBALS.ordinal * DIRECTORY_ENTRY_BYTES)
         resource.bytes[section + Int.SIZE_BYTES] = 9
 
-        assertFailsWith<MalformedModuleTableException> { ModuleTableReader().table(resource.bytes).globals(ModuleTypes.Empty.types) }
+        assertFailsWith<MalformedModuleTableException> { ModuleTableReader().table(resource.bytes).globals(ModuleTypes.Empty.table) }
     }
 
     @Test
@@ -607,7 +608,7 @@ class ModuleTableEnvelopeTest {
             .getInt(MODULE_TABLE_HEADER_BYTES + ModuleSection.GLOBALS.ordinal * DIRECTORY_ENTRY_BYTES)
         resource.bytes[section + 7] = Byte.MIN_VALUE
 
-        assertFailsWith<MalformedModuleTableException> { ModuleTableReader().table(resource.bytes).globals(ModuleTypes.Empty.types) }
+        assertFailsWith<MalformedModuleTableException> { ModuleTableReader().table(resource.bytes).globals(ModuleTypes.Empty.table) }
     }
 
     @Test

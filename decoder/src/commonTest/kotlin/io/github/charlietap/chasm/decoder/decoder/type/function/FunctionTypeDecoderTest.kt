@@ -36,16 +36,16 @@ class FunctionTypeDecoderTest {
         val resultTypeDecoder: ResultTypeDecoder = { _context, writer, count ->
             assertEquals(context, _context)
             repeat(count) {
-                writer.put(i64TypeWord())
+                writer.type(i64TypeWord())
             }
             Ok(Unit)
         }
 
         val canonicalizer = TypeCanonicalizer()
         val _ = canonicalizer.recursiveType(1) {
-            subType(CompositeKind.Function, final = true, superType = Types.NO_SUPER_TYPE)
-            assertEquals(Ok(Unit), FunctionTypeDecoder(context, this, vectorLengthDecoder, resultTypeDecoder))
-            endSubType()
+            subType(CompositeKind.Function, final = true, superType = Types.NO_SUPER_TYPE) {
+                assertEquals(Ok(Unit), FunctionTypeDecoder(context, this, vectorLengthDecoder, resultTypeDecoder))
+            }
         }
 
         val functionType = functionType(

@@ -53,7 +53,7 @@ import io.github.charlietap.chasm.compiler.backend.dex.lower.Unsupported
 import io.github.charlietap.chasm.runtime.execution.I31_BYTES
 import io.github.charlietap.chasm.runtime.execution.arrayBytes
 import io.github.charlietap.chasm.runtime.execution.maximumArrayLength
-import io.github.charlietap.chasm.type.table.TypeWord
+import io.github.charlietap.chasm.type.table.TypeCode
 import io.github.charlietap.dexter.ArrayKind
 import io.github.charlietap.dexter.ArrayType
 import io.github.charlietap.dexter.BinaryOp
@@ -242,7 +242,7 @@ internal class ConstantsWriter(
     }
 
     private fun arrayElement(type: Int): ArrayElementKind {
-        return arrayElementKind(module.types.types.field(module.types.id(type), 0))
+        return arrayElementKind(module.types.table.field(module.types.id(type), 0))
     }
 
     private inner class Evaluator(
@@ -304,16 +304,16 @@ internal class ConstantsWriter(
 
             code.getField(RIGHT_WIDE, TARGET, NUMBER_GLOBAL_VALUE_FIELD)
             when (type.storage.bits) {
-                TypeWord.I32 -> push(Kind.NARROW) { target ->
+                TypeCode.I32 -> push(Kind.NARROW) { target ->
                     code.convert(Conversion.LongToInt, target, RIGHT_WIDE)
                 }
-                TypeWord.I64 -> push(Kind.WIDE) { target -> code.moveWide(target, RIGHT_WIDE) }
-                TypeWord.F32 -> push(Kind.NARROW) { target ->
+                TypeCode.I64 -> push(Kind.WIDE) { target -> code.moveWide(target, RIGHT_WIDE) }
+                TypeCode.F32 -> push(Kind.NARROW) { target ->
                     code.convert(Conversion.LongToInt, target, RIGHT_WIDE)
                     code.invokeStatic(INT_BITS_TO_FLOAT.method, target)
                     code.moveResult(target)
                 }
-                TypeWord.F64 -> push(Kind.WIDE) { target ->
+                TypeCode.F64 -> push(Kind.WIDE) { target ->
                     code.invokeStatic(LONG_BITS_TO_DOUBLE.method, RIGHT_WIDE)
                     code.moveResult(target)
                 }
@@ -348,7 +348,7 @@ internal class ConstantsWriter(
             val lanes = field.lanes
             if (lanes.size == 2) {
                 code.moveWide(WIDE, value)
-                if (field.type.storage.bits == TypeWord.F64) {
+                if (field.type.storage.bits == TypeCode.F64) {
                     code.invokeStatic(DOUBLE_TO_RAW_LONG_BITS.method, WIDE)
                     code.moveResult(WIDE)
                 }
@@ -369,7 +369,7 @@ internal class ConstantsWriter(
             }
 
             code.move(NARROW, value)
-            if (field.type.storage.bits == TypeWord.F32) {
+            if (field.type.storage.bits == TypeCode.F32) {
                 code.invokeStatic(FLOAT_TO_RAW_INT_BITS.method, NARROW)
                 code.moveResult(NARROW)
             }

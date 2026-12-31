@@ -1,6 +1,7 @@
 package io.github.charlietap.chasm.runtime.compiled.gc
 
 import io.github.charlietap.chasm.host.HostGcType
+import io.github.charlietap.chasm.type.table.RTT
 import io.github.charlietap.chasm.type.table.TypeWord
 
 internal class RttShapeLayouts(
@@ -35,11 +36,11 @@ internal class RttShapeLayouts(
     }
 
     override fun struct(type: HostGcType): StructLayout {
-        return structLayout(managedStore.rtts.rtt(type.id))
+        return structLayout(managedStore.rtts[RTT(type.id)])
     }
 
     override fun array(type: HostGcType): ArrayLayout {
-        return arrayLayout(managedStore.rtts.rtt(type.id))
+        return arrayLayout(managedStore.rtts[RTT(type.id)])
     }
 
     private fun structLayout(rtt: Rtt): StructLayout {

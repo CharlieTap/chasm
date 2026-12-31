@@ -43,10 +43,6 @@ class PublicTypes(private val types: Types) {
         return definedType(id).subType.compositeType.asFunctionType()
     }
 
-    fun valueType(word: TypeWord): ValueType {
-        return valueType(word, NO_RECURSIVE_TYPE)
-    }
-
     fun referenceType(word: TypeWord): ReferenceType {
         return referenceType(word, NO_RECURSIVE_TYPE)
     }
@@ -56,7 +52,7 @@ class PublicTypes(private val types: Types) {
     }
 
     fun globalType(word: TypeWord): GlobalType {
-        return GlobalType(valueType(word.storage), mutability(word))
+        return GlobalType(valueType(word.storage, NO_RECURSIVE_TYPE), mutability(word))
     }
 
     fun tableType(type: CanonicalTableType): TableType {
@@ -179,8 +175,8 @@ class PublicTypes(private val types: Types) {
 
         val storage = word.storage
         val storageType = when (storage.bits) {
-            TypeWord.I8 -> StorageType.Packed(PackedType.I8)
-            TypeWord.I16 -> StorageType.Packed(PackedType.I16)
+            TypeCode.I8 -> StorageType.Packed(PackedType.I8)
+            TypeCode.I16 -> StorageType.Packed(PackedType.I16)
             else -> StorageType.Value(valueType(storage, first))
         }
 
@@ -193,7 +189,7 @@ class PublicTypes(private val types: Types) {
     ): ValueType {
         return when {
             word.isReference -> ValueType.Reference(referenceType(word, first))
-            word.code == TypeWord.V128 -> ValueType.Vector(VectorType.V128)
+            word.code == TypeCode.V128 -> ValueType.Vector(VectorType.V128)
             else -> ValueType.Number(numberType(word.code))
         }
     }

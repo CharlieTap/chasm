@@ -21,7 +21,7 @@ import io.github.charlietap.chasm.fixture.ast.module.typeIndex
 import io.github.charlietap.chasm.fixture.executor.instantiator.constantExpression
 import io.github.charlietap.chasm.fixture.executor.instantiator.elementSegmentDeclaration
 import io.github.charlietap.chasm.fixture.type.table.abstractTypeWord
-import io.github.charlietap.chasm.type.table.TypeWord
+import io.github.charlietap.chasm.type.table.TypeCode
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -44,7 +44,7 @@ class TableStepPlannerTest {
         val plan = planner.plan(
             listOf(
                 elementSegmentDeclaration(
-                    abstractTypeWord(TypeWord.FUNC, nullable = true),
+                    abstractTypeWord(TypeCode.FUNC, nullable = true),
                     listOf(constantExpression(ConstantInstruction.RefFunc(functionIndex(1u))), constantExpression(ConstantInstruction.RefFunc(functionIndex(2u)))),
                     ElementSegmentDeclaration.Mode.Active(tableIndex(0u), constantExpression(ConstantInstruction.I32Const(3))),
                 ),
@@ -73,7 +73,7 @@ class TableStepPlannerTest {
         val plan = planner.plan(
             listOf(
                 elementSegmentDeclaration(
-                    abstractTypeWord(TypeWord.FUNC, nullable = true),
+                    abstractTypeWord(TypeCode.FUNC, nullable = true),
                     listOf(constantExpression(ConstantInstruction.RefFunc(functionIndex(1u))), constantExpression(ConstantInstruction.RefNull)),
                     ElementSegmentDeclaration.Mode.Active(tableIndex(0u), constantExpression(ConstantInstruction.I32Const(0))),
                 ),
@@ -99,14 +99,14 @@ class TableStepPlannerTest {
         val plan = planner.plan(
             listOf(
                 elementSegmentDeclaration(
-                    abstractTypeWord(TypeWord.FUNC, nullable = true),
+                    abstractTypeWord(TypeCode.FUNC, nullable = true),
                     listOf(constantExpression(ConstantInstruction.RefFunc(functionIndex(1u)))),
                     ElementSegmentDeclaration.Mode.Active(tableIndex(0u), constantExpression(ConstantInstruction.I32Const(3))),
                 ),
             ),
         )
 
-        assertEquals(listOf(ElementRow(0, abstractTypeWord(TypeWord.FUNC, nullable = true), listOf(ValueSource.Function(1)))), plan.rows)
+        assertEquals(listOf(ElementRow(0, abstractTypeWord(TypeCode.FUNC, nullable = true), listOf(ValueSource.Function(1)))), plan.rows)
         assertEquals(listOf(TableStep.CopyElement(0, ValueSource.Bits(3L), 0)), plan.steps)
     }
 
@@ -125,14 +125,14 @@ class TableStepPlannerTest {
         val plan = planner.plan(
             listOf(
                 elementSegmentDeclaration(
-                    abstractTypeWord(TypeWord.FUNC, nullable = true),
+                    abstractTypeWord(TypeCode.FUNC, nullable = true),
                     listOf(constantExpression(ConstantInstruction.GlobalGet(globalIndex(0u)))),
                     ElementSegmentDeclaration.Mode.Active(tableIndex(0u), constantExpression(ConstantInstruction.I32Const(3))),
                 ),
             ),
         )
 
-        assertEquals(listOf(ElementRow(0, abstractTypeWord(TypeWord.FUNC, nullable = true), listOf(ValueSource.Global(0)))), plan.rows)
+        assertEquals(listOf(ElementRow(0, abstractTypeWord(TypeCode.FUNC, nullable = true), listOf(ValueSource.Global(0)))), plan.rows)
         assertEquals(listOf(TableStep.CopyElement(0, ValueSource.Bits(3L), 0)), plan.steps)
     }
 
@@ -151,7 +151,7 @@ class TableStepPlannerTest {
         val plan = planner.plan(
             listOf(
                 elementSegmentDeclaration(
-                    abstractTypeWord(TypeWord.FUNC, nullable = true),
+                    abstractTypeWord(TypeCode.FUNC, nullable = true),
                     listOf(constantExpression(ConstantInstruction.RefFunc(functionIndex(1u)))),
                     ElementSegmentDeclaration.Mode.Passive,
                 ),
@@ -177,14 +177,14 @@ class TableStepPlannerTest {
         val plan = planner.plan(
             listOf(
                 elementSegmentDeclaration(
-                    abstractTypeWord(TypeWord.STRUCT, nullable = true),
+                    abstractTypeWord(TypeCode.STRUCT, nullable = true),
                     listOf(constantExpression(ConstantInstruction.StructNew(typeIndex(0u)))),
                     ElementSegmentDeclaration.Mode.Passive,
                 ),
             ),
         )
 
-        assertEquals(listOf(ElementRow(0, abstractTypeWord(TypeWord.STRUCT, nullable = true), listOf(ValueSource.Program(0)))), plan.rows)
+        assertEquals(listOf(ElementRow(0, abstractTypeWord(TypeCode.STRUCT, nullable = true), listOf(ValueSource.Program(0)))), plan.rows)
         assertEquals(emptyList(), plan.steps)
     }
 
@@ -203,14 +203,14 @@ class TableStepPlannerTest {
         val plan = planner.plan(
             listOf(
                 elementSegmentDeclaration(
-                    abstractTypeWord(TypeWord.FUNC, nullable = true),
+                    abstractTypeWord(TypeCode.FUNC, nullable = true),
                     listOf(constantExpression(ConstantInstruction.RefFunc(functionIndex(1u)))),
                     ElementSegmentDeclaration.Mode.Declarative,
                 ),
             ),
         )
 
-        assertEquals(listOf(ElementRow(0, abstractTypeWord(TypeWord.FUNC, nullable = true), listOf(ValueSource.Function(1)))), plan.rows)
+        assertEquals(listOf(ElementRow(0, abstractTypeWord(TypeCode.FUNC, nullable = true), listOf(ValueSource.Function(1)))), plan.rows)
         assertEquals(listOf(TableStep.DropElement(0)), plan.steps)
     }
 
@@ -229,7 +229,7 @@ class TableStepPlannerTest {
         val plan = planner.plan(
             listOf(
                 elementSegmentDeclaration(
-                    abstractTypeWord(TypeWord.FUNC, nullable = true),
+                    abstractTypeWord(TypeCode.FUNC, nullable = true),
                     listOf(constantExpression(ConstantInstruction.RefFunc(functionIndex(1u)))),
                     ElementSegmentDeclaration.Mode.Declarative,
                 ),
@@ -257,17 +257,17 @@ class TableStepPlannerTest {
         val plan = planner.plan(
             listOf(
                 elementSegmentDeclaration(
-                    abstractTypeWord(TypeWord.FUNC, nullable = true),
+                    abstractTypeWord(TypeCode.FUNC, nullable = true),
                     listOf(constantExpression(ConstantInstruction.RefFunc(functionIndex(1u)))),
                     ElementSegmentDeclaration.Mode.Declarative,
                 ),
                 elementSegmentDeclaration(
-                    abstractTypeWord(TypeWord.FUNC, nullable = true),
+                    abstractTypeWord(TypeCode.FUNC, nullable = true),
                     listOf(constantExpression(ConstantInstruction.RefFunc(functionIndex(2u)))),
                     ElementSegmentDeclaration.Mode.Active(tableIndex(0u), constantExpression(ConstantInstruction.I32Const(0))),
                 ),
                 elementSegmentDeclaration(
-                    abstractTypeWord(TypeWord.FUNC, nullable = true),
+                    abstractTypeWord(TypeCode.FUNC, nullable = true),
                     listOf(constantExpression(ConstantInstruction.RefFunc(functionIndex(3u)))),
                     ElementSegmentDeclaration.Mode.Declarative,
                 ),

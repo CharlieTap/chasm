@@ -6,6 +6,7 @@ import io.github.charlietap.chasm.runtime.compiled.gc.StorageLayout
 import io.github.charlietap.chasm.runtime.compiled.gc.TypeDescription
 import io.github.charlietap.chasm.type.table.CompositeKind
 import io.github.charlietap.chasm.type.table.InstanceTypes
+import io.github.charlietap.chasm.type.table.TypeCode
 import io.github.charlietap.chasm.type.table.TypeWord
 
 internal class CompiledTypeDescription(
@@ -18,7 +19,7 @@ internal class CompiledTypeDescription(
         get() = payload.typeKeys.key(typeIndex)
 
     override val layout: StorageLayout?
-        get() = when (payload.declared.types.moduleTypes.types.compositeKind(id())) {
+        get() = when (payload.declared.types.moduleTypes.table.compositeKind(id())) {
             CompositeKind.Struct -> payload.structLayouts.layout(typeIndex, fields())
             CompositeKind.Array -> arrayLayout(fields().single())
             CompositeKind.Function -> null
@@ -26,7 +27,7 @@ internal class CompiledTypeDescription(
 
     private fun fields(): List<TypeWord> {
 
-        val types = payload.declared.types.moduleTypes.types
+        val types = payload.declared.types.moduleTypes.table
         val id = id()
 
         return List(types.fieldCount(id)) { index -> instanceTypes.instantiate(types.field(id, index)) }
@@ -43,12 +44,12 @@ internal class CompiledTypeDescription(
         }
 
         return when (type.storage.bits) {
-            TypeWord.I8 -> ArrayElement.I8
-            TypeWord.I16 -> ArrayElement.I16
-            TypeWord.I32 -> ArrayElement.I32
-            TypeWord.I64 -> ArrayElement.I64
-            TypeWord.F32 -> ArrayElement.F32
-            TypeWord.F64 -> ArrayElement.F64
+            TypeCode.I8 -> ArrayElement.I8
+            TypeCode.I16 -> ArrayElement.I16
+            TypeCode.I32 -> ArrayElement.I32
+            TypeCode.I64 -> ArrayElement.I64
+            TypeCode.F32 -> ArrayElement.F32
+            TypeCode.F64 -> ArrayElement.F64
             else -> null
         }
     }

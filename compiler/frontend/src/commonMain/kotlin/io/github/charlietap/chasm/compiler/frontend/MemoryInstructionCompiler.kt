@@ -13,6 +13,7 @@ import io.github.charlietap.chasm.compiler.frontend.instruction.emitMemoryInit
 import io.github.charlietap.chasm.compiler.frontend.instruction.emitMemoryLoad
 import io.github.charlietap.chasm.compiler.frontend.instruction.emitMemorySize
 import io.github.charlietap.chasm.compiler.frontend.instruction.emitMemoryStore
+import io.github.charlietap.chasm.type.table.TypeWord
 
 internal fun compileMemoryInstruction(
     state: FunctionCompilationContext,
@@ -21,10 +22,10 @@ internal fun compileMemoryInstruction(
     is MemoryInstruction.Load -> {
         val address = state.pop()
         val resultType = when (instruction) {
-            is MemoryInstruction.Load.I32 -> I32_TYPE
-            is MemoryInstruction.Load.I64 -> I64_TYPE
-            is MemoryInstruction.Load.F32 -> F32_TYPE
-            is MemoryInstruction.Load.F64 -> F64_TYPE
+            is MemoryInstruction.Load.I32 -> TypeWord.I32
+            is MemoryInstruction.Load.I64 -> TypeWord.I64
+            is MemoryInstruction.Load.F32 -> TypeWord.F32
+            is MemoryInstruction.Load.F64 -> TypeWord.F64
         }
         val destination = destination(state, address)
         state.emitMemoryLoad(
@@ -48,7 +49,7 @@ internal fun compileMemoryInstruction(
     is MemoryInstruction.MemorySize -> {
         val destination = destination(state, null)
         state.emitMemorySize(state.compiler.memory(instruction.memoryIndex), destination.slot)
-        completeDestination(state, I32_TYPE, destination)
+        completeDestination(state, TypeWord.I32, destination)
     }
     is MemoryInstruction.MemoryGrow -> {
         val pages = state.pop()
@@ -58,7 +59,7 @@ internal fun compileMemoryInstruction(
             memory = state.compiler.memory(instruction.memoryIndex),
             destinationSlot = destination.slot,
         )
-        completeDestination(state, I32_TYPE, destination)
+        completeDestination(state, TypeWord.I32, destination)
     }
     is MemoryInstruction.MemoryInit -> {
         val bytes = state.pop()

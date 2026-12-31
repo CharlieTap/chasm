@@ -56,7 +56,7 @@ import io.github.charlietap.chasm.runtime.program.Program
 import io.github.charlietap.chasm.runtime.store.Store
 import io.github.charlietap.chasm.type.AbstractHeapType
 import io.github.charlietap.chasm.type.ValueType
-import io.github.charlietap.chasm.type.table.TypeWord
+import io.github.charlietap.chasm.type.table.TypeCode
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -1022,7 +1022,7 @@ class FunctionLinkerTest {
             body = Expression(
                 VariableInstruction.LocalGet(Index.LocalIndex(0u)),
                 io.github.charlietap.chasm.ast.instruction.ReferenceInstruction.RefCast(
-                    abstractTypeWord(TypeWord.STRUCT),
+                    abstractTypeWord(TypeCode.STRUCT),
                 ),
                 io.github.charlietap.chasm.ast.instruction.AggregateInstruction.StructGet(
                     Index.TypeIndex(1u),
@@ -1453,7 +1453,7 @@ private fun compileFunction(
     return TestCompiledFunction(
         linked = linked,
         instructions = instructions,
-        activationHeaderSlot = maxOf(module.types.types.parameterCount(typeId), module.types.types.resultCount(typeId)),
+        activationHeaderSlot = maxOf(module.types.table.parameterCount(typeId), module.types.table.resultCount(typeId)),
     )
 }
 

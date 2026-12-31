@@ -16,7 +16,7 @@ import io.github.charlietap.chasm.fixture.type.structCompositeType
 import io.github.charlietap.chasm.fixture.type.table.abstractTypeWord
 import io.github.charlietap.chasm.fixture.type.table.concreteTypeWord
 import io.github.charlietap.chasm.fixture.type.table.moduleTypes
-import io.github.charlietap.chasm.type.table.TypeWord
+import io.github.charlietap.chasm.type.table.TypeCode
 import io.github.charlietap.chasm.validator.WasmModuleValidator
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -29,62 +29,62 @@ class ReferenceTestsTest {
 
     @Test
     fun `any matches everything but functions`() {
-        assertEquals(ReferenceTest.NotFunction, abstractTest(TypeWord.ANY))
+        assertEquals(ReferenceTest.NotFunction, abstractTest(TypeCode.ANY))
     }
 
     @Test
     fun `extern matches every reference`() {
-        assertEquals(ReferenceTest.Always, abstractTest(TypeWord.EXTERN))
+        assertEquals(ReferenceTest.Always, abstractTest(TypeCode.EXTERN))
     }
 
     @Test
     fun `eq tests against the eq base class`() {
-        assertEquals(ReferenceTest.InstanceOf(EQ_REFERENCE), abstractTest(TypeWord.EQ))
+        assertEquals(ReferenceTest.InstanceOf(EQ_REFERENCE), abstractTest(TypeCode.EQ))
     }
 
     @Test
     fun `struct tests against the struct base class`() {
-        assertEquals(ReferenceTest.InstanceOf(MANAGED_STRUCT), abstractTest(TypeWord.STRUCT))
+        assertEquals(ReferenceTest.InstanceOf(MANAGED_STRUCT), abstractTest(TypeCode.STRUCT))
     }
 
     @Test
     fun `array tests against the array base class`() {
-        assertEquals(ReferenceTest.InstanceOf(MANAGED_ARRAY), abstractTest(TypeWord.ARRAY))
+        assertEquals(ReferenceTest.InstanceOf(MANAGED_ARRAY), abstractTest(TypeCode.ARRAY))
     }
 
     @Test
     fun `i31 tests against the i31 class`() {
-        assertEquals(ReferenceTest.InstanceOf(I31_REFERENCE), abstractTest(TypeWord.I31))
+        assertEquals(ReferenceTest.InstanceOf(I31_REFERENCE), abstractTest(TypeCode.I31))
     }
 
     @Test
     fun `func tests against the function base class`() {
-        assertEquals(ReferenceTest.InstanceOf(MANAGED_FUNCTION), abstractTest(TypeWord.FUNC))
+        assertEquals(ReferenceTest.InstanceOf(MANAGED_FUNCTION), abstractTest(TypeCode.FUNC))
     }
 
     @Test
     fun `exn tests against the exception class`() {
-        assertEquals(ReferenceTest.InstanceOf(WASM_EXCEPTION_TYPE), abstractTest(TypeWord.EXN))
+        assertEquals(ReferenceTest.InstanceOf(WASM_EXCEPTION_TYPE), abstractTest(TypeCode.EXN))
     }
 
     @Test
     fun `none matches no reference`() {
-        assertEquals(ReferenceTest.Never, abstractTest(TypeWord.NONE))
+        assertEquals(ReferenceTest.Never, abstractTest(TypeCode.NONE))
     }
 
     @Test
     fun `nofunc matches no reference`() {
-        assertEquals(ReferenceTest.Never, abstractTest(TypeWord.NO_FUNC))
+        assertEquals(ReferenceTest.Never, abstractTest(TypeCode.NO_FUNC))
     }
 
     @Test
     fun `noextern matches no reference`() {
-        assertEquals(ReferenceTest.Never, abstractTest(TypeWord.NO_EXTERN))
+        assertEquals(ReferenceTest.Never, abstractTest(TypeCode.NO_EXTERN))
     }
 
     @Test
     fun `noexn matches no reference`() {
-        assertEquals(ReferenceTest.Never, abstractTest(TypeWord.NO_EXN))
+        assertEquals(ReferenceTest.Never, abstractTest(TypeCode.NO_EXN))
     }
 
     @Test

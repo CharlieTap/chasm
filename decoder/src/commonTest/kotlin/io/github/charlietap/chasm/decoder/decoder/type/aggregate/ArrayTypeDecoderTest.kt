@@ -33,9 +33,9 @@ class ArrayTypeDecoderTest {
 
         val canonicalizer = TypeCanonicalizer()
         val _ = canonicalizer.recursiveType(1) {
-            subType(CompositeKind.Array, final = true, superType = Types.NO_SUPER_TYPE)
-            assertEquals(Ok(Unit), ArrayTypeDecoder(context, this, fieldTypeDecoder))
-            endSubType()
+            subType(CompositeKind.Array, final = true, superType = Types.NO_SUPER_TYPE) {
+                assertEquals(Ok(Unit), ArrayTypeDecoder(context, this, fieldTypeDecoder))
+            }
         }
 
         val expected = types(listOf(recursiveType(listOf(finalSubType(compositeType = arrayCompositeType())))))

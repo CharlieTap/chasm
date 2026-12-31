@@ -115,7 +115,7 @@ internal fun indirectCallTargets(
     for (site in sites) {
         val entries = tables[siteTable(site)] ?: continue
         val type = types.id(siteType(site))
-        if (types.types.resultCount(type) > 1) {
+        if (types.table.resultCount(type) > 1) {
             continue
         }
         val arms = arms(entries, type, functionTypes) ?: continue

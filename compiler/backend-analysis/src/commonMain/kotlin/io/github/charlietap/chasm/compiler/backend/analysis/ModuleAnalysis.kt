@@ -5,6 +5,7 @@ import io.github.charlietap.chasm.cir.CirFunction
 import io.github.charlietap.chasm.cir.ControlInstruction
 import io.github.charlietap.chasm.cir.Instruction
 import io.github.charlietap.chasm.cir.TypeIndex
+import io.github.charlietap.chasm.type.table.TypeCode
 import io.github.charlietap.chasm.type.table.TypeWord
 
 @InternalChasmApi
@@ -93,4 +94,4 @@ internal fun Instruction.raisesException(): Boolean = this is ControlInstruction
 
 internal fun collectable(
     type: TypeWord,
-): Boolean = type.isReference && (type.isConcrete || type.code != TypeWord.FUNC && type.code != TypeWord.NO_FUNC)
+): Boolean = type.isReference && (type.isConcrete || type.code != TypeCode.FUNC && type.code != TypeCode.NO_FUNC)

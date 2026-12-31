@@ -6,6 +6,7 @@ import io.github.charlietap.chasm.runtime.compiled.gc.StorageField
 import io.github.charlietap.chasm.runtime.compiled.gc.StorageLane
 import io.github.charlietap.chasm.runtime.compiled.gc.StructAllocator
 import io.github.charlietap.chasm.runtime.compiled.gc.StructStorageLayout
+import io.github.charlietap.chasm.type.table.TypeCode
 import io.github.charlietap.chasm.type.table.TypeWord
 
 internal class CompiledStructLayouts(
@@ -57,7 +58,7 @@ internal class CompiledStructLayouts(
 
         val bits = type.storage.bits
 
-        return bits == TypeWord.I64 || bits == TypeWord.F64
+        return bits == TypeCode.I64 || bits == TypeCode.F64
     }
 
     private class StructLanes(

@@ -24,13 +24,11 @@ class TagTypeDecoderTest {
 
         val index = typeIndex(0u)
         val types = ModuleTypesBuilder(TypeCanonicalizer())
-        types.beginRecursiveType(1)
-        val id = types.canonicalizer.recursiveType(1) {
-            subType(CompositeKind.Function, final = true, superType = Types.NO_SUPER_TYPE)
-            count(0)
-            endSubType()
+        val _ = types.recursiveType(1) {
+            subType(CompositeKind.Function, final = true, superType = Types.NO_SUPER_TYPE) {
+                parameterCount(0)
+            }
         }
-        types.endRecursiveType(id)
         val context = decoderContext(types = types)
 
         val attribute = attribute()

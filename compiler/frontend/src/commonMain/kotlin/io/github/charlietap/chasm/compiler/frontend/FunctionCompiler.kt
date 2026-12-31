@@ -128,7 +128,7 @@ private fun compileInstruction(
             instruction = instruction,
         )
         is NumericInstruction.I32Const -> {
-            state.pushI32(I32_TYPE, state.frame.allocate(), instruction.value)
+            state.pushI32(TypeWord.I32, state.frame.allocate(), instruction.value)
         }
         is VariableInstruction.LocalSet -> {
             val localIndex = instruction.localIdx.toInt()
@@ -166,7 +166,7 @@ private fun compileInstruction(
             )
         }
         is NumericInstruction.I64Const -> {
-            state.pushI64(I64_TYPE, state.frame.allocate(), instruction.value)
+            state.pushI64(TypeWord.I64, state.frame.allocate(), instruction.value)
         }
         is ParametricInstruction.Drop -> {
             state.pop()
@@ -177,10 +177,10 @@ private fun compileInstruction(
             state = state,
         )
         is NumericInstruction.F32Const -> {
-            state.pushF32(F32_TYPE, state.frame.allocate(), instruction.value)
+            state.pushF32(TypeWord.F32, state.frame.allocate(), instruction.value)
         }
         is NumericInstruction.F64Const -> {
-            state.pushF64(F64_TYPE, state.frame.allocate(), instruction.value)
+            state.pushF64(TypeWord.F64, state.frame.allocate(), instruction.value)
         }
         is ReferenceInstruction -> compileReferenceInstruction(
             state = state,

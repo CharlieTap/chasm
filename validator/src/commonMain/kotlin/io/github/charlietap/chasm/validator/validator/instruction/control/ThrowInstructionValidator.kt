@@ -19,10 +19,10 @@ internal fun ThrowInstructionValidator(
 
     val tagType = context.tagType(instruction.tagIndex).bind()
     val functionType = context.functionType(tagType.typeIndex).bind()
-    if (functionType.outputs.size > 0) {
+    if (functionType.results.size > 0) {
         Err(TagValidatorError.InvalidTagType).bind()
     }
 
-    context.popValues(functionType.inputs).bind()
+    context.popValues(functionType.parameters).bind()
     context.unreachable().bind()
 }

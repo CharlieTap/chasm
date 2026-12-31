@@ -97,7 +97,7 @@ internal class CompiledModuleInstallation(
 
     private fun describeTypes(types: InstanceTypes) {
         for (typeIndex in 0 until types.count) {
-            val rtt = managedStore.rtts.rtt(types.rtt(typeIndex).value)
+            val rtt = managedStore.rtts[types.rtt(typeIndex)]
             if (rtt.description == null) {
                 rtt.description = CompiledTypeDescription(payload, types, typeIndex)
             }

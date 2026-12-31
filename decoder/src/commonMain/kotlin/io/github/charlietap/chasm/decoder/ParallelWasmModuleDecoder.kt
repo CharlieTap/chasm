@@ -12,8 +12,8 @@ import io.github.charlietap.chasm.decoder.layout.ModuleLayoutScanner
 import io.github.charlietap.chasm.decoder.parallel.BodyWorker
 import io.github.charlietap.chasm.decoder.parallel.ObserverState
 import io.github.charlietap.chasm.decoder.parallel.ParallelDecoderContext
+import io.github.charlietap.chasm.decoder.parallel.decodeHeaderAndTypes
 import io.github.charlietap.chasm.decoder.parallel.decodeSections
-import io.github.charlietap.chasm.decoder.parallel.decodeTypes
 import io.github.charlietap.chasm.decoder.parallel.decodedBodyObserver
 import io.github.charlietap.chasm.decoder.parallel.replayBatch
 import io.github.charlietap.chasm.parallel.ParallelTaskExecutor
@@ -81,7 +81,7 @@ internal suspend fun ParallelWasmModuleDecoder(
     if (workerCount == 1 && observer == null) return WasmModuleDecoder(config, bytes)
 
     val context = ParallelDecoderContext(config, bytes, ranges, batches, observer)
-    decodeTypes(context)?.let { error -> return Err(error) }
+    decodeHeaderAndTypes(context)?.let { error -> return Err(error) }
 
     val results = taskExecutor.executeWorkers(workerCount) { decodeModule(context) }
     context.failures.error?.let { error -> return Err(error) }

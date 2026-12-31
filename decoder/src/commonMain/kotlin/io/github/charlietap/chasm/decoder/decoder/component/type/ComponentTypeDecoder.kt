@@ -30,9 +30,9 @@ internal inline fun ComponentTypeDecoder(
         Err(ComponentTypeDecodeError.UnknownTypeDefinition(opcode)).bind<Unit>()
     }
 
-    context.beginScope()
-    val declarations = vectorDecoder(context, declarationDecoder).bind().vector
-    context.endScope()
+    val declarations = context.scoped {
+        vectorDecoder(context, declarationDecoder).bind().vector
+    }
 
     TypeDefinition.Component(declarations)
 }

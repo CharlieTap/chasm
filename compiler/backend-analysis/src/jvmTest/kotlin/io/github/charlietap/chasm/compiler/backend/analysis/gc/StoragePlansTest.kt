@@ -16,6 +16,7 @@ import io.github.charlietap.chasm.fixture.type.table.v128TypeWord
 import io.github.charlietap.chasm.type.table.CompositeKind
 import io.github.charlietap.chasm.type.table.ModuleTypes
 import io.github.charlietap.chasm.type.table.TypeCanonicalizer
+import io.github.charlietap.chasm.type.table.TypeCode
 import io.github.charlietap.chasm.type.table.TypeWord
 import io.github.charlietap.chasm.type.table.Types
 import io.github.charlietap.chasm.validator.WasmModuleValidator
@@ -37,8 +38,8 @@ class StoragePlansTest {
 
         val types = module("rtt_keys").types
         val copyTypes = module("rtt_keys_copy").types
-        val names = TypeNames(types.types)
-        val copyNames = TypeNames(copyTypes.types)
+        val names = TypeNames(types.table)
+        val copyNames = TypeNames(copyTypes.table)
         val plans = StoragePlans(types, STORAGE_FAMILY)
         val copyPlans = StoragePlans(copyTypes, STORAGE_FAMILY)
 
@@ -97,7 +98,7 @@ class StoragePlansTest {
 
         val types = module("storage_layout_cases").types
 
-        assertEquals(resource("goldens/storage_layout_cases.txt").decodeToString(), goldenLines(types, TypeNames(types.types)))
+        assertEquals(resource("goldens/storage_layout_cases.txt").decodeToString(), goldenLines(types, TypeNames(types.table)))
     }
 
     @Test
@@ -672,7 +673,7 @@ class StoragePlansTest {
         val lines = (0 until types.count).mapNotNull { index ->
             val label = if (names == null) "$index" else "$index ${names.key(types.id(index))}"
             try {
-                when (types.types.compositeKind(types.id(index))) {
+                when (types.table.compositeKind(types.id(index))) {
                     CompositeKind.Struct -> "$label ${layout(plans.struct(index))}"
                     CompositeKind.Array -> "$label ${simpleName(plans.array(index).className)} ${plans.array(index).elementShift}"
                     CompositeKind.Function -> if (names == null) null else "$label function"
@@ -803,9 +804,9 @@ class StoragePlansTest {
         ): Int {
 
             ids += canonicalizer.recursiveType(1) {
-                subType(kind, final, if (parent == null) Types.NO_SUPER_TYPE else ids[parent])
-                fields.forEach { field -> put(TypeWord(field)) }
-                endSubType()
+                subType(kind, final, if (parent == null) Types.NO_SUPER_TYPE else ids[parent]) {
+                    fields.forEach { field -> type(TypeWord(field)) }
+                }
             }
 
             return ids.size - 1
@@ -832,13 +833,13 @@ class StoragePlansTest {
         val I8 = i8TypeWord().mutable().bits
         val I16 = i16TypeWord().mutable().bits
         val V128 = v128TypeWord().mutable().bits
-        val EQREF = abstractTypeWord(TypeWord.EQ, nullable = true).mutable().bits
-        val FUNCREF = abstractTypeWord(TypeWord.FUNC, nullable = true).mutable().bits
-        val CONST_ANYREF = abstractTypeWord(TypeWord.ANY, nullable = true).bits
-        val CONST_EQREF = abstractTypeWord(TypeWord.EQ, nullable = true).bits
+        val EQREF = abstractTypeWord(TypeCode.EQ, nullable = true).mutable().bits
+        val FUNCREF = abstractTypeWord(TypeCode.FUNC, nullable = true).mutable().bits
+        val CONST_ANYREF = abstractTypeWord(TypeCode.ANY, nullable = true).bits
+        val CONST_EQREF = abstractTypeWord(TypeCode.EQ, nullable = true).bits
     }
 }
 
 internal val I32 = i32TypeWord().mutable().bits
 
-internal val ANYREF = abstractTypeWord(TypeWord.ANY, nullable = true).mutable().bits
+internal val ANYREF = abstractTypeWord(TypeCode.ANY, nullable = true).mutable().bits

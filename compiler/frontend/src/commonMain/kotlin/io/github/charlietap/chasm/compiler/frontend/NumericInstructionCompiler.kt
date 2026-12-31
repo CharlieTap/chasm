@@ -17,6 +17,7 @@ import io.github.charlietap.chasm.compiler.frontend.operand.OperandSource
 import io.github.charlietap.chasm.compiler.frontend.operand.OperandSourceKind
 import io.github.charlietap.chasm.compiler.frontend.operand.isImmediate
 import io.github.charlietap.chasm.compiler.frontend.operand.sourceSlot
+import io.github.charlietap.chasm.type.table.TypeWord
 
 internal fun compileNumericInstruction(
     state: FunctionCompilationContext,
@@ -161,6 +162,6 @@ private fun compileWideNumericInstruction(
         destinationLowSlot = destinationLowSlot,
         destinationHighSlot = destinationHighSlot,
     )
-    state.pushFrame(I64_TYPE, destinationLowSlot)
-    state.pushFrame(I64_TYPE, destinationHighSlot)
+    state.pushFrame(TypeWord.I64, destinationLowSlot)
+    state.pushFrame(TypeWord.I64, destinationHighSlot)
 }

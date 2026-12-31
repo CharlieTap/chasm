@@ -5,7 +5,7 @@ import io.github.charlietap.chasm.type.table.ModuleTypes
 
 fun instanceTypes(
     types: ModuleTypes = moduleTypes(),
-    rtts: IntArray = IntArray(types.types.size) { id -> id },
+    rtts: IntArray = IntArray(types.table.size) { id -> id },
 ) = InstanceTypes(
     types = types,
     rtts = rtts,

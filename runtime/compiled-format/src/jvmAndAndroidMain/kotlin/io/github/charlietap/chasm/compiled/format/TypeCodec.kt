@@ -16,7 +16,7 @@ internal class TypeEncoder {
         section: TypeSection,
     ) {
         output.ints(section.moduleTypes.ids())
-        output.ints(section.moduleTypes.types.toInts())
+        output.ints(section.moduleTypes.table.toInts())
         section.groupKeys.forEach { key ->
             output.long(key.high)
             output.long(key.low)

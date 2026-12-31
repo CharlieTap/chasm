@@ -11,18 +11,18 @@ class TypesTest {
     fun `abstract heap types match the way the spec orders them`() {
 
         val superTypes = mapOf(
-            TypeWord.ANY to listOf(TypeWord.ANY),
-            TypeWord.EQ to listOf(TypeWord.EQ, TypeWord.ANY),
-            TypeWord.I31 to listOf(TypeWord.I31, TypeWord.EQ, TypeWord.ANY),
-            TypeWord.STRUCT to listOf(TypeWord.STRUCT, TypeWord.EQ, TypeWord.ANY),
-            TypeWord.ARRAY to listOf(TypeWord.ARRAY, TypeWord.EQ, TypeWord.ANY),
-            TypeWord.NONE to listOf(TypeWord.NONE, TypeWord.I31, TypeWord.STRUCT, TypeWord.ARRAY, TypeWord.EQ, TypeWord.ANY),
-            TypeWord.FUNC to listOf(TypeWord.FUNC),
-            TypeWord.NO_FUNC to listOf(TypeWord.NO_FUNC, TypeWord.FUNC),
-            TypeWord.EXTERN to listOf(TypeWord.EXTERN),
-            TypeWord.NO_EXTERN to listOf(TypeWord.NO_EXTERN, TypeWord.EXTERN),
-            TypeWord.EXN to listOf(TypeWord.EXN),
-            TypeWord.NO_EXN to listOf(TypeWord.NO_EXN, TypeWord.EXN),
+            TypeCode.ANY to listOf(TypeCode.ANY),
+            TypeCode.EQ to listOf(TypeCode.EQ, TypeCode.ANY),
+            TypeCode.I31 to listOf(TypeCode.I31, TypeCode.EQ, TypeCode.ANY),
+            TypeCode.STRUCT to listOf(TypeCode.STRUCT, TypeCode.EQ, TypeCode.ANY),
+            TypeCode.ARRAY to listOf(TypeCode.ARRAY, TypeCode.EQ, TypeCode.ANY),
+            TypeCode.NONE to listOf(TypeCode.NONE, TypeCode.I31, TypeCode.STRUCT, TypeCode.ARRAY, TypeCode.EQ, TypeCode.ANY),
+            TypeCode.FUNC to listOf(TypeCode.FUNC),
+            TypeCode.NO_FUNC to listOf(TypeCode.NO_FUNC, TypeCode.FUNC),
+            TypeCode.EXTERN to listOf(TypeCode.EXTERN),
+            TypeCode.NO_EXTERN to listOf(TypeCode.NO_EXTERN, TypeCode.EXTERN),
+            TypeCode.EXN to listOf(TypeCode.EXN),
+            TypeCode.NO_EXN to listOf(TypeCode.NO_EXN, TypeCode.EXN),
         )
 
         val actual = superTypes.keys.associateWith { sub ->
@@ -37,9 +37,9 @@ class TypesTest {
 
         val types = Types()
         val words = listOf(
-            TypeWord.number(TypeWord.I32),
-            TypeWord.number(TypeWord.V128),
-            TypeWord.abstract(TypeWord.EXTERN, nullable = false),
+            TypeWord.I32,
+            TypeWord.V128,
+            TypeWord.abstract(TypeCode.EXTERN, nullable = false),
             TypeWord.concrete(0, nullable = false),
         )
 
@@ -50,8 +50,8 @@ class TypesTest {
     fun `a nullable reference does not match one that is not`() {
 
         val types = Types()
-        val nullable = TypeWord.abstract(TypeWord.ANY, nullable = true)
-        val present = TypeWord.abstract(TypeWord.ANY, nullable = false)
+        val nullable = TypeWord.abstract(TypeCode.ANY, nullable = true)
+        val present = TypeWord.abstract(TypeCode.ANY, nullable = false)
 
         assertEquals(false to true, types.matches(nullable, present) to types.matches(present, nullable))
     }
@@ -61,16 +61,15 @@ class TypesTest {
 
         val canonicalizer = TypeCanonicalizer(seed = 0)
         val struct = canonicalizer.recursiveType(1) {
-            subType(CompositeKind.Struct, final = true, superType = Types.NO_SUPER_TYPE)
-            endSubType()
+            subType(CompositeKind.Struct, final = true, superType = Types.NO_SUPER_TYPE) {}
         }
-        val codes = listOf(TypeWord.STRUCT, TypeWord.EQ, TypeWord.ANY, TypeWord.ARRAY, TypeWord.FUNC, TypeWord.NONE)
+        val codes = listOf(TypeCode.STRUCT, TypeCode.EQ, TypeCode.ANY, TypeCode.ARRAY, TypeCode.FUNC, TypeCode.NONE)
 
         val actual = codes.filter { code ->
             canonicalizer.types.matches(TypeWord.concrete(struct, nullable = false), TypeWord.abstract(code, nullable = false))
         }
 
-        assertEquals(listOf(TypeWord.STRUCT, TypeWord.EQ, TypeWord.ANY), actual)
+        assertEquals(listOf(TypeCode.STRUCT, TypeCode.EQ, TypeCode.ANY), actual)
     }
 
     @Test
@@ -78,25 +77,25 @@ class TypesTest {
 
         val canonicalizer = TypeCanonicalizer(seed = 0)
         val function = canonicalizer.recursiveType(1) {
-            subType(CompositeKind.Function, final = true, superType = Types.NO_SUPER_TYPE)
-            count(0)
-            endSubType()
+            subType(CompositeKind.Function, final = true, superType = Types.NO_SUPER_TYPE) {
+                parameterCount(0)
+            }
         }
-        val codes = listOf(TypeWord.BOTTOM, TypeWord.NO_FUNC, TypeWord.FUNC, TypeWord.NONE)
+        val codes = listOf(TypeCode.BOTTOM, TypeCode.NO_FUNC, TypeCode.FUNC, TypeCode.NONE)
 
         val actual = codes.filter { code ->
             canonicalizer.types.matches(TypeWord.abstract(code, nullable = true), TypeWord.concrete(function, nullable = true))
         }
 
-        assertEquals(listOf(TypeWord.BOTTOM, TypeWord.NO_FUNC), actual)
+        assertEquals(listOf(TypeCode.BOTTOM, TypeCode.NO_FUNC), actual)
     }
 
     @Test
     fun `a number does not match a reference`() {
 
         val types = Types()
-        val number = TypeWord.number(TypeWord.I32)
-        val reference = TypeWord.abstract(TypeWord.ANY, nullable = true)
+        val number = TypeWord.I32
+        val reference = TypeWord.abstract(TypeCode.ANY, nullable = true)
 
         assertFalse(types.matches(number, reference) || types.matches(reference, number))
     }
@@ -105,8 +104,8 @@ class TypesTest {
     fun `a mutable field only matches the same type`() {
 
         val types = Types()
-        val none = TypeWord.abstract(TypeWord.NONE, nullable = true)
-        val any = TypeWord.abstract(TypeWord.ANY, nullable = true)
+        val none = TypeWord.abstract(TypeCode.NONE, nullable = true)
+        val any = TypeWord.abstract(TypeCode.ANY, nullable = true)
 
         val actual = listOf(
             types.matchesField(none, any),
@@ -122,15 +121,15 @@ class TypesTest {
     fun `a function matches with wider parameters and narrower results`() {
 
         val canonicalizer = TypeCanonicalizer(seed = 0)
-        val none = TypeWord.abstract(TypeWord.NONE, nullable = true)
-        val any = TypeWord.abstract(TypeWord.ANY, nullable = true)
+        val none = TypeWord.abstract(TypeCode.NONE, nullable = true)
+        val any = TypeWord.abstract(TypeCode.ANY, nullable = true)
         val (sub, sup) = listOf(any to none, none to any).map { (parameter, result) ->
             canonicalizer.recursiveType(1) {
-                subType(CompositeKind.Function, final = true, superType = Types.NO_SUPER_TYPE)
-                count(1)
-                put(parameter)
-                put(result)
-                endSubType()
+                subType(CompositeKind.Function, final = true, superType = Types.NO_SUPER_TYPE) {
+                    parameterCount(1)
+                    type(parameter)
+                    type(result)
+                }
             }
         }
 
@@ -145,9 +144,9 @@ class TypesTest {
         val canonicalizer = TypeCanonicalizer(seed = 0)
         val (one, two) = listOf(1, 2).map { fieldCount ->
             canonicalizer.recursiveType(1) {
-                subType(CompositeKind.Struct, final = true, superType = Types.NO_SUPER_TYPE)
-                repeat(fieldCount) { put(TypeWord.number(TypeWord.I32)) }
-                endSubType()
+                subType(CompositeKind.Struct, final = true, superType = Types.NO_SUPER_TYPE) {
+                    repeat(fieldCount) { type(TypeWord.I32) }
+                }
             }
         }
 
@@ -162,9 +161,9 @@ class TypesTest {
         val canonicalizer = TypeCanonicalizer(seed = 0)
         val (struct, array) = listOf(CompositeKind.Struct, CompositeKind.Array).map { kind ->
             canonicalizer.recursiveType(1) {
-                subType(kind, final = true, superType = Types.NO_SUPER_TYPE)
-                put(TypeWord.number(TypeWord.I32))
-                endSubType()
+                subType(kind, final = true, superType = Types.NO_SUPER_TYPE) {
+                    type(TypeWord.I32)
+                }
             }
         }
 
@@ -176,17 +175,17 @@ class TypesTest {
 
         val canonicalizer = TypeCanonicalizer(seed = 0)
         val id = canonicalizer.recursiveType(1) {
-            subType(CompositeKind.Function, final = true, superType = Types.NO_SUPER_TYPE)
-            count(2)
-            listOf(TypeWord.I32, TypeWord.I64, TypeWord.F32).forEach { code -> put(TypeWord.number(code)) }
-            endSubType()
+            subType(CompositeKind.Function, final = true, superType = Types.NO_SUPER_TYPE) {
+                parameterCount(2)
+                listOf(TypeCode.I32, TypeCode.I64, TypeCode.F32).forEach { code -> type(TypeWord.number(code)) }
+            }
         }
 
         val types = canonicalizer.types
         val parameters = List(types.parameterCount(id)) { index -> types.parameter(id, index).code }
         val results = List(types.resultCount(id)) { index -> types.result(id, index).code }
 
-        assertEquals(listOf(TypeWord.I32, TypeWord.I64) to listOf(TypeWord.F32), parameters to results)
+        assertEquals(listOf(TypeCode.I32, TypeCode.I64) to listOf(TypeCode.F32), parameters to results)
     }
 
     @Test
@@ -194,15 +193,47 @@ class TypesTest {
 
         val canonicalizer = TypeCanonicalizer(seed = 0)
         val id = canonicalizer.recursiveType(1) {
-            subType(CompositeKind.Function, final = true, superType = Types.NO_SUPER_TYPE)
-            count(1)
-            put(TypeWord.number(TypeWord.I32))
-            put(TypeWord.number(TypeWord.F64))
-            endSubType()
+            subType(CompositeKind.Function, final = true, superType = Types.NO_SUPER_TYPE) {
+                parameterCount(1)
+                type(TypeWord.I32)
+                type(TypeWord.F64)
+            }
         }
 
         val actual = canonicalizer.types.functionType(id)
 
-        assertEquals(TypeWord.I32 to TypeWord.F64, actual.parameters[0].code to actual.results[0].code)
+        assertEquals(TypeCode.I32 to TypeCode.F64, actual.parameters[0].code to actual.results[0].code)
+    }
+
+    @Test
+    fun `isSubType follows the chain of super types`() {
+
+        val canonicalizer = TypeCanonicalizer(seed = 0)
+        repeat(3) { index ->
+            val _ = canonicalizer.recursiveType(1) {
+                subType(CompositeKind.Struct, final = false, superType = index - 1) {}
+            }
+        }
+
+        val actual = List(3) { superType -> canonicalizer.types.isSubType(2, superType) }
+
+        assertEquals(listOf(true, true, true), actual)
+    }
+
+    @Test
+    fun `isSubType is false for a super type and for a sibling`() {
+
+        val canonicalizer = TypeCanonicalizer(seed = 0)
+        listOf(Types.NO_SUPER_TYPE, 0, 0).forEachIndexed { index, superType ->
+            val _ = canonicalizer.recursiveType(1) {
+                subType(CompositeKind.Struct, final = false, superType) {
+                    repeat(index) { type(TypeWord.I32) }
+                }
+            }
+        }
+
+        val actual = listOf(0 to 1, 1 to 2, 2 to 1).map { (type, superType) -> canonicalizer.types.isSubType(type, superType) }
+
+        assertEquals(listOf(false, false, false), actual)
     }
 }

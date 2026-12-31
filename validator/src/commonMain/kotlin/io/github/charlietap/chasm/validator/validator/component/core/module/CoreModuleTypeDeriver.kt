@@ -40,7 +40,7 @@ internal inline fun CoreModuleTypeDeriver(
         Export,
     ) -> Result<CoreEntityType, ComponentValidatorError>,
 ): Result<CoreModuleType, ComponentValidatorError> = binding {
-    val publicTypes = PublicTypes(context.types.types)
+    val publicTypes = PublicTypes(context.types.table)
     val imports = linkedMapOf<CoreImportName, CoreEntityType>()
     val exports = linkedMapOf<String, CoreEntityType>()
 

@@ -17,7 +17,7 @@ internal class CompilerContext(
     val indirectCallTargets: IndirectCallTargets? = null,
 ) {
     val moduleTypes: ModuleTypes = module.types
-    val types: Types = moduleTypes.types
+    val types: Types = moduleTypes.table
 }
 
 internal fun createCompilerContext(

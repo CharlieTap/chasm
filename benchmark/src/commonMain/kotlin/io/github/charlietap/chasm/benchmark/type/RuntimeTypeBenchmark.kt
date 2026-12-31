@@ -85,10 +85,10 @@ class RuntimeTypeBenchmark : StabilizedBenchmark() {
                     kind = CompositeKind.Function,
                     final = false,
                     superType = if (index == 0) Types.NO_SUPER_TYPE else ids[index - 1],
-                )
-                count(parameterCount)
-                repeat(parameterCount) { put(TypeWord.I32_WORD) }
-                endSubType()
+                ) {
+                    parameterCount(parameterCount)
+                    repeat(parameterCount) { type(TypeWord.I32) }
+                }
             }
         }
 

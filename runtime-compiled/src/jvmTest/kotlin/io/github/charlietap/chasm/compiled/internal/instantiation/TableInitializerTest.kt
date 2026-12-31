@@ -32,7 +32,7 @@ import io.github.charlietap.chasm.runtime.encoder.RV_TYPE_FUNCTION
 import io.github.charlietap.chasm.runtime.encoder.RV_TYPE_NULL
 import io.github.charlietap.chasm.runtime.error.InvocationError
 import io.github.charlietap.chasm.type.table.ModuleTypes
-import io.github.charlietap.chasm.type.table.TypeWord
+import io.github.charlietap.chasm.type.table.TypeCode
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -48,7 +48,7 @@ class TableInitializerTest {
             functions = mutableListOf(hostFunctionInstance(), hostFunctionInstance()),
             tables = mutableListOf(
                 tableInstance(
-                    canonicalTableType(i32AddressType(), abstractTypeWord(TypeWord.FUNC, nullable = true), limits(3u)),
+                    canonicalTableType(i32AddressType(), abstractTypeWord(TypeCode.FUNC, nullable = true), limits(3u)),
                     longArrayOf(RV_TYPE_NULL, RV_TYPE_FUNCTION, RV_TYPE_FUNCTION),
                 ),
             ),
@@ -96,7 +96,7 @@ class TableInitializerTest {
             functions = mutableListOf(hostFunctionInstance()),
             tables = mutableListOf(
                 tableInstance(
-                    canonicalTableType(i32AddressType(), abstractTypeWord(TypeWord.FUNC, nullable = true), limits(2u)),
+                    canonicalTableType(i32AddressType(), abstractTypeWord(TypeCode.FUNC, nullable = true), limits(2u)),
                     longArrayOf(RV_TYPE_NULL, RV_TYPE_NULL),
                 ),
             ),
@@ -139,12 +139,12 @@ class TableInitializerTest {
 
         val store = store(
             elements = mutableListOf(
-                elementInstance(abstractTypeWord(TypeWord.FUNC, nullable = true), longArrayOf((1L shl RV_SHIFT_BITS) or RV_TYPE_FUNCTION)),
+                elementInstance(abstractTypeWord(TypeCode.FUNC, nullable = true), longArrayOf((1L shl RV_SHIFT_BITS) or RV_TYPE_FUNCTION)),
             ),
             functions = mutableListOf(hostFunctionInstance(), hostFunctionInstance()),
             tables = mutableListOf(
                 tableInstance(
-                    canonicalTableType(i32AddressType(), abstractTypeWord(TypeWord.FUNC, nullable = true), limits(3u)),
+                    canonicalTableType(i32AddressType(), abstractTypeWord(TypeCode.FUNC, nullable = true), limits(3u)),
                     longArrayOf(RV_TYPE_NULL, RV_TYPE_NULL, RV_TYPE_NULL),
                 ),
             ),
@@ -165,7 +165,7 @@ class TableInitializerTest {
                 memories = emptyList(),
                 tags = intArrayOf(),
                 globals = GlobalSection(emptyList(), emptyList()),
-                elements = listOf(ElementRow(0, abstractTypeWord(TypeWord.FUNC, nullable = true), listOf(ValueSource.Function(0)))),
+                elements = listOf(ElementRow(0, abstractTypeWord(TypeCode.FUNC, nullable = true), listOf(ValueSource.Function(0)))),
                 data = emptyList(),
                 tableSteps = listOf(TableStep.CopyElement(0, ValueSource.Bits(2L), 0)),
                 memorySteps = emptyList(),
@@ -192,7 +192,7 @@ class TableInitializerTest {
 
         val store = store(
             elements = mutableListOf(
-                elementInstance(abstractTypeWord(TypeWord.FUNC, nullable = true), longArrayOf(RV_TYPE_FUNCTION, RV_TYPE_FUNCTION)),
+                elementInstance(abstractTypeWord(TypeCode.FUNC, nullable = true), longArrayOf(RV_TYPE_FUNCTION, RV_TYPE_FUNCTION)),
             ),
             functions = mutableListOf(hostFunctionInstance()),
         )
@@ -213,7 +213,7 @@ class TableInitializerTest {
                 tags = intArrayOf(),
                 globals = GlobalSection(emptyList(), emptyList()),
                 elements = listOf(
-                    ElementRow(0, abstractTypeWord(TypeWord.FUNC, nullable = true), listOf(ValueSource.Function(0), ValueSource.Function(0))),
+                    ElementRow(0, abstractTypeWord(TypeCode.FUNC, nullable = true), listOf(ValueSource.Function(0), ValueSource.Function(0))),
                 ),
                 data = emptyList(),
                 tableSteps = listOf(TableStep.DropElement(0)),
@@ -237,14 +237,14 @@ class TableInitializerTest {
 
         val store = store(
             elements = mutableListOf(
-                elementInstance(abstractTypeWord(TypeWord.FUNC, nullable = true), longArrayOf(RV_TYPE_FUNCTION)),
-                elementInstance(abstractTypeWord(TypeWord.FUNC, nullable = true), longArrayOf(RV_TYPE_FUNCTION)),
-                elementInstance(abstractTypeWord(TypeWord.FUNC, nullable = true), longArrayOf(RV_TYPE_FUNCTION)),
+                elementInstance(abstractTypeWord(TypeCode.FUNC, nullable = true), longArrayOf(RV_TYPE_FUNCTION)),
+                elementInstance(abstractTypeWord(TypeCode.FUNC, nullable = true), longArrayOf(RV_TYPE_FUNCTION)),
+                elementInstance(abstractTypeWord(TypeCode.FUNC, nullable = true), longArrayOf(RV_TYPE_FUNCTION)),
             ),
             functions = mutableListOf(hostFunctionInstance()),
             tables = mutableListOf(
                 tableInstance(
-                    canonicalTableType(i32AddressType(), abstractTypeWord(TypeWord.FUNC, nullable = true), limits(2u)),
+                    canonicalTableType(i32AddressType(), abstractTypeWord(TypeCode.FUNC, nullable = true), limits(2u)),
                     longArrayOf(RV_TYPE_NULL, RV_TYPE_NULL),
                 ),
             ),
@@ -269,9 +269,9 @@ class TableInitializerTest {
                 tags = intArrayOf(),
                 globals = GlobalSection(emptyList(), emptyList()),
                 elements = listOf(
-                    ElementRow(0, abstractTypeWord(TypeWord.FUNC, nullable = true), listOf(ValueSource.Function(0))),
-                    ElementRow(1, abstractTypeWord(TypeWord.FUNC, nullable = true), listOf(ValueSource.Function(0))),
-                    ElementRow(2, abstractTypeWord(TypeWord.FUNC, nullable = true), listOf(ValueSource.Function(0))),
+                    ElementRow(0, abstractTypeWord(TypeCode.FUNC, nullable = true), listOf(ValueSource.Function(0))),
+                    ElementRow(1, abstractTypeWord(TypeCode.FUNC, nullable = true), listOf(ValueSource.Function(0))),
+                    ElementRow(2, abstractTypeWord(TypeCode.FUNC, nullable = true), listOf(ValueSource.Function(0))),
                 ),
                 data = emptyList(),
                 tableSteps = listOf(

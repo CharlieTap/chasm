@@ -11,6 +11,7 @@ import io.github.charlietap.chasm.cir.NumericCondition
 import io.github.charlietap.chasm.cir.OperandTransfer
 import io.github.charlietap.chasm.cir.Provenance
 import io.github.charlietap.chasm.cir.TransferSource
+import io.github.charlietap.chasm.type.table.TypeCode
 import io.github.charlietap.chasm.type.table.TypeWord
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -134,23 +135,23 @@ internal class CirRenderer {
 
     private fun code(code: Int): String {
         return when (code) {
-            TypeWord.I32 -> "i32"
-            TypeWord.I64 -> "i64"
-            TypeWord.F32 -> "f32"
-            TypeWord.F64 -> "f64"
-            TypeWord.V128 -> "v128"
-            TypeWord.FUNC -> "func"
-            TypeWord.NO_FUNC -> "nofunc"
-            TypeWord.EXTERN -> "extern"
-            TypeWord.NO_EXTERN -> "noextern"
-            TypeWord.EXN -> "exn"
-            TypeWord.NO_EXN -> "noexn"
-            TypeWord.ANY -> "any"
-            TypeWord.EQ -> "eq"
-            TypeWord.STRUCT -> "struct"
-            TypeWord.ARRAY -> "array"
-            TypeWord.I31 -> "i31"
-            TypeWord.NONE -> "none"
+            TypeCode.I32 -> "i32"
+            TypeCode.I64 -> "i64"
+            TypeCode.F32 -> "f32"
+            TypeCode.F64 -> "f64"
+            TypeCode.V128 -> "v128"
+            TypeCode.FUNC -> "func"
+            TypeCode.NO_FUNC -> "nofunc"
+            TypeCode.EXTERN -> "extern"
+            TypeCode.NO_EXTERN -> "noextern"
+            TypeCode.EXN -> "exn"
+            TypeCode.NO_EXN -> "noexn"
+            TypeCode.ANY -> "any"
+            TypeCode.EQ -> "eq"
+            TypeCode.STRUCT -> "struct"
+            TypeCode.ARRAY -> "array"
+            TypeCode.I31 -> "i31"
+            TypeCode.NONE -> "none"
             else -> error("no rendering for the type code $code")
         }
     }

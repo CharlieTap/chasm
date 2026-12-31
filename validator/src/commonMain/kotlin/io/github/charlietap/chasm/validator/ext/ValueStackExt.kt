@@ -7,6 +7,7 @@ import com.github.michaelbull.result.andThen
 import com.github.michaelbull.result.map
 import io.github.charlietap.chasm.ast.module.Index
 import io.github.charlietap.chasm.type.table.CanonicalResultType
+import io.github.charlietap.chasm.type.table.TypeCode
 import io.github.charlietap.chasm.type.table.TypeWord
 import io.github.charlietap.chasm.validator.context.Label
 import io.github.charlietap.chasm.validator.context.ModuleValidationContext
@@ -14,12 +15,6 @@ import io.github.charlietap.chasm.validator.error.ModuleValidationException
 import io.github.charlietap.chasm.validator.error.ModuleValidatorError
 import io.github.charlietap.chasm.validator.error.TypeValidatorError
 import io.github.charlietap.chasm.validator.error.getOrThrowValidation
-
-private val I32 = TypeWord.number(TypeWord.I32)
-private val I64 = TypeWord.number(TypeWord.I64)
-private val F32 = TypeWord.number(TypeWord.F32)
-private val F64 = TypeWord.number(TypeWord.F64)
-private val V128 = TypeWord.number(TypeWord.V128)
 
 private fun ModuleValidationContext.popOrAbsent(): TypeWord {
 
@@ -34,11 +29,19 @@ private fun ModuleValidationContext.popOrAbsent(): TypeWord {
 
 internal fun ModuleValidationContext.pop(): Result<TypeWord, ModuleValidatorError> {
     val actual = popOrAbsent()
-    return if (actual == TypeWord.Absent) Err(TypeValidatorError.TypeMismatch) else Ok(actual)
+    return if (actual == TypeWord.Absent) {
+        Err(TypeValidatorError.TypeMismatch)
+    } else {
+        Ok(actual)
+    }
 }
 
 internal fun ModuleValidationContext.pop(expected: TypeWord): Result<Unit, ModuleValidatorError> {
-    return if (matches(popOrAbsent(), expected)) Ok(Unit) else Err(TypeValidatorError.TypeMismatch)
+    return if (matches(popOrAbsent(), expected)) {
+        Ok(Unit)
+    } else {
+        Err(TypeValidatorError.TypeMismatch)
+    }
 }
 
 internal fun ModuleValidationContext.popOrThrow(expected: TypeWord) {
@@ -57,40 +60,40 @@ internal fun ModuleValidationContext.popReference(): Result<TypeWord, ModuleVali
 
     return when {
         actual.isReference -> Ok(actual)
-        actual == TypeWord.Bottom -> Ok(TypeWord.abstract(TypeWord.BOTTOM, nullable = false))
+        actual == TypeWord.Bottom -> Ok(TypeWord.abstract(TypeCode.BOTTOM, nullable = false))
         else -> Err(TypeValidatorError.TypeMismatch)
     }
 }
 
-internal fun ModuleValidationContext.popI32(): Result<Unit, ModuleValidatorError> = pop(I32)
+internal fun ModuleValidationContext.popI32(): Result<Unit, ModuleValidatorError> = pop(TypeWord.I32)
 
-internal fun ModuleValidationContext.popI64(): Result<Unit, ModuleValidatorError> = pop(I64)
+internal fun ModuleValidationContext.popI64(): Result<Unit, ModuleValidatorError> = pop(TypeWord.I64)
 
-internal fun ModuleValidationContext.popF32(): Result<Unit, ModuleValidatorError> = pop(F32)
+internal fun ModuleValidationContext.popF32(): Result<Unit, ModuleValidatorError> = pop(TypeWord.F32)
 
-internal fun ModuleValidationContext.popF64(): Result<Unit, ModuleValidatorError> = pop(F64)
+internal fun ModuleValidationContext.popF64(): Result<Unit, ModuleValidatorError> = pop(TypeWord.F64)
 
-internal fun ModuleValidationContext.popI32OrThrow() = popOrThrow(I32)
+internal fun ModuleValidationContext.popI32OrThrow() = popOrThrow(TypeWord.I32)
 
-internal fun ModuleValidationContext.popI64OrThrow() = popOrThrow(I64)
+internal fun ModuleValidationContext.popI64OrThrow() = popOrThrow(TypeWord.I64)
 
-internal fun ModuleValidationContext.popF32OrThrow() = popOrThrow(F32)
+internal fun ModuleValidationContext.popF32OrThrow() = popOrThrow(TypeWord.F32)
 
-internal fun ModuleValidationContext.popF64OrThrow() = popOrThrow(F64)
+internal fun ModuleValidationContext.popF64OrThrow() = popOrThrow(TypeWord.F64)
 
-internal fun ModuleValidationContext.pushI32() = operands.push(I32)
+internal fun ModuleValidationContext.pushI32() = operands.push(TypeWord.I32)
 
-internal fun ModuleValidationContext.pushI64() = operands.push(I64)
+internal fun ModuleValidationContext.pushI64() = operands.push(TypeWord.I64)
 
-internal fun ModuleValidationContext.pushF32() = operands.push(F32)
+internal fun ModuleValidationContext.pushF32() = operands.push(TypeWord.F32)
 
-internal fun ModuleValidationContext.pushF64() = operands.push(F64)
+internal fun ModuleValidationContext.pushF64() = operands.push(TypeWord.F64)
 
-internal fun ModuleValidationContext.popV128(): Result<Unit, ModuleValidatorError> = pop(V128)
+internal fun ModuleValidationContext.popV128(): Result<Unit, ModuleValidatorError> = pop(TypeWord.V128)
 
-internal fun ModuleValidationContext.popV128OrThrow() = popOrThrow(V128)
+internal fun ModuleValidationContext.popV128OrThrow() = popOrThrow(TypeWord.V128)
 
-internal fun ModuleValidationContext.pushV128() = operands.push(V128)
+internal fun ModuleValidationContext.pushV128() = operands.push(TypeWord.V128)
 
 internal fun ModuleValidationContext.popMemoryAddress(index: Index.MemoryIndex): Result<Unit, ModuleValidatorError> {
     return memoryType(index).andThen { memory -> pop(memory.addressType.word) }

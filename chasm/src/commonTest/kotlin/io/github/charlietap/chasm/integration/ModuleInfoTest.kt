@@ -56,7 +56,7 @@ import io.github.charlietap.chasm.fixture.type.tagType
 import io.github.charlietap.chasm.fixture.type.varMutability
 import io.github.charlietap.chasm.type.AbstractHeapType
 import io.github.charlietap.chasm.type.ext.definedType
-import io.github.charlietap.chasm.type.table.TypeWord
+import io.github.charlietap.chasm.type.table.TypeCode
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -108,7 +108,7 @@ class ModuleInfoTest {
                     moduleName = NameValue("env"),
                     entityName = NameValue("imported_table"),
                     descriptor = tableImportDescriptor(
-                        canonicalTableType(i32AddressType(), abstractTypeWord(TypeWord.FUNC, nullable = true), limits(1u)),
+                        canonicalTableType(i32AddressType(), abstractTypeWord(TypeCode.FUNC, nullable = true), limits(1u)),
                     ),
                 ),
                 import(

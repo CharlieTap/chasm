@@ -6,7 +6,6 @@ import io.github.charlietap.chasm.ast.instruction.ControlInstruction
 import io.github.charlietap.chasm.validator.context.ModuleValidationContext
 import io.github.charlietap.chasm.validator.error.ModuleValidatorError
 import io.github.charlietap.chasm.validator.ext.branchValues
-import io.github.charlietap.chasm.validator.ext.nonNull
 import io.github.charlietap.chasm.validator.ext.peek
 import io.github.charlietap.chasm.validator.ext.popAndReplaceValues
 import io.github.charlietap.chasm.validator.ext.popReference
@@ -23,5 +22,5 @@ internal fun BreakOnNullInstructionValidator(
 
     val referenceType = context.popReference().bind()
     context.popAndReplaceValues(outputs).bind()
-    context.push(referenceType.nonNull)
+    context.push(referenceType.nonNull())
 }

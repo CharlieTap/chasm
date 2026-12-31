@@ -16,6 +16,7 @@ import io.github.charlietap.chasm.runtime.execution.exceptionBytes
 import io.github.charlietap.chasm.runtime.instance.FunctionInstance
 import io.github.charlietap.chasm.runtime.instance.ModuleInstance
 import io.github.charlietap.chasm.runtime.store.Store
+import io.github.charlietap.chasm.type.table.RTT
 import kotlin.jvm.JvmName
 
 private const val SMALL_I31_LOW = -512
@@ -103,7 +104,7 @@ internal fun isSubType(
     sub: Int,
     sup: Int,
 ): Boolean {
-    return (context.store.referenceStorage as ManagedStore).rtts.isSubType(sub, sup)
+    return (context.store.referenceStorage as ManagedStore).rtts.isSubType(RTT(sub), RTT(sup))
 }
 
 @InternalChasmApi

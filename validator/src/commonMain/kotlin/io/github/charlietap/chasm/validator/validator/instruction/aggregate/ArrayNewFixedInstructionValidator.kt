@@ -7,7 +7,7 @@ import io.github.charlietap.chasm.type.table.TypeWord
 import io.github.charlietap.chasm.validator.context.ModuleValidationContext
 import io.github.charlietap.chasm.validator.error.ModuleValidatorError
 import io.github.charlietap.chasm.validator.ext.arrayElement
-import io.github.charlietap.chasm.validator.ext.arrayType
+import io.github.charlietap.chasm.validator.ext.arrayTypeId
 import io.github.charlietap.chasm.validator.ext.pop
 import io.github.charlietap.chasm.validator.ext.push
 
@@ -16,7 +16,7 @@ internal fun ArrayNewFixedInstructionValidator(
     instruction: AggregateInstruction.ArrayNewFixed,
 ): Result<Unit, ModuleValidatorError> = binding {
 
-    val id = context.arrayType(instruction.typeIndex).bind()
+    val id = context.arrayTypeId(instruction.typeIndex).bind()
     val element = context.arrayElement(id)
 
     repeat(instruction.size.toInt()) {

@@ -13,6 +13,7 @@ import io.github.charlietap.chasm.compiler.frontend.instruction.emitTableGrow
 import io.github.charlietap.chasm.compiler.frontend.instruction.emitTableInit
 import io.github.charlietap.chasm.compiler.frontend.instruction.emitTableSet
 import io.github.charlietap.chasm.compiler.frontend.instruction.emitTableSize
+import io.github.charlietap.chasm.type.table.TypeWord
 
 internal fun compileTableInstruction(
     state: FunctionCompilationContext,
@@ -71,12 +72,12 @@ internal fun compileTableInstruction(
             destinationSlot = destination.slot,
             table = state.compiler.table(instruction.tableIdx),
         )
-        completeDestination(state, I32_TYPE, destination)
+        completeDestination(state, TypeWord.I32, destination)
     }
     is TableInstruction.TableSize -> {
         val destination = destination(state, null)
         state.emitTableSize(state.compiler.table(instruction.tableIdx), destination.slot)
-        completeDestination(state, I32_TYPE, destination)
+        completeDestination(state, TypeWord.I32, destination)
     }
     is TableInstruction.TableFill -> {
         val elements = state.pop()

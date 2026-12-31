@@ -9,6 +9,7 @@ import io.github.charlietap.chasm.compiler.backend.abi.MANAGED_STRUCT
 import io.github.charlietap.chasm.compiler.backend.abi.WASM_EXCEPTION_TYPE
 import io.github.charlietap.chasm.type.table.CompositeKind
 import io.github.charlietap.chasm.type.table.ModuleTypes
+import io.github.charlietap.chasm.type.table.TypeCode
 import io.github.charlietap.chasm.type.table.TypeWord
 
 @InternalChasmApi
@@ -31,7 +32,7 @@ sealed interface ReferenceTest {
 class ReferenceTests(
     moduleTypes: ModuleTypes,
 ) {
-    private val types = moduleTypes.types
+    private val types = moduleTypes.table
     private val typeIndexes = IntArray(types.size)
 
     init {
@@ -46,15 +47,15 @@ class ReferenceTests(
 
     private fun abstractTest(code: Int): ReferenceTest {
         return when (code) {
-            TypeWord.ANY -> ReferenceTest.NotFunction
-            TypeWord.EXTERN -> ReferenceTest.Always
-            TypeWord.EQ -> ReferenceTest.InstanceOf(EQ_REFERENCE)
-            TypeWord.STRUCT -> ReferenceTest.InstanceOf(MANAGED_STRUCT)
-            TypeWord.ARRAY -> ReferenceTest.InstanceOf(MANAGED_ARRAY)
-            TypeWord.I31 -> ReferenceTest.InstanceOf(I31_REFERENCE)
-            TypeWord.FUNC -> ReferenceTest.InstanceOf(MANAGED_FUNCTION)
-            TypeWord.EXN -> ReferenceTest.InstanceOf(WASM_EXCEPTION_TYPE)
-            TypeWord.NONE, TypeWord.NO_FUNC, TypeWord.NO_EXTERN, TypeWord.NO_EXN -> ReferenceTest.Never
+            TypeCode.ANY -> ReferenceTest.NotFunction
+            TypeCode.EXTERN -> ReferenceTest.Always
+            TypeCode.EQ -> ReferenceTest.InstanceOf(EQ_REFERENCE)
+            TypeCode.STRUCT -> ReferenceTest.InstanceOf(MANAGED_STRUCT)
+            TypeCode.ARRAY -> ReferenceTest.InstanceOf(MANAGED_ARRAY)
+            TypeCode.I31 -> ReferenceTest.InstanceOf(I31_REFERENCE)
+            TypeCode.FUNC -> ReferenceTest.InstanceOf(MANAGED_FUNCTION)
+            TypeCode.EXN -> ReferenceTest.InstanceOf(WASM_EXCEPTION_TYPE)
+            TypeCode.NONE, TypeCode.NO_FUNC, TypeCode.NO_EXTERN, TypeCode.NO_EXN -> ReferenceTest.Never
             else -> error("no heap type has code $code")
         }
     }

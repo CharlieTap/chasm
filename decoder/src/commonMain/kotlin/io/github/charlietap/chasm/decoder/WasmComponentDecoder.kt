@@ -101,21 +101,19 @@ internal fun WasmComponentDecoder(
         val version = versionDecoder(context).bind()
         layerValidator(context).bind()
 
-        context.beginScope()
         val builder = ComponentBuilder(version)
-
-        while (context.reader.exhausted().not()) {
-            val sectionType = sectionTypeDecoder(context).bind()
-            val sectionSize = SectionSize(context.reader.uint())
-            val section = scope(
-                context,
-                sectionSize to sectionType,
-                sectionDecoder,
-            ).bind()
-            builder.section(section)
+        context.scoped {
+            while (context.reader.exhausted().not()) {
+                val sectionType = sectionTypeDecoder(context).bind()
+                val sectionSize = SectionSize(context.reader.uint())
+                val section = scope(
+                    context,
+                    sectionSize to sectionType,
+                    sectionDecoder,
+                ).bind()
+                builder.section(section)
+            }
         }
-
-        context.endScope()
 
         builder.build(context.moduleContext.types.canonicalizer.types)
     }

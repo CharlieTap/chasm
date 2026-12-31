@@ -11,6 +11,7 @@ import io.github.charlietap.chasm.compiler.backend.abi.FILL_LONGS
 import io.github.charlietap.chasm.compiler.backend.abi.FILL_OBJECTS
 import io.github.charlietap.chasm.compiler.backend.abi.MethodRef
 import io.github.charlietap.chasm.compiler.backend.abi.OBJECT_TYPE
+import io.github.charlietap.chasm.type.table.TypeCode
 import io.github.charlietap.chasm.type.table.TypeWord
 
 @InternalChasmApi
@@ -34,12 +35,12 @@ enum class ArrayElementKind(
 @InternalChasmApi
 fun arrayElementKind(type: TypeWord): ArrayElementKind {
     return when (type.storage.bits) {
-        TypeWord.I8 -> ArrayElementKind.BYTE
-        TypeWord.I16 -> ArrayElementKind.CHAR
-        TypeWord.I32 -> ArrayElementKind.INT
-        TypeWord.I64 -> ArrayElementKind.LONG
-        TypeWord.F32 -> ArrayElementKind.FLOAT
-        TypeWord.F64 -> ArrayElementKind.DOUBLE
+        TypeCode.I8 -> ArrayElementKind.BYTE
+        TypeCode.I16 -> ArrayElementKind.CHAR
+        TypeCode.I32 -> ArrayElementKind.INT
+        TypeCode.I64 -> ArrayElementKind.LONG
+        TypeCode.F32 -> ArrayElementKind.FLOAT
+        TypeCode.F64 -> ArrayElementKind.DOUBLE
         else -> ArrayElementKind.REFERENCE
     }
 }

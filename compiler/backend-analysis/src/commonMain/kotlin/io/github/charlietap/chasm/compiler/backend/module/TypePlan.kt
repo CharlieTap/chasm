@@ -45,7 +45,7 @@ class TypePlanner(
 
         return TypePlan(
             spaces = spaces,
-            names = TypeNames(module.types.types),
+            names = TypeNames(module.types.table),
             storage = storage,
             sizes = sizes,
             lanes = StructLanes(storage, module.types, sizes),

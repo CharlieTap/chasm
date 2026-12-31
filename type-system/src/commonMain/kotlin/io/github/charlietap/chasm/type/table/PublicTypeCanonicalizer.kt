@@ -18,10 +18,7 @@ import io.github.charlietap.chasm.type.ValueType
 class PublicTypeCanonicalizer(private val canonicalizer: TypeCanonicalizer) {
 
     fun id(type: DefinedType): Int {
-
-        require(type.recursiveTypeIndex in type.recursiveType.subTypes.indices) { "a defined type names a sub type its recursive type does not have" }
-
-        return recursiveType(type.recursiveType) + type.recursiveTypeIndex
+        return subTypeId(type, recursiveType(type.recursiveType))
     }
 
     fun word(type: ValueType): TypeWord {
@@ -30,6 +27,16 @@ class PublicTypeCanonicalizer(private val canonicalizer: TypeCanonicalizer) {
 
     fun word(type: ReferenceType): TypeWord {
         return word(type, ::closedId)
+    }
+
+    private fun subTypeId(
+        type: DefinedType,
+        first: Int,
+    ): Int {
+
+        require(type.recursiveTypeIndex in type.recursiveType.subTypes.indices) { "a defined type names a sub type its recursive type does not have" }
+
+        return first + type.recursiveTypeIndex
     }
 
     private fun closedId(type: ConcreteHeapType): Int {
@@ -93,8 +100,14 @@ class PublicTypeCanonicalizer(private val canonicalizer: TypeCanonicalizer) {
         val first = canonicalizer.types.size
         val resolve = { heapType: ConcreteHeapType ->
             when (heapType) {
-                is ConcreteHeapType.Defined -> ids.getValue(Identity(heapType.definedType.recursiveType)) + heapType.definedType.recursiveTypeIndex
-                is ConcreteHeapType.RecursiveTypeIndex -> if (heapType.index in type.subTypes.indices) first + heapType.index else TypeWord.UNKNOWN_ID
+                is ConcreteHeapType.Defined -> subTypeId(heapType.definedType, ids.getValue(Identity(heapType.definedType.recursiveType)))
+                is ConcreteHeapType.RecursiveTypeIndex -> {
+                    if (heapType.index in type.subTypes.indices) {
+                        first + heapType.index
+                    } else {
+                        TypeWord.UNKNOWN_ID
+                    }
+                }
             }
         }
 
@@ -104,6 +117,10 @@ class PublicTypeCanonicalizer(private val canonicalizer: TypeCanonicalizer) {
             }
         }
         require(id != Types.NO_TYPE) { "the type is not valid: ${canonicalizer.rejection}" }
+
+        for (subType in id until id + type.subTypes.size) {
+            require(canonicalizer.types.extendsSuperType(subType)) { "a sub type does not match its super type" }
+        }
 
         return id
     }
@@ -127,22 +144,23 @@ class PublicTypeCanonicalizer(private val canonicalizer: TypeCanonicalizer) {
         when (val compositeType = type.compositeType) {
             is CompositeType.Function -> {
                 val functionType = compositeType.functionType
-                subType(CompositeKind.Function, final, superType)
-                count(functionType.params.types.size)
-                functionType.params.types.forEach { param -> put(word(param, resolve)) }
-                functionType.results.types.forEach { result -> put(word(result, resolve)) }
+                subType(CompositeKind.Function, final, superType) {
+                    parameterCount(functionType.params.types.size)
+                    functionType.params.types.forEach { param -> type(word(param, resolve)) }
+                    functionType.results.types.forEach { result -> type(word(result, resolve)) }
+                }
             }
             is CompositeType.Struct -> {
-                subType(CompositeKind.Struct, final, superType)
-                compositeType.structType.fields.forEach { field -> put(word(field, resolve)) }
+                subType(CompositeKind.Struct, final, superType) {
+                    compositeType.structType.fields.forEach { field -> type(word(field, resolve)) }
+                }
             }
             is CompositeType.Array -> {
-                subType(CompositeKind.Array, final, superType)
-                put(word(compositeType.arrayType.fieldType, resolve))
+                subType(CompositeKind.Array, final, superType) {
+                    type(word(compositeType.arrayType.fieldType, resolve))
+                }
             }
         }
-
-        endSubType()
     }
 
     private inline fun word(
@@ -164,7 +182,7 @@ class PublicTypeCanonicalizer(private val canonicalizer: TypeCanonicalizer) {
     ): TypeWord {
         return when (type) {
             is ValueType.Number -> TypeWord.number(type.numberType.code)
-            is ValueType.Vector -> TypeWord.number(TypeWord.V128)
+            is ValueType.Vector -> TypeWord.V128
             is ValueType.Reference -> word(type.referenceType, resolve)
         }
     }

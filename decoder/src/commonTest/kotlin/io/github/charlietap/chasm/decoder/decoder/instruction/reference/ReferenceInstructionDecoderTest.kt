@@ -13,6 +13,7 @@ import io.github.charlietap.chasm.decoder.fixture.decoderContext
 import io.github.charlietap.chasm.decoder.reader.FakeUByteReader
 import io.github.charlietap.chasm.decoder.reader.FakeWasmBinaryReader
 import io.github.charlietap.chasm.fixture.type.table.abstractTypeWord
+import io.github.charlietap.chasm.type.table.TypeCode
 import io.github.charlietap.chasm.type.table.TypeWord
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -29,9 +30,9 @@ class ReferenceInstructionDecoderTest {
         val context = decoderContext(reader)
         val heapTypeDecoder: CodeBodyDecoder<TypeWord> = { _context ->
             assertEquals(context, _context)
-            Ok(abstractTypeWord(TypeWord.FUNC))
+            Ok(abstractTypeWord(TypeCode.FUNC))
         }
-        val expected = Ok(ReferenceInstruction.RefNull(abstractTypeWord(TypeWord.FUNC, nullable = true)))
+        val expected = Ok(ReferenceInstruction.RefNull(abstractTypeWord(TypeCode.FUNC, nullable = true)))
 
         val actual = ReferenceInstructionDecoder(
             context,

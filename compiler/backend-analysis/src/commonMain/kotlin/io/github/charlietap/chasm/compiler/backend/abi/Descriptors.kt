@@ -2,6 +2,7 @@ package io.github.charlietap.chasm.compiler.backend.abi
 
 import io.github.charlietap.chasm.InternalChasmApi
 import io.github.charlietap.chasm.type.table.CanonicalFunctionType
+import io.github.charlietap.chasm.type.table.TypeCode
 import io.github.charlietap.chasm.type.table.TypeWord
 
 @InternalChasmApi
@@ -43,9 +44,9 @@ fun valueDescriptor(
     type: TypeWord,
     reference: String = "J",
 ): String = when (type.bits) {
-    TypeWord.I32 -> "I"
-    TypeWord.F32 -> "F"
-    TypeWord.F64 -> "D"
+    TypeCode.I32 -> "I"
+    TypeCode.F32 -> "F"
+    TypeCode.F64 -> "D"
     else -> if (type.isReference) reference else "J"
 }
 

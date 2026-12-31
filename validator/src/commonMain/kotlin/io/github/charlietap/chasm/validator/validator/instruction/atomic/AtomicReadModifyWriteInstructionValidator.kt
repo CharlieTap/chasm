@@ -38,8 +38,8 @@ internal inline fun AtomicReadModifyWriteInstructionValidator(
     memArgValidator(context, instruction.memArg, instruction.memoryIndex, instruction.size(), true).bind()
 
     val valueType = when (instruction) {
-        is AtomicMemoryInstruction.ReadModifyWrite.I32 -> TypeWord.number(TypeWord.I32)
-        is AtomicMemoryInstruction.ReadModifyWrite.I64 -> TypeWord.number(TypeWord.I64)
+        is AtomicMemoryInstruction.ReadModifyWrite.I32 -> TypeWord.I32
+        is AtomicMemoryInstruction.ReadModifyWrite.I64 -> TypeWord.I64
     }
 
     context.pop(valueType).bind()

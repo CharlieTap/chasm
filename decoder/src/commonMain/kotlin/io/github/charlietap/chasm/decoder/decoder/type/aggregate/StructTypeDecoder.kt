@@ -28,6 +28,6 @@ internal inline fun StructTypeDecoder(
 ): Result<Unit, WasmDecodeError> = binding {
 
     repeat(vectorLengthDecoder(context).bind()) {
-        writer.put(fieldTypeDecoder(context).bind())
+        writer.type(fieldTypeDecoder(context).bind())
     }
 }

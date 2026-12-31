@@ -3,6 +3,7 @@ package io.github.charlietap.chasm.decoder.context
 import io.github.charlietap.chasm.type.table.CompositeKind
 import io.github.charlietap.chasm.type.table.InvalidType
 import io.github.charlietap.chasm.type.table.ModuleTypes
+import io.github.charlietap.chasm.type.table.RecursiveTypeWriter
 import io.github.charlietap.chasm.type.table.TypeCanonicalizer
 import io.github.charlietap.chasm.type.table.TypeWord
 import io.github.charlietap.chasm.type.table.Types
@@ -36,12 +37,24 @@ internal class ModuleTypesBuilder(
         }
     }
 
-    fun beginRecursiveType(subTypeCount: Int) {
+    inline fun recursiveType(
+        subTypeCount: Int,
+        write: RecursiveTypeWriter.() -> Unit,
+    ): Int {
+
+        beginRecursiveType(subTypeCount)
+        val id = canonicalizer.recursiveType(subTypeCount, write)
+        endRecursiveType(id)
+
+        return id
+    }
+
+    private fun beginRecursiveType(subTypeCount: Int) {
         recursiveTypeStart = count
         recursiveTypeEnd = count + subTypeCount
     }
 
-    fun endRecursiveType(id: Int) {
+    private fun endRecursiveType(id: Int) {
 
         val rejection = canonicalizer.rejection
         if (rejection != null && invalid == null) {

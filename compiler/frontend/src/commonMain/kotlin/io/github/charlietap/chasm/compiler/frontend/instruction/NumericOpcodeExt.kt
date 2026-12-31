@@ -1,10 +1,6 @@
 package io.github.charlietap.chasm.compiler.frontend.instruction
 
 import io.github.charlietap.chasm.ast.instruction.NumericOpcode
-import io.github.charlietap.chasm.compiler.frontend.F32_TYPE
-import io.github.charlietap.chasm.compiler.frontend.F64_TYPE
-import io.github.charlietap.chasm.compiler.frontend.I32_TYPE
-import io.github.charlietap.chasm.compiler.frontend.I64_TYPE
 import io.github.charlietap.chasm.type.table.TypeWord
 
 internal val NumericOpcode.isBitcast: Boolean
@@ -380,7 +376,7 @@ internal val NumericOpcode.singleResultType: TypeWord
         NumericOpcode.I32TruncSatF32U,
         NumericOpcode.I32TruncSatF64S,
         NumericOpcode.I32TruncSatF64U,
-        -> I32_TYPE
+        -> TypeWord.I32
         NumericOpcode.I64Clz,
         NumericOpcode.I64Ctz,
         NumericOpcode.I64Popcnt,
@@ -413,7 +409,7 @@ internal val NumericOpcode.singleResultType: TypeWord
         NumericOpcode.I64TruncSatF32U,
         NumericOpcode.I64TruncSatF64S,
         NumericOpcode.I64TruncSatF64U,
-        -> I64_TYPE
+        -> TypeWord.I64
         NumericOpcode.F32Abs,
         NumericOpcode.F32Ceil,
         NumericOpcode.F32Floor,
@@ -432,7 +428,7 @@ internal val NumericOpcode.singleResultType: TypeWord
         NumericOpcode.F32ConvertI64U,
         NumericOpcode.F32DemoteF64,
         NumericOpcode.F32ReinterpretI32,
-        -> F32_TYPE
+        -> TypeWord.F32
         NumericOpcode.F64Abs,
         NumericOpcode.F64Ceil,
         NumericOpcode.F64Floor,
@@ -451,7 +447,7 @@ internal val NumericOpcode.singleResultType: TypeWord
         NumericOpcode.F64ConvertI64U,
         NumericOpcode.F64PromoteF32,
         NumericOpcode.F64ReinterpretI64,
-        -> F64_TYPE
+        -> TypeWord.F64
         NumericOpcode.I64Add128,
         NumericOpcode.I64MulWideS,
         NumericOpcode.I64MulWideU,

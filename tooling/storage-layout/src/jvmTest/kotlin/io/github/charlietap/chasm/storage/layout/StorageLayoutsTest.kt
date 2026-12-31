@@ -33,7 +33,7 @@ class StorageLayoutsTest {
         val types = moduleTypes("storage_plans")
         val plansLayouts = storageLayouts(definedTypes(types))
         val plans = StoragePlans(types, STORAGE_FAMILY)
-        val structTypes = (0 until types.count).filter { index -> types.types.compositeKind(types.id(index)) == CompositeKind.Struct && index != PLANS_VECTORS_TYPE }
+        val structTypes = (0 until types.count).filter { index -> types.table.compositeKind(types.id(index)) == CompositeKind.Struct && index != PLANS_VECTORS_TYPE }
 
         structTypes.forEach { index ->
             val layout = assertNotNull(plansLayouts.struct(index), "type $index")
@@ -208,7 +208,7 @@ class StorageLayoutsTest {
     }
 
     private fun definedTypes(types: ModuleTypes): List<DefinedType> {
-        val publicTypes = PublicTypes(types.types)
+        val publicTypes = PublicTypes(types.table)
         return List(types.count) { typeIndex -> publicTypes.definedType(types.id(typeIndex)) }
     }
 

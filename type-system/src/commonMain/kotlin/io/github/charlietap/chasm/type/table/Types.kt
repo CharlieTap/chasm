@@ -107,7 +107,7 @@ class Types internal constructor() {
             sub.isNullable && !sup.isNullable -> false
             sub.isConcrete && sup.isConcrete -> isSubType(sub.id, sup.id)
             sub.isConcrete -> abstractMatches(compositeKind(sub.id).top, sup.code)
-            sup.isConcrete -> sub.code == TypeWord.BOTTOM || sub.code == compositeKind(sup.id).bottom
+            sup.isConcrete -> sub.code == TypeCode.BOTTOM || sub.code == compositeKind(sup.id).bottom
             else -> abstractMatches(sub.code, sup.code)
         }
     }
@@ -134,6 +134,11 @@ class Types internal constructor() {
             CompositeKind.Struct -> fieldCount(sub) >= fieldCount(sup) && matchesFields(sub, sup)
             CompositeKind.Array -> matchesFields(sub, sup)
         }
+    }
+
+    fun extendsSuperType(id: Int): Boolean {
+        val superType = superType(id)
+        return superType == NO_SUPER_TYPE || !isFinal(superType) && matchesComposite(id, superType)
     }
 
     private fun matchesFunction(
@@ -183,8 +188,8 @@ class Types internal constructor() {
     ): Boolean {
         return when {
             word.isConcrete -> word == TypeWord.concrete(word.id, word.isNullable) && word.id < end
-            word.isReference -> word == TypeWord.abstract(word.code, word.isNullable) && word.code in TypeWord.EXN..TypeWord.NO_EXN
-            else -> word.bits in TypeWord.V128..TypeWord.I32
+            word.isReference -> word == TypeWord.abstract(word.code, word.isNullable) && word.code in TypeCode.EXN..TypeCode.NO_EXN
+            else -> word.bits in TypeCode.V128..TypeCode.I32
         }
     }
 
@@ -250,20 +255,20 @@ class Types internal constructor() {
             return TypesReader(ints).read()
         }
 
-        fun abstractMatches(
+        internal fun abstractMatches(
             sub: Int,
             sup: Int,
         ): Boolean {
             return sub == sup || when (sub) {
-                TypeWord.BOTTOM -> true
-                TypeWord.I31, TypeWord.STRUCT, TypeWord.ARRAY -> sup == TypeWord.EQ || sup == TypeWord.ANY
-                TypeWord.EQ -> sup == TypeWord.ANY
-                TypeWord.NONE ->
-                    sup == TypeWord.I31 || sup == TypeWord.STRUCT || sup == TypeWord.ARRAY ||
-                        sup == TypeWord.EQ || sup == TypeWord.ANY
-                TypeWord.NO_FUNC -> sup == TypeWord.FUNC
-                TypeWord.NO_EXTERN -> sup == TypeWord.EXTERN
-                TypeWord.NO_EXN -> sup == TypeWord.EXN
+                TypeCode.BOTTOM -> true
+                TypeCode.I31, TypeCode.STRUCT, TypeCode.ARRAY -> sup == TypeCode.EQ || sup == TypeCode.ANY
+                TypeCode.EQ -> sup == TypeCode.ANY
+                TypeCode.NONE ->
+                    sup == TypeCode.I31 || sup == TypeCode.STRUCT || sup == TypeCode.ARRAY ||
+                        sup == TypeCode.EQ || sup == TypeCode.ANY
+                TypeCode.NO_FUNC -> sup == TypeCode.FUNC
+                TypeCode.NO_EXTERN -> sup == TypeCode.EXTERN
+                TypeCode.NO_EXN -> sup == TypeCode.EXN
                 else -> false
             }
         }

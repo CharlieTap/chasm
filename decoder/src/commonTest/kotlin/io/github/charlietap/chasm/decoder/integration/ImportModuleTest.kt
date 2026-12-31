@@ -25,7 +25,7 @@ import io.github.charlietap.chasm.fixture.type.table.types
 import io.github.charlietap.chasm.type.FunctionType
 import io.github.charlietap.chasm.type.Limits
 import io.github.charlietap.chasm.type.table.CanonicalTableType
-import io.github.charlietap.chasm.type.table.TypeWord
+import io.github.charlietap.chasm.type.table.TypeCode
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -59,7 +59,7 @@ class ImportModuleTest {
             descriptor = Import.Descriptor.Function(expectedTypeIndex),
         )
 
-        val expectedTableType = CanonicalTableType(i32AddressType(), abstractTypeWord(TypeWord.FUNC, nullable = true), Limits(1u, 2u))
+        val expectedTableType = CanonicalTableType(i32AddressType(), abstractTypeWord(TypeCode.FUNC, nullable = true), Limits(1u, 2u))
 
         val expectedTableImport = Import(
             moduleName = NameValue("env"),

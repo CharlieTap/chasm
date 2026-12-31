@@ -11,15 +11,9 @@ internal fun SubTypeValidator(
     types: Types,
     id: Int,
 ): Result<Unit, ModuleValidatorError> {
-
-    val superType = types.superType(id)
-    if (superType == Types.NO_SUPER_TYPE) {
-        return Ok(Unit)
-    }
-
-    return if (types.isFinal(superType) || !types.matchesComposite(id, superType)) {
-        Err(TypeValidatorError.TypeMismatch)
-    } else {
+    return if (types.extendsSuperType(id)) {
         Ok(Unit)
+    } else {
+        Err(TypeValidatorError.TypeMismatch)
     }
 }

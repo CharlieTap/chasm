@@ -24,6 +24,7 @@ import io.github.charlietap.chasm.fixture.type.structType
 import io.github.charlietap.chasm.fixture.type.table.moduleTypes
 import io.github.charlietap.chasm.fixture.type.table.types
 import io.github.charlietap.chasm.fixture.type.valueStorageType
+import io.github.charlietap.chasm.fixture.type.varMutability
 import io.github.charlietap.chasm.type.AbstractHeapType
 import io.github.charlietap.chasm.type.DefinedType
 import io.github.charlietap.chasm.type.ValueType
@@ -38,7 +39,7 @@ class PublicTypesTest {
     @Test
     fun `a type the table does not have is refused`() {
 
-        val types = PublicTypes(moduleTypes(listOf(recursiveType())).types)
+        val types = PublicTypes(moduleTypes(listOf(recursiveType())).table)
 
         assertFailsWith<NoSuchElementException> { types.definedType(TypeWord.UNKNOWN_ID) }
     }
@@ -119,9 +120,13 @@ class PublicTypesTest {
 
         val publicTypes = PublicTypes(types())
 
-        val actual = publicTypes.globalType(TypeWord.number(TypeWord.I32))
+        val actual = listOf(TypeWord.I32, TypeWord.I32.mutable()).map { word -> publicTypes.globalType(word) }
 
-        assertEquals(globalType(i32ValueType(), constMutability()), actual)
+        val expected = listOf(
+            globalType(i32ValueType(), constMutability()),
+            globalType(i32ValueType(), varMutability()),
+        )
+        assertEquals(expected, actual)
     }
 
     @Test
@@ -130,11 +135,11 @@ class PublicTypesTest {
         val canonicalizer = TypeCanonicalizer(seed = 0)
         repeat(10_000) { index ->
             val _ = canonicalizer.recursiveType(1) {
-                subType(CompositeKind.Struct, final = true, superType = Types.NO_SUPER_TYPE)
-                if (index > 0) {
-                    repeat(2) { put(TypeWord.concrete(first - 1, nullable = true)) }
+                subType(CompositeKind.Struct, final = true, superType = Types.NO_SUPER_TYPE) {
+                    if (index > 0) {
+                        repeat(2) { type(TypeWord.concrete(firstId - 1, nullable = true)) }
+                    }
                 }
-                endSubType()
             }
         }
 

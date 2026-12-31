@@ -39,7 +39,7 @@ import io.github.charlietap.chasm.parallel.ParallelTaskExecutor
 import io.github.charlietap.chasm.parallel.ParallelTaskScope
 import io.github.charlietap.chasm.parallel.ParallelismPolicy
 import io.github.charlietap.chasm.parallel.availableParallelProcessors
-import io.github.charlietap.chasm.type.table.TypeWord
+import io.github.charlietap.chasm.type.table.TypeCode
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -89,7 +89,7 @@ class IndirectCallTargetsTest {
     @Test
     fun `null and computed entries are left to the indirect call`() {
         val unknown = Expression(VariableInstruction.GlobalGet(Index.GlobalIndex(0u)))
-        val absent = Expression(ReferenceInstruction.RefNull(abstractTypeWord(TypeWord.FUNC, nullable = true)))
+        val absent = Expression(ReferenceInstruction.RefNull(abstractTypeWord(TypeCode.FUNC, nullable = true)))
         val module = fixture(
             segments = listOf(
                 elementSegment(
@@ -249,6 +249,7 @@ class IndirectCallTargetsTest {
 
     @Test
     fun `a site targets entries whose equal type is written twice`() {
+
         val twin = ControlInstruction.CallIndirect(Index.TypeIndex(3u), Index.TableIndex(0u))
         val module = fixture(caller = listOf(NumericInstruction.I32Const(1), NumericInstruction.I32Const(2), NumericInstruction.I32Const(7), twin))
 

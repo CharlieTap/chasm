@@ -1,6 +1,7 @@
 package io.github.charlietap.chasm.runtime.compiled.gc
 
 import io.github.charlietap.chasm.embedding.engine.Engine
+import io.github.charlietap.chasm.type.table.RTT
 import io.github.charlietap.chasm.type.table.Types
 
 internal class RttTable {
@@ -19,25 +20,32 @@ internal class RttTable {
             return
         }
 
-        val extended = if (types.size <= rtts.size) rtts else rtts.copyOf(maxOf(types.size, rtts.size * 2))
+        val extended = if (types.size <= rtts.size) {
+            rtts
+        } else {
+            rtts.copyOf(maxOf(types.size, rtts.size * 2))
+        }
 
         for (id in known until types.size) {
+
             val superType = types.superType(id)
-            extended[id] = Rtt(id, engine, if (superType == Types.NO_SUPER_TYPE) null else extended[superType])
+            val parent = if (superType == Types.NO_SUPER_TYPE) null else extended[superType]
+
+            extended[id] = Rtt(id, engine, parent)
         }
 
         known = types.size
         rtts = extended
     }
 
-    fun rtt(id: Int): Rtt {
-        return requireNotNull(rtts.getOrNull(id)) { "type $id is not a type of this store" }
+    operator fun get(type: RTT): Rtt {
+        return requireNotNull(rtts.getOrNull(type.value)) { "type ${type.value} is not a type of this store" }
     }
 
     fun isSubType(
-        sub: Int,
-        sup: Int,
+        sub: RTT,
+        sup: RTT,
     ): Boolean {
-        return rtt(sub).isSubTypeOf(rtt(sup))
+        return this[sub].isSubTypeOf(this[sup])
     }
 }

@@ -131,7 +131,7 @@ internal class TypesReader(private val ints: IntArray) {
     ): Boolean {
         for (position in from until to) {
             val storage = TypeWord(types.words[position]).storage
-            if (storage.bits != TypeWord.I8 && storage.bits != TypeWord.I16 && !types.isValueType(storage, end)) {
+            if (storage.bits != TypeCode.I8 && storage.bits != TypeCode.I16 && !types.isValueType(storage, end)) {
                 return false
             }
         }

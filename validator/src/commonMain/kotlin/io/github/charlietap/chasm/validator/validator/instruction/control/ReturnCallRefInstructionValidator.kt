@@ -15,7 +15,7 @@ import io.github.charlietap.chasm.validator.ext.popValues
 import io.github.charlietap.chasm.validator.ext.popValuesForward
 import io.github.charlietap.chasm.validator.ext.pushValues
 import io.github.charlietap.chasm.validator.ext.resultType
-import io.github.charlietap.chasm.validator.ext.type
+import io.github.charlietap.chasm.validator.ext.typeId
 import io.github.charlietap.chasm.validator.ext.unreachable
 
 internal fun ReturnCallRefInstructionValidator(
@@ -23,16 +23,16 @@ internal fun ReturnCallRefInstructionValidator(
     instruction: ControlInstruction.ReturnCallRef,
 ): Result<Unit, ModuleValidatorError> = binding {
 
-    val id = context.type(instruction.typeIndex).bind()
+    val id = context.typeId(instruction.typeIndex).bind()
     val functionType = context.functionType(instruction.typeIndex).bind()
     val resultType = context.resultType().bind()
-    if (!context.matches(functionType.outputs, resultType)) {
+    if (!context.matches(functionType.results, resultType)) {
         Err(TypeValidatorError.TypeMismatch).bind<Unit>()
     }
 
     context.pop(TypeWord.concrete(id, nullable = true)).bind()
-    context.popValues(functionType.inputs).bind()
-    context.pushValues(functionType.outputs)
+    context.popValues(functionType.parameters).bind()
+    context.pushValues(functionType.results)
     context.popValuesForward(resultType).bind()
     context.unreachable().bind()
 }

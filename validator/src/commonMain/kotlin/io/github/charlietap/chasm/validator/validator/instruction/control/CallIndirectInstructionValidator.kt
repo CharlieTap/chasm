@@ -4,6 +4,7 @@ import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.binding
 import io.github.charlietap.chasm.ast.instruction.ControlInstruction
+import io.github.charlietap.chasm.type.table.TypeCode
 import io.github.charlietap.chasm.type.table.TypeWord
 import io.github.charlietap.chasm.validator.context.ModuleValidationContext
 import io.github.charlietap.chasm.validator.error.InstructionValidatorError
@@ -21,12 +22,12 @@ internal fun CallIndirectValidator(
 ): Result<Unit, ModuleValidatorError> = binding {
 
     val tableType = context.tableType(instruction.tableIndex).bind()
-    if (!context.matches(tableType.referenceType, TypeWord.abstract(TypeWord.FUNC, nullable = true))) {
+    if (!context.matches(tableType.referenceType, TypeWord.abstract(TypeCode.FUNC, nullable = true))) {
         Err(InstructionValidatorError.CallIndirectOnNonFunction).bind()
     }
 
     val functionType = context.functionType(instruction.typeIndex).bind()
     context.popTableAddress(instruction.tableIndex).bind()
-    context.popValues(functionType.inputs).bind()
-    context.pushValues(functionType.outputs)
+    context.popValues(functionType.parameters).bind()
+    context.pushValues(functionType.results)
 }

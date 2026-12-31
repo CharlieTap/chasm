@@ -7,6 +7,7 @@ import io.github.charlietap.chasm.embedding.value.VectorValue
 import io.github.charlietap.chasm.type.NumberType
 import io.github.charlietap.chasm.type.ReferenceType
 import io.github.charlietap.chasm.type.ValueType
+import io.github.charlietap.chasm.type.table.TypeCode
 import io.github.charlietap.chasm.type.table.TypeWord
 
 internal fun matchesType(
@@ -32,8 +33,8 @@ internal fun packedValue(
     value: Long,
 ): Long {
     return when (field.storage.bits) {
-        TypeWord.I8 -> value and BYTE_MASK
-        TypeWord.I16 -> value and SHORT_MASK
+        TypeCode.I8 -> value and BYTE_MASK
+        TypeCode.I16 -> value and SHORT_MASK
         else -> value
     }
 }

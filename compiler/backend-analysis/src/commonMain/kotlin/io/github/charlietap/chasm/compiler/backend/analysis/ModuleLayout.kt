@@ -12,7 +12,7 @@ internal object ModuleLayout {
         val types = module.types
         val text = buildString {
             append("types ").append(types.ids().joinToString(",")).append(' ')
-            append(types.types.toInts().joinToString(",")).append('\n')
+            append(types.table.toInts().joinToString(",")).append('\n')
             module.imports.forEach { import ->
                 append("import ").append(import.moduleName.name).append(' ').append(import.entityName.name).append(' ')
                 when (val descriptor = import.descriptor) {

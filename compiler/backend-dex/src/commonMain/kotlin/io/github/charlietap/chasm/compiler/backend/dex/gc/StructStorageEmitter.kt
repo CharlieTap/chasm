@@ -6,6 +6,7 @@ import io.github.charlietap.chasm.compiler.backend.abi.SPILLED_REFERENCES_FIELD
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.Lane
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.LaneKind
 import io.github.charlietap.chasm.compiler.backend.analysis.gc.StructStorage
+import io.github.charlietap.chasm.type.table.TypeCode
 import io.github.charlietap.chasm.type.table.TypeWord
 import io.github.charlietap.dexter.ArrayKind
 import io.github.charlietap.dexter.ClassType
@@ -73,8 +74,8 @@ internal fun CodeEmitter.maskPacked(
     register: Reg,
 ) {
     when (type.storage.bits) {
-        TypeWord.I8 -> binary(LiteralOp.AndInt, register, register, literal = PACKED_BYTE_MASK)
-        TypeWord.I16 -> convert(Conversion.IntToChar, register, register)
+        TypeCode.I8 -> binary(LiteralOp.AndInt, register, register, literal = PACKED_BYTE_MASK)
+        TypeCode.I16 -> convert(Conversion.IntToChar, register, register)
         else -> Unit
     }
 }

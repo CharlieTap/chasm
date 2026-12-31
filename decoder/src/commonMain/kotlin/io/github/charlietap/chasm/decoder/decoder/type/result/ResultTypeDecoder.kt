@@ -29,6 +29,6 @@ internal inline fun ResultTypeDecoder(
     crossinline valueTypeDecoder: Decoder<TypeWord>,
 ): Result<Unit, WasmDecodeError> = binding {
     repeat(count) {
-        writer.put(valueTypeDecoder(context).bind())
+        writer.type(valueTypeDecoder(context).bind())
     }
 }

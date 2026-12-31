@@ -6,7 +6,7 @@ import io.github.charlietap.chasm.fixture.runtime.store
 import io.github.charlietap.chasm.fixture.type.table.abstractTypeWord
 import io.github.charlietap.chasm.runtime.address.Address
 import io.github.charlietap.chasm.runtime.instance.ElementInstance
-import io.github.charlietap.chasm.type.table.TypeWord
+import io.github.charlietap.chasm.type.table.TypeCode
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -20,7 +20,7 @@ class ElementAllocatorTest {
             elements = elements,
         )
 
-        val refType = abstractTypeWord(TypeWord.FUNC, nullable = true)
+        val refType = abstractTypeWord(TypeCode.FUNC, nullable = true)
 
         val expected = elementInstance(
             type = refType,

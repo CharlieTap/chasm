@@ -118,7 +118,7 @@ private class Installation(
     }
 
     override fun rtt(index: Int): Any {
-        return managedStore().rtts.rtt(runtimeType(index))
+        return managedStore().rtts[instance.types.rtt(index)]
     }
 
     override fun chargeAllocation(bytes: Long) {

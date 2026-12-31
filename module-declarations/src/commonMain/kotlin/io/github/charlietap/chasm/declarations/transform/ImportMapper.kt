@@ -13,7 +13,7 @@ internal typealias ImportMapper = (ModuleDeclarations, PublicTypes, Import, Modu
 
 internal fun ImportMapper(
     module: ModuleDeclarations,
-    types: PublicTypes,
+    publicTypes: PublicTypes,
     input: Import,
     index: ModuleIndex,
 ): ImportDefinition {
@@ -26,7 +26,7 @@ internal fun ImportMapper(
                 moduleName = input.moduleName.name,
                 entityName = input.entityName.name,
                 index = index,
-                type = ExternalType.Function(types.definedType(typeId)),
+                type = ExternalType.Function(publicTypes.definedType(typeId)),
             )
         }
         is Import.Descriptor.Global -> {
@@ -34,7 +34,7 @@ internal fun ImportMapper(
                 moduleName = input.moduleName.name,
                 entityName = input.entityName.name,
                 index = index,
-                type = ExternalType.Global(types.globalType(descriptor.type)),
+                type = ExternalType.Global(publicTypes.globalType(descriptor.type)),
             )
         }
         is Import.Descriptor.Memory -> {
@@ -50,7 +50,7 @@ internal fun ImportMapper(
                 moduleName = input.moduleName.name,
                 entityName = input.entityName.name,
                 index = index,
-                type = ExternalType.Table(types.tableType(descriptor.type)),
+                type = ExternalType.Table(publicTypes.tableType(descriptor.type)),
             )
         }
         is Import.Descriptor.Tag -> {
@@ -59,7 +59,7 @@ internal fun ImportMapper(
                 moduleName = input.moduleName.name,
                 entityName = input.entityName.name,
                 index = index,
-                type = ExternalType.Tag(TagType(descriptor.type.attribute, types.definedType(typeId))),
+                type = ExternalType.Tag(TagType(descriptor.type.attribute, publicTypes.definedType(typeId))),
             )
         }
     }

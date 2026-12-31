@@ -21,12 +21,12 @@ internal fun ReturnCallInstructionValidator(
 
     val functionType = context.functionType(instruction.functionIndex).bind()
     val resultType = context.resultType().bind()
-    if (!context.matches(functionType.outputs, resultType)) {
+    if (!context.matches(functionType.results, resultType)) {
         Err(TypeValidatorError.TypeMismatch).bind<Unit>()
     }
 
-    context.popValues(functionType.inputs).bind()
-    context.pushValues(functionType.outputs)
+    context.popValues(functionType.parameters).bind()
+    context.pushValues(functionType.results)
     context.popValues(resultType).bind()
     context.unreachable().bind()
 }

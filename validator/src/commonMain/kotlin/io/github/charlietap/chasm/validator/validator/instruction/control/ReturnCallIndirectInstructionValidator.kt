@@ -4,6 +4,7 @@ import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.binding
 import io.github.charlietap.chasm.ast.instruction.ControlInstruction
+import io.github.charlietap.chasm.type.table.TypeCode
 import io.github.charlietap.chasm.type.table.TypeWord
 import io.github.charlietap.chasm.validator.context.ModuleValidationContext
 import io.github.charlietap.chasm.validator.error.InstructionValidatorError
@@ -24,19 +25,19 @@ internal fun ReturnCallIndirectInstructionValidator(
 ): Result<Unit, ModuleValidatorError> = binding {
 
     val tableType = context.tableType(instruction.tableIndex).bind()
-    if (!context.matches(TypeWord.abstract(TypeWord.FUNC, nullable = false), tableType.referenceType)) {
+    if (!context.matches(TypeWord.abstract(TypeCode.FUNC, nullable = false), tableType.referenceType)) {
         Err(InstructionValidatorError.CallIndirectOnNonFunction).bind()
     }
 
     val functionType = context.functionType(instruction.typeIndex).bind()
     val resultType = context.resultType().bind()
-    if (!context.matches(functionType.outputs, resultType)) {
+    if (!context.matches(functionType.results, resultType)) {
         Err(TypeValidatorError.TypeMismatch).bind<Unit>()
     }
 
     context.popTableAddress(instruction.tableIndex).bind()
-    context.popValues(functionType.inputs).bind()
-    context.pushValues(functionType.outputs)
+    context.popValues(functionType.parameters).bind()
+    context.pushValues(functionType.results)
     context.popValues(resultType).bind()
     context.unreachable().bind()
 }

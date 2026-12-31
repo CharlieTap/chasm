@@ -44,14 +44,14 @@ fun storageLayouts(module: ByteArray): ChasmResult<StorageLayouts, ModuleError> 
 fun storageLayouts(types: List<DefinedType>): StorageLayouts {
 
     val canonicalizer = TypeCanonicalizer()
-    val publicTypes = PublicTypeCanonicalizer(canonicalizer)
-    val ids = IntArray(types.size) { typeIndex -> publicTypes.id(types[typeIndex]) }
+    val publicTypeCanonicalizer = PublicTypeCanonicalizer(canonicalizer)
+    val ids = IntArray(types.size) { typeIndex -> publicTypeCanonicalizer.id(types[typeIndex]) }
 
     return storageLayouts(ModuleTypes(canonicalizer.types, ids, invalid = null))
 }
 
 private fun storageLayouts(types: ModuleTypes): StorageLayouts {
-    return StorageLayouts(types, StoragePlans(types, STORAGE_FAMILY), TypeNames(types.types), PublicTypes(types.types))
+    return StorageLayouts(types, StoragePlans(types, STORAGE_FAMILY), TypeNames(types.table), PublicTypes(types.table))
 }
 
 class StorageLayouts internal constructor(
@@ -62,7 +62,7 @@ class StorageLayouts internal constructor(
 ) {
     val runtimeAbi: Int = COMPILED_RUNTIME_ABI
 
-    private val types = moduleTypes.types
+    private val types = moduleTypes.table
 
     fun struct(typeIndex: Int): StructLayout? {
 

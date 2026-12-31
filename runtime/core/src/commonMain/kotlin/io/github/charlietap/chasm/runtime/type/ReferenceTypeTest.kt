@@ -2,6 +2,7 @@ package io.github.charlietap.chasm.runtime.type
 
 import io.github.charlietap.chasm.InternalChasmApi
 import io.github.charlietap.chasm.type.table.RTT
+import io.github.charlietap.chasm.type.table.TypeCode
 import io.github.charlietap.chasm.type.table.TypeWord
 import kotlin.jvm.JvmInline
 
@@ -34,14 +35,14 @@ value class ReferenceTypeTest private constructor(
 
         private fun acceptedTags(code: Int): Int {
             return when (code) {
-                TypeWord.FUNC -> FUNCTION_TAG
-                TypeWord.EXTERN -> EXTERN_TAG
-                TypeWord.EXN -> EXCEPTION_TAG
-                TypeWord.ANY -> I31_TAG or STRUCT_TAG or ARRAY_TAG or HOST_TAG
-                TypeWord.EQ -> I31_TAG or STRUCT_TAG or ARRAY_TAG
-                TypeWord.STRUCT -> STRUCT_TAG
-                TypeWord.ARRAY -> ARRAY_TAG
-                TypeWord.I31 -> I31_TAG
+                TypeCode.FUNC -> FUNCTION_TAG
+                TypeCode.EXTERN -> EXTERN_TAG
+                TypeCode.EXN -> EXCEPTION_TAG
+                TypeCode.ANY -> I31_TAG or STRUCT_TAG or ARRAY_TAG or HOST_TAG
+                TypeCode.EQ -> I31_TAG or STRUCT_TAG or ARRAY_TAG
+                TypeCode.STRUCT -> STRUCT_TAG
+                TypeCode.ARRAY -> ARRAY_TAG
+                TypeCode.I31 -> I31_TAG
                 else -> NO_TAGS
             }
         }

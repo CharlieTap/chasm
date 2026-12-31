@@ -23,7 +23,7 @@ internal fun moduleInfo(
     exportMapper: ExportMapper,
 ): ModuleInfo {
 
-    val types = PublicTypes(module.types.types)
+    val publicTypes = PublicTypes(module.types.table)
     var functionIndex = 0
     var tableIndex = 0
     var memoryIndex = 0
@@ -37,9 +37,9 @@ internal fun moduleInfo(
             is Import.Descriptor.Global -> ModuleIndex.GlobalIndex(globalIndex++)
             is Import.Descriptor.Tag -> ModuleIndex.TagIndex(tagIndex++)
         }
-        importMapper(module, types, import, index)
+        importMapper(module, publicTypes, import, index)
     }
-    val exports = module.exports.map { export -> exportMapper(module, types, export) }
+    val exports = module.exports.map { export -> exportMapper(module, publicTypes, export) }
 
     return ModuleInfo(imports, exports)
 }

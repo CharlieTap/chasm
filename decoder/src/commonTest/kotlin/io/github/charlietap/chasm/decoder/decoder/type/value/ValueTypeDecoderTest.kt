@@ -9,6 +9,7 @@ import io.github.charlietap.chasm.decoder.reader.FakeWasmBinaryReader
 import io.github.charlietap.chasm.fixture.type.table.abstractTypeWord
 import io.github.charlietap.chasm.fixture.type.table.i32TypeWord
 import io.github.charlietap.chasm.fixture.type.table.v128TypeWord
+import io.github.charlietap.chasm.type.table.TypeCode
 import io.github.charlietap.chasm.type.table.TypeWord
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -93,7 +94,7 @@ class ValueTypeDecoderTest {
             fail("NumberTypeDecoder should not be called in this scenario")
         }
 
-        val expectedReferenceType = abstractTypeWord(TypeWord.FUNC, nullable = true)
+        val expectedReferenceType = abstractTypeWord(TypeCode.FUNC, nullable = true)
         val expectedValueType = expectedReferenceType
 
         var byte: UByte = 0u

@@ -11,6 +11,7 @@ import io.github.charlietap.chasm.decoder.decoder.type.recursive.RecursiveTypeDe
 import io.github.charlietap.chasm.decoder.error.ComponentTypeDecodeError
 import io.github.charlietap.chasm.decoder.error.WasmDecodeError
 import io.github.charlietap.chasm.type.table.TypeWord
+import io.github.charlietap.chasm.type.table.Types
 
 internal fun CoreTypeDefinitionDecoder(
     context: ComponentDecoderContext,
@@ -47,7 +48,14 @@ private fun definedType(
     context: ComponentDecoderContext,
     id: Int,
 ): CoreTypeDefinition.DefinedType {
-    return CoreTypeDefinition.DefinedType(id, context.moduleContext.types.canonicalizer.rejection)
+
+    val rejection = context.moduleContext.types.canonicalizer.rejection
+
+    return when {
+        rejection != null -> CoreTypeDefinition.DefinedType.Rejected(rejection)
+        id == Types.NO_TYPE -> CoreTypeDefinition.DefinedType.Empty
+        else -> CoreTypeDefinition.DefinedType.Canonical(id)
+    }
 }
 
 private const val PREFIXED_OPEN_SUBTYPE: UByte = 0x00u

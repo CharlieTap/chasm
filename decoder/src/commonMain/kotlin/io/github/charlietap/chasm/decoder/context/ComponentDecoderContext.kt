@@ -25,14 +25,16 @@ internal class ComponentDecoderContext(
 
     private val enclosingCoreTypes = ArrayList<ModuleTypesBuilder>()
 
-    fun beginScope() {
+    inline fun <T> scoped(decode: () -> T): T {
+
         val coreTypes = moduleContext.types
         enclosingCoreTypes += coreTypes
         moduleContext.types = ModuleTypesBuilder(coreTypes.canonicalizer)
-    }
 
-    fun endScope() {
+        val decoded = decode()
         moduleContext.types = enclosingCoreTypes.removeAt(enclosingCoreTypes.lastIndex)
+
+        return decoded
     }
 
     fun declareOuterCoreType(

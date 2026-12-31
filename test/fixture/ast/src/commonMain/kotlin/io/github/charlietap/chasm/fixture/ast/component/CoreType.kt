@@ -13,7 +13,6 @@ import io.github.charlietap.chasm.fixture.type.table.canonicalTableType
 import io.github.charlietap.chasm.fixture.type.table.typeWord
 import io.github.charlietap.chasm.type.MemoryType
 import io.github.charlietap.chasm.type.table.CanonicalTableType
-import io.github.charlietap.chasm.type.table.Rejection
 import io.github.charlietap.chasm.type.table.TypeWord
 import io.github.charlietap.chasm.ast.module.Index as ModuleIndex
 
@@ -21,10 +20,8 @@ fun coreTypeDefinition(): CoreTypeDefinition = definedTypeCoreTypeDefinition()
 
 fun definedTypeCoreTypeDefinition(
     id: Int = 0,
-    rejection: Rejection? = null,
-) = CoreTypeDefinition.DefinedType(
+) = CoreTypeDefinition.DefinedType.Canonical(
     id = id,
-    rejection = rejection,
 )
 
 fun moduleTypeCoreTypeDefinition(

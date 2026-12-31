@@ -9,6 +9,7 @@ import io.github.charlietap.chasm.decoder.fixture.decoderContext
 import io.github.charlietap.chasm.decoder.reader.FakeWasmBinaryReader
 import io.github.charlietap.chasm.fixture.type.table.abstractTypeWord
 import io.github.charlietap.chasm.fixture.type.table.concreteTypeWord
+import io.github.charlietap.chasm.type.table.TypeCode
 import io.github.charlietap.chasm.type.table.TypeWord
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -22,7 +23,7 @@ class HeapTypeDecoderTest {
         val abstractHeapTypes = ABSTRACT_HEAP_TYPE_RANGE.map(UInt::toUByte)
 
         val abstractHeapTypeDecoder: CodeBodyDecoder<TypeWord> = { _ ->
-            Ok(abstractTypeWord(TypeWord.EXTERN))
+            Ok(abstractTypeWord(TypeCode.EXTERN))
         }
 
         abstractHeapTypes.forEach { abstractHeapTypeByte ->
@@ -41,7 +42,7 @@ class HeapTypeDecoderTest {
             val context = decoderContext(reader)
 
             val actual = HeapTypeDecoder(context, abstractHeapTypeDecoder)
-            assertEquals(Ok(abstractTypeWord(TypeWord.EXTERN)), actual)
+            assertEquals(Ok(abstractTypeWord(TypeCode.EXTERN)), actual)
         }
     }
 

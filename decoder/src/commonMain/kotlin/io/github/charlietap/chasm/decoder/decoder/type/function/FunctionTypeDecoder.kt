@@ -27,7 +27,7 @@ internal inline fun FunctionTypeDecoder(
 ): Result<Unit, WasmDecodeError> = binding {
 
     val parameterCount = vectorLengthDecoder(context).bind()
-    writer.count(parameterCount)
+    writer.parameterCount(parameterCount)
     resultTypeDecoder(context, writer, parameterCount).bind()
 
     val resultCount = vectorLengthDecoder(context).bind()

@@ -37,7 +37,7 @@ internal inline fun ValueTypeDecoder(
         in NUMBER_TYPE_RANGE -> numberTypeDecoder(context).bind()
         in VECTOR_TYPE_RANGE -> {
             context.reader.ubyte() // consume byte
-            TypeWord.number(TypeWord.V128)
+            TypeWord.V128
         }
         in REFERENCE_TYPE_RANGE -> referenceTypeDecoder(context).bind()
         else -> Err(TypeDecodeError.InvalidValueType(byte)).bind<TypeWord>()

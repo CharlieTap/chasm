@@ -20,6 +20,7 @@ import io.github.charlietap.chasm.runtime.heap.WasmHeap
 import io.github.charlietap.chasm.runtime.type.ReferenceTypeTest
 import io.github.charlietap.chasm.type.ReferenceType
 import io.github.charlietap.chasm.type.table.RTT
+import io.github.charlietap.chasm.type.table.TypeCode
 import io.github.charlietap.chasm.type.table.TypeWord
 
 internal interface ReferenceCodec {
@@ -77,11 +78,11 @@ internal class InterpreterReferenceCodec(
         }
 
         val isAbstract = !type.isConcrete
-        if (isAbstract && type.code == TypeWord.EXTERN) {
+        if (isAbstract && type.code == TypeCode.EXTERN) {
             return externalized(value)
         }
 
-        if (isAbstract && type.code == TypeWord.ANY && hostObject(value)) {
+        if (isAbstract && type.code == TypeCode.ANY && hostObject(value)) {
             return scopedExtern(value) shr RV_SHIFT_BITS
         }
 

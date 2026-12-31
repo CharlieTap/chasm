@@ -5,11 +5,10 @@ import io.github.charlietap.chasm.ast.module.Module
 import io.github.charlietap.chasm.ast.module.ModuleTagType
 import io.github.charlietap.chasm.config.ModuleConfig
 import io.github.charlietap.chasm.type.MemoryType
-import io.github.charlietap.chasm.type.table.CanonicalResultType
+import io.github.charlietap.chasm.type.table.CanonicalFunctionType
 import io.github.charlietap.chasm.type.table.CanonicalTableType
 import io.github.charlietap.chasm.type.table.ModuleTypes
 import io.github.charlietap.chasm.type.table.TypeWord
-import io.github.charlietap.chasm.validator.type.InstructionType
 
 internal class ModuleValidationContext private constructor(
     immutableContext: ImmutableModuleValidationContext,
@@ -66,7 +65,7 @@ internal class ModuleValidationContext private constructor(
 
     var visibleGlobalCount: Int = immutableContext.globals.size
 
-    private var instructionTypes = arrayOfNulls<InstructionType>(types.types.size)
+    private var functionTypes = arrayOfNulls<CanonicalFunctionType>(types.table.size)
 
     constructor(
         config: ModuleConfig,
@@ -114,7 +113,7 @@ internal class ModuleValidationContext private constructor(
         config = context.config
         module = context.module
         types = context.types
-        instructionTypes = arrayOfNulls(types.types.size)
+        functionTypes = arrayOfNulls(types.table.size)
         functions = context.functions
         globals = context.globals
         memories = context.memories
@@ -138,19 +137,7 @@ internal class ModuleValidationContext private constructor(
         typeContext.limitsMaximum = ULong.MAX_VALUE
     }
 
-    fun instructionType(id: Int): InstructionType {
-
-        val existing = instructionTypes[id]
-        if (existing != null) {
-            return existing
-        }
-
-        val table = types.types
-        val inputs = IntArray(table.parameterCount(id)) { index -> table.parameter(id, index).bits }
-        val outputs = IntArray(table.resultCount(id)) { index -> table.result(id, index).bits }
-        val instructionType = InstructionType(CanonicalResultType(inputs), CanonicalResultType(outputs))
-        instructionTypes[id] = instructionType
-
-        return instructionType
+    fun functionType(id: Int): CanonicalFunctionType {
+        return functionTypes[id] ?: types.table.functionType(id).also { type -> functionTypes[id] = type }
     }
 }

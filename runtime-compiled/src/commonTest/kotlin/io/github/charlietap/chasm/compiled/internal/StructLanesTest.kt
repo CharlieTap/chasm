@@ -44,7 +44,7 @@ class StructLanesTest {
 
     private fun fields(typeIndex: Int): List<TypeWord> {
 
-        val types = moduleTypes.types
+        val types = moduleTypes.table
         val id = moduleTypes.id(typeIndex)
 
         return List(types.fieldCount(id)) { index -> types.field(id, index) }
