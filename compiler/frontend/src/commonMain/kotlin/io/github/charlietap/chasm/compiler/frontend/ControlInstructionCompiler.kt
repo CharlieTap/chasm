@@ -169,6 +169,7 @@ private fun enterBlock(
     val baseHeight = state.operands.size - parameterCount
     check(baseHeight >= 0)
     state.materializeBelow(parameterCount)
+    if (kind == BlockKind.Loop) state.reserveContiguous(parameterCount)
 
     val resultSlots = state.resultRegionSlots(baseHeight, type.results.types.size)
     val parameterSlots = if (parameterCount == 0) {

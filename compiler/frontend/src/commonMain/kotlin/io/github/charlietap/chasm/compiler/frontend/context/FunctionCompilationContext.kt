@@ -240,6 +240,16 @@ internal class FunctionCompilationContext(
         return firstSlot
     }
 
+    /** Moves the top operands to a fresh range if their own slots are not contiguous, as a branch to them needs. */
+    fun reserveContiguous(count: Int) {
+        val start = operands.size - count
+        if ((1 until count).all { index -> operands[start + index].reservedSlot == operands[start].reservedSlot + index }) return
+
+        val types = List(count) { index -> operands[start + index].type }
+        val firstSlot = materializeContiguous(pop(count))
+        types.forEachIndexed { index, type -> pushFrame(type, firstSlot + index) }
+    }
+
     /** Returns the first source slot when every operand already occupies one contiguous range. */
     fun contiguousFrameSourceOrNull(operands: List<Operand>): Int? {
         if (operands.isEmpty()) return null
