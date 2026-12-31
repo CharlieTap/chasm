@@ -1,11 +1,11 @@
 package io.github.charlietap.chasm.validator.context
 
-import io.github.charlietap.chasm.type.ReferenceType
+import io.github.charlietap.chasm.type.table.TypeWord
 
 internal interface ElementSegmentContext {
-    var elementSegmentType: ReferenceType?
+    var elementSegmentType: TypeWord?
 }
 
 internal class ElementSegmentContextImpl(
-    override var elementSegmentType: ReferenceType? = null,
+    override var elementSegmentType: TypeWord? = null,
 ) : ElementSegmentContext

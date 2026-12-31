@@ -8,9 +8,9 @@ import io.github.charlietap.chasm.type.component.ComponentDefinedType
 import io.github.charlietap.chasm.type.component.canonical.CanonicalAbiContext
 import io.github.charlietap.chasm.type.component.canonical.CanonicalAbiDescriptor
 import io.github.charlietap.chasm.type.component.canonical.CanonicalCoreFunctionType
-import io.github.charlietap.chasm.type.ext.functionType
 import io.github.charlietap.chasm.validator.context.component.ComponentValidationContext
 import io.github.charlietap.chasm.validator.error.ComponentValidatorError
+import io.github.charlietap.chasm.validator.ext.functionType
 import io.github.charlietap.chasm.validator.type.component.CanonicalAbiOptions
 import io.github.charlietap.chasm.validator.type.component.CanonicalFunctionTypeLowering
 import io.github.charlietap.chasm.validator.type.component.sortName

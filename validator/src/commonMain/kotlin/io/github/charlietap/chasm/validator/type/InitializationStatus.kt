@@ -1,6 +1,6 @@
-package io.github.charlietap.chasm.type
+package io.github.charlietap.chasm.validator.type
 
-enum class InitializationStatus {
+internal enum class InitializationStatus {
     SET,
     UNSET,
 }

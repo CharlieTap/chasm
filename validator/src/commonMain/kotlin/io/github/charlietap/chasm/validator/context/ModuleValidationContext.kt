@@ -1,29 +1,24 @@
 package io.github.charlietap.chasm.validator.context
 
-import com.github.michaelbull.result.Result
-import com.github.michaelbull.result.toResultOr
 import io.github.charlietap.chasm.ast.module.Index
 import io.github.charlietap.chasm.ast.module.Module
+import io.github.charlietap.chasm.ast.module.ModuleTagType
 import io.github.charlietap.chasm.config.ModuleConfig
-import io.github.charlietap.chasm.type.DefinedType
-import io.github.charlietap.chasm.type.GlobalType
 import io.github.charlietap.chasm.type.MemoryType
-import io.github.charlietap.chasm.type.ReferenceType
-import io.github.charlietap.chasm.type.TableType
-import io.github.charlietap.chasm.type.TagType
-import io.github.charlietap.chasm.type.matching.DefinedTypeLookup
-import io.github.charlietap.chasm.validator.error.FunctionValidatorError
-import io.github.charlietap.chasm.validator.error.ModuleValidatorError
+import io.github.charlietap.chasm.type.table.CanonicalTableType
+import io.github.charlietap.chasm.type.table.ModuleTypes
+import io.github.charlietap.chasm.type.table.TypeWord
+import io.github.charlietap.chasm.validator.type.CanonicalResultType
+import io.github.charlietap.chasm.validator.type.InstructionType
 
 internal class ModuleValidationContext private constructor(
     immutableContext: ImmutableModuleValidationContext,
-    definedTypesValidated: Int,
     val elementSegmentContext: ElementSegmentContextImpl,
     val exportContext: ExportContextImpl,
     val expressionContext: ExpressionContextImpl,
     val functionContext: FunctionContextImpl,
     val typeContext: TypeContextImpl,
-) : CoreTypeValidationContext,
+) : TypeContext by typeContext,
     ElementSegmentContext by elementSegmentContext,
     ExportContext by exportContext,
     ExpressionContext by expressionContext,
@@ -39,28 +34,28 @@ internal class ModuleValidationContext private constructor(
     var module: Module = immutableContext.module
         private set
 
-    var types: List<DefinedType> = immutableContext.types
+    var types: ModuleTypes = immutableContext.types
         private set
 
-    var functions: List<DefinedType> = immutableContext.functions
+    var functions: IntArray = immutableContext.functions
         private set
 
-    var globals: List<GlobalType> = immutableContext.globals
+    var globals: List<TypeWord> = immutableContext.globals
         private set
 
     var memories: List<MemoryType> = immutableContext.memories
         private set
 
-    var tables: List<TableType> = immutableContext.tables
+    var tables: List<CanonicalTableType> = immutableContext.tables
         private set
 
-    var tags: List<TagType> = immutableContext.tags
+    var tags: List<ModuleTagType> = immutableContext.tags
         private set
 
     var dataCount: UInt = immutableContext.dataCount
         private set
 
-    var elems: List<ReferenceType> = immutableContext.elems
+    var elems: List<TypeWord> = immutableContext.elems
         private set
 
     override var refs: Set<Index.FunctionIndex> = immutableContext.refs
@@ -69,25 +64,9 @@ internal class ModuleValidationContext private constructor(
     var importedGlobalCount: Int = immutableContext.importedGlobalCount
         private set
 
-    var definedTypesValidated: Int = definedTypesValidated
-
     var visibleGlobalCount: Int = immutableContext.globals.size
 
-    val validTypeIndices: IntRange
-        get() = 0 until definedTypesValidated
-
-    override val definedTypeCount: Int
-        get() = definedTypesValidated
-
-    override var limitsMaximum: ULong
-        get() = typeContext.limitsMaximum
-        set(value) {
-            typeContext.limitsMaximum = value
-        }
-
-    override val lookup: DefinedTypeLookup = { index ->
-        types.getOrNull(index)
-    }
+    private var instructionTypes = arrayOfNulls<InstructionType>(types.types.size)
 
     constructor(
         config: ModuleConfig,
@@ -99,7 +78,6 @@ internal class ModuleValidationContext private constructor(
         typeContext: TypeContextImpl = TypeContextImpl(),
     ) : this(
         immutableContext = ImmutableModuleValidationContext(config, module),
-        definedTypesValidated = 0,
         elementSegmentContext = elementSegmentContext,
         exportContext = exportContext,
         expressionContext = expressionContext,
@@ -107,12 +85,8 @@ internal class ModuleValidationContext private constructor(
         typeContext = typeContext,
     )
 
-    internal constructor(
-        immutableContext: ImmutableModuleValidationContext,
-        definedTypesValidated: Int,
-    ) : this(
+    internal constructor(immutableContext: ImmutableModuleValidationContext) : this(
         immutableContext = immutableContext,
-        definedTypesValidated = definedTypesValidated,
         elementSegmentContext = ElementSegmentContextImpl(),
         exportContext = ExportContextImpl(),
         expressionContext = ExpressionContextImpl(),
@@ -127,12 +101,10 @@ internal class ModuleValidationContext private constructor(
         clearMutableState()
         setImmutableContext(ImmutableModuleValidationContext(config, module))
         visibleGlobalCount = globals.size
-        definedTypesValidated = 0
     }
 
     fun clearLocalState() {
         visibleGlobalCount = 0
-        definedTypesValidated = 0
 
         clearMutableState()
     }
@@ -142,6 +114,7 @@ internal class ModuleValidationContext private constructor(
         config = context.config
         module = context.module
         types = context.types
+        instructionTypes = arrayOfNulls(types.types.size)
         functions = context.functions
         globals = context.globals
         memories = context.memories
@@ -165,10 +138,19 @@ internal class ModuleValidationContext private constructor(
         typeContext.limitsMaximum = ULong.MAX_VALUE
     }
 
-    override fun definedType(index: Int): Result<DefinedType, ModuleValidatorError> {
-        return types
-            .getOrNull(index)
-            .takeIf { index < definedTypesValidated }
-            .toResultOr { FunctionValidatorError.UnknownType }
+    fun instructionType(id: Int): InstructionType {
+
+        val existing = instructionTypes[id]
+        if (existing != null) {
+            return existing
+        }
+
+        val table = types.types
+        val inputs = IntArray(table.parameterCount(id)) { index -> table.parameter(id, index).bits }
+        val outputs = IntArray(table.resultCount(id)) { index -> table.result(id, index).bits }
+        val instructionType = InstructionType(CanonicalResultType(inputs), CanonicalResultType(outputs))
+        instructionTypes[id] = instructionType
+
+        return instructionType
     }
 }

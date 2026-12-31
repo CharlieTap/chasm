@@ -35,7 +35,7 @@ class IncrementalWasmModuleValidator(
         dataCount: UInt?,
     ): Boolean {
 
-        val context = ModuleValidationContext(ImmutableModuleValidationContext(config, module, dataCount), 0)
+        val context = ModuleValidationContext(ImmutableModuleValidationContext(config, module, dataCount))
         validatedPrelude = ValidatedPrelude(module, context)
         prelude = validating { ModulePreludeValidator(context, module) }
 
@@ -47,7 +47,7 @@ class IncrementalWasmModuleValidator(
         val validated = checkNotNull(validatedPrelude) { "function bodies are validated after the prelude" }
 
         return IncrementalFunctionValidator(
-            context = ModuleValidationContext(validated.context.immutableContext, validated.context.definedTypesValidated),
+            context = ModuleValidationContext(validated.context.immutableContext),
             functions = validated.module.functions,
             invalidBodies = invalidBodies,
         )

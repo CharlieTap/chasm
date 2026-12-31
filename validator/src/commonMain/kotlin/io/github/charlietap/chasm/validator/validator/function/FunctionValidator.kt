@@ -6,12 +6,11 @@ import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.binding
 import io.github.charlietap.chasm.ast.instruction.Instruction
 import io.github.charlietap.chasm.ast.module.Function
-import io.github.charlietap.chasm.type.ValueType
+import io.github.charlietap.chasm.type.table.TypeWord
 import io.github.charlietap.chasm.validator.ModuleValidator
 import io.github.charlietap.chasm.validator.context.ModuleValidationContext
 import io.github.charlietap.chasm.validator.context.scope.FunctionScope
 import io.github.charlietap.chasm.validator.context.scope.NewScope
-import io.github.charlietap.chasm.validator.context.scope.Scope
 import io.github.charlietap.chasm.validator.error.ModuleValidatorError
 import io.github.charlietap.chasm.validator.error.TypeValidatorError
 import io.github.charlietap.chasm.validator.ext.pop
@@ -37,7 +36,7 @@ internal inline fun FunctionValidator(
     function: Function,
     crossinline scope: NewScope<Function>,
     crossinline instructionBlockValidator: ModuleValidator<List<Instruction>>,
-    crossinline valueTypeValidator: ModuleValidator<ValueType>,
+    crossinline valueTypeValidator: ModuleValidator<TypeWord>,
 ): Result<Unit, ModuleValidatorError> = binding {
     scope(context, function) { scopedContext ->
         function.locals.forEach { local ->
@@ -47,7 +46,7 @@ internal inline fun FunctionValidator(
         instructionBlockValidator(scopedContext, function.body.instructions).bind()
 
         val resultType = scopedContext.resultType().bind()
-        scopedContext.popValues(resultType.types).bind()
+        scopedContext.popValues(resultType).bind()
 
         if (scopedContext.operands.depth() > 0) {
             Err(TypeValidatorError.TypeMismatch).bind<Unit>()

@@ -7,6 +7,7 @@ import io.github.charlietap.chasm.ast.instruction.ControlInstruction
 import io.github.charlietap.chasm.validator.context.ModuleValidationContext
 import io.github.charlietap.chasm.validator.error.ModuleValidatorError
 import io.github.charlietap.chasm.validator.error.TagValidatorError
+import io.github.charlietap.chasm.validator.ext.functionType
 import io.github.charlietap.chasm.validator.ext.popValues
 import io.github.charlietap.chasm.validator.ext.tagType
 import io.github.charlietap.chasm.validator.ext.unreachable
@@ -17,12 +18,11 @@ internal fun ThrowInstructionValidator(
 ): Result<Unit, ModuleValidatorError> = binding {
 
     val tagType = context.tagType(instruction.tagIndex).bind()
-    val functionType = tagType.functionType
-
-    if (functionType.results.types.isNotEmpty()) {
+    val functionType = context.functionType(tagType.typeIndex).bind()
+    if (functionType.outputs.size > 0) {
         Err(TagValidatorError.InvalidTagType).bind()
     }
 
-    context.popValues(functionType.params.types).bind()
+    context.popValues(functionType.inputs).bind()
     context.unreachable().bind()
 }

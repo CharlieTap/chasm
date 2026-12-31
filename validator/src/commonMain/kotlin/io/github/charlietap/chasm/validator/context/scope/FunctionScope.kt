@@ -4,15 +4,15 @@ import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.getOrElse
 import io.github.charlietap.chasm.ast.module.Function
-import io.github.charlietap.chasm.type.InitializationStatus
-import io.github.charlietap.chasm.type.LocalType
-import io.github.charlietap.chasm.type.ReferenceType
-import io.github.charlietap.chasm.type.ValueType
 import io.github.charlietap.chasm.validator.context.Label
 import io.github.charlietap.chasm.validator.context.LabelKind
 import io.github.charlietap.chasm.validator.context.ModuleValidationContext
 import io.github.charlietap.chasm.validator.error.ModuleValidatorError
 import io.github.charlietap.chasm.validator.ext.functionType
+import io.github.charlietap.chasm.validator.ext.isDefaultable
+import io.github.charlietap.chasm.validator.ext.push
+import io.github.charlietap.chasm.validator.type.InitializationStatus
+import io.github.charlietap.chasm.validator.type.LocalType
 
 internal fun FunctionScope(
     context: ModuleValidationContext,
@@ -25,33 +25,25 @@ internal fun FunctionScope(
     }
     val label = Label(
         kind = LabelKind.Function,
-        inputs = functionType.params,
-        outputs = functionType.results,
+        inputs = functionType.inputs,
+        outputs = functionType.outputs,
         operandsDepth = context.operands.depth(),
         localChangesDepth = context.localChanges.size,
         unreachable = false,
     )
 
-    functionType.params.types.forEach { param ->
-        context.locals += LocalType(InitializationStatus.SET, param)
+    for (index in 0 until functionType.inputs.size) {
+        context.locals += LocalType(InitializationStatus.SET, functionType.inputs[index])
     }
     function.locals.forEach { local ->
-        val status = when (val type = local.type) {
-            is ValueType.Number,
-            is ValueType.Vector,
-            -> InitializationStatus.SET
-            is ValueType.Reference -> when (type.referenceType) {
-                is ReferenceType.Ref -> InitializationStatus.UNSET
-                is ReferenceType.RefNull -> InitializationStatus.SET
-            }
-            is ValueType.Bottom -> InitializationStatus.UNSET
-        }
+        val status = if (local.type.isDefaultable) InitializationStatus.SET else InitializationStatus.UNSET
         context.locals += LocalType(status, local.type)
     }
+
     val resultType = context.functionContext.result
 
     context.functionContext.labels.push(label)
-    context.functionContext.result = functionType.results
+    context.functionContext.result = functionType.outputs
 
     return try {
         block(context)

@@ -4,8 +4,7 @@ import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.binding
 import io.github.charlietap.chasm.ast.instruction.AtomicMemoryInstruction
 import io.github.charlietap.chasm.ast.module.Index
-import io.github.charlietap.chasm.type.NumberType
-import io.github.charlietap.chasm.type.ValueType
+import io.github.charlietap.chasm.type.table.TypeWord
 import io.github.charlietap.chasm.validator.ModuleValidator
 import io.github.charlietap.chasm.validator.context.ModuleValidationContext
 import io.github.charlietap.chasm.validator.error.ModuleValidatorError
@@ -39,8 +38,8 @@ internal inline fun AtomicLoadInstructionValidator(
 
     context.popMemoryAddress(instruction.memoryIndex).bind()
     val valueType = when (instruction) {
-        is AtomicMemoryInstruction.Load.I32 -> ValueType.Number(NumberType.I32)
-        is AtomicMemoryInstruction.Load.I64 -> ValueType.Number(NumberType.I64)
+        is AtomicMemoryInstruction.Load.I32 -> TypeWord.number(TypeWord.I32)
+        is AtomicMemoryInstruction.Load.I64 -> TypeWord.number(TypeWord.I64)
     }
     context.push(valueType)
 }

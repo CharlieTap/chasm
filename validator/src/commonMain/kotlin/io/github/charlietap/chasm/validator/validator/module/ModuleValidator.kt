@@ -13,7 +13,6 @@ import io.github.charlietap.chasm.ast.module.Module
 import io.github.charlietap.chasm.ast.module.StartFunction
 import io.github.charlietap.chasm.ast.module.Table
 import io.github.charlietap.chasm.ast.module.Tag
-import io.github.charlietap.chasm.ast.module.Type
 import io.github.charlietap.chasm.validator.ModuleValidator
 import io.github.charlietap.chasm.validator.context.ModuleValidationContext
 import io.github.charlietap.chasm.validator.error.ModuleValidatorError
@@ -27,7 +26,7 @@ import io.github.charlietap.chasm.validator.validator.memory.MemoryValidator
 import io.github.charlietap.chasm.validator.validator.start.StartFunctionValidator
 import io.github.charlietap.chasm.validator.validator.table.TableValidator
 import io.github.charlietap.chasm.validator.validator.tag.TagValidator
-import io.github.charlietap.chasm.validator.validator.type.TypeValidator
+import io.github.charlietap.chasm.validator.validator.type.TypesValidator
 
 internal fun ModuleValidator(
     context: ModuleValidationContext,
@@ -36,7 +35,7 @@ internal fun ModuleValidator(
     ModuleValidator(
         context = context,
         module = module,
-        typeValidator = ::TypeValidator,
+        typesValidator = ::TypesValidator,
         functionValidator = ::FunctionValidator,
         importValidator = ::ImportValidator,
         exportValidator = ::ExportValidator,
@@ -52,7 +51,7 @@ internal fun ModuleValidator(
 internal inline fun ModuleValidator(
     context: ModuleValidationContext,
     module: Module,
-    crossinline typeValidator: ModuleValidator<Type>,
+    crossinline typesValidator: (ModuleValidationContext) -> Result<Unit, ModuleValidatorError>,
     crossinline functionValidator: ModuleValidator<Function>,
     crossinline importValidator: ModuleValidator<Import>,
     crossinline exportValidator: ModuleValidator<Export>,
@@ -64,10 +63,9 @@ internal inline fun ModuleValidator(
     crossinline tableValidator: ModuleValidator<Table>,
     crossinline tagValidator: ModuleValidator<Tag>,
 ): Result<Unit, ModuleValidatorError> = binding {
+    typesValidator(context).bind()
+
     module.apply {
-        types.forEach { type ->
-            typeValidator(context, type).bind()
-        }
         imports.forEach { import ->
             importValidator(context, import).bind()
         }

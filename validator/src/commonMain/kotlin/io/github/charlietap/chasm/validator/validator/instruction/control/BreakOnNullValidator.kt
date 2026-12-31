@@ -3,11 +3,10 @@ package io.github.charlietap.chasm.validator.validator.instruction.control
 import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.binding
 import io.github.charlietap.chasm.ast.instruction.ControlInstruction
-import io.github.charlietap.chasm.type.ReferenceType
-import io.github.charlietap.chasm.type.ValueType
 import io.github.charlietap.chasm.validator.context.ModuleValidationContext
 import io.github.charlietap.chasm.validator.error.ModuleValidatorError
 import io.github.charlietap.chasm.validator.ext.branchValues
+import io.github.charlietap.chasm.validator.ext.nonNull
 import io.github.charlietap.chasm.validator.ext.peek
 import io.github.charlietap.chasm.validator.ext.popAndReplaceValues
 import io.github.charlietap.chasm.validator.ext.popReference
@@ -23,6 +22,6 @@ internal fun BreakOnNullInstructionValidator(
     val outputs = label.branchValues
 
     val referenceType = context.popReference().bind()
-    context.popAndReplaceValues(outputs.types).bind()
-    context.push(ValueType.Reference(ReferenceType.Ref(referenceType.heapType)))
+    context.popAndReplaceValues(outputs).bind()
+    context.push(referenceType.nonNull)
 }

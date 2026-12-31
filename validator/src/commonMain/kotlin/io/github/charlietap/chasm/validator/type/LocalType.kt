@@ -1,6 +1,8 @@
-package io.github.charlietap.chasm.type
+package io.github.charlietap.chasm.validator.type
 
-data class LocalType(
+import io.github.charlietap.chasm.type.table.TypeWord
+
+internal data class LocalType(
     var status: InitializationStatus,
-    val type: ValueType,
+    val type: TypeWord,
 )

@@ -20,9 +20,9 @@ import io.github.charlietap.chasm.type.component.ComponentDefinedType
 import io.github.charlietap.chasm.type.component.ComponentFunctionType
 import io.github.charlietap.chasm.type.component.CoreType
 import io.github.charlietap.chasm.type.component.canonical.CanonicalAbiLowering
-import io.github.charlietap.chasm.type.ext.functionType
 import io.github.charlietap.chasm.validator.context.component.ComponentValidationContext
 import io.github.charlietap.chasm.validator.error.ComponentValidatorError
+import io.github.charlietap.chasm.validator.ext.functionType
 import io.github.charlietap.chasm.validator.type.component.CanonicalAbiOptions
 
 internal fun RequireComponentFeature(

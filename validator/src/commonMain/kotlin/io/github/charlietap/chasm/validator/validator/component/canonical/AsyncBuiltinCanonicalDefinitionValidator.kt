@@ -13,8 +13,10 @@ import io.github.charlietap.chasm.type.ValueType
 import io.github.charlietap.chasm.type.component.canonical.CanonicalAbiDescriptor
 import io.github.charlietap.chasm.type.component.canonical.CanonicalCoreFunctionType
 import io.github.charlietap.chasm.type.component.canonical.coreValueType
+import io.github.charlietap.chasm.type.table.TypeWord
 import io.github.charlietap.chasm.validator.context.component.ComponentValidationContext
 import io.github.charlietap.chasm.validator.error.ComponentValidatorError
+import io.github.charlietap.chasm.validator.ext.word
 
 internal fun AsyncBuiltinCanonicalDefinitionValidator(
     context: ComponentValidationContext,
@@ -95,7 +97,7 @@ internal inline fun AsyncBuiltinCanonicalDefinitionValidator(
 
 private inline fun contextType(
     context: ComponentValidationContext,
-    type: ValueType,
+    type: TypeWord,
     index: UInt,
     crossinline memory64Validator: (ComponentValidationContext, AddressType) -> Result<Unit, ComponentValidatorError>,
 ): Result<ValueType, ComponentValidatorError> = binding {
@@ -103,8 +105,8 @@ private inline fun contextType(
         Err(ComponentValidatorError.InvalidCanonicalDefinition("context index must be less than 2")).bind<Unit>()
     }
     val addressType = when (type) {
-        ValueType.Number(NumberType.I32) -> AddressType.I32
-        ValueType.Number(NumberType.I64) -> AddressType.I64
+        AddressType.I32.word -> AddressType.I32
+        AddressType.I64.word -> AddressType.I64
         else -> Err(ComponentValidatorError.InvalidCanonicalDefinition("context type must be i32 or i64")).bind()
     }
     memory64Validator(context, addressType).bind()

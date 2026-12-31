@@ -1,7 +1,6 @@
 package io.github.charlietap.chasm.validator.context.component
 
 import com.github.michaelbull.result.Result
-import com.github.michaelbull.result.toResultOr
 import io.github.charlietap.chasm.type.DefinedType
 import io.github.charlietap.chasm.type.GlobalType
 import io.github.charlietap.chasm.type.MemoryType
@@ -20,11 +19,9 @@ import io.github.charlietap.chasm.type.component.CoreInstanceType
 import io.github.charlietap.chasm.type.component.CoreModuleType
 import io.github.charlietap.chasm.type.component.CoreType
 import io.github.charlietap.chasm.type.component.canonical.CanonicalAbiDescriptor
-import io.github.charlietap.chasm.type.matching.DefinedTypeLookup
-import io.github.charlietap.chasm.validator.context.CoreTypeValidationContext
+import io.github.charlietap.chasm.type.table.TypeWord
+import io.github.charlietap.chasm.validator.context.TypeContext
 import io.github.charlietap.chasm.validator.error.ComponentValidatorError
-import io.github.charlietap.chasm.validator.error.ModuleValidatorError
-import io.github.charlietap.chasm.validator.error.TypeValidatorError
 import io.github.charlietap.chasm.validator.type.component.ComponentTypeEntry
 import io.github.charlietap.chasm.validator.type.component.ComponentTypeInfo
 import io.github.charlietap.chasm.validator.type.component.ComponentTypeVisibility
@@ -34,7 +31,7 @@ import io.github.charlietap.chasm.validator.type.component.combineEffectiveTypeS
 import io.github.charlietap.chasm.validator.type.component.effectiveTypeSize
 import io.github.charlietap.chasm.validator.type.component.typeInfo
 
-internal class ComponentValidationFrame : CoreTypeValidationContext {
+internal class ComponentValidationFrame : TypeContext {
 
     var kind: ComponentScopeKind = ComponentScopeKind.Component
         private set
@@ -67,18 +64,11 @@ internal class ComponentValidationFrame : CoreTypeValidationContext {
     val explicitResources = linkedMapOf<ComponentResourceTypeId, List<String>>()
     val visibility = ComponentTypeVisibility()
     var hasStart: Boolean = false
-    var contextType: ValueType? = null
+    var contextType: TypeWord? = null
     var effectiveTypeSize: Int = 1
         private set
 
     override var limitsMaximum: ULong = ULong.MAX_VALUE
-
-    override val definedTypeCount: Int
-        get() = coreTypes.size
-
-    override val lookup: DefinedTypeLookup = { index ->
-        (coreTypes.getOrNull(index) as? CoreType.Defined)?.type
-    }
 
     fun reset(kind: ComponentScopeKind) {
         clear()
@@ -115,10 +105,6 @@ internal class ComponentValidationFrame : CoreTypeValidationContext {
         contextType = null
         effectiveTypeSize = 1
         limitsMaximum = ULong.MAX_VALUE
-    }
-
-    override fun definedType(index: Int): Result<DefinedType, ModuleValidatorError> {
-        return lookup(index).toResultOr { TypeValidatorError.TypeMismatch }
     }
 
     fun componentType(): ComponentType = ComponentType(

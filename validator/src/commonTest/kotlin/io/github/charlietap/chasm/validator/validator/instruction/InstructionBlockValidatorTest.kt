@@ -2,15 +2,16 @@ package io.github.charlietap.chasm.validator.validator.instruction
 
 import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Ok
+import io.github.charlietap.chasm.ast.instruction.BlockType
 import io.github.charlietap.chasm.ast.instruction.ControlInstruction
 import io.github.charlietap.chasm.ast.instruction.NumericInstruction
 import io.github.charlietap.chasm.ast.instruction.ParametricInstruction
 import io.github.charlietap.chasm.config.ModuleConfig
 import io.github.charlietap.chasm.fixture.ast.module.module
-import io.github.charlietap.chasm.fixture.type.definedType
 import io.github.charlietap.chasm.fixture.type.functionRecursiveType
 import io.github.charlietap.chasm.fixture.type.functionType
-import io.github.charlietap.chasm.type.BlockType
+import io.github.charlietap.chasm.fixture.type.table.i32TypeWord
+import io.github.charlietap.chasm.fixture.type.table.moduleTypes
 import io.github.charlietap.chasm.type.FunctionType
 import io.github.charlietap.chasm.type.NumberType
 import io.github.charlietap.chasm.type.ResultType
@@ -19,6 +20,7 @@ import io.github.charlietap.chasm.validator.context.Label
 import io.github.charlietap.chasm.validator.context.LabelKind
 import io.github.charlietap.chasm.validator.context.ModuleValidationContext
 import io.github.charlietap.chasm.validator.error.TypeValidatorError
+import io.github.charlietap.chasm.validator.type.CanonicalResultType
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -100,10 +102,9 @@ class InstructionBlockValidatorTest {
 
     @Test
     fun `propagates results through a counted end`() {
-        val i32 = ValueType.Number(NumberType.I32)
         val instructions = listOf(
-            ControlInstruction.Block(BlockType.ValType(i32)),
-            ControlInstruction.Block(BlockType.ValType(i32)),
+            ControlInstruction.Block(BlockType.ValType(i32TypeWord())),
+            ControlInstruction.Block(BlockType.ValType(i32TypeWord())),
             NumericInstruction.I32Const(0),
             ControlInstruction.End(2),
             ParametricInstruction.Drop,
@@ -186,16 +187,13 @@ class InstructionBlockValidatorTest {
     private fun context(
         functionType: FunctionType? = null,
     ): ModuleValidationContext {
-        val definedTypes = functionType?.let { type ->
-            listOf(definedType(recursiveType = functionRecursiveType(type)))
-        } ?: emptyList()
-        return ModuleValidationContext(ModuleConfig(), module(definedTypes = definedTypes)).apply {
-            definedTypesValidated = definedTypes.size
+        val recursiveTypes = listOfNotNull(functionType).map(::functionRecursiveType)
+        return ModuleValidationContext(ModuleConfig(), module(types = moduleTypes(recursiveTypes))).apply {
             labels.push(
                 Label(
                     kind = LabelKind.Function,
-                    inputs = ResultType(emptyList()),
-                    outputs = ResultType(emptyList()),
+                    inputs = CanonicalResultType.Empty,
+                    outputs = CanonicalResultType.Empty,
                     operandsDepth = 0,
                     localChangesDepth = 0,
                     unreachable = false,

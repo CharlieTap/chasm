@@ -9,9 +9,8 @@ import io.github.charlietap.chasm.ast.module.Module
 import io.github.charlietap.chasm.config.ModuleConfig
 import io.github.charlietap.chasm.fixture.ast.module.function
 import io.github.charlietap.chasm.fixture.ast.module.module
-import io.github.charlietap.chasm.fixture.ast.module.type
-import io.github.charlietap.chasm.fixture.type.definedType
 import io.github.charlietap.chasm.fixture.type.functionRecursiveType
+import io.github.charlietap.chasm.fixture.type.table.moduleTypes
 import io.github.charlietap.chasm.parallel.ParallelTaskExecutor
 import io.github.charlietap.chasm.parallel.ParallelTaskScope
 import io.github.charlietap.chasm.parallel.ParallelismPolicy
@@ -147,10 +146,8 @@ class ParallelWasmModuleValidatorTest {
         functionCount: Int,
         instructionCount: Int,
     ): Module {
-        val recursiveType = functionRecursiveType()
         return module(
-            types = listOf(type(recursiveType = recursiveType)),
-            definedTypes = listOf(definedType(recursiveType = recursiveType)),
+            types = moduleTypes(listOf(functionRecursiveType())),
             functions = List(functionCount) { functionIndex ->
                 function(
                     idx = Index.FunctionIndex(functionIndex.toUInt()),

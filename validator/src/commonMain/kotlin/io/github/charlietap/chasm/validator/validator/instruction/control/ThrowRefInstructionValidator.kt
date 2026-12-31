@@ -3,9 +3,7 @@ package io.github.charlietap.chasm.validator.validator.instruction.control
 import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.binding
 import io.github.charlietap.chasm.ast.instruction.ControlInstruction
-import io.github.charlietap.chasm.type.AbstractHeapType
-import io.github.charlietap.chasm.type.ReferenceType
-import io.github.charlietap.chasm.type.ValueType
+import io.github.charlietap.chasm.type.table.TypeWord
 import io.github.charlietap.chasm.validator.context.ModuleValidationContext
 import io.github.charlietap.chasm.validator.error.ModuleValidatorError
 import io.github.charlietap.chasm.validator.ext.pop
@@ -15,7 +13,6 @@ internal fun ThrowRefInstructionValidator(
     context: ModuleValidationContext,
     instruction: ControlInstruction.ThrowRef,
 ): Result<Unit, ModuleValidatorError> = binding {
-    val exnref = ValueType.Reference(ReferenceType.RefNull(AbstractHeapType.Exception))
-    context.pop(exnref).bind()
+    context.pop(TypeWord.abstract(TypeWord.EXN, nullable = true)).bind()
     context.unreachable().bind()
 }

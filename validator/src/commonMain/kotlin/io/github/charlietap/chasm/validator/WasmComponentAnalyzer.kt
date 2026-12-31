@@ -30,7 +30,7 @@ internal inline fun WasmComponentAnalyzer(
     component: Component,
     crossinline componentValidator: ComponentValidator<Component>,
 ): Result<ComponentTypes, ComponentValidatorError> {
-    val context = ComponentValidationContext(config)
+    val context = ComponentValidationContext(config, component.coreTypes)
     val result = componentValidator(context, component).map {
         ComponentTypes(ComponentScopeTypesFactory(context.frame))
     }

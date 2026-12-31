@@ -1,11 +1,11 @@
 package io.github.charlietap.chasm.validator.context
 
-import io.github.charlietap.chasm.type.ResultType
+import io.github.charlietap.chasm.validator.type.CanonicalResultType
 
 internal interface ExpressionContext {
-    var expressionResultType: ResultType?
+    var expressionResultType: CanonicalResultType?
 }
 
 internal class ExpressionContextImpl(
-    override var expressionResultType: ResultType? = null,
+    override var expressionResultType: CanonicalResultType? = null,
 ) : ExpressionContext

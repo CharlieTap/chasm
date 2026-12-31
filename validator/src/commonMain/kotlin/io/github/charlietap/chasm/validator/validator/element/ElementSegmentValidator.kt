@@ -4,14 +4,14 @@ import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.binding
 import io.github.charlietap.chasm.ast.instruction.Expression
 import io.github.charlietap.chasm.ast.module.ElementSegment
-import io.github.charlietap.chasm.type.ReferenceType
+import io.github.charlietap.chasm.type.table.TypeWord
 import io.github.charlietap.chasm.validator.ModuleValidator
 import io.github.charlietap.chasm.validator.context.ModuleValidationContext
 import io.github.charlietap.chasm.validator.context.scope.ElementSegmentScope
 import io.github.charlietap.chasm.validator.context.scope.Scope
 import io.github.charlietap.chasm.validator.error.ModuleValidatorError
 import io.github.charlietap.chasm.validator.validator.instruction.ExpressionValidator
-import io.github.charlietap.chasm.validator.validator.type.ReferenceTypeValidator
+import io.github.charlietap.chasm.validator.validator.type.ValueTypeValidator
 
 internal fun ElementSegmentValidator(
     context: ModuleValidationContext,
@@ -21,7 +21,7 @@ internal fun ElementSegmentValidator(
         context = context,
         segment = segment,
         scope = ::ElementSegmentScope,
-        referenceTypeValidator = ::ReferenceTypeValidator,
+        referenceTypeValidator = ::ValueTypeValidator,
         segmentModeValidator = ::ElementSegmentModeValidator,
         expressionValidator = ::ExpressionValidator,
     )
@@ -30,7 +30,7 @@ internal inline fun ElementSegmentValidator(
     context: ModuleValidationContext,
     segment: ElementSegment,
     crossinline scope: Scope<ElementSegment>,
-    crossinline referenceTypeValidator: ModuleValidator<ReferenceType>,
+    crossinline referenceTypeValidator: ModuleValidator<TypeWord>,
     crossinline segmentModeValidator: ModuleValidator<ElementSegment.Mode>,
     crossinline expressionValidator: ModuleValidator<Expression>,
 ): Result<Unit, ModuleValidatorError> = binding {

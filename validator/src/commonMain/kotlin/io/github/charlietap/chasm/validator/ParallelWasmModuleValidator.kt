@@ -57,7 +57,7 @@ internal suspend fun ParallelWasmModuleValidator(
     return try {
         ModulePreludeValidator(context, module).getOrThrowValidation()
 
-        val parallelContext = ParallelValidationContext(module.functions, batches, context.immutableContext, context.definedTypesValidated)
+        val parallelContext = ParallelValidationContext(module.functions, batches, context.immutableContext)
         taskExecutor.executeWorkers(workerCount) { validateFunctions(parallelContext) }
         parallelContext.failures.error?.let { error -> return Err(error) }
 
@@ -72,14 +72,13 @@ private class ParallelValidationContext(
     val functions: List<Function>,
     val batches: WorkBatches,
     val immutableContext: ImmutableModuleValidationContext,
-    val definedTypesValidated: Int,
 ) {
     val cursor = WorkCursor(batches.count)
     val failures = EarliestFailure<ModuleValidatorError>()
 }
 
 private fun ParallelTaskScope.validateFunctions(parallelContext: ParallelValidationContext) {
-    val context = ModuleValidationContext(parallelContext.immutableContext, parallelContext.definedTypesValidated)
+    val context = ModuleValidationContext(parallelContext.immutableContext)
 
     claimEach(parallelContext.cursor) { batch ->
         for (functionIndex in parallelContext.batches.start(batch) until parallelContext.batches.end(batch)) {

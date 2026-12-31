@@ -1,6 +1,6 @@
-package io.github.charlietap.chasm.type
+package io.github.charlietap.chasm.validator.type
 
-data class InstructionType(
-    val inputs: ResultType,
-    val outputs: ResultType,
+internal class InstructionType(
+    val inputs: CanonicalResultType,
+    val outputs: CanonicalResultType,
 )

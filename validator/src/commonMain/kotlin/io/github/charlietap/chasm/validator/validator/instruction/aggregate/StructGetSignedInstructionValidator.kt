@@ -3,41 +3,28 @@ package io.github.charlietap.chasm.validator.validator.instruction.aggregate
 import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.binding
-import com.github.michaelbull.result.toResultOr
 import io.github.charlietap.chasm.ast.instruction.AggregateInstruction
-import io.github.charlietap.chasm.type.ConcreteHeapType
-import io.github.charlietap.chasm.type.ReferenceType
-import io.github.charlietap.chasm.type.StorageType
-import io.github.charlietap.chasm.type.ValueType
-import io.github.charlietap.chasm.type.ext.structType
+import io.github.charlietap.chasm.type.table.TypeWord
 import io.github.charlietap.chasm.validator.context.ModuleValidationContext
 import io.github.charlietap.chasm.validator.error.ModuleValidatorError
 import io.github.charlietap.chasm.validator.error.TypeValidatorError
-import io.github.charlietap.chasm.validator.ext.fieldType
 import io.github.charlietap.chasm.validator.ext.pop
 import io.github.charlietap.chasm.validator.ext.push
-import io.github.charlietap.chasm.validator.ext.type
-import io.github.charlietap.chasm.validator.ext.unpack
+import io.github.charlietap.chasm.validator.ext.structField
+import io.github.charlietap.chasm.validator.ext.structType
 
 internal fun StructGetSignedInstructionValidator(
     context: ModuleValidationContext,
     instruction: AggregateInstruction.StructGetSigned,
 ): Result<Unit, ModuleValidatorError> = binding {
 
-    val definedType = context.type(instruction.typeIndex).bind()
-    val structType = definedType
-        .structType()
-        .toResultOr {
-            TypeValidatorError.TypeMismatch
-        }.bind()
+    val id = context.structType(instruction.typeIndex).bind()
+    val field = context.structField(id, instruction.fieldIndex).bind()
 
-    context.pop(ValueType.Reference(ReferenceType.RefNull(ConcreteHeapType.Defined(definedType))))
-
-    val fieldType = structType.fieldType(instruction.fieldIndex).bind()
-    if (fieldType.storageType !is StorageType.Packed) {
+    if (!field.isPacked) {
         Err(TypeValidatorError.TypeMismatch).bind<Unit>()
     }
-    val expected = fieldType.unpack()
 
-    context.push(expected)
+    context.pop(TypeWord.concrete(id, nullable = true)).bind()
+    context.push(field.unpacked)
 }

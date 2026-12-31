@@ -5,20 +5,20 @@ import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.binding
 import com.github.michaelbull.result.mapError
 import io.github.charlietap.chasm.ast.component.CoreExternalType
-import io.github.charlietap.chasm.type.GlobalType
 import io.github.charlietap.chasm.type.MemoryType
-import io.github.charlietap.chasm.type.TableType
 import io.github.charlietap.chasm.type.TagType
 import io.github.charlietap.chasm.type.component.CoreEntityType
 import io.github.charlietap.chasm.type.component.CoreType
-import io.github.charlietap.chasm.type.ext.functionType
+import io.github.charlietap.chasm.type.table.CanonicalTableType
+import io.github.charlietap.chasm.type.table.TypeWord
 import io.github.charlietap.chasm.validator.CoreTypeValidator
 import io.github.charlietap.chasm.validator.context.component.ComponentValidationContext
 import io.github.charlietap.chasm.validator.error.ComponentValidatorError
-import io.github.charlietap.chasm.validator.validator.type.GlobalTypeValidator
+import io.github.charlietap.chasm.validator.error.TagValidatorError
+import io.github.charlietap.chasm.validator.ext.functionType
 import io.github.charlietap.chasm.validator.validator.type.MemoryTypeValidator
 import io.github.charlietap.chasm.validator.validator.type.TableTypeValidator
-import io.github.charlietap.chasm.validator.validator.type.TagTypeValidator
+import io.github.charlietap.chasm.validator.validator.type.ValueTypeValidator
 
 internal fun CoreExternalTypeValidator(
     context: ComponentValidationContext,
@@ -28,17 +28,15 @@ internal fun CoreExternalTypeValidator(
     type = type,
     tableTypeValidator = ::TableTypeValidator,
     memoryTypeValidator = ::MemoryTypeValidator,
-    globalTypeValidator = ::GlobalTypeValidator,
-    tagTypeValidator = ::TagTypeValidator,
+    valueTypeValidator = ::ValueTypeValidator,
 )
 
 internal inline fun CoreExternalTypeValidator(
     context: ComponentValidationContext,
     type: CoreExternalType,
-    crossinline tableTypeValidator: CoreTypeValidator<TableType>,
+    crossinline tableTypeValidator: CoreTypeValidator<CanonicalTableType>,
     crossinline memoryTypeValidator: CoreTypeValidator<MemoryType>,
-    crossinline globalTypeValidator: CoreTypeValidator<GlobalType>,
-    crossinline tagTypeValidator: CoreTypeValidator<TagType>,
+    crossinline valueTypeValidator: CoreTypeValidator<TypeWord>,
 ): Result<CoreEntityType, ComponentValidatorError> = binding {
     when (type) {
         is CoreExternalType.Function -> {
@@ -57,7 +55,10 @@ internal inline fun CoreExternalTypeValidator(
             tableTypeValidator(context.frame, type.type)
                 .mapError(ComponentValidatorError::EmbeddedModule)
                 .bind()
-            CoreEntityType.Table(type.type)
+            valueTypeValidator(context.frame, type.type.referenceType)
+                .mapError(ComponentValidatorError::EmbeddedModule)
+                .bind()
+            CoreEntityType.Table(context.publicCoreTypes.tableType(type.type))
         }
 
         is CoreExternalType.Memory -> {
@@ -68,25 +69,24 @@ internal inline fun CoreExternalTypeValidator(
         }
 
         is CoreExternalType.Global -> {
-            globalTypeValidator(context.frame, type.type)
+            valueTypeValidator(context.frame, type.type)
                 .mapError(ComponentValidatorError::EmbeddedModule)
                 .bind()
-            CoreEntityType.Global(type.type)
+            CoreEntityType.Global(context.publicCoreTypes.globalType(type.type))
         }
 
         is CoreExternalType.Tag -> {
-            val index = type.typeIndex.idx
+            val index = type.type.typeIndex.idx
             val coreType = context.frame.coreTypes.getOrNull(index.toInt())
                 ?: Err(ComponentValidatorError.UnknownIndex(CORE_TYPE_SORT, index)).bind()
             val definedType = (coreType as? CoreType.Defined)?.type
                 ?: Err(ComponentValidatorError.SortMismatch(FUNCTION_SORT, MODULE_TYPE_SORT)).bind()
             val functionType = definedType.functionType()
                 ?: Err(ComponentValidatorError.SortMismatch(FUNCTION_SORT, DEFINED_TYPE_SORT)).bind()
-            val tagType = TagType(type.attribute, index.toInt(), functionType)
-            tagTypeValidator(context.frame, tagType)
-                .mapError(ComponentValidatorError::EmbeddedModule)
-                .bind()
-            CoreEntityType.Tag(tagType)
+            if (functionType.results.types.isNotEmpty()) {
+                Err(ComponentValidatorError.EmbeddedModule(TagValidatorError.InvalidTagType)).bind<Unit>()
+            }
+            CoreEntityType.Tag(TagType(type.type.attribute, definedType))
         }
     }
 }

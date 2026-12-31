@@ -2,36 +2,25 @@ package io.github.charlietap.chasm.validator.validator.instruction.aggregate
 
 import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.binding
-import com.github.michaelbull.result.toResultOr
 import io.github.charlietap.chasm.ast.instruction.AggregateInstruction
-import io.github.charlietap.chasm.type.ConcreteHeapType
-import io.github.charlietap.chasm.type.ReferenceType
-import io.github.charlietap.chasm.type.ValueType
-import io.github.charlietap.chasm.type.ext.structType
+import io.github.charlietap.chasm.type.table.TypeWord
 import io.github.charlietap.chasm.validator.context.ModuleValidationContext
 import io.github.charlietap.chasm.validator.error.ModuleValidatorError
-import io.github.charlietap.chasm.validator.error.TypeValidatorError
 import io.github.charlietap.chasm.validator.ext.pop
 import io.github.charlietap.chasm.validator.ext.push
-import io.github.charlietap.chasm.validator.ext.type
-import io.github.charlietap.chasm.validator.ext.unpack
+import io.github.charlietap.chasm.validator.ext.structType
 
 internal fun StructNewInstructionValidator(
     context: ModuleValidationContext,
     instruction: AggregateInstruction.StructNew,
 ): Result<Unit, ModuleValidatorError> = binding {
 
-    val definedType = context.type(instruction.typeIndex).bind()
-    val structType = definedType
-        .structType()
-        .toResultOr {
-            TypeValidatorError.TypeMismatch
-        }.bind()
+    val id = context.structType(instruction.typeIndex).bind()
+    val types = context.types.types
 
-    structType.fields.asReversed().forEach { fieldType ->
-        val expected = fieldType.unpack()
-        context.pop(expected).bind()
+    for (index in types.fieldCount(id) - 1 downTo 0) {
+        context.pop(types.field(id, index).unpacked).bind()
     }
 
-    context.push(ValueType.Reference(ReferenceType.Ref(ConcreteHeapType.Defined(definedType))))
+    context.push(TypeWord.concrete(id, nullable = false))
 }

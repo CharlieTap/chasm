@@ -1,26 +1,26 @@
 package io.github.charlietap.chasm.validator.validator.instruction.aggregate
 
+import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.binding
 import io.github.charlietap.chasm.ast.instruction.AggregateInstruction
-import io.github.charlietap.chasm.type.AbstractHeapType
-import io.github.charlietap.chasm.type.ReferenceType
-import io.github.charlietap.chasm.type.ValueType
+import io.github.charlietap.chasm.type.table.TypeWord
 import io.github.charlietap.chasm.validator.context.ModuleValidationContext
 import io.github.charlietap.chasm.validator.error.ModuleValidatorError
-import io.github.charlietap.chasm.validator.ext.pop
+import io.github.charlietap.chasm.validator.error.TypeValidatorError
+import io.github.charlietap.chasm.validator.ext.matches
+import io.github.charlietap.chasm.validator.ext.popReference
 import io.github.charlietap.chasm.validator.ext.push
 
 internal fun ExternConvertAnyInstructionValidator(
     context: ModuleValidationContext,
     instruction: AggregateInstruction.ExternConvertAny,
 ): Result<Unit, ModuleValidatorError> = binding {
-    val actual = context.pop(ValueType.Reference(ReferenceType.RefNull(AbstractHeapType.Any))).bind()
 
-    val extern = when ((actual as ValueType.Reference).referenceType) {
-        is ReferenceType.Ref -> ReferenceType.Ref(AbstractHeapType.Extern)
-        is ReferenceType.RefNull -> ReferenceType.RefNull(AbstractHeapType.Extern)
+    val actual = context.popReference().bind()
+    if (!context.matches(actual, TypeWord.abstract(TypeWord.ANY, nullable = true))) {
+        Err(TypeValidatorError.TypeMismatch).bind<Unit>()
     }
 
-    context.push(ValueType.Reference(extern))
+    context.push(TypeWord.abstract(TypeWord.EXTERN, nullable = actual.isNullable))
 }

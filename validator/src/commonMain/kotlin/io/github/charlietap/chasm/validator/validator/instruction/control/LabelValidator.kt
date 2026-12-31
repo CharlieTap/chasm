@@ -3,7 +3,6 @@ package io.github.charlietap.chasm.validator.validator.instruction.control
 import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.binding
-import io.github.charlietap.chasm.type.InitializationStatus
 import io.github.charlietap.chasm.validator.context.Label
 import io.github.charlietap.chasm.validator.context.LabelKind
 import io.github.charlietap.chasm.validator.context.ModuleValidationContext
@@ -11,13 +10,14 @@ import io.github.charlietap.chasm.validator.error.ModuleValidatorError
 import io.github.charlietap.chasm.validator.error.TypeValidatorError
 import io.github.charlietap.chasm.validator.ext.popValues
 import io.github.charlietap.chasm.validator.ext.pushValues
+import io.github.charlietap.chasm.validator.type.InitializationStatus
 
 internal fun FinishLabel(
     context: ModuleValidationContext,
     label: Label,
     pushOutputs: Boolean,
 ): Result<Unit, ModuleValidatorError> = binding {
-    context.popValues(label.outputs.types).bind()
+    context.popValues(label.outputs).bind()
 
     if (context.operands.depth() != label.operandsDepth) {
         Err(TypeValidatorError.TypeMismatch).bind<Unit>()
@@ -29,7 +29,7 @@ internal fun FinishLabel(
     }
 
     if (pushOutputs) {
-        context.pushValues(label.outputs.types)
+        context.pushValues(label.outputs)
     }
 }
 
@@ -45,5 +45,5 @@ internal fun TransitionElse(
 
     label.kind = LabelKind.IfElse
     label.unreachable = false
-    context.pushValues(label.inputs.types)
+    context.pushValues(label.inputs)
 }

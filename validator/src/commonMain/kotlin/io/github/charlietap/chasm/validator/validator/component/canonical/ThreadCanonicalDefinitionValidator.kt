@@ -17,9 +17,9 @@ import io.github.charlietap.chasm.type.ValueType
 import io.github.charlietap.chasm.type.component.canonical.CanonicalAbiDescriptor
 import io.github.charlietap.chasm.type.component.canonical.CanonicalCoreFunctionType
 import io.github.charlietap.chasm.type.component.canonical.coreValueType
-import io.github.charlietap.chasm.type.ext.functionType
 import io.github.charlietap.chasm.validator.context.component.ComponentValidationContext
 import io.github.charlietap.chasm.validator.error.ComponentValidatorError
+import io.github.charlietap.chasm.validator.ext.functionType
 
 internal fun ThreadCanonicalDefinitionValidator(
     context: ComponentValidationContext,

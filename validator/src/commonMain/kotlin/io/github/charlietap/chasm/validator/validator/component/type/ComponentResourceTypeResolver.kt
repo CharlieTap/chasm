@@ -8,10 +8,11 @@ import io.github.charlietap.chasm.ast.component.TypeDefinition
 import io.github.charlietap.chasm.type.FunctionType
 import io.github.charlietap.chasm.type.NumberType
 import io.github.charlietap.chasm.type.component.ComponentDefinedType
-import io.github.charlietap.chasm.type.ext.functionType
+import io.github.charlietap.chasm.type.table.TypeWord
 import io.github.charlietap.chasm.validator.context.component.ComponentScopeKind
 import io.github.charlietap.chasm.validator.context.component.ComponentValidationContext
 import io.github.charlietap.chasm.validator.error.ComponentValidatorError
+import io.github.charlietap.chasm.validator.ext.functionType
 import io.github.charlietap.chasm.ast.module.Index.FunctionIndex as ModuleFunctionIndex
 import io.github.charlietap.chasm.type.ValueType as CoreValueType
 
@@ -34,19 +35,18 @@ internal inline fun ComponentResourceTypeResolver(
             .bind<Unit>()
     }
 
-    val representation = type.representation
-    if (representation != RESOURCE_REPRESENTATION) {
+    if (type.representation != TypeWord.I32_WORD) {
         Err(ComponentValidatorError.InvalidType("resource representation must be i32")).bind<Unit>()
     }
     type.destructor?.let { destructor ->
         val destructorType = destructorTypeResolver(context, destructor).bind()
-        if (destructorType.params.types != listOf(representation) || destructorType.results.types.isNotEmpty()) {
+        if (destructorType.params.types != listOf(RESOURCE_REPRESENTATION) || destructorType.results.types.isNotEmpty()) {
             Err(ComponentValidatorError.InvalidType("resource destructor has an incorrect signature")).bind<Unit>()
         }
     }
 
     val resource = ComponentDefinedType.Resource(context.identities.resourceId())
-    context.frame.localResourceRepresentations[resource.id] = representation
+    context.frame.localResourceRepresentations[resource.id] = RESOURCE_REPRESENTATION
     resource
 }
 

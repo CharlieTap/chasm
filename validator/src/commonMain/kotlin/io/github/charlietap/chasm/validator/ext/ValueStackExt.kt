@@ -3,285 +3,176 @@ package io.github.charlietap.chasm.validator.ext
 import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.Result
-import com.github.michaelbull.result.binding
-import com.github.michaelbull.result.flatMap
-import com.github.michaelbull.result.get
-import com.github.michaelbull.result.getOrElse
-import com.github.michaelbull.result.toResultOr
+import com.github.michaelbull.result.andThen
+import com.github.michaelbull.result.map
 import io.github.charlietap.chasm.ast.module.Index
-import io.github.charlietap.chasm.stack.peekNth
-import io.github.charlietap.chasm.type.AbstractHeapType
-import io.github.charlietap.chasm.type.AddressType
-import io.github.charlietap.chasm.type.BottomType
-import io.github.charlietap.chasm.type.HeapType
-import io.github.charlietap.chasm.type.NumberType
-import io.github.charlietap.chasm.type.ReferenceType
-import io.github.charlietap.chasm.type.ValueType
-import io.github.charlietap.chasm.type.VectorType
-import io.github.charlietap.chasm.type.matching.TypeMatcher
-import io.github.charlietap.chasm.type.matching.ValueTypeMatcher
+import io.github.charlietap.chasm.type.table.TypeWord
 import io.github.charlietap.chasm.validator.context.Label
 import io.github.charlietap.chasm.validator.context.ModuleValidationContext
 import io.github.charlietap.chasm.validator.error.ModuleValidationException
 import io.github.charlietap.chasm.validator.error.ModuleValidatorError
 import io.github.charlietap.chasm.validator.error.TypeValidatorError
 import io.github.charlietap.chasm.validator.error.getOrThrowValidation
+import io.github.charlietap.chasm.validator.type.CanonicalResultType
 
-private val I32_VALUE_TYPE: ValueType = ValueType.Number(NumberType.I32)
-private val I64_VALUE_TYPE: ValueType = ValueType.Number(NumberType.I64)
-private val F32_VALUE_TYPE: ValueType = ValueType.Number(NumberType.F32)
-private val F64_VALUE_TYPE: ValueType = ValueType.Number(NumberType.F64)
-private val V128_VALUE_TYPE: ValueType = ValueType.Vector(VectorType.V128)
-private val BOTTOM_VALUE_TYPE: ValueType = ValueType.Bottom(BottomType)
+private val I32 = TypeWord.number(TypeWord.I32)
+private val I64 = TypeWord.number(TypeWord.I64)
+private val F32 = TypeWord.number(TypeWord.F32)
+private val F64 = TypeWord.number(TypeWord.F64)
+private val V128 = TypeWord.number(TypeWord.V128)
 
-internal inline fun ModuleValidationContext.pop(): Result<ValueType, ModuleValidatorError> = binding {
+private fun ModuleValidationContext.popOrAbsent(): TypeWord {
 
     val label = labels.peekOrNull() ?: Label.DEFAULT
 
-    if (operands.depth() == label.operandsDepth && !label.unreachable) {
-        Err(TypeValidatorError.TypeMismatch).bind<Unit>()
-    }
-
-    if (operands.depth() == label.operandsDepth && label.unreachable) {
-        BOTTOM_VALUE_TYPE
-    } else {
-        operands
-            .popOrNull()
-            .toResultOr {
-                TypeValidatorError.TypeMismatch
-            }.bind()
+    return when {
+        operands.depth() > label.operandsDepth -> operands.pop()
+        label.unreachable -> TypeWord.Bottom
+        else -> TypeWord.Absent
     }
 }
 
-internal fun ModuleValidationContext.popOrThrow(): ValueType {
-    val label = labels.peekOrNull() ?: Label.DEFAULT
-    val depth = operands.depth()
+internal fun ModuleValidationContext.pop(): Result<TypeWord, ModuleValidatorError> {
+    val actual = popOrAbsent()
+    return if (actual == TypeWord.Absent) Err(TypeValidatorError.TypeMismatch) else Ok(actual)
+}
 
-    if (depth == label.operandsDepth) {
-        if (label.unreachable) return BOTTOM_VALUE_TYPE
+internal fun ModuleValidationContext.pop(expected: TypeWord): Result<Unit, ModuleValidatorError> {
+    return if (matches(popOrAbsent(), expected)) Ok(Unit) else Err(TypeValidatorError.TypeMismatch)
+}
+
+internal fun ModuleValidationContext.popOrThrow(expected: TypeWord) {
+    if (!matches(popOrAbsent(), expected)) {
         throw ModuleValidationException(TypeValidatorError.TypeMismatch)
     }
-
-    return operands.popOrNull()
-        ?: throw ModuleValidationException(TypeValidatorError.TypeMismatch)
 }
 
-internal fun ModuleValidationContext.popOrThrow(expected: ValueType): ValueType {
-    val actual = popOrThrow()
-    if (!ValueTypeMatcher(actual, expected, this)) {
-        throw ModuleValidationException(TypeValidatorError.TypeMismatch)
-    }
-    return actual
+internal fun ModuleValidationContext.push(word: TypeWord) {
+    operands.push(word)
 }
 
-internal inline fun ModuleValidationContext.pop(
-    expected: ValueType,
-    crossinline typeMatcher: TypeMatcher<ValueType> = ::ValueTypeMatcher,
-) = binding {
-    val actual = pop().bind()
-    if (!typeMatcher(actual, expected, this@pop)) {
-        Err(TypeValidatorError.TypeMismatch).bind<Unit>()
-    }
-    actual
-}
+internal fun ModuleValidationContext.popReference(): Result<TypeWord, ModuleValidatorError> {
 
-internal inline fun ModuleValidationContext.push(
-    valueType: ValueType,
-) = operands.push(valueType)
+    val actual = popOrAbsent()
 
-internal inline fun ModuleValidationContext.popReference(): Result<ReferenceType, ModuleValidatorError> {
-    val t = pop().get() ?: return Err(TypeValidatorError.TypeMismatch)
-
-    return when (t) {
-        is ValueType.Reference -> Ok(t.referenceType)
-        is ValueType.Bottom -> Ok(ReferenceType.Ref(AbstractHeapType.Bottom(BottomType)))
-        is ValueType.Number,
-        is ValueType.Vector,
-        -> Err(TypeValidatorError.TypeMismatch)
+    return when {
+        actual.isReference -> Ok(actual)
+        actual == TypeWord.Bottom -> Ok(TypeWord.abstract(TypeWord.BOTTOM, nullable = false))
+        else -> Err(TypeValidatorError.TypeMismatch)
     }
 }
 
-internal inline fun ModuleValidationContext.popI32(): Result<ValueType, ModuleValidatorError> = pop(I32_VALUE_TYPE)
+internal fun ModuleValidationContext.popI32(): Result<Unit, ModuleValidatorError> = pop(I32)
 
-internal inline fun ModuleValidationContext.popI64(): Result<ValueType, ModuleValidatorError> = pop(I64_VALUE_TYPE)
+internal fun ModuleValidationContext.popI64(): Result<Unit, ModuleValidatorError> = pop(I64)
 
-internal inline fun ModuleValidationContext.popF32(): Result<ValueType, ModuleValidatorError> = pop(F32_VALUE_TYPE)
+internal fun ModuleValidationContext.popF32(): Result<Unit, ModuleValidatorError> = pop(F32)
 
-internal inline fun ModuleValidationContext.popF64(): Result<ValueType, ModuleValidatorError> = pop(F64_VALUE_TYPE)
+internal fun ModuleValidationContext.popF64(): Result<Unit, ModuleValidatorError> = pop(F64)
 
-internal fun ModuleValidationContext.popI32OrThrow(): ValueType = popOrThrow(I32_VALUE_TYPE)
+internal fun ModuleValidationContext.popI32OrThrow() = popOrThrow(I32)
 
-internal fun ModuleValidationContext.popI64OrThrow(): ValueType = popOrThrow(I64_VALUE_TYPE)
+internal fun ModuleValidationContext.popI64OrThrow() = popOrThrow(I64)
 
-internal fun ModuleValidationContext.popF32OrThrow(): ValueType = popOrThrow(F32_VALUE_TYPE)
+internal fun ModuleValidationContext.popF32OrThrow() = popOrThrow(F32)
 
-internal fun ModuleValidationContext.popF64OrThrow(): ValueType = popOrThrow(F64_VALUE_TYPE)
+internal fun ModuleValidationContext.popF64OrThrow() = popOrThrow(F64)
 
-internal inline fun ModuleValidationContext.pushI32() = operands.push(I32_VALUE_TYPE)
+internal fun ModuleValidationContext.pushI32() = operands.push(I32)
 
-internal inline fun ModuleValidationContext.pushI64() = operands.push(I64_VALUE_TYPE)
+internal fun ModuleValidationContext.pushI64() = operands.push(I64)
 
-internal inline fun ModuleValidationContext.pushF32() = operands.push(F32_VALUE_TYPE)
+internal fun ModuleValidationContext.pushF32() = operands.push(F32)
 
-internal inline fun ModuleValidationContext.pushF64() = operands.push(F64_VALUE_TYPE)
+internal fun ModuleValidationContext.pushF64() = operands.push(F64)
 
-internal inline fun ModuleValidationContext.popV128(): Result<ValueType, ModuleValidatorError> = pop(V128_VALUE_TYPE)
+internal fun ModuleValidationContext.popV128(): Result<Unit, ModuleValidatorError> = pop(V128)
 
-internal fun ModuleValidationContext.popV128OrThrow(): ValueType = popOrThrow(V128_VALUE_TYPE)
+internal fun ModuleValidationContext.popV128OrThrow() = popOrThrow(V128)
 
-internal inline fun ModuleValidationContext.pushV128() = operands.push(V128_VALUE_TYPE)
+internal fun ModuleValidationContext.pushV128() = operands.push(V128)
 
-internal inline fun ModuleValidationContext.pushRef(
-    heapType: HeapType,
-) = operands.push(ValueType.Reference(ReferenceType.Ref(heapType)))
-
-internal inline fun ModuleValidationContext.pushRefNull(
-    heapType: HeapType,
-) = operands.push(ValueType.Reference(ReferenceType.RefNull(heapType)))
-
-internal inline fun ModuleValidationContext.popRef(): Result<ReferenceType.Ref, ModuleValidatorError> = popReference().flatMap { reference ->
-    if (reference is ReferenceType.Ref) {
-        Ok(reference)
-    } else {
-        Err(TypeValidatorError.TypeMismatch)
-    }
+internal fun ModuleValidationContext.popMemoryAddress(index: Index.MemoryIndex): Result<Unit, ModuleValidatorError> {
+    return memoryType(index).andThen { memory -> pop(memory.addressType.word) }
 }
 
-internal inline fun ModuleValidationContext.popRefNull(): Result<ReferenceType.RefNull, ModuleValidatorError> = popReference().flatMap { reference ->
-    if (reference is ReferenceType.RefNull) {
-        Ok(reference)
-    } else {
-        Err(TypeValidatorError.TypeMismatch)
-    }
+internal fun ModuleValidationContext.popMemoryAddressOrThrow(index: Index.MemoryIndex) {
+    popOrThrow(memoryType(index).getOrThrowValidation().addressType.word)
 }
 
-internal inline fun ModuleValidationContext.popMemoryAddress(
-    index: Index.MemoryIndex,
-): Result<ValueType, ModuleValidatorError> = binding {
-    val memory = memoryType(index).bind()
-    when (memory.addressType) {
-        AddressType.I32 -> popI32().bind()
-        AddressType.I64 -> popI64().bind()
-    }
+internal fun ModuleValidationContext.pushMemoryAddress(index: Index.MemoryIndex): Result<Unit, ModuleValidatorError> {
+    return memoryType(index).map { memory -> push(memory.addressType.word) }
 }
 
-internal fun ModuleValidationContext.popMemoryAddressOrThrow(
-    index: Index.MemoryIndex,
-) {
-    when (memoryType(index).getOrThrowValidation().addressType) {
-        AddressType.I32 -> popI32OrThrow()
-        AddressType.I64 -> popI64OrThrow()
-    }
+internal fun ModuleValidationContext.popTableAddress(index: Index.TableIndex): Result<Unit, ModuleValidatorError> {
+    return tableType(index).andThen { table -> pop(table.addressType.word) }
 }
 
-internal inline fun ModuleValidationContext.pushMemoryAddress(
-    index: Index.MemoryIndex,
-): Result<Unit, ModuleValidatorError> = binding {
-    val memory = memoryType(index).bind()
-    when (memory.addressType) {
-        AddressType.I32 -> pushI32()
-        AddressType.I64 -> pushI64()
-    }
+internal fun ModuleValidationContext.pushTableAddress(index: Index.TableIndex): Result<Unit, ModuleValidatorError> {
+    return tableType(index).map { table -> push(table.addressType.word) }
 }
 
-internal inline fun ModuleValidationContext.popTableAddress(
-    index: Index.TableIndex,
-): Result<ValueType, ModuleValidatorError> = binding {
-    val memory = tableType(index).bind()
-    when (memory.addressType) {
-        AddressType.I32 -> popI32().bind()
-        AddressType.I64 -> popI64().bind()
-    }
-}
+internal fun ModuleValidationContext.peekValues(expected: CanonicalResultType): Result<Unit, ModuleValidatorError> {
 
-internal inline fun ModuleValidationContext.pushTableAddress(
-    index: Index.TableIndex,
-): Result<Unit, ModuleValidatorError> = binding {
-    val memory = tableType(index).bind()
-    when (memory.addressType) {
-        AddressType.I32 -> pushI32()
-        AddressType.I64 -> pushI64()
-    }
-}
-
-internal fun ModuleValidationContext.peekValues(
-    expected: List<ValueType>,
-    typeMatcher: TypeMatcher<ValueType> = ::ValueTypeMatcher,
-): Result<Unit, ModuleValidatorError> {
     val label = labels.peekOrNull() ?: Label.DEFAULT
     val available = operands.depth() - label.operandsDepth
-    var depth = 0
-    var index = expected.lastIndex
-    while (index >= 0) {
-        val actual = if (depth < available) {
-            operands.peekNthOrNull(depth) ?: return Err(TypeValidatorError.TypeMismatch)
-        } else {
-            if (!label.unreachable) return Err(TypeValidatorError.TypeMismatch)
-            BOTTOM_VALUE_TYPE
+
+    for (distance in 0 until expected.size) {
+        val actual = when {
+            distance < available -> operands.peek(distance)
+            label.unreachable -> TypeWord.Bottom
+            else -> TypeWord.Absent
         }
-        if (!typeMatcher(actual, expected[index], this)) {
+        if (!matches(actual, expected[expected.size - 1 - distance])) {
             return Err(TypeValidatorError.TypeMismatch)
         }
-        depth++
-        index--
     }
+
     return Ok(Unit)
 }
 
 internal fun ModuleValidationContext.popValues(
-    expected: List<ValueType>,
+    expected: CanonicalResultType,
+    count: Int = expected.size,
 ): Result<Unit, ModuleValidatorError> {
-    var index = expected.lastIndex
-    while (index >= 0) {
-        pop(expected[index]).getOrElse { error ->
-            return Err(error)
+    for (index in count - 1 downTo 0) {
+        if (!matches(popOrAbsent(), expected[index])) {
+            return Err(TypeValidatorError.TypeMismatch)
         }
-        index--
     }
     return Ok(Unit)
 }
 
 internal fun ModuleValidationContext.pushValues(
-    values: List<ValueType>,
+    values: CanonicalResultType,
+    count: Int = values.size,
 ) {
-    var index = 0
-    while (index < values.size) {
+    for (index in 0 until count) {
         operands.push(values[index])
-        index++
     }
 }
 
 internal fun ModuleValidationContext.popAndReplaceValues(
-    expected: List<ValueType>,
+    expected: CanonicalResultType,
+    count: Int = expected.size,
 ): Result<Unit, ModuleValidatorError> {
-    var index = expected.lastIndex
-    while (index >= 0) {
-        pop(expected[index]).getOrElse { error ->
-            return Err(error)
-        }
-        index--
-    }
-    pushValues(expected)
-    return Ok(Unit)
+    return popValues(expected, count).map { pushValues(expected, count) }
 }
 
-internal fun ModuleValidationContext.popValuesForward(
-    expected: List<ValueType>,
-): Result<Unit, ModuleValidatorError> {
-    var index = 0
-    while (index < expected.size) {
-        pop(expected[index]).getOrElse { error ->
-            return Err(error)
+internal fun ModuleValidationContext.popValuesForward(expected: CanonicalResultType): Result<Unit, ModuleValidatorError> {
+    for (index in 0 until expected.size) {
+        if (!matches(popOrAbsent(), expected[index])) {
+            return Err(TypeValidatorError.TypeMismatch)
         }
-        index++
     }
     return Ok(Unit)
 }
 
-internal inline fun ModuleValidationContext.unreachable() = binding {
-    val label = labels.peek().bind()
-    while (operands.depth() > label.operandsDepth) {
-        pop().bind()
+internal fun ModuleValidationContext.unreachable(): Result<Unit, ModuleValidatorError> {
+    return labels.peek().map { label ->
+        while (operands.depth() > label.operandsDepth) {
+            operands.pop()
+        }
+        label.unreachable = true
     }
-    label.unreachable = true
 }

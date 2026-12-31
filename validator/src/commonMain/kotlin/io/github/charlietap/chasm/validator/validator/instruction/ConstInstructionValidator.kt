@@ -9,7 +9,6 @@ import io.github.charlietap.chasm.ast.instruction.NumericInstruction
 import io.github.charlietap.chasm.ast.instruction.ReferenceInstruction
 import io.github.charlietap.chasm.ast.instruction.VariableInstruction
 import io.github.charlietap.chasm.ast.instruction.VectorInstruction
-import io.github.charlietap.chasm.type.Mutability
 import io.github.charlietap.chasm.validator.ModuleValidator
 import io.github.charlietap.chasm.validator.context.ModuleValidationContext
 import io.github.charlietap.chasm.validator.error.InstructionValidatorError
@@ -56,7 +55,7 @@ internal inline fun ConstInstructionValidator(
         -> instructionValidator(context, instruction).bind()
         is VariableInstruction.GlobalGet -> {
             val globalType = context.globalType(instruction.globalIdx).bind()
-            if (globalType.mutability == Mutability.Var) {
+            if (globalType.isMutable) {
                 Err(InstructionValidatorError.ConstInstructionExpected).bind<Unit>()
             }
             instructionValidator(context, instruction).bind()

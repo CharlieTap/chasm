@@ -14,6 +14,6 @@ internal fun GlobalGetInstructionValidator(
     instruction: VariableInstruction.GlobalGet,
 ): Result<Unit, ModuleValidatorError> {
     val globalType = context.globalType(instruction.globalIdx).getOrThrowValidation()
-    context.push(globalType.valueType)
+    context.push(globalType.storage)
     return Ok(Unit)
 }

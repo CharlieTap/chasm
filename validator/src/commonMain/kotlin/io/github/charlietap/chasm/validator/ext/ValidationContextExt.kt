@@ -3,79 +3,106 @@ package io.github.charlietap.chasm.validator.ext
 import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.Result
+import com.github.michaelbull.result.andThen
+import com.github.michaelbull.result.getOrElse
 import com.github.michaelbull.result.map
 import com.github.michaelbull.result.toResultOr
+import io.github.charlietap.chasm.ast.instruction.BlockType
 import io.github.charlietap.chasm.ast.module.Index
-import io.github.charlietap.chasm.type.BlockType
-import io.github.charlietap.chasm.type.DefinedType
-import io.github.charlietap.chasm.type.FunctionType
-import io.github.charlietap.chasm.type.GlobalType
-import io.github.charlietap.chasm.type.InitializationStatus
-import io.github.charlietap.chasm.type.LocalType
+import io.github.charlietap.chasm.ast.module.ModuleTagType
 import io.github.charlietap.chasm.type.MemoryType
-import io.github.charlietap.chasm.type.ReferenceType
-import io.github.charlietap.chasm.type.ResultType
-import io.github.charlietap.chasm.type.TableType
-import io.github.charlietap.chasm.type.TagType
-import io.github.charlietap.chasm.type.expansion.BlockTypeExpander
-import io.github.charlietap.chasm.type.ext.functionType
-import io.github.charlietap.chasm.validator.context.CoreTypeValidationContext
+import io.github.charlietap.chasm.type.table.CanonicalTableType
+import io.github.charlietap.chasm.type.table.CompositeKind
+import io.github.charlietap.chasm.type.table.TypeWord
 import io.github.charlietap.chasm.validator.context.ModuleValidationContext
 import io.github.charlietap.chasm.validator.error.FunctionValidatorError
 import io.github.charlietap.chasm.validator.error.InstructionValidatorError
 import io.github.charlietap.chasm.validator.error.ModuleValidatorError
 import io.github.charlietap.chasm.validator.error.TypeValidatorError
+import io.github.charlietap.chasm.validator.type.CanonicalResultType
+import io.github.charlietap.chasm.validator.type.InitializationStatus
+import io.github.charlietap.chasm.validator.type.InstructionType
+import io.github.charlietap.chasm.validator.type.LocalType
 
-internal inline fun ModuleValidationContext.type(
-    index: Index.FunctionIndex,
-): Result<DefinedType, ModuleValidatorError> {
-    return functions.getOrNull(index.idx.toInt()).toResultOr {
-        FunctionValidatorError.UnknownType
+internal fun ModuleValidationContext.type(typeIndex: Index.TypeIndex): Result<Int, ModuleValidatorError> {
+
+    val id = types.id(typeIndex.idx.toInt())
+
+    return if (id == TypeWord.UNKNOWN_ID) {
+        Err(TypeValidatorError.UnknownType(typeIndex))
+    } else {
+        Ok(id)
     }
 }
 
-internal inline fun ModuleValidationContext.type(
-    index: Index.TypeIndex,
-): Result<DefinedType, ModuleValidatorError> {
-    return types.getOrNull(index.idx.toInt()).toResultOr {
-        FunctionValidatorError.UnknownType
+internal fun ModuleValidationContext.type(functionIndex: Index.FunctionIndex): Result<Int, ModuleValidatorError> {
+
+    val id = functions.getOrElse(functionIndex.idx.toInt()) { TypeWord.UNKNOWN_ID }
+
+    return if (id == TypeWord.UNKNOWN_ID) Err(FunctionValidatorError.UnknownType) else Ok(id)
+}
+
+internal fun ModuleValidationContext.structType(typeIndex: Index.TypeIndex): Result<Int, ModuleValidatorError> {
+    return type(typeIndex, CompositeKind.Struct)
+}
+
+internal fun ModuleValidationContext.arrayType(typeIndex: Index.TypeIndex): Result<Int, ModuleValidatorError> {
+    return type(typeIndex, CompositeKind.Array)
+}
+
+private fun ModuleValidationContext.type(
+    typeIndex: Index.TypeIndex,
+    kind: CompositeKind,
+): Result<Int, ModuleValidatorError> {
+    return type(typeIndex).andThen { id ->
+        if (types.types.compositeKind(id) == kind) Ok(id) else Err(TypeValidatorError.TypeMismatch)
     }
 }
 
-internal inline fun CoreTypeValidationContext.type(
-    index: Int,
-): Result<DefinedType, ModuleValidatorError> {
-    return definedType(index)
-}
+internal fun ModuleValidationContext.structField(
+    id: Int,
+    fieldIndex: Index.FieldIndex,
+): Result<TypeWord, ModuleValidatorError> {
 
-internal inline fun ModuleValidationContext.functionType(
-    index: Index.FunctionIndex,
-): Result<FunctionType, ModuleValidatorError> {
-    return functions.getOrNull(index.idx.toInt())?.functionType().toResultOr {
-        FunctionValidatorError.UnknownType
+    val index = fieldIndex.idx.toInt()
+
+    return if (index in 0 until types.types.fieldCount(id)) {
+        Ok(types.types.field(id, index))
+    } else {
+        Err(TypeValidatorError.TypeMismatch)
     }
 }
 
-internal inline fun ModuleValidationContext.functionType(
-    index: Index.TypeIndex,
-): Result<FunctionType, ModuleValidatorError> {
-    return types.getOrNull(index.idx.toInt())?.functionType().toResultOr {
-        FunctionValidatorError.UnknownType
+internal fun ModuleValidationContext.arrayElement(id: Int): TypeWord {
+    return types.types.field(id, 0)
+}
+
+internal fun ModuleValidationContext.functionType(functionIndex: Index.FunctionIndex): Result<InstructionType, ModuleValidatorError> {
+    return functionType(functions.getOrElse(functionIndex.idx.toInt()) { TypeWord.UNKNOWN_ID })
+}
+
+internal fun ModuleValidationContext.functionType(typeIndex: Index.TypeIndex): Result<InstructionType, ModuleValidatorError> {
+    return functionType(types.id(typeIndex.idx.toInt()))
+}
+
+internal fun ModuleValidationContext.functionType(blockType: BlockType): Result<InstructionType, ModuleValidatorError> {
+    return when (blockType) {
+        BlockType.Empty -> Ok(InstructionType(CanonicalResultType.Empty, CanonicalResultType.Empty))
+        is BlockType.ValType -> Ok(InstructionType(CanonicalResultType.Empty, CanonicalResultType(blockType.valueType)))
+        is BlockType.SignedTypeIndex -> functionType(types.id(blockType.typeIndex))
     }
 }
 
-internal inline fun ModuleValidationContext.functionType(
-    blockType: BlockType,
-    blockTypeExpander: BlockTypeExpander = ::BlockTypeExpander,
-): Result<FunctionType, ModuleValidatorError> {
-    return blockTypeExpander(types, blockType).toResultOr {
-        FunctionValidatorError.UnknownType
-    }
+private fun ModuleValidationContext.functionType(id: Int): Result<InstructionType, ModuleValidatorError> {
+
+    val known = id != TypeWord.UNKNOWN_ID && types.types.compositeKind(id) == CompositeKind.Function
+
+    return if (known) Ok(instructionType(id)) else Err(FunctionValidatorError.UnknownType)
 }
 
 internal inline fun ModuleValidationContext.globalType(
     index: Index.GlobalIndex,
-): Result<GlobalType, ModuleValidatorError> {
+): Result<TypeWord, ModuleValidatorError> {
     val globalIndex = index.idx.toInt()
     if (globalIndex < 0 || globalIndex >= visibleGlobalCount) return Err(InstructionValidatorError.UnknownGlobal)
     return Ok(globals[globalIndex])
@@ -89,7 +116,7 @@ internal inline fun ModuleValidationContext.memoryType(
     }
 }
 
-internal inline fun ModuleValidationContext.elementSegmentType(): Result<ReferenceType, ModuleValidatorError> {
+internal inline fun ModuleValidationContext.elementSegmentType(): Result<TypeWord, ModuleValidatorError> {
     return elementSegmentType.toResultOr {
         InstructionValidatorError.UnknownElementSegment
     }
@@ -117,19 +144,19 @@ internal inline fun ModuleValidationContext.initializeLocal(
 
 internal inline fun ModuleValidationContext.referenceType(
     index: Index.ElementIndex,
-): Result<ReferenceType, ModuleValidatorError> {
+): Result<TypeWord, ModuleValidatorError> {
     return elems.getOrNull(index.idx.toInt()).toResultOr {
         InstructionValidatorError.UnknownElementSegment
     }
 }
 
-internal inline fun ModuleValidationContext.expressionResultType(): Result<ResultType, ModuleValidatorError> {
+internal inline fun ModuleValidationContext.expressionResultType(): Result<CanonicalResultType, ModuleValidatorError> {
     return expressionResultType.toResultOr {
         TypeValidatorError.TypeMismatch
     }
 }
 
-internal inline fun ModuleValidationContext.resultType(): Result<ResultType, ModuleValidatorError> {
+internal inline fun ModuleValidationContext.resultType(): Result<CanonicalResultType, ModuleValidatorError> {
     return result.toResultOr {
         TypeValidatorError.TypeMismatch
     }
@@ -137,7 +164,7 @@ internal inline fun ModuleValidationContext.resultType(): Result<ResultType, Mod
 
 internal inline fun ModuleValidationContext.tableType(
     index: Index.TableIndex,
-): Result<TableType, ModuleValidatorError> {
+): Result<CanonicalTableType, ModuleValidatorError> {
     return tables.getOrNull(index.idx.toInt()).toResultOr {
         InstructionValidatorError.UnknownTable
     }
@@ -145,8 +172,48 @@ internal inline fun ModuleValidationContext.tableType(
 
 internal inline fun ModuleValidationContext.tagType(
     index: Index.TagIndex,
-): Result<TagType, ModuleValidatorError> {
+): Result<ModuleTagType, ModuleValidatorError> {
     return tags.getOrNull(index.idx.toInt()).toResultOr {
         InstructionValidatorError.UnknownTag
     }
+}
+
+internal fun ModuleValidationContext.matches(
+    actual: TypeWord,
+    expected: TypeWord,
+): Boolean {
+    return types.types.matches(actual, expected)
+}
+
+internal fun ModuleValidationContext.matches(
+    actual: CanonicalResultType,
+    expected: CanonicalResultType,
+): Boolean {
+
+    if (actual.size != expected.size) {
+        return false
+    }
+
+    for (index in 0 until expected.size) {
+        if (!matches(actual[index], expected[index])) {
+            return false
+        }
+    }
+
+    return true
+}
+
+internal fun ModuleValidationContext.hierarchyTop(word: TypeWord): Result<TypeWord, ModuleValidatorError> {
+
+    val code = if (word.isConcrete) types.types.compositeKind(word.id).top else word.code
+
+    val top = when (code) {
+        TypeWord.NO_FUNC, TypeWord.FUNC -> TypeWord.FUNC
+        TypeWord.NO_EXTERN, TypeWord.EXTERN -> TypeWord.EXTERN
+        TypeWord.NO_EXN, TypeWord.EXN -> TypeWord.EXN
+        TypeWord.BOTTOM -> return Err(TypeValidatorError.TypeMismatch)
+        else -> TypeWord.ANY
+    }
+
+    return Ok(TypeWord.abstract(top, nullable = true))
 }

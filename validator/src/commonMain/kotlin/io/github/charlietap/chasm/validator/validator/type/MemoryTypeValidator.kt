@@ -5,14 +5,14 @@ import com.github.michaelbull.result.binding
 import io.github.charlietap.chasm.type.Limits
 import io.github.charlietap.chasm.type.MemoryType
 import io.github.charlietap.chasm.validator.CoreTypeValidator
-import io.github.charlietap.chasm.validator.context.CoreTypeValidationContext
+import io.github.charlietap.chasm.validator.context.TypeContext
 import io.github.charlietap.chasm.validator.context.scope.CoreTypeScope
 import io.github.charlietap.chasm.validator.context.scope.MemoryTypeScope
 import io.github.charlietap.chasm.validator.error.ModuleValidatorError
 import io.github.charlietap.chasm.validator.validator.type.limits.LimitsValidator
 
 internal fun MemoryTypeValidator(
-    context: CoreTypeValidationContext,
+    context: TypeContext,
     type: MemoryType,
 ): Result<Unit, ModuleValidatorError> =
     MemoryTypeValidator(
@@ -23,7 +23,7 @@ internal fun MemoryTypeValidator(
     )
 
 internal inline fun MemoryTypeValidator(
-    context: CoreTypeValidationContext,
+    context: TypeContext,
     type: MemoryType,
     crossinline scope: CoreTypeScope<MemoryType>,
     crossinline limitsValidator: CoreTypeValidator<Limits>,

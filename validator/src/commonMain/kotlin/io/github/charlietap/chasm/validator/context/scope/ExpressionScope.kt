@@ -14,14 +14,12 @@ internal fun ExpressionScope(
     val labels = context.functionContext.labels
     val locals = context.functionContext.locals
     val expressionResult = context.functionContext.result
-    val operands = context.functionContext.operands
 
     val result = block(context)
 
     context.labels = labels
     context.locals = locals
     context.result = expressionResult
-    context.operands = operands
 
     return result
 }

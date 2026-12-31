@@ -4,8 +4,6 @@ import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.binding
 import io.github.charlietap.chasm.ast.instruction.ControlInstruction
-import io.github.charlietap.chasm.type.ReferenceType
-import io.github.charlietap.chasm.type.ValueType
 import io.github.charlietap.chasm.validator.context.ModuleValidationContext
 import io.github.charlietap.chasm.validator.error.ModuleValidatorError
 import io.github.charlietap.chasm.validator.error.TypeValidatorError
@@ -22,23 +20,15 @@ internal fun BreakOnNonNullInstructionValidator(
     val label = context.labels.peek(instruction.labelIndex).bind()
 
     val outputs = label.branchValues
-
-    if (outputs.types.isEmpty()) {
+    if (outputs.size == 0) {
         Err(TypeValidatorError.TypeMismatch).bind<Unit>()
     }
 
-    val t1 = outputs.types.last()
-    if (t1 !is ValueType.Reference) {
+    val last = outputs[outputs.size - 1]
+    if (!last.isReference) {
         Err(TypeValidatorError.TypeMismatch).bind<Unit>()
     }
-    val ht = (t1 as ValueType.Reference).referenceType.heapType
 
-    val t0 = if (outputs.types.size == 1) {
-        emptyList()
-    } else {
-        outputs.types.dropLast(1)
-    }
-
-    context.pop(ValueType.Reference(ReferenceType.RefNull(ht))).bind()
-    context.popAndReplaceValues(t0).bind()
+    context.pop(last.nullable()).bind()
+    context.popAndReplaceValues(outputs, outputs.size - 1).bind()
 }

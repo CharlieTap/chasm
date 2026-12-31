@@ -1,33 +1,31 @@
 package io.github.charlietap.chasm.validator.context
 
-import io.github.charlietap.chasm.ast.module.DataSegment
 import io.github.charlietap.chasm.ast.module.ElementSegment
 import io.github.charlietap.chasm.ast.module.Global
 import io.github.charlietap.chasm.ast.module.Import
 import io.github.charlietap.chasm.ast.module.Index
 import io.github.charlietap.chasm.ast.module.Memory
 import io.github.charlietap.chasm.ast.module.Module
+import io.github.charlietap.chasm.ast.module.ModuleTagType
 import io.github.charlietap.chasm.ast.module.Table
 import io.github.charlietap.chasm.ast.module.Tag
 import io.github.charlietap.chasm.config.ModuleConfig
-import io.github.charlietap.chasm.type.DefinedType
-import io.github.charlietap.chasm.type.GlobalType
 import io.github.charlietap.chasm.type.MemoryType
-import io.github.charlietap.chasm.type.ReferenceType
-import io.github.charlietap.chasm.type.TableType
-import io.github.charlietap.chasm.type.TagType
+import io.github.charlietap.chasm.type.table.CanonicalTableType
+import io.github.charlietap.chasm.type.table.ModuleTypes
+import io.github.charlietap.chasm.type.table.TypeWord
 
 internal class ImmutableModuleValidationContext(
     val config: ModuleConfig,
     val module: Module,
-    val types: List<DefinedType>,
-    val functions: List<DefinedType>,
-    val globals: List<GlobalType>,
+    val types: ModuleTypes,
+    val functions: IntArray,
+    val globals: List<TypeWord>,
     val memories: List<MemoryType>,
-    val tables: List<TableType>,
-    val tags: List<TagType>,
+    val tables: List<CanonicalTableType>,
+    val tags: List<ModuleTagType>,
     val dataCount: UInt,
-    val elems: List<ReferenceType>,
+    val elems: List<TypeWord>,
     val importedGlobalCount: Int,
     val refs: Set<Index.FunctionIndex>,
 )
@@ -38,26 +36,27 @@ internal fun ImmutableModuleValidationContext(
     module: Module,
     dataCount: UInt? = null,
 ): ImmutableModuleValidationContext {
-    val types = module.definedTypes
-    val functions = mutableListOf<DefinedType>()
-    val globals = mutableListOf<GlobalType>()
+    val types = module.types
+    val functions = mutableListOf<Int>()
+    val globals = mutableListOf<TypeWord>()
     val memories = mutableListOf<MemoryType>()
-    val tables = mutableListOf<TableType>()
-    val tags = mutableListOf<TagType>()
+    val tables = mutableListOf<CanonicalTableType>()
+    val tags = mutableListOf<ModuleTagType>()
 
     module.imports.forEach { import ->
         when (val descriptor = import.descriptor) {
-            is Import.Descriptor.Function -> types.getOrNull(descriptor.typeIndex.idx.toInt())?.let(functions::add)
+            is Import.Descriptor.Function -> functions += types.id(descriptor.typeIndex.idx.toInt())
             is Import.Descriptor.Global -> globals += descriptor.type
             is Import.Descriptor.Memory -> memories += descriptor.type
             is Import.Descriptor.Table -> tables += descriptor.type
             is Import.Descriptor.Tag -> tags += descriptor.type
         }
     }
+
     val importedGlobalCount = globals.size
 
-    module.functions.mapNotNullTo(functions) { function ->
-        types.getOrNull(function.typeIndex.idx.toInt())
+    module.functions.mapTo(functions) { function ->
+        types.id(function.typeIndex.idx.toInt())
     }
     module.globals.mapTo(globals, Global::type)
     module.memories.mapTo(memories, Memory::type)
@@ -68,7 +67,7 @@ internal fun ImmutableModuleValidationContext(
         config = config,
         module = module,
         types = types,
-        functions = functions,
+        functions = functions.toIntArray(),
         globals = globals,
         memories = memories,
         tables = tables,

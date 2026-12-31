@@ -19,6 +19,6 @@ internal fun BreakInstructionValidator(
 
     val outputs = label.branchValues
 
-    context.popValues(outputs.types).bind()
+    context.popValues(outputs).bind()
     context.unreachable().bind()
 }

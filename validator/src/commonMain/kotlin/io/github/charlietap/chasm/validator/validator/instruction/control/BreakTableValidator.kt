@@ -23,7 +23,7 @@ internal fun BreakTableInstructionValidator(
 
     val defaultOutputs = defaultLabel.branchValues
 
-    val arity = defaultOutputs.types.size
+    val arity = defaultOutputs.size
 
     context.popI32().bind()
     instruction.labelIndices.forEach { labelIndex ->
@@ -32,13 +32,13 @@ internal fun BreakTableInstructionValidator(
 
         val outputs = label.branchValues
 
-        if (outputs.types.size != arity) {
+        if (outputs.size != arity) {
             Err(TypeValidatorError.TypeMismatch).bind<Unit>()
         }
 
-        context.peekValues(outputs.types).bind()
+        context.peekValues(outputs).bind()
     }
 
-    context.popValues(defaultOutputs.types).bind()
+    context.popValues(defaultOutputs).bind()
     context.unreachable().bind()
 }

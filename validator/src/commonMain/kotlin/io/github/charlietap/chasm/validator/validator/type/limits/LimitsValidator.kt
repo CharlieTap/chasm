@@ -4,12 +4,12 @@ import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.binding
 import io.github.charlietap.chasm.type.Limits
-import io.github.charlietap.chasm.validator.context.CoreTypeValidationContext
+import io.github.charlietap.chasm.validator.context.TypeContext
 import io.github.charlietap.chasm.validator.error.ModuleValidatorError
 import io.github.charlietap.chasm.validator.error.TypeValidatorError
 
 internal fun LimitsValidator(
-    context: CoreTypeValidationContext,
+    context: TypeContext,
     limits: Limits,
 ): Result<Unit, ModuleValidatorError> = binding {
 

@@ -5,9 +5,10 @@ import io.github.charlietap.chasm.config.ModuleConfig
 import io.github.charlietap.chasm.fixture.ast.module.function
 import io.github.charlietap.chasm.fixture.ast.module.local
 import io.github.charlietap.chasm.fixture.ast.module.module
-import io.github.charlietap.chasm.fixture.type.definedType
 import io.github.charlietap.chasm.fixture.type.functionRecursiveType
 import io.github.charlietap.chasm.fixture.type.functionType
+import io.github.charlietap.chasm.fixture.type.table.i32TypeWord
+import io.github.charlietap.chasm.fixture.type.table.moduleTypes
 import io.github.charlietap.chasm.type.NumberType
 import io.github.charlietap.chasm.type.ResultType
 import io.github.charlietap.chasm.type.ValueType
@@ -25,10 +26,10 @@ class FunctionScopeTest {
         val context = ModuleValidationContext(
             config = ModuleConfig(),
             module = module(
-                definedTypes = listOf(definedType(recursiveType = functionRecursiveType(type))),
+                types = moduleTypes(listOf(functionRecursiveType(type))),
             ),
         )
-        val function = function(locals = listOf(local(type = i32)))
+        val function = function(locals = listOf(local(type = i32TypeWord())))
         val locals = context.locals
         val localChanges = context.localChanges
         val labels = context.labels

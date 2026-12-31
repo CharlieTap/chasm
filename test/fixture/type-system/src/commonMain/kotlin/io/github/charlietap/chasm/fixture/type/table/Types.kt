@@ -21,9 +21,8 @@ fun moduleTypes(
     val publicTypes = PublicTypeCanonicalizer(canonicalizer)
 
     val ids = recursiveTypes.flatMap { recursiveType ->
-        recursiveType.subTypes.indices.map { index ->
-            publicTypes.id(DefinedType(recursiveType, index))
-        }
+        val id = publicTypes.id(DefinedType(recursiveType, 0))
+        List(recursiveType.subTypes.size) { index -> id + index }
     }
 
     return ModuleTypes(canonicalizer.types, ids.toIntArray(), invalid)

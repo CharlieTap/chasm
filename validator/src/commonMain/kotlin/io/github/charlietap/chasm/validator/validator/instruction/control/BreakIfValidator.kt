@@ -20,5 +20,5 @@ internal fun BreakIfInstructionValidator(
     val outputs = label.branchValues
 
     context.popI32().bind()
-    context.popAndReplaceValues(outputs.types).bind()
+    context.popAndReplaceValues(outputs).bind()
 }

@@ -3,7 +3,6 @@ package io.github.charlietap.chasm.validator.validator.instruction.variable
 import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.Result
 import io.github.charlietap.chasm.ast.instruction.VariableInstruction
-import io.github.charlietap.chasm.type.Mutability
 import io.github.charlietap.chasm.validator.context.ModuleValidationContext
 import io.github.charlietap.chasm.validator.error.InstructionValidatorError
 import io.github.charlietap.chasm.validator.error.ModuleValidationException
@@ -17,10 +16,10 @@ internal fun GlobalSetInstructionValidator(
     instruction: VariableInstruction.GlobalSet,
 ): Result<Unit, ModuleValidatorError> {
     val globalType = context.globalType(instruction.globalIdx).getOrThrowValidation()
-    if (globalType.mutability == Mutability.Const) {
+    if (!globalType.isMutable) {
         throw ModuleValidationException(InstructionValidatorError.MutationOfAConstGlobal)
     }
 
-    context.popOrThrow(globalType.valueType)
+    context.popOrThrow(globalType.storage)
     return Ok(Unit)
 }

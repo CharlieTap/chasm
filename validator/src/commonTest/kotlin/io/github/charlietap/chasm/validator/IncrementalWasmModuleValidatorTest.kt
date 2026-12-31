@@ -13,9 +13,8 @@ import io.github.charlietap.chasm.ast.module.Module
 import io.github.charlietap.chasm.config.ModuleConfig
 import io.github.charlietap.chasm.fixture.ast.module.function
 import io.github.charlietap.chasm.fixture.ast.module.module
-import io.github.charlietap.chasm.fixture.ast.module.type
-import io.github.charlietap.chasm.fixture.type.definedType
 import io.github.charlietap.chasm.fixture.type.functionRecursiveType
+import io.github.charlietap.chasm.fixture.type.table.moduleTypes
 import io.github.charlietap.chasm.validator.error.ModuleValidatorError
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -56,10 +55,8 @@ class IncrementalWasmModuleValidatorTest {
     fun `the first invalid function is reported even when a later one fails first`() {
         val readsAMissingLocal = Expression(listOf(VariableInstruction.LocalGet(Index.LocalIndex(5u)), ParametricInstruction.Drop))
         val leavesAnOperand = Expression(listOf(NumericInstruction.I32Const(1)))
-        val recursiveType = functionRecursiveType()
         val module = module(
-            types = listOf(type(recursiveType = recursiveType)),
-            definedTypes = listOf(definedType(recursiveType = recursiveType)),
+            types = moduleTypes(listOf(functionRecursiveType())),
             functions = listOf(
                 function(idx = Index.FunctionIndex(0u)),
                 function(idx = Index.FunctionIndex(1u), body = readsAMissingLocal),
@@ -84,10 +81,8 @@ class IncrementalWasmModuleValidatorTest {
     @Test
     fun `an invalid function does not affect a function validated after it`() {
         val leavesAnOperand = Expression(listOf(NumericInstruction.I32Const(1), VariableInstruction.LocalGet(Index.LocalIndex(5u))))
-        val recursiveType = functionRecursiveType()
         val module = module(
-            types = listOf(type(recursiveType = recursiveType)),
-            definedTypes = listOf(definedType(recursiveType = recursiveType)),
+            types = moduleTypes(listOf(functionRecursiveType())),
             functions = listOf(
                 function(idx = Index.FunctionIndex(0u)),
                 function(idx = Index.FunctionIndex(1u), body = leavesAnOperand),
@@ -141,10 +136,8 @@ class IncrementalWasmModuleValidatorTest {
 
     /** A module with one function of type `[] -> []`. */
     private fun module(body: Expression = Expression(emptyList())): Module {
-        val recursiveType = functionRecursiveType()
         return module(
-            types = listOf(type(recursiveType = recursiveType)),
-            definedTypes = listOf(definedType(recursiveType = recursiveType)),
+            types = moduleTypes(listOf(functionRecursiveType())),
             functions = listOf(function(body = body)),
         )
     }

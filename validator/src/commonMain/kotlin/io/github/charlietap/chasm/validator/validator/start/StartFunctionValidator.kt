@@ -16,7 +16,7 @@ internal fun StartFunctionValidator(
 
     val type = context.functionType(startFunction.idx).bind()
 
-    if (type.params.types.isNotEmpty() || type.results.types.isNotEmpty()) {
+    if (type.inputs.size > 0 || type.outputs.size > 0) {
         Err(StartFunctionValidatorError.InvalidStartFunction).bind<Unit>()
     }
 }

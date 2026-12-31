@@ -4,16 +4,14 @@ import com.github.michaelbull.result.Ok
 import io.github.charlietap.chasm.config.ModuleConfig
 import io.github.charlietap.chasm.fixture.ast.module.localIndex
 import io.github.charlietap.chasm.fixture.ast.module.module
-import io.github.charlietap.chasm.type.AbstractHeapType
-import io.github.charlietap.chasm.type.InitializationStatus
-import io.github.charlietap.chasm.type.LocalType
-import io.github.charlietap.chasm.type.ReferenceType
-import io.github.charlietap.chasm.type.ResultType
-import io.github.charlietap.chasm.type.ValueType
+import io.github.charlietap.chasm.fixture.type.table.abstractTypeWord
 import io.github.charlietap.chasm.validator.context.Label
 import io.github.charlietap.chasm.validator.context.LabelKind
 import io.github.charlietap.chasm.validator.context.ModuleValidationContext
 import io.github.charlietap.chasm.validator.ext.initializeLocal
+import io.github.charlietap.chasm.validator.type.CanonicalResultType
+import io.github.charlietap.chasm.validator.type.InitializationStatus
+import io.github.charlietap.chasm.validator.type.LocalType
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -24,12 +22,12 @@ class LabelValidatorTest {
         val context = ModuleValidationContext(ModuleConfig(), module())
         val localType = LocalType(
             status = InitializationStatus.UNSET,
-            type = ValueType.Reference(ReferenceType.Ref(AbstractHeapType.Func)),
+            type = abstractTypeWord(),
         )
         val label = Label(
             kind = LabelKind.IfThen,
-            inputs = ResultType(emptyList()),
-            outputs = ResultType(emptyList()),
+            inputs = CanonicalResultType.Empty,
+            outputs = CanonicalResultType.Empty,
             operandsDepth = 0,
             localChangesDepth = 0,
             unreachable = false,
@@ -83,15 +81,15 @@ class LabelValidatorTest {
 
     private fun localType() = LocalType(
         status = InitializationStatus.UNSET,
-        type = ValueType.Reference(ReferenceType.Ref(AbstractHeapType.Func)),
+        type = abstractTypeWord(),
     )
 
     private fun label(
         localChangesDepth: Int,
     ) = Label(
         kind = LabelKind.Block,
-        inputs = ResultType(emptyList()),
-        outputs = ResultType(emptyList()),
+        inputs = CanonicalResultType.Empty,
+        outputs = CanonicalResultType.Empty,
         operandsDepth = 0,
         localChangesDepth = localChangesDepth,
         unreachable = false,

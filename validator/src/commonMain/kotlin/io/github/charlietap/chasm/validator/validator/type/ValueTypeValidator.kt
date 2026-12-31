@@ -1,33 +1,16 @@
 package io.github.charlietap.chasm.validator.validator.type
 
+import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.Result
-import io.github.charlietap.chasm.type.ReferenceType
-import io.github.charlietap.chasm.type.ValueType
-import io.github.charlietap.chasm.validator.CoreTypeValidator
-import io.github.charlietap.chasm.validator.context.CoreTypeValidationContext
+import io.github.charlietap.chasm.type.table.TypeWord
+import io.github.charlietap.chasm.validator.context.TypeContext
+import io.github.charlietap.chasm.validator.error.FunctionValidatorError
 import io.github.charlietap.chasm.validator.error.ModuleValidatorError
 
 internal fun ValueTypeValidator(
-    context: CoreTypeValidationContext,
-    type: ValueType,
-): Result<Unit, ModuleValidatorError> =
-    ValueTypeValidator(
-        context = context,
-        type = type,
-        referenceTypeValidator = ::ReferenceTypeValidator,
-    )
-
-internal inline fun ValueTypeValidator(
-    context: CoreTypeValidationContext,
-    type: ValueType,
-    crossinline referenceTypeValidator: CoreTypeValidator<ReferenceType>,
+    @Suppress("UNUSED_PARAMETER") context: TypeContext,
+    type: TypeWord,
 ): Result<Unit, ModuleValidatorError> {
-    return when (type) {
-        is ValueType.Bottom,
-        is ValueType.Number,
-        is ValueType.Vector,
-        -> Ok(Unit)
-        is ValueType.Reference -> referenceTypeValidator(context, type.referenceType)
-    }
+    return if (type.isUnknown) Err(FunctionValidatorError.UnknownType) else Ok(Unit)
 }

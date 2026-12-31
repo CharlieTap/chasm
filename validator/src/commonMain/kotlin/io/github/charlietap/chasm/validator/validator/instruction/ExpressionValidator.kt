@@ -10,7 +10,6 @@ import io.github.charlietap.chasm.validator.ModuleValidator
 import io.github.charlietap.chasm.validator.context.ModuleValidationContext
 import io.github.charlietap.chasm.validator.context.scope.ExpressionScope
 import io.github.charlietap.chasm.validator.context.scope.NewScope
-import io.github.charlietap.chasm.validator.context.scope.Scope
 import io.github.charlietap.chasm.validator.error.ModuleValidatorError
 import io.github.charlietap.chasm.validator.error.TypeValidatorError
 import io.github.charlietap.chasm.validator.ext.expressionResultType
@@ -39,7 +38,7 @@ internal inline fun ExpressionValidator(
         }
 
         val resultType = scopedContext.expressionResultType().bind()
-        scopedContext.popValues(resultType.types).bind()
+        scopedContext.popValues(resultType).bind()
 
         if (scopedContext.operands.depth() != 0) {
             Err(TypeValidatorError.TypeMismatch)
