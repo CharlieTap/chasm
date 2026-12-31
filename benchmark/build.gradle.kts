@@ -25,6 +25,9 @@ benchmark {
         register("runtimeType") {
             include(".*RuntimeTypeBenchmark.*")
         }
+        register("cast") {
+            include(".*CastBenchmark.*")
+        }
         register("functionCall") {
             include(".*FunctionCallBenchmark.*")
         }
