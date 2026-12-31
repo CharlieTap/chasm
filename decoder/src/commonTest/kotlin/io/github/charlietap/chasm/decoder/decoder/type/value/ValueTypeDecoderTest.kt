@@ -6,11 +6,10 @@ import io.github.charlietap.chasm.decoder.decoder.type.vector.VECTOR_TYPE_128
 import io.github.charlietap.chasm.decoder.fixture.decoderContext
 import io.github.charlietap.chasm.decoder.reader.FakeUByteReader
 import io.github.charlietap.chasm.decoder.reader.FakeWasmBinaryReader
-import io.github.charlietap.chasm.type.AbstractHeapType
-import io.github.charlietap.chasm.type.NumberType
-import io.github.charlietap.chasm.type.ReferenceType
-import io.github.charlietap.chasm.type.ValueType
-import io.github.charlietap.chasm.type.VectorType
+import io.github.charlietap.chasm.fixture.type.table.abstractTypeWord
+import io.github.charlietap.chasm.fixture.type.table.i32TypeWord
+import io.github.charlietap.chasm.fixture.type.table.v128TypeWord
+import io.github.charlietap.chasm.type.table.TypeWord
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.fail
@@ -27,18 +26,18 @@ class ValueTypeDecoderTest {
 
         val numberTypes = NUMBER_TYPE_RANGE.map(UInt::toUByte)
 
-        val referenceTypeDecoder: CodeBodyDecoder<ReferenceType> = { _ ->
+        val referenceTypeDecoder: CodeBodyDecoder<TypeWord> = { _ ->
             fail("ReferenceTypeDecoder should not be called in this scenario")
         }
 
-        val expectedNumberType = NumberType.I32
-        val expectedValueType = ValueType.Number(expectedNumberType)
+        val expectedNumberType = i32TypeWord()
+        val expectedValueType = expectedNumberType
 
         numberTypes.forEach { numberTypeByte ->
 
             byte = numberTypeByte
 
-            val numberTypeDecoder: CodeBodyDecoder<NumberType> = { _context ->
+            val numberTypeDecoder: CodeBodyDecoder<TypeWord> = { _context ->
                 assertEquals(context, _context)
 
                 Ok(expectedNumberType)
@@ -66,15 +65,15 @@ class ValueTypeDecoderTest {
         )
         val context = decoderContext(reader)
 
-        val numberTypeDecoder: CodeBodyDecoder<NumberType> = { _ ->
+        val numberTypeDecoder: CodeBodyDecoder<TypeWord> = { _ ->
             fail("NumberTypeDecoder should not be called in this scenario")
         }
 
-        val referenceTypeDecoder: CodeBodyDecoder<ReferenceType> = { _ ->
+        val referenceTypeDecoder: CodeBodyDecoder<TypeWord> = { _ ->
             fail("ReferenceTypeDecoder should not be called in this scenario")
         }
 
-        val expectedValueType = ValueType.Vector(VectorType.V128)
+        val expectedValueType = v128TypeWord()
 
         val actual = ValueTypeDecoder(
             context = context,
@@ -90,12 +89,12 @@ class ValueTypeDecoderTest {
 
         val referenceTypes = REFERENCE_TYPE_RANGE.map(UInt::toUByte)
 
-        val numberTypeDecoder: CodeBodyDecoder<NumberType> = { _ ->
+        val numberTypeDecoder: CodeBodyDecoder<TypeWord> = { _ ->
             fail("NumberTypeDecoder should not be called in this scenario")
         }
 
-        val expectedReferenceType = ReferenceType.RefNull(AbstractHeapType.Func)
-        val expectedValueType = ValueType.Reference(expectedReferenceType)
+        val expectedReferenceType = abstractTypeWord(TypeWord.FUNC, nullable = true)
+        val expectedValueType = expectedReferenceType
 
         var byte: UByte = 0u
         val peekReader = FakeUByteReader { Ok(byte) }
@@ -106,7 +105,7 @@ class ValueTypeDecoderTest {
 
             byte = referenceTypeByte
 
-            val referenceTypeDecoder: CodeBodyDecoder<ReferenceType> = { _context ->
+            val referenceTypeDecoder: CodeBodyDecoder<TypeWord> = { _context ->
                 assertEquals(context, _context)
 
                 Ok(expectedReferenceType)

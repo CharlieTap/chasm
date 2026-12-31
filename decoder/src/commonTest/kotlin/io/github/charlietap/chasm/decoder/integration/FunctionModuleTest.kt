@@ -7,21 +7,22 @@ import io.github.charlietap.chasm.ast.instruction.NumericInstruction
 import io.github.charlietap.chasm.ast.module.Function
 import io.github.charlietap.chasm.ast.module.Index
 import io.github.charlietap.chasm.ast.module.Local
-import io.github.charlietap.chasm.ast.module.Type
 import io.github.charlietap.chasm.ast.module.Version
 import io.github.charlietap.chasm.decoder.WasmModuleDecoder
 import io.github.charlietap.chasm.fake.decoder.FakeSourceReader
 import io.github.charlietap.chasm.fixture.ast.module.module
 import io.github.charlietap.chasm.fixture.config.moduleConfig
-import io.github.charlietap.chasm.fixture.type.definedType
-import io.github.charlietap.chasm.fixture.type.f32ValueType
 import io.github.charlietap.chasm.fixture.type.i32ValueType
 import io.github.charlietap.chasm.fixture.type.i64ValueType
 import io.github.charlietap.chasm.fixture.type.recursiveType
 import io.github.charlietap.chasm.fixture.type.resultType
+import io.github.charlietap.chasm.fixture.type.table.f32TypeWord
+import io.github.charlietap.chasm.fixture.type.table.i32TypeWord
+import io.github.charlietap.chasm.fixture.type.table.i64TypeWord
+import io.github.charlietap.chasm.fixture.type.table.moduleTypes
+import io.github.charlietap.chasm.fixture.type.table.types
 import io.github.charlietap.chasm.type.CompositeType
 import io.github.charlietap.chasm.type.FunctionType
-import io.github.charlietap.chasm.type.RecursiveType
 import io.github.charlietap.chasm.type.SubType
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -58,20 +59,15 @@ class FunctionModuleTest {
                 ),
             ),
         )
-        val expectedType = Type(Index.TypeIndex(0u), expectedRecursiveType)
-        val expectedDefinedType = definedType(
-            expectedRecursiveType.copy(state = RecursiveType.State.CLOSED),
-        )
-
         val expectedFunction = Function(
             idx = Index.FunctionIndex(0u),
             typeIndex = Index.TypeIndex(0u),
             locals = listOf(
-                Local(Index.LocalIndex(0u), i32ValueType()),
-                Local(Index.LocalIndex(1u), i32ValueType()),
-                Local(Index.LocalIndex(2u), i32ValueType()),
-                Local(Index.LocalIndex(3u), i64ValueType()),
-                Local(Index.LocalIndex(4u), f32ValueType()),
+                Local(Index.LocalIndex(0u), i32TypeWord()),
+                Local(Index.LocalIndex(1u), i32TypeWord()),
+                Local(Index.LocalIndex(2u), i32TypeWord()),
+                Local(Index.LocalIndex(3u), i64TypeWord()),
+                Local(Index.LocalIndex(4u), f32TypeWord()),
             ),
             body = Expression(
                 listOf(
@@ -84,8 +80,7 @@ class FunctionModuleTest {
         val expected = Ok(
             module(
                 version = Version.One,
-                types = listOf(expectedType),
-                definedTypes = listOf(expectedDefinedType),
+                types = moduleTypes(listOf(expectedRecursiveType)),
                 imports = emptyList(),
                 functions = listOf(expectedFunction),
                 tables = emptyList(),

@@ -8,8 +8,7 @@ import io.github.charlietap.chasm.decoder.decoder.Decoder
 import io.github.charlietap.chasm.decoder.error.ComponentTypeDecodeError
 import io.github.charlietap.chasm.fixture.ast.component.definedTypeCoreTypeDefinition
 import io.github.charlietap.chasm.fixture.ast.component.moduleTypeCoreTypeDefinition
-import io.github.charlietap.chasm.fixture.type.functionRecursiveType
-import io.github.charlietap.chasm.type.RecursiveType
+import io.github.charlietap.chasm.fixture.type.table.types
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -19,9 +18,8 @@ class CoreTypeDefinitionDecoderTest {
     fun `delegates core module types to the module type decoder`() {
         val context = componentTypeDecoderContext(bytes(0x50))
 
-        val recursiveType = functionRecursiveType()
-        val recursiveTypeDecoder: Decoder<RecursiveType> = {
-            Ok(recursiveType)
+        val recursiveTypeDecoder: Decoder<Int> = {
+            Ok(7)
         }
 
         val moduleType = moduleTypeCoreTypeDefinition()
@@ -41,9 +39,8 @@ class CoreTypeDefinitionDecoderTest {
 
     @Test
     fun `delegates ordinary and prefixed core types to the recursive type decoder`() {
-        val recursiveType = functionRecursiveType()
-        val recursiveTypeDecoder: Decoder<RecursiveType> = {
-            Ok(recursiveType)
+        val recursiveTypeDecoder: Decoder<Int> = {
+            Ok(7)
         }
 
         val moduleType = moduleTypeCoreTypeDefinition()
@@ -68,7 +65,7 @@ class CoreTypeDefinitionDecoderTest {
             val context = componentTypeDecoderContext(bytes)
 
             val actual = decoder(context)
-            val expected = Ok(definedTypeCoreTypeDefinition(recursiveType))
+            val expected = Ok(definedTypeCoreTypeDefinition(id = 7))
 
             assertEquals(expected, actual)
         }
@@ -78,9 +75,8 @@ class CoreTypeDefinitionDecoderTest {
     fun `rejects a malformed temporary core subtype prefix`() {
         val context = componentTypeDecoderContext(bytes(0x00, 0x60))
 
-        val recursiveType = functionRecursiveType()
-        val recursiveTypeDecoder: Decoder<RecursiveType> = {
-            Ok(recursiveType)
+        val recursiveTypeDecoder: Decoder<Int> = {
+            Ok(7)
         }
 
         val moduleType = moduleTypeCoreTypeDefinition()

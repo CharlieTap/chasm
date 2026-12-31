@@ -7,13 +7,12 @@ import io.github.charlietap.chasm.decoder.decoder.Decoder
 import io.github.charlietap.chasm.decoder.decoder.type.MutabilityDecoder
 import io.github.charlietap.chasm.decoder.decoder.type.value.ValueTypeDecoder
 import io.github.charlietap.chasm.decoder.error.WasmDecodeError
-import io.github.charlietap.chasm.type.GlobalType
 import io.github.charlietap.chasm.type.Mutability
-import io.github.charlietap.chasm.type.ValueType
+import io.github.charlietap.chasm.type.table.TypeWord
 
 internal fun GlobalTypeDecoder(
     context: ModuleDecoderContext,
-): Result<GlobalType, WasmDecodeError> = GlobalTypeDecoder(
+): Result<TypeWord, WasmDecodeError> = GlobalTypeDecoder(
     context = context,
     valueTypeDecoder = ::ValueTypeDecoder,
     mutabilityDecoder = ::MutabilityDecoder,
@@ -21,10 +20,10 @@ internal fun GlobalTypeDecoder(
 
 internal inline fun GlobalTypeDecoder(
     context: ModuleDecoderContext,
-    crossinline valueTypeDecoder: Decoder<ValueType>,
+    crossinline valueTypeDecoder: Decoder<TypeWord>,
     crossinline mutabilityDecoder: Decoder<Mutability>,
-): Result<GlobalType, WasmDecodeError> = binding {
+): Result<TypeWord, WasmDecodeError> = binding {
     val valueType = valueTypeDecoder(context).bind()
     val mutability = mutabilityDecoder(context).bind()
-    GlobalType(valueType, mutability)
+    if (mutability == Mutability.Var) valueType.mutable() else valueType
 }

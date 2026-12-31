@@ -5,10 +5,10 @@ import io.github.charlietap.chasm.decoder.decoder.Decoder
 import io.github.charlietap.chasm.decoder.fixture.decoderContext
 import io.github.charlietap.chasm.decoder.reader.FakeWasmBinaryReader
 import io.github.charlietap.chasm.fixture.type.mutability
+import io.github.charlietap.chasm.fixture.type.table.typeWord
 import io.github.charlietap.chasm.fixture.type.valueType
-import io.github.charlietap.chasm.type.GlobalType
 import io.github.charlietap.chasm.type.Mutability
-import io.github.charlietap.chasm.type.ValueType
+import io.github.charlietap.chasm.type.table.TypeWord
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -20,8 +20,8 @@ class GlobalTypeDecoderTest {
         val reader = FakeWasmBinaryReader()
         val context = decoderContext(reader)
 
-        val valueType = valueType()
-        val valueTypeDecoder: Decoder<ValueType> = { _context ->
+        val valueType = typeWord()
+        val valueTypeDecoder: Decoder<TypeWord> = { _context ->
             assertEquals(context, _context)
             Ok(valueType)
         }
@@ -32,7 +32,7 @@ class GlobalTypeDecoderTest {
             Ok(mutability)
         }
 
-        val expected = Ok(GlobalType(valueType, mutability))
+        val expected = Ok(valueType.mutable())
 
         val actual = GlobalTypeDecoder(
             context,

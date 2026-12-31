@@ -4,22 +4,29 @@ import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.binding
 import io.github.charlietap.chasm.decoder.context.ModuleDecoderContext
-import io.github.charlietap.chasm.decoder.decoder.Decoder
+import io.github.charlietap.chasm.decoder.decoder.TypeDecoder
 import io.github.charlietap.chasm.decoder.decoder.type.aggregate.ArrayTypeDecoder
 import io.github.charlietap.chasm.decoder.decoder.type.aggregate.StructTypeDecoder
 import io.github.charlietap.chasm.decoder.decoder.type.function.FunctionTypeDecoder
 import io.github.charlietap.chasm.decoder.error.TypeDecodeError
 import io.github.charlietap.chasm.decoder.error.WasmDecodeError
-import io.github.charlietap.chasm.type.ArrayType
-import io.github.charlietap.chasm.type.CompositeType
-import io.github.charlietap.chasm.type.FunctionType
-import io.github.charlietap.chasm.type.StructType
+import io.github.charlietap.chasm.type.table.CompositeKind
+import io.github.charlietap.chasm.type.table.RecursiveTypeWriter
+
+internal typealias CompositeTypeDecoder =
+    (ModuleDecoderContext, RecursiveTypeWriter, Boolean, Int) -> Result<Unit, WasmDecodeError>
 
 internal fun CompositeTypeDecoder(
     context: ModuleDecoderContext,
-): Result<CompositeType, WasmDecodeError> =
+    writer: RecursiveTypeWriter,
+    final: Boolean,
+    superType: Int,
+): Result<Unit, WasmDecodeError> =
     CompositeTypeDecoder(
         context = context,
+        writer = writer,
+        final = final,
+        superType = superType,
         functionTypeDecoder = ::FunctionTypeDecoder,
         structTypeDecoder = ::StructTypeDecoder,
         arrayTypeDecoder = ::ArrayTypeDecoder,
@@ -27,15 +34,27 @@ internal fun CompositeTypeDecoder(
 
 internal inline fun CompositeTypeDecoder(
     context: ModuleDecoderContext,
-    crossinline functionTypeDecoder: Decoder<FunctionType>,
-    crossinline structTypeDecoder: Decoder<StructType>,
-    crossinline arrayTypeDecoder: Decoder<ArrayType>,
-): Result<CompositeType, WasmDecodeError> = binding {
+    writer: RecursiveTypeWriter,
+    final: Boolean,
+    superType: Int,
+    crossinline functionTypeDecoder: TypeDecoder,
+    crossinline structTypeDecoder: TypeDecoder,
+    crossinline arrayTypeDecoder: TypeDecoder,
+): Result<Unit, WasmDecodeError> = binding {
     when (val compositeTypeByte = context.reader.ubyte()) {
-        ARRAY_COMPOSITE_TYPE -> CompositeType.Array(arrayTypeDecoder(context).bind())
-        STRUCT_COMPOSITE_TYPE -> CompositeType.Struct(structTypeDecoder(context).bind())
-        FUNCTION_COMPOSITE_TYPE -> CompositeType.Function(functionTypeDecoder(context).bind())
-        else -> Err(TypeDecodeError.InvalidCompositeType(compositeTypeByte)).bind<CompositeType>()
+        ARRAY_COMPOSITE_TYPE -> {
+            writer.subType(CompositeKind.Array, final, superType)
+            arrayTypeDecoder(context, writer).bind()
+        }
+        STRUCT_COMPOSITE_TYPE -> {
+            writer.subType(CompositeKind.Struct, final, superType)
+            structTypeDecoder(context, writer).bind()
+        }
+        FUNCTION_COMPOSITE_TYPE -> {
+            writer.subType(CompositeKind.Function, final, superType)
+            functionTypeDecoder(context, writer).bind()
+        }
+        else -> Err(TypeDecodeError.InvalidCompositeType(compositeTypeByte)).bind<Unit>()
     }
 }
 

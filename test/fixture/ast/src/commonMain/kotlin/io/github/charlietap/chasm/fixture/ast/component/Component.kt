@@ -29,13 +29,17 @@ import io.github.charlietap.chasm.ast.component.Value
 import io.github.charlietap.chasm.ast.component.Version
 import io.github.charlietap.chasm.ast.module.Module
 import io.github.charlietap.chasm.fixture.ast.module.module
+import io.github.charlietap.chasm.fixture.type.table.types
+import io.github.charlietap.chasm.type.table.Types
 
 fun component(
     version: Version = componentVersion(),
+    coreTypes: Types = types(),
     definitions: List<Definition> = emptyList(),
     customs: List<Custom> = emptyList(),
 ) = Component(
     version = version,
+    coreTypes = coreTypes,
     definitions = definitions,
     customs = customs,
 )

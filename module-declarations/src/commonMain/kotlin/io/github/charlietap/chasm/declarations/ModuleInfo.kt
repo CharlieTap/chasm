@@ -6,6 +6,7 @@ import io.github.charlietap.chasm.declarations.transform.ExportMapper
 import io.github.charlietap.chasm.declarations.transform.ImportMapper
 import io.github.charlietap.chasm.embedding.shapes.ModuleInfo
 import io.github.charlietap.chasm.host.ModuleIndex
+import io.github.charlietap.chasm.type.table.PublicTypes
 
 @InternalChasmApi
 fun moduleInfo(
@@ -22,6 +23,7 @@ internal fun moduleInfo(
     exportMapper: ExportMapper,
 ): ModuleInfo {
 
+    val types = PublicTypes(module.types.types)
     var functionIndex = 0
     var tableIndex = 0
     var memoryIndex = 0
@@ -35,9 +37,9 @@ internal fun moduleInfo(
             is Import.Descriptor.Global -> ModuleIndex.GlobalIndex(globalIndex++)
             is Import.Descriptor.Tag -> ModuleIndex.TagIndex(tagIndex++)
         }
-        importMapper(module, import, index)
+        importMapper(module, types, import, index)
     }
-    val exports = module.exports.map { export -> exportMapper(module, export) }
+    val exports = module.exports.map { export -> exportMapper(module, types, export) }
 
     return ModuleInfo(imports, exports)
 }

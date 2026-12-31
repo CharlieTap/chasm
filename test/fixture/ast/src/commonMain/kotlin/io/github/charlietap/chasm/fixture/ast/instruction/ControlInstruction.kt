@@ -1,5 +1,6 @@
 package io.github.charlietap.chasm.fixture.ast.instruction
 
+import io.github.charlietap.chasm.ast.instruction.BlockType
 import io.github.charlietap.chasm.ast.instruction.ControlInstruction
 import io.github.charlietap.chasm.ast.module.Index
 import io.github.charlietap.chasm.fixture.ast.module.functionIndex
@@ -7,11 +8,9 @@ import io.github.charlietap.chasm.fixture.ast.module.labelIndex
 import io.github.charlietap.chasm.fixture.ast.module.tableIndex
 import io.github.charlietap.chasm.fixture.ast.module.tagIndex
 import io.github.charlietap.chasm.fixture.ast.module.typeIndex
-import io.github.charlietap.chasm.fixture.type.referenceType
-import io.github.charlietap.chasm.fixture.type.valueType
-import io.github.charlietap.chasm.type.BlockType
-import io.github.charlietap.chasm.type.ReferenceType
-import io.github.charlietap.chasm.type.ValueType
+import io.github.charlietap.chasm.fixture.type.table.referenceTypeWord
+import io.github.charlietap.chasm.fixture.type.table.typeWord
+import io.github.charlietap.chasm.type.table.TypeWord
 
 fun controlInstruction(): ControlInstruction = unreachableInstruction()
 
@@ -20,7 +19,7 @@ fun blockType(): BlockType = emptyBlockType()
 fun emptyBlockType() = BlockType.Empty
 
 fun valueBlockType(
-    valueType: ValueType = valueType(),
+    valueType: TypeWord = typeWord(),
 ) = BlockType.ValType(
     valueType = valueType,
 )
@@ -131,8 +130,8 @@ fun brOnNonNullInstruction(
 
 fun brOnCastInstruction(
     labelIndex: Index.LabelIndex = labelIndex(),
-    srcReferenceType: ReferenceType = referenceType(),
-    dstReferenceType: ReferenceType = referenceType(),
+    srcReferenceType: TypeWord = referenceTypeWord(),
+    dstReferenceType: TypeWord = referenceTypeWord(),
 ) = ControlInstruction.BrOnCast(
     labelIndex = labelIndex,
     srcReferenceType = srcReferenceType,
@@ -141,8 +140,8 @@ fun brOnCastInstruction(
 
 fun brOnCastFailInstruction(
     labelIndex: Index.LabelIndex = labelIndex(),
-    srcReferenceType: ReferenceType = referenceType(),
-    dstReferenceType: ReferenceType = referenceType(),
+    srcReferenceType: TypeWord = referenceTypeWord(),
+    dstReferenceType: TypeWord = referenceTypeWord(),
 ) = ControlInstruction.BrOnCastFail(
     labelIndex = labelIndex,
     srcReferenceType = srcReferenceType,

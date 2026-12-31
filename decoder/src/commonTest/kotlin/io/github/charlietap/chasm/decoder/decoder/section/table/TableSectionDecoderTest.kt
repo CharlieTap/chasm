@@ -10,6 +10,7 @@ import io.github.charlietap.chasm.decoder.decoder.vector.VectorDecoder
 import io.github.charlietap.chasm.decoder.fixture.decoderContext
 import io.github.charlietap.chasm.decoder.reader.FakeWasmBinaryReader
 import io.github.charlietap.chasm.decoder.section.TableSection
+import io.github.charlietap.chasm.fixture.type.table.canonicalTableType
 import io.github.charlietap.chasm.fixture.type.tableType
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -22,7 +23,7 @@ class TableSectionDecoderTest {
 
         val reader = FakeWasmBinaryReader()
         val context = decoderContext(reader)
-        val tableType = tableType()
+        val tableType = canonicalTableType()
         val table = Table(Index.TableIndex(0u), tableType, Expression.EMPTY)
         val expected = Ok(TableSection(listOf(table)))
 

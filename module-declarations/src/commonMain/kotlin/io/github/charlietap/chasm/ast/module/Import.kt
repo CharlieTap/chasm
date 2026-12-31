@@ -2,10 +2,9 @@ package io.github.charlietap.chasm.ast.module
 
 import io.github.charlietap.chasm.InternalChasmApi
 import io.github.charlietap.chasm.ast.value.NameValue
-import io.github.charlietap.chasm.type.GlobalType
 import io.github.charlietap.chasm.type.MemoryType
-import io.github.charlietap.chasm.type.TableType
-import io.github.charlietap.chasm.type.TagType
+import io.github.charlietap.chasm.type.table.CanonicalTableType
+import io.github.charlietap.chasm.type.table.TypeWord
 import kotlin.jvm.JvmInline
 
 @InternalChasmApi
@@ -20,15 +19,15 @@ data class Import(
         value class Function(val typeIndex: Index.TypeIndex) : Descriptor
 
         @JvmInline
-        value class Table(val type: TableType) : Descriptor
+        value class Table(val type: CanonicalTableType) : Descriptor
 
         @JvmInline
         value class Memory(val type: MemoryType) : Descriptor
 
         @JvmInline
-        value class Global(val type: GlobalType) : Descriptor
+        value class Global(val type: TypeWord) : Descriptor
 
         @JvmInline
-        value class Tag(val type: TagType) : Descriptor
+        value class Tag(val type: ModuleTagType) : Descriptor
     }
 }

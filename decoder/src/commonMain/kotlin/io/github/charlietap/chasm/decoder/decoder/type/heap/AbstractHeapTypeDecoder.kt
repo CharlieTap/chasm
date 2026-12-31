@@ -6,25 +6,16 @@ import com.github.michaelbull.result.binding
 import io.github.charlietap.chasm.decoder.context.CodeBodyDecoderContext
 import io.github.charlietap.chasm.decoder.error.TypeDecodeError
 import io.github.charlietap.chasm.decoder.error.WasmDecodeError
-import io.github.charlietap.chasm.type.AbstractHeapType
+import io.github.charlietap.chasm.type.table.TypeWord
 
 internal fun AbstractHeapTypeDecoder(
     context: CodeBodyDecoderContext,
-): Result<AbstractHeapType, WasmDecodeError> = binding {
-    when (val encoded = context.reader.ubyte()) {
-        HEAP_TYPE_EXCEPTION -> AbstractHeapType.Exception
-        HEAP_TYPE_ARRAY -> AbstractHeapType.Array
-        HEAP_TYPE_STRUCT -> AbstractHeapType.Struct
-        HEAP_TYPE_I31 -> AbstractHeapType.I31
-        HEAP_TYPE_EQ -> AbstractHeapType.Eq
-        HEAP_TYPE_ANY -> AbstractHeapType.Any
-        HEAP_TYPE_EXTERN -> AbstractHeapType.Extern
-        HEAP_TYPE_FUNC -> AbstractHeapType.Func
-        HEAP_TYPE_NONE -> AbstractHeapType.None
-        HEAP_TYPE_NO_EXTERN -> AbstractHeapType.NoExtern
-        HEAP_TYPE_NO_FUNC -> AbstractHeapType.NoFunc
-        HEAP_TYPE_NO_EXCEPTION -> AbstractHeapType.NoException
-        else -> Err(TypeDecodeError.InvalidHeapType(encoded)).bind<AbstractHeapType>()
+): Result<TypeWord, WasmDecodeError> = binding {
+    val encoded = context.reader.ubyte()
+    if (encoded in ABSTRACT_HEAP_TYPE_RANGE) {
+        TypeWord.abstract(encoded.toInt(), nullable = false)
+    } else {
+        Err(TypeDecodeError.InvalidHeapType(encoded)).bind<TypeWord>()
     }
 }
 

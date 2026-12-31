@@ -2,6 +2,7 @@ package io.github.charlietap.chasm.decoder.decoder.instruction.control
 
 import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.Result
+import io.github.charlietap.chasm.ast.instruction.BlockType
 import io.github.charlietap.chasm.decoder.decoder.CodeBodyDecoder
 import io.github.charlietap.chasm.decoder.decoder.type.value.NUMBER_TYPE_RANGE
 import io.github.charlietap.chasm.decoder.decoder.type.value.REFERENCE_TYPE_RANGE
@@ -13,9 +14,8 @@ import io.github.charlietap.chasm.decoder.fixture.ioError
 import io.github.charlietap.chasm.decoder.reader.FakeUByteReader
 import io.github.charlietap.chasm.decoder.reader.FakeWasmBinaryReader
 import io.github.charlietap.chasm.decoder.reader.IOErrorWasmFileReader
-import io.github.charlietap.chasm.fixture.type.i32ValueType
-import io.github.charlietap.chasm.type.BlockType
-import io.github.charlietap.chasm.type.ValueType
+import io.github.charlietap.chasm.fixture.type.table.i32TypeWord
+import io.github.charlietap.chasm.type.table.TypeWord
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -61,11 +61,11 @@ class BlockTypeDecoderTest {
         val reader = FakeWasmBinaryReader(fakePeekReader = { peekReader })
         val context = decoderContext(reader)
 
-        val valueTypeDecoder: CodeBodyDecoder<ValueType> = { _ ->
-            Ok(i32ValueType())
+        val valueTypeDecoder: CodeBodyDecoder<TypeWord> = { _ ->
+            Ok(i32TypeWord())
         }
 
-        val expected = Ok(BlockType.ValType(i32ValueType()))
+        val expected = Ok(BlockType.ValType(i32TypeWord()))
 
         valueTypes.forEach { _ ->
             val actual = BlockTypeDecoder(context, valueTypeDecoder)

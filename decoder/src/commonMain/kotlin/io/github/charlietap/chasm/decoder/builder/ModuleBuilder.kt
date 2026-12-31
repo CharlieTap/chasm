@@ -18,7 +18,6 @@ import io.github.charlietap.chasm.ast.module.NameData
 import io.github.charlietap.chasm.ast.module.StartFunction
 import io.github.charlietap.chasm.ast.module.Table
 import io.github.charlietap.chasm.ast.module.Tag
-import io.github.charlietap.chasm.ast.module.Type
 import io.github.charlietap.chasm.ast.module.Uninterpreted
 import io.github.charlietap.chasm.ast.module.Version
 import io.github.charlietap.chasm.ast.value.NameValue
@@ -28,11 +27,10 @@ import io.github.charlietap.chasm.decoder.decoder.section.function.FunctionHeade
 import io.github.charlietap.chasm.decoder.error.ModuleDecodeError
 import io.github.charlietap.chasm.decoder.error.SectionDecodeError
 import io.github.charlietap.chasm.decoder.error.WasmDecodeError
-import io.github.charlietap.chasm.type.DefinedType
+import io.github.charlietap.chasm.type.table.ModuleTypes
 
 internal class ModuleBuilder(private val version: Version) {
-    private var types: MutableList<Type> = []
-    private var definedTypes: MutableList<DefinedType> = []
+    private var types: ModuleTypes = ModuleTypes.Empty
     private var functionHeaders: MutableList<FunctionHeader> = []
     private var functionBodies: MutableList<FunctionBody> = []
     private var tables: MutableList<Table> = []
@@ -48,13 +46,7 @@ internal class ModuleBuilder(private val version: Version) {
     private var customPayloads: MutableList<UByteArray> = []
     private var dataCount: UInt? = null
 
-    fun types(
-        types: List<Type>,
-        definedTypes: List<DefinedType>,
-    ) = apply {
-        this.types += types
-        this.definedTypes += definedTypes
-    }
+    fun types(types: ModuleTypes) = apply { this.types = types }
 
     fun imports(imports: List<Import>) = apply { this.imports += imports }
 
@@ -100,7 +92,6 @@ internal class ModuleBuilder(private val version: Version) {
         return Module(
             version = version,
             types = types,
-            definedTypes = definedTypes,
             functions = functionHeaders.map { header ->
                 Function(
                     Index.FunctionIndex(functionImports.toUInt() + header.idx.idx),
@@ -156,7 +147,6 @@ internal class ModuleBuilder(private val version: Version) {
         Module(
             version = version,
             types = types,
-            definedTypes = definedTypes,
             functions = functions,
             tables = tables,
             memories = memories,

@@ -3,21 +3,24 @@ package io.github.charlietap.chasm.decoder.decoder.type.recursive
 import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.binding
 import io.github.charlietap.chasm.ast.module.Index
+import io.github.charlietap.chasm.ast.module.toInt
 import io.github.charlietap.chasm.decoder.context.ModuleDecoderContext
 import io.github.charlietap.chasm.decoder.decoder.Decoder
 import io.github.charlietap.chasm.decoder.decoder.section.index.TypeIndexDecoder
 import io.github.charlietap.chasm.decoder.decoder.type.composite.CompositeTypeDecoder
 import io.github.charlietap.chasm.decoder.decoder.vector.VectorDecoder
 import io.github.charlietap.chasm.decoder.error.WasmDecodeError
-import io.github.charlietap.chasm.type.CompositeType
-import io.github.charlietap.chasm.type.ConcreteHeapType
-import io.github.charlietap.chasm.type.SubType
+import io.github.charlietap.chasm.type.table.RecursiveTypeWriter
+import io.github.charlietap.chasm.type.table.Rejection
+import io.github.charlietap.chasm.type.table.Types
 
 internal fun SubTypeDecoder(
     context: ModuleDecoderContext,
-): Result<SubType, WasmDecodeError> =
+    writer: RecursiveTypeWriter,
+): Result<Unit, WasmDecodeError> =
     SubTypeDecoder(
         context = context,
+        writer = writer,
         typeIndexDecoder = ::TypeIndexDecoder,
         vectorDecoder = ::VectorDecoder,
         compositeTypeDecoder = ::CompositeTypeDecoder,
@@ -25,37 +28,27 @@ internal fun SubTypeDecoder(
 
 internal inline fun SubTypeDecoder(
     context: ModuleDecoderContext,
+    writer: RecursiveTypeWriter,
     noinline typeIndexDecoder: Decoder<Index.TypeIndex>,
     crossinline vectorDecoder: VectorDecoder<Index.TypeIndex>,
-    crossinline compositeTypeDecoder: Decoder<CompositeType>,
-): Result<SubType, WasmDecodeError> = binding {
-    when (
-        context.reader
-            .peekUByte()
-    ) {
-        OPEN_SUB_TYPE -> {
+    crossinline compositeTypeDecoder: CompositeTypeDecoder,
+): Result<Unit, WasmDecodeError> = binding {
+    val encoded = context.reader
+        .peekUByte()
+
+    val superType = when (encoded) {
+        OPEN_SUB_TYPE, FINAL_SUB_TYPE -> {
             context.reader.ubyte() // consume byte
-            val typeIndices = vectorDecoder(context, typeIndexDecoder).bind()
-            val heapTypes = typeIndices.vector.map {
-                ConcreteHeapType.TypeIndex(it.idx.toInt())
+            val superTypes = vectorDecoder(context, typeIndexDecoder).bind().vector
+            if (superTypes.size > 1) {
+                writer.reject(Rejection.TooManySuperTypes)
             }
-            val compositeType = compositeTypeDecoder(context).bind()
-            SubType.Open(heapTypes, compositeType)
+            superTypes.firstOrNull()?.let { typeIndex -> context.types.id(typeIndex.toInt()) }
         }
-        FINAL_SUB_TYPE -> {
-            context.reader.ubyte() // consume byte
-            val typeIndices = vectorDecoder(context, typeIndexDecoder).bind()
-            val heapTypes = typeIndices.vector.map {
-                ConcreteHeapType.TypeIndex(it.idx.toInt())
-            }
-            val compositeType = compositeTypeDecoder(context).bind()
-            SubType.Final(heapTypes, compositeType)
-        }
-        else -> {
-            val compositeType = compositeTypeDecoder(context).bind()
-            SubType.Final(emptyList(), compositeType)
-        }
+        else -> null
     }
+
+    compositeTypeDecoder(context, writer, encoded != OPEN_SUB_TYPE, superType ?: Types.NO_SUPER_TYPE).bind()
 }
 
 internal const val OPEN_SUB_TYPE: UByte = 0x50u

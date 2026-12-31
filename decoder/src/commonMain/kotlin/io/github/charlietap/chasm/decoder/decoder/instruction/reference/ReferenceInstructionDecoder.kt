@@ -10,7 +10,7 @@ import io.github.charlietap.chasm.decoder.decoder.CodeBodyDecoder
 import io.github.charlietap.chasm.decoder.decoder.type.heap.HeapTypeDecoder
 import io.github.charlietap.chasm.decoder.error.InstructionDecodeError
 import io.github.charlietap.chasm.decoder.error.WasmDecodeError
-import io.github.charlietap.chasm.type.HeapType
+import io.github.charlietap.chasm.type.table.TypeWord
 
 internal fun ReferenceInstructionDecoder(
     context: CodeBodyDecoderContext,
@@ -22,12 +22,12 @@ internal fun ReferenceInstructionDecoder(
 
 internal inline fun ReferenceInstructionDecoder(
     context: CodeBodyDecoderContext,
-    crossinline heapTypeDecoder: CodeBodyDecoder<HeapType>,
+    crossinline heapTypeDecoder: CodeBodyDecoder<TypeWord>,
 ): Result<ReferenceInstruction, WasmDecodeError> = binding {
     when (val opcode = context.reader.ubyte()) {
         REF_NULL -> {
             val heapType = heapTypeDecoder(context).bind()
-            ReferenceInstruction.RefNull(heapType)
+            ReferenceInstruction.RefNull(heapType.nullable())
         }
         REF_ISNULL -> {
             ReferenceInstruction.RefIsNull

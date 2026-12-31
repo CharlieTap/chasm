@@ -22,10 +22,10 @@ import io.github.charlietap.chasm.decoder.decoder.vector.ReaderVectorDecoder
 import io.github.charlietap.chasm.decoder.error.ComponentCanonicalDecodeError
 import io.github.charlietap.chasm.decoder.error.ComponentDecodeError
 import io.github.charlietap.chasm.decoder.error.WasmDecodeError
+import io.github.charlietap.chasm.type.table.TypeWord
 import io.github.charlietap.chasm.ast.module.Index.FunctionIndex as ModuleFunctionIndex
 import io.github.charlietap.chasm.ast.module.Index.MemoryIndex as ModuleMemoryIndex
 import io.github.charlietap.chasm.ast.module.Index.TableIndex as ModuleTableIndex
-import io.github.charlietap.chasm.type.ValueType as CoreValueType
 
 internal fun CanonicalDefinitionDecoder(
     context: ComponentDecoderContext,
@@ -63,7 +63,7 @@ internal inline fun CanonicalDefinitionDecoder(
     crossinline moduleTableIndexDecoder: ComponentDecoder<ModuleTableIndex>,
     noinline canonicalOptionDecoder: ComponentDecoder<CanonicalOption>,
     crossinline optionVectorDecoder: ComponentVectorDecoder<CanonicalOption>,
-    crossinline coreValueTypeDecoder: ComponentDecoder<CoreValueType>,
+    crossinline coreValueTypeDecoder: ComponentDecoder<TypeWord>,
     crossinline resultListDecoder: ComponentDecoder<ValueType?>,
     crossinline asyncFlagDecoder: ComponentDecoder<Boolean>,
     crossinline cancellableFlagDecoder: ComponentDecoder<Boolean>,

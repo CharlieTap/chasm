@@ -2,11 +2,11 @@ package io.github.charlietap.chasm.declarations
 
 import io.github.charlietap.chasm.InternalChasmApi
 import io.github.charlietap.chasm.ast.module.Index
-import io.github.charlietap.chasm.type.ReferenceType
+import io.github.charlietap.chasm.type.table.TypeWord
 
 @InternalChasmApi
 data class ElementSegmentDeclaration(
-    val type: ReferenceType,
+    val type: TypeWord,
     val initExpressions: List<ConstantExpression>,
     val mode: Mode,
 ) {

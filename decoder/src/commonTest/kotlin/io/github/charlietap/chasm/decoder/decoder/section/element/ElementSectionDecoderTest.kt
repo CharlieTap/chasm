@@ -10,8 +10,8 @@ import io.github.charlietap.chasm.decoder.fixture.decoderContext
 import io.github.charlietap.chasm.decoder.section.ElementSection
 import io.github.charlietap.chasm.fixture.ast.module.elementIndex
 import io.github.charlietap.chasm.fixture.ast.module.elementSegment
-import io.github.charlietap.chasm.fixture.type.refNullReferenceType
-import io.github.charlietap.chasm.type.AbstractHeapType
+import io.github.charlietap.chasm.fixture.type.table.abstractTypeWord
+import io.github.charlietap.chasm.type.table.TypeWord
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.fail
@@ -23,14 +23,14 @@ class ElementSectionDecoderTest {
 
         val segment1 = elementSegment(
             idx = elementIndex(0u),
-            type = refNullReferenceType(AbstractHeapType.Func),
+            type = abstractTypeWord(TypeWord.FUNC, nullable = true),
             initExpressions = emptyList(),
             mode = ElementSegment.Mode.Passive,
         )
 
         val segment2 = elementSegment(
             idx = elementIndex(0u),
-            type = refNullReferenceType(AbstractHeapType.Func),
+            type = abstractTypeWord(TypeWord.FUNC, nullable = true),
             initExpressions = emptyList(),
             mode = ElementSegment.Mode.Passive,
         )

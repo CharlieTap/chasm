@@ -23,6 +23,7 @@ import io.github.charlietap.chasm.decoder.decoder.component.sort.CoreSort
 import io.github.charlietap.chasm.decoder.decoder.name.NameValueDecoder
 import io.github.charlietap.chasm.decoder.error.ComponentDecodeError
 import io.github.charlietap.chasm.decoder.error.WasmDecodeError
+import io.github.charlietap.chasm.type.table.TypeWord
 import io.github.charlietap.chasm.ast.module.Index.TypeIndex as ModuleTypeIndex
 
 internal fun AliasDefinitionDecoder(
@@ -48,12 +49,20 @@ internal inline fun AliasDefinitionDecoder(
         ALIAS_CORE_INSTANCE_EXPORT -> {
             val instance = ComponentModuleInstanceIndex(context.reader.uint())
             val name = nameDecoder(context).bind()
-            AliasDefinition.CoreInstanceExport(coreInstanceExportTarget(sort, instance, name).bind())
+            val target = coreInstanceExportTarget(sort, instance, name).bind()
+            if (target is CoreInstanceExportAliasTarget.Type) {
+                context.moduleContext.types.declare(TypeWord.UNKNOWN_ID)
+            }
+            AliasDefinition.CoreInstanceExport(target)
         }
         ALIAS_OUTER -> {
             val count = context.reader.uint()
             val index = context.reader.uint()
-            AliasDefinition.Outer(outerAliasTarget(sort, count, index).bind())
+            val target = outerAliasTarget(sort, count, index).bind()
+            if (target is OuterAliasTarget.CoreType) {
+                context.declareOuterCoreType(count, index.toInt())
+            }
+            AliasDefinition.Outer(target)
         }
         else -> Err(ComponentDecodeError.UnknownAlias(opcode)).bind<AliasDefinition>()
     }

@@ -6,7 +6,7 @@ import io.github.charlietap.chasm.decoder.context.CodeBodyDecoderContext
 import io.github.charlietap.chasm.decoder.decoder.CodeBodyDecoder
 import io.github.charlietap.chasm.decoder.decoder.type.value.ValueTypeDecoder
 import io.github.charlietap.chasm.decoder.error.WasmDecodeError
-import io.github.charlietap.chasm.type.ValueType
+import io.github.charlietap.chasm.type.table.TypeWord
 
 internal fun LocalEntryDecoder(
     context: CodeBodyDecoderContext,
@@ -18,7 +18,7 @@ internal fun LocalEntryDecoder(
 
 internal inline fun LocalEntryDecoder(
     context: CodeBodyDecoderContext,
-    crossinline valueTypeDecoder: CodeBodyDecoder<ValueType>,
+    crossinline valueTypeDecoder: CodeBodyDecoder<TypeWord>,
 ): Result<LocalEntry, WasmDecodeError> = binding {
 
     val count = context.reader.uint()

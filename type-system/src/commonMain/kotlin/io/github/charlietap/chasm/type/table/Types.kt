@@ -174,6 +174,14 @@ class Types internal constructor() {
         return ints
     }
 
+    override fun equals(other: Any?): Boolean {
+        return this === other || other is Types && toInts().contentEquals(other.toInts())
+    }
+
+    override fun hashCode(): Int {
+        return toInts().contentHashCode()
+    }
+
     internal fun appendSuperTypes(id: Int) {
 
         val superType = superType(id)

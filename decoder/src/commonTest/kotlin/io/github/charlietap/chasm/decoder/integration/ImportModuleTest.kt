@@ -8,10 +8,8 @@ import io.github.charlietap.chasm.ast.value.NameValue
 import io.github.charlietap.chasm.decoder.WasmModuleDecoder
 import io.github.charlietap.chasm.fake.decoder.FakeSourceReader
 import io.github.charlietap.chasm.fixture.ast.module.module
-import io.github.charlietap.chasm.fixture.ast.module.type
 import io.github.charlietap.chasm.fixture.ast.module.typeIndex
 import io.github.charlietap.chasm.fixture.config.moduleConfig
-import io.github.charlietap.chasm.fixture.type.definedType
 import io.github.charlietap.chasm.fixture.type.finalSubType
 import io.github.charlietap.chasm.fixture.type.functionCompositeType
 import io.github.charlietap.chasm.fixture.type.i32AddressType
@@ -20,14 +18,14 @@ import io.github.charlietap.chasm.fixture.type.limits
 import io.github.charlietap.chasm.fixture.type.memoryType
 import io.github.charlietap.chasm.fixture.type.recursiveType
 import io.github.charlietap.chasm.fixture.type.resultType
-import io.github.charlietap.chasm.type.AbstractHeapType
+import io.github.charlietap.chasm.fixture.type.table.abstractTypeWord
+import io.github.charlietap.chasm.fixture.type.table.i32TypeWord
+import io.github.charlietap.chasm.fixture.type.table.moduleTypes
+import io.github.charlietap.chasm.fixture.type.table.types
 import io.github.charlietap.chasm.type.FunctionType
-import io.github.charlietap.chasm.type.GlobalType
 import io.github.charlietap.chasm.type.Limits
-import io.github.charlietap.chasm.type.Mutability
-import io.github.charlietap.chasm.type.RecursiveType
-import io.github.charlietap.chasm.type.ReferenceType
-import io.github.charlietap.chasm.type.TableType
+import io.github.charlietap.chasm.type.table.CanonicalTableType
+import io.github.charlietap.chasm.type.table.TypeWord
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -52,27 +50,16 @@ class ImportModuleTest {
                     compositeType = functionCompositeType(expectedFunctionType),
                 ),
             ),
-            state = RecursiveType.State.SYNTAX,
         )
 
         val expectedTypeIndex = typeIndex(0u)
-        val expectedType = type(
-            idx = typeIndex(0u),
-            recursiveType = expectedRecursiveType,
-        )
-        val expectedDefinedType = definedType(
-            expectedRecursiveType.copy(
-                state = RecursiveType.State.CLOSED,
-            ),
-        )
-
         val expectedFunctionImport = Import(
             moduleName = NameValue("env"),
             entityName = NameValue("externalFunction"),
             descriptor = Import.Descriptor.Function(expectedTypeIndex),
         )
 
-        val expectedTableType = TableType(i32AddressType(), ReferenceType.RefNull(AbstractHeapType.Func), Limits(1u, 2u))
+        val expectedTableType = CanonicalTableType(i32AddressType(), abstractTypeWord(TypeWord.FUNC, nullable = true), Limits(1u, 2u))
 
         val expectedTableImport = Import(
             moduleName = NameValue("env"),
@@ -88,10 +75,7 @@ class ImportModuleTest {
             descriptor = Import.Descriptor.Memory(expectedMemoryType),
         )
 
-        val expectedGlobalType = GlobalType(
-            i32ValueType(),
-            Mutability.Const,
-        )
+        val expectedGlobalType = i32TypeWord()
 
         val expectedGlobalImport = Import(
             moduleName = NameValue("env"),
@@ -102,8 +86,7 @@ class ImportModuleTest {
         val expected = Ok(
             module(
                 version = Version.One,
-                types = listOf(expectedType),
-                definedTypes = listOf(expectedDefinedType),
+                types = moduleTypes(listOf(expectedRecursiveType)),
                 imports = listOf(
                     expectedFunctionImport,
                     expectedTableImport,

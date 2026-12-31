@@ -6,18 +6,17 @@ import io.github.charlietap.chasm.ast.instruction.Expression
 import io.github.charlietap.chasm.ast.module.Function
 import io.github.charlietap.chasm.ast.module.Index
 import io.github.charlietap.chasm.ast.module.StartFunction
-import io.github.charlietap.chasm.ast.module.Type
 import io.github.charlietap.chasm.ast.module.Version
 import io.github.charlietap.chasm.decoder.WasmModuleDecoder
 import io.github.charlietap.chasm.fake.decoder.FakeSourceReader
 import io.github.charlietap.chasm.fixture.ast.module.module
 import io.github.charlietap.chasm.fixture.config.moduleConfig
-import io.github.charlietap.chasm.fixture.type.definedType
 import io.github.charlietap.chasm.fixture.type.recursiveType
 import io.github.charlietap.chasm.fixture.type.resultType
+import io.github.charlietap.chasm.fixture.type.table.moduleTypes
+import io.github.charlietap.chasm.fixture.type.table.types
 import io.github.charlietap.chasm.type.CompositeType
 import io.github.charlietap.chasm.type.FunctionType
-import io.github.charlietap.chasm.type.RecursiveType
 import io.github.charlietap.chasm.type.SubType
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -44,11 +43,6 @@ class StartModuleTest {
                 ),
             ),
         )
-        val expectedType = Type(Index.TypeIndex(0u), expectedRecursiveType)
-        val expectedDefinedType = definedType(
-            expectedRecursiveType.copy(state = RecursiveType.State.CLOSED),
-        )
-
         val expectedFunction = Function(
             idx = Index.FunctionIndex(0u),
             typeIndex = Index.TypeIndex(0u),
@@ -61,8 +55,7 @@ class StartModuleTest {
         val expected = Ok(
             module(
                 version = Version.One,
-                types = listOf(expectedType),
-                definedTypes = listOf(expectedDefinedType),
+                types = moduleTypes(listOf(expectedRecursiveType)),
                 imports = emptyList(),
                 functions = listOf(expectedFunction),
                 tables = emptyList(),

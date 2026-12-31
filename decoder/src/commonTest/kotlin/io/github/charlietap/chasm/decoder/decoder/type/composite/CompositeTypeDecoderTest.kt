@@ -1,16 +1,12 @@
 package io.github.charlietap.chasm.decoder.decoder.type.composite
 
 import com.github.michaelbull.result.Ok
-import io.github.charlietap.chasm.decoder.decoder.Decoder
+import io.github.charlietap.chasm.decoder.decoder.TypeDecoder
 import io.github.charlietap.chasm.decoder.fixture.decoderContext
 import io.github.charlietap.chasm.decoder.reader.FakeUByteReader
-import io.github.charlietap.chasm.fixture.type.arrayType
-import io.github.charlietap.chasm.fixture.type.functionType
-import io.github.charlietap.chasm.fixture.type.structType
-import io.github.charlietap.chasm.type.ArrayType
-import io.github.charlietap.chasm.type.CompositeType
-import io.github.charlietap.chasm.type.FunctionType
-import io.github.charlietap.chasm.type.StructType
+import io.github.charlietap.chasm.type.table.CompositeKind
+import io.github.charlietap.chasm.type.table.TypeCanonicalizer
+import io.github.charlietap.chasm.type.table.Types
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.fail
@@ -23,22 +19,27 @@ class CompositeTypeDecoderTest {
         val reader = FakeUByteReader { Ok(ARRAY_COMPOSITE_TYPE) }
         val context = decoderContext(reader)
 
-        val arrayType = arrayType()
-        val arrayTypeDecoder: Decoder<ArrayType> = { _context ->
+        val canonicalizer = TypeCanonicalizer()
+        val arrayTypeDecoder: TypeDecoder = { _context, _ ->
             assertEquals(context, _context)
-            Ok(arrayType)
+            Ok(Unit)
         }
 
-        val expected = Ok(CompositeType.Array(arrayType))
+        val id = canonicalizer.recursiveType(1) {
+            val actual = CompositeTypeDecoder(
+                context,
+                this,
+                false,
+                Types.NO_SUPER_TYPE,
+                functionTypeDecoder(),
+                structTypeDecoder(),
+                arrayTypeDecoder,
+            )
+            assertEquals(Ok(Unit), actual)
+            endSubType()
+        }
 
-        val actual = CompositeTypeDecoder(
-            context,
-            functionTypeDecoder(),
-            structTypeDecoder(),
-            arrayTypeDecoder,
-        )
-
-        assertEquals(expected, actual)
+        assertEquals(CompositeKind.Array, canonicalizer.types.compositeKind(id))
     }
 
     @Test
@@ -47,22 +48,27 @@ class CompositeTypeDecoderTest {
         val reader = FakeUByteReader { Ok(FUNCTION_COMPOSITE_TYPE) }
         val context = decoderContext(reader)
 
-        val functionType = functionType()
-        val functionTypeDecoder: Decoder<FunctionType> = { _context ->
+        val canonicalizer = TypeCanonicalizer()
+        val functionTypeDecoder: TypeDecoder = { _context, _ ->
             assertEquals(context, _context)
-            Ok(functionType)
+            Ok(Unit)
         }
 
-        val expected = Ok(CompositeType.Function(functionType))
+        val id = canonicalizer.recursiveType(1) {
+            val actual = CompositeTypeDecoder(
+                context,
+                this,
+                false,
+                Types.NO_SUPER_TYPE,
+                functionTypeDecoder,
+                structTypeDecoder(),
+                arrayTypeDecoder(),
+            )
+            assertEquals(Ok(Unit), actual)
+            endSubType()
+        }
 
-        val actual = CompositeTypeDecoder(
-            context,
-            functionTypeDecoder,
-            structTypeDecoder(),
-            arrayTypeDecoder(),
-        )
-
-        assertEquals(expected, actual)
+        assertEquals(CompositeKind.Function, canonicalizer.types.compositeKind(id))
     }
 
     @Test
@@ -71,34 +77,39 @@ class CompositeTypeDecoderTest {
         val reader = FakeUByteReader { Ok(STRUCT_COMPOSITE_TYPE) }
         val context = decoderContext(reader)
 
-        val structType = structType()
-        val structTypeDecoder: Decoder<StructType> = { _context ->
+        val canonicalizer = TypeCanonicalizer()
+        val structTypeDecoder: TypeDecoder = { _context, _ ->
             assertEquals(context, _context)
-            Ok(structType)
+            Ok(Unit)
         }
 
-        val expected = Ok(CompositeType.Struct(structType))
+        val id = canonicalizer.recursiveType(1) {
+            val actual = CompositeTypeDecoder(
+                context,
+                this,
+                false,
+                Types.NO_SUPER_TYPE,
+                functionTypeDecoder(),
+                structTypeDecoder,
+                arrayTypeDecoder(),
+            )
+            assertEquals(Ok(Unit), actual)
+            endSubType()
+        }
 
-        val actual = CompositeTypeDecoder(
-            context,
-            functionTypeDecoder(),
-            structTypeDecoder,
-            arrayTypeDecoder(),
-        )
-
-        assertEquals(expected, actual)
+        assertEquals(CompositeKind.Struct, canonicalizer.types.compositeKind(id))
     }
 
     companion object {
-        private fun arrayTypeDecoder(): Decoder<ArrayType> = { _ ->
+        private fun arrayTypeDecoder(): TypeDecoder = { _, _ ->
             fail("ArrayTypeDecoder should not be called in this scenario")
         }
 
-        private fun functionTypeDecoder(): Decoder<FunctionType> = { _ ->
+        private fun functionTypeDecoder(): TypeDecoder = { _, _ ->
             fail("FunctionTypeDecoder should not be called in this scenario")
         }
 
-        private fun structTypeDecoder(): Decoder<StructType> = { _ ->
+        private fun structTypeDecoder(): TypeDecoder = { _, _ ->
             fail("StructTypeDecoder should not be called in this scenario")
         }
     }

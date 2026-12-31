@@ -6,13 +6,12 @@ import io.github.charlietap.chasm.decoder.context.ModuleDecoderContext
 import io.github.charlietap.chasm.decoder.decoder.Decoder
 import io.github.charlietap.chasm.decoder.decoder.type.MutabilityDecoder
 import io.github.charlietap.chasm.decoder.error.WasmDecodeError
-import io.github.charlietap.chasm.type.FieldType
 import io.github.charlietap.chasm.type.Mutability
-import io.github.charlietap.chasm.type.StorageType
+import io.github.charlietap.chasm.type.table.TypeWord
 
 internal fun FieldTypeDecoder(
     context: ModuleDecoderContext,
-): Result<FieldType, WasmDecodeError> =
+): Result<TypeWord, WasmDecodeError> =
     FieldTypeDecoder(
         context = context,
         storageTypeDecoder = ::StorageTypeDecoder,
@@ -21,11 +20,11 @@ internal fun FieldTypeDecoder(
 
 internal inline fun FieldTypeDecoder(
     context: ModuleDecoderContext,
-    crossinline storageTypeDecoder: Decoder<StorageType>,
+    crossinline storageTypeDecoder: Decoder<TypeWord>,
     crossinline mutabilityDecoder: Decoder<Mutability>,
-): Result<FieldType, WasmDecodeError> = binding {
+): Result<TypeWord, WasmDecodeError> = binding {
     val storageType = storageTypeDecoder(context).bind()
     val mutability = mutabilityDecoder(context).bind()
 
-    FieldType(storageType, mutability)
+    if (mutability == Mutability.Var) storageType.mutable() else storageType
 }

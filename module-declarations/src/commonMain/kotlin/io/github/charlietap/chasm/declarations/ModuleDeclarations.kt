@@ -4,18 +4,18 @@ import io.github.charlietap.chasm.InternalChasmApi
 import io.github.charlietap.chasm.ast.module.Export
 import io.github.charlietap.chasm.ast.module.Import
 import io.github.charlietap.chasm.ast.module.Index
-import io.github.charlietap.chasm.type.DefinedType
+import io.github.charlietap.chasm.ast.module.ModuleTagType
 import io.github.charlietap.chasm.type.MemoryType
-import io.github.charlietap.chasm.type.TagType
+import io.github.charlietap.chasm.type.table.ModuleTypes
 
 @InternalChasmApi
 class ModuleDeclarations(
-    val definedTypes: List<DefinedType>,
+    val types: ModuleTypes,
     val imports: List<Import>,
     val functionTypeIndices: IntArray,
     val tables: List<TableDeclaration>,
     val memories: List<MemoryType>,
-    val tags: List<TagType>,
+    val tags: List<ModuleTagType>,
     val globals: List<GlobalDeclaration>,
     val exports: List<Export>,
     val startFunction: Index.FunctionIndex?,
@@ -29,7 +29,7 @@ class ModuleDeclarations(
     ): Boolean {
         if (this === other) return true
         if (other !is ModuleDeclarations) return false
-        return definedTypes == other.definedTypes &&
+        return types == other.types &&
             imports == other.imports &&
             functionTypeIndices.contentEquals(other.functionTypeIndices) &&
             tables == other.tables &&
@@ -44,7 +44,7 @@ class ModuleDeclarations(
     }
 
     override fun hashCode(): Int {
-        var result = definedTypes.hashCode()
+        var result = types.hashCode()
         result = 31 * result + imports.hashCode()
         result = 31 * result + functionTypeIndices.contentHashCode()
         result = 31 * result + tables.hashCode()

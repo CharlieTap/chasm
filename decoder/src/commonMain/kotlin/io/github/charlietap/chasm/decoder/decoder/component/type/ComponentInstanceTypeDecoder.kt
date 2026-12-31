@@ -30,7 +30,11 @@ internal inline fun ComponentInstanceTypeDecoder(
         Err(ComponentTypeDecodeError.UnknownTypeDefinition(opcode)).bind<Unit>()
     }
 
-    TypeDefinition.Instance(vectorDecoder(context, declarationDecoder).bind().vector)
+    context.beginScope()
+    val declarations = vectorDecoder(context, declarationDecoder).bind().vector
+    context.endScope()
+
+    TypeDefinition.Instance(declarations)
 }
 
 private const val TYPE_INSTANCE: UByte = 0x42u

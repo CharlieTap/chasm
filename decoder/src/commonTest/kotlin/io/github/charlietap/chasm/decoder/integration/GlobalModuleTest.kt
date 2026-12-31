@@ -11,9 +11,9 @@ import io.github.charlietap.chasm.decoder.WasmModuleDecoder
 import io.github.charlietap.chasm.fake.decoder.FakeSourceReader
 import io.github.charlietap.chasm.fixture.ast.module.module
 import io.github.charlietap.chasm.fixture.config.moduleConfig
-import io.github.charlietap.chasm.fixture.type.i32ValueType
-import io.github.charlietap.chasm.type.GlobalType
-import io.github.charlietap.chasm.type.Mutability
+import io.github.charlietap.chasm.fixture.type.table.i32TypeWord
+import io.github.charlietap.chasm.fixture.type.table.types
+import io.github.charlietap.chasm.type.table.ModuleTypes
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -29,10 +29,7 @@ class GlobalModuleTest {
 
         val expectedConstGlobal = Global(
             idx = Index.GlobalIndex(0u),
-            type = GlobalType(
-                valueType = i32ValueType(),
-                Mutability.Const,
-            ),
+            type = i32TypeWord(),
             initExpression = Expression(
                 listOf(NumericInstruction.I32Const(10)),
             ),
@@ -40,10 +37,7 @@ class GlobalModuleTest {
 
         val expectedVarGlobal = Global(
             idx = Index.GlobalIndex(1u),
-            type = GlobalType(
-                valueType = i32ValueType(),
-                Mutability.Var,
-            ),
+            type = i32TypeWord().mutable(),
             initExpression = Expression(
                 listOf(NumericInstruction.I32Const(20)),
             ),
@@ -52,7 +46,7 @@ class GlobalModuleTest {
         val expected = Ok(
             module(
                 version = Version.One,
-                types = emptyList(),
+                types = ModuleTypes.Empty,
                 imports = emptyList(),
                 functions = emptyList(),
                 tables = emptyList(),

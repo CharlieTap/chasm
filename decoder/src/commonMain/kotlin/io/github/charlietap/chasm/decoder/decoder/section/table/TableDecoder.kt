@@ -12,7 +12,7 @@ import io.github.charlietap.chasm.decoder.decoder.Decoder
 import io.github.charlietap.chasm.decoder.decoder.instruction.ExpressionDecoder
 import io.github.charlietap.chasm.decoder.decoder.type.table.TableTypeDecoder
 import io.github.charlietap.chasm.decoder.error.WasmDecodeError
-import io.github.charlietap.chasm.type.TableType
+import io.github.charlietap.chasm.type.table.CanonicalTableType
 
 internal fun TableDecoder(
     context: ModuleDecoderContext,
@@ -25,7 +25,7 @@ internal fun TableDecoder(
 
 internal inline fun TableDecoder(
     context: ModuleDecoderContext,
-    crossinline tableTypeDecoder: Decoder<TableType>,
+    crossinline tableTypeDecoder: Decoder<CanonicalTableType>,
     crossinline expressionDecoder: Decoder<Expression>,
 ): Result<Table, WasmDecodeError> = binding {
 
@@ -48,9 +48,8 @@ internal inline fun TableDecoder(
         }
         else -> {
             val tableType = tableTypeDecoder(context).bind()
-            val heapType = tableType.referenceType.heapType
 
-            val initExpression = Expression(listOf(ReferenceInstruction.RefNull(heapType)))
+            val initExpression = Expression(listOf(ReferenceInstruction.RefNull(tableType.referenceType.nullable())))
             Table(tableIndex, tableType, initExpression)
         }
     }

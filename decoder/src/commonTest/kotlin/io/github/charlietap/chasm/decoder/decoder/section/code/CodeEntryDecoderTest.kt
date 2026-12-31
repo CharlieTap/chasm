@@ -12,8 +12,8 @@ import io.github.charlietap.chasm.decoder.fixture.decoderContext
 import io.github.charlietap.chasm.decoder.fixture.ioError
 import io.github.charlietap.chasm.decoder.reader.BinaryReader
 import io.github.charlietap.chasm.decoder.reader.IOErrorWasmFileReader
-import io.github.charlietap.chasm.fixture.type.i32ValueType
-import io.github.charlietap.chasm.fixture.type.i64ValueType
+import io.github.charlietap.chasm.fixture.type.table.i32TypeWord
+import io.github.charlietap.chasm.fixture.type.table.i64TypeWord
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.fail
@@ -25,15 +25,15 @@ class CodeEntryDecoderTest {
 
         val size = 0u
         val localEntries = listOf(
-            LocalEntry(3u, i32ValueType()),
-            LocalEntry(2u, i64ValueType()),
+            LocalEntry(3u, i32TypeWord()),
+            LocalEntry(2u, i64TypeWord()),
         )
         val locals = listOf(
-            Local(Index.LocalIndex(0u), i32ValueType()),
-            Local(Index.LocalIndex(1u), i32ValueType()),
-            Local(Index.LocalIndex(2u), i32ValueType()),
-            Local(Index.LocalIndex(3u), i64ValueType()),
-            Local(Index.LocalIndex(4u), i64ValueType()),
+            Local(Index.LocalIndex(0u), i32TypeWord()),
+            Local(Index.LocalIndex(1u), i32TypeWord()),
+            Local(Index.LocalIndex(2u), i32TypeWord()),
+            Local(Index.LocalIndex(3u), i64TypeWord()),
+            Local(Index.LocalIndex(4u), i64TypeWord()),
         )
         val expression = Expression(emptyList())
 

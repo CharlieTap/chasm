@@ -30,7 +30,11 @@ internal inline fun ComponentTypeDecoder(
         Err(ComponentTypeDecodeError.UnknownTypeDefinition(opcode)).bind<Unit>()
     }
 
-    TypeDefinition.Component(vectorDecoder(context, declarationDecoder).bind().vector)
+    context.beginScope()
+    val declarations = vectorDecoder(context, declarationDecoder).bind().vector
+    context.endScope()
+
+    TypeDefinition.Component(declarations)
 }
 
 private const val TYPE_COMPONENT: UByte = 0x41u

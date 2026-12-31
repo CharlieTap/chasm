@@ -3,16 +3,17 @@ package io.github.charlietap.chasm.decoder.decoder.type.tag
 import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Ok
 import io.github.charlietap.chasm.ast.module.Index
+import io.github.charlietap.chasm.ast.module.ModuleTagType
+import io.github.charlietap.chasm.decoder.context.ModuleTypesBuilder
 import io.github.charlietap.chasm.decoder.decoder.Decoder
 import io.github.charlietap.chasm.decoder.error.TypeDecodeError
 import io.github.charlietap.chasm.decoder.fixture.decoderContext
-import io.github.charlietap.chasm.fixture.ast.module.type
 import io.github.charlietap.chasm.fixture.ast.module.typeIndex
 import io.github.charlietap.chasm.fixture.type.attribute
-import io.github.charlietap.chasm.fixture.type.definedType
-import io.github.charlietap.chasm.fixture.type.functionRecursiveType
-import io.github.charlietap.chasm.fixture.type.functionType
 import io.github.charlietap.chasm.type.TagType
+import io.github.charlietap.chasm.type.table.CompositeKind
+import io.github.charlietap.chasm.type.table.TypeCanonicalizer
+import io.github.charlietap.chasm.type.table.Types
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -22,19 +23,15 @@ class TagTypeDecoderTest {
     fun `can decode an encoded tag type`() {
 
         val index = typeIndex(0u)
-        val functionType = functionType()
-        val functionRecursiveType = functionRecursiveType(
-            functionType = functionType,
-        )
-        val definedType = definedType(functionRecursiveType)
-        val context = decoderContext(
-            types = mutableListOf(
-                type(recursiveType = functionRecursiveType),
-            ),
-            definedTypes = mutableListOf(
-                definedType,
-            ),
-        )
+        val types = ModuleTypesBuilder(TypeCanonicalizer())
+        types.beginRecursiveType(1)
+        val id = types.canonicalizer.recursiveType(1) {
+            subType(CompositeKind.Function, final = true, superType = Types.NO_SUPER_TYPE)
+            count(0)
+            endSubType()
+        }
+        types.endRecursiveType(id)
+        val context = decoderContext(types = types)
 
         val attribute = attribute()
         val attributeDecoder: Decoder<TagType.Attribute> = { _context ->
@@ -46,7 +43,7 @@ class TagTypeDecoderTest {
             Ok(index)
         }
 
-        val expected = Ok(TagType(attribute, index.idx.toInt(), functionType))
+        val expected = Ok(ModuleTagType(attribute, index))
 
         val actual = TagTypeDecoder(
             context,
@@ -60,10 +57,7 @@ class TagTypeDecoderTest {
     @Test
     fun `rejects a tag whose type index is not defined`() {
 
-        val context = decoderContext(
-            types = mutableListOf(),
-            definedTypes = mutableListOf(),
-        )
+        val context = decoderContext()
 
         val attributeDecoder: Decoder<TagType.Attribute> = {
             Ok(attribute())

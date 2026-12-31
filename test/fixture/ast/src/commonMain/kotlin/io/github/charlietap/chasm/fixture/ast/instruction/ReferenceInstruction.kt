@@ -3,23 +3,22 @@ package io.github.charlietap.chasm.fixture.ast.instruction
 import io.github.charlietap.chasm.ast.instruction.ReferenceInstruction
 import io.github.charlietap.chasm.ast.module.Index
 import io.github.charlietap.chasm.fixture.ast.module.functionIndex
-import io.github.charlietap.chasm.fixture.type.heapType
-import io.github.charlietap.chasm.fixture.type.referenceType
-import io.github.charlietap.chasm.type.HeapType
-import io.github.charlietap.chasm.type.ReferenceType
+import io.github.charlietap.chasm.fixture.type.table.abstractTypeWord
+import io.github.charlietap.chasm.fixture.type.table.referenceTypeWord
+import io.github.charlietap.chasm.type.table.TypeWord
 
 fun referenceInstruction() = refEqInstruction()
 
 fun refEqInstruction() = ReferenceInstruction.RefEq
 
 fun refTestInstruction(
-    referenceType: ReferenceType = referenceType(),
+    referenceType: TypeWord = referenceTypeWord(),
 ) = ReferenceInstruction.RefTest(
     referenceType = referenceType,
 )
 
 fun refNullInstruction(
-    type: HeapType = heapType(),
+    type: TypeWord = abstractTypeWord(nullable = true),
 ) = ReferenceInstruction.RefNull(
     type = type,
 )
@@ -35,7 +34,7 @@ fun refFuncInstruction(
 )
 
 fun refCastInstruction(
-    referenceType: ReferenceType = referenceType(),
+    referenceType: TypeWord = referenceTypeWord(),
 ) = ReferenceInstruction.RefCast(
     referenceType = referenceType,
 )

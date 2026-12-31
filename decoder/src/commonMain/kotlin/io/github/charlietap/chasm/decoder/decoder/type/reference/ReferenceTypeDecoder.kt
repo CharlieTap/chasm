@@ -7,13 +7,11 @@ import io.github.charlietap.chasm.decoder.decoder.CodeBodyDecoder
 import io.github.charlietap.chasm.decoder.decoder.type.heap.AbstractHeapTypeDecoder
 import io.github.charlietap.chasm.decoder.decoder.type.heap.HeapTypeDecoder
 import io.github.charlietap.chasm.decoder.error.WasmDecodeError
-import io.github.charlietap.chasm.type.AbstractHeapType
-import io.github.charlietap.chasm.type.HeapType
-import io.github.charlietap.chasm.type.ReferenceType
+import io.github.charlietap.chasm.type.table.TypeWord
 
 internal fun ReferenceTypeDecoder(
     context: CodeBodyDecoderContext,
-): Result<ReferenceType, WasmDecodeError> =
+): Result<TypeWord, WasmDecodeError> =
     ReferenceTypeDecoder(
         context = context,
         heapTypeDecoder = ::HeapTypeDecoder,
@@ -22,22 +20,22 @@ internal fun ReferenceTypeDecoder(
 
 internal inline fun ReferenceTypeDecoder(
     context: CodeBodyDecoderContext,
-    crossinline heapTypeDecoder: CodeBodyDecoder<HeapType>,
-    crossinline abstractHeapTypeDecoder: CodeBodyDecoder<AbstractHeapType>,
-): Result<ReferenceType, WasmDecodeError> = binding {
+    crossinline heapTypeDecoder: CodeBodyDecoder<TypeWord>,
+    crossinline abstractHeapTypeDecoder: CodeBodyDecoder<TypeWord>,
+): Result<TypeWord, WasmDecodeError> = binding {
     when (
         context.reader
             .peekUByte()
     ) {
         REFERENCE_TYPE_REF -> {
             context.reader.ubyte() // consume byte
-            ReferenceType.Ref(heapTypeDecoder(context).bind())
+            heapTypeDecoder(context).bind()
         }
         REFERENCE_TYPE_REF_NULL -> {
             context.reader.ubyte() // consume byte
-            ReferenceType.RefNull(heapTypeDecoder(context).bind())
+            heapTypeDecoder(context).bind().nullable()
         }
-        else -> ReferenceType.RefNull(abstractHeapTypeDecoder(context).bind())
+        else -> abstractHeapTypeDecoder(context).bind().nullable()
     }
 }
 

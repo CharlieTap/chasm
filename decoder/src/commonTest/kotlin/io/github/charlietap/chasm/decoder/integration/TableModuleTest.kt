@@ -12,10 +12,12 @@ import io.github.charlietap.chasm.fake.decoder.FakeSourceReader
 import io.github.charlietap.chasm.fixture.ast.module.module
 import io.github.charlietap.chasm.fixture.config.moduleConfig
 import io.github.charlietap.chasm.fixture.type.i32AddressType
-import io.github.charlietap.chasm.type.AbstractHeapType
+import io.github.charlietap.chasm.fixture.type.table.abstractTypeWord
+import io.github.charlietap.chasm.fixture.type.table.types
 import io.github.charlietap.chasm.type.Limits
-import io.github.charlietap.chasm.type.ReferenceType
-import io.github.charlietap.chasm.type.TableType
+import io.github.charlietap.chasm.type.table.CanonicalTableType
+import io.github.charlietap.chasm.type.table.ModuleTypes
+import io.github.charlietap.chasm.type.table.TypeWord
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -31,18 +33,18 @@ class TableModuleTest {
 
         val expectedTable = Table(
             idx = Index.TableIndex(0u),
-            type = TableType(
+            type = CanonicalTableType(
                 addressType = i32AddressType(),
-                referenceType = ReferenceType.RefNull(AbstractHeapType.Func),
+                referenceType = abstractTypeWord(TypeWord.FUNC, nullable = true),
                 limits = Limits(1u, 2u),
             ),
-            initExpression = Expression(listOf(ReferenceInstruction.RefNull(AbstractHeapType.Func))),
+            initExpression = Expression(listOf(ReferenceInstruction.RefNull(abstractTypeWord(TypeWord.FUNC, nullable = true)))),
         )
 
         val expected = Ok(
             module(
                 version = Version.One,
-                types = emptyList(),
+                types = ModuleTypes.Empty,
                 imports = emptyList(),
                 functions = emptyList(),
                 tables = listOf(expectedTable),

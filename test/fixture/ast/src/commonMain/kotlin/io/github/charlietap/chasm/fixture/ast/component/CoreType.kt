@@ -3,27 +3,28 @@ package io.github.charlietap.chasm.fixture.ast.component
 import io.github.charlietap.chasm.ast.component.CoreExternalType
 import io.github.charlietap.chasm.ast.component.CoreModuleDeclaration
 import io.github.charlietap.chasm.ast.component.CoreTypeDefinition
+import io.github.charlietap.chasm.ast.module.ModuleTagType
 import io.github.charlietap.chasm.ast.value.NameValue
+import io.github.charlietap.chasm.fixture.ast.module.moduleTagType
 import io.github.charlietap.chasm.fixture.ast.module.typeIndex
 import io.github.charlietap.chasm.fixture.ast.value.nameValue
-import io.github.charlietap.chasm.fixture.type.attribute
-import io.github.charlietap.chasm.fixture.type.globalType
 import io.github.charlietap.chasm.fixture.type.memoryType
-import io.github.charlietap.chasm.fixture.type.recursiveType
-import io.github.charlietap.chasm.fixture.type.tableType
-import io.github.charlietap.chasm.type.GlobalType
+import io.github.charlietap.chasm.fixture.type.table.canonicalTableType
+import io.github.charlietap.chasm.fixture.type.table.typeWord
 import io.github.charlietap.chasm.type.MemoryType
-import io.github.charlietap.chasm.type.RecursiveType
-import io.github.charlietap.chasm.type.TableType
-import io.github.charlietap.chasm.type.TagType
+import io.github.charlietap.chasm.type.table.CanonicalTableType
+import io.github.charlietap.chasm.type.table.Rejection
+import io.github.charlietap.chasm.type.table.TypeWord
 import io.github.charlietap.chasm.ast.module.Index as ModuleIndex
 
 fun coreTypeDefinition(): CoreTypeDefinition = definedTypeCoreTypeDefinition()
 
 fun definedTypeCoreTypeDefinition(
-    type: RecursiveType = recursiveType(),
+    id: Int = 0,
+    rejection: Rejection? = null,
 ) = CoreTypeDefinition.DefinedType(
-    type = type,
+    id = id,
+    rejection = rejection,
 )
 
 fun moduleTypeCoreTypeDefinition(
@@ -73,7 +74,7 @@ fun functionCoreExternalType(
 ) = CoreExternalType.Function(typeIndex)
 
 fun tableCoreExternalType(
-    type: TableType = tableType(),
+    type: CanonicalTableType = canonicalTableType(),
 ) = CoreExternalType.Table(type)
 
 fun memoryCoreExternalType(
@@ -81,13 +82,9 @@ fun memoryCoreExternalType(
 ) = CoreExternalType.Memory(type)
 
 fun globalCoreExternalType(
-    type: GlobalType = globalType(),
+    type: TypeWord = typeWord(),
 ) = CoreExternalType.Global(type)
 
 fun tagCoreExternalType(
-    attribute: TagType.Attribute = attribute(),
-    typeIndex: ModuleIndex.TypeIndex = typeIndex(),
-) = CoreExternalType.Tag(
-    attribute = attribute,
-    typeIndex = typeIndex,
-)
+    type: ModuleTagType = moduleTagType(),
+) = CoreExternalType.Tag(type)

@@ -19,4 +19,24 @@ class ModuleTypes(
     fun ids(): IntArray {
         return ids.copyOf()
     }
+
+    override fun equals(other: Any?): Boolean {
+        return this === other || other is ModuleTypes &&
+            ids.contentEquals(other.ids) &&
+            invalid == other.invalid &&
+            types == other.types
+    }
+
+    override fun hashCode(): Int {
+
+        var hash = ids.contentHashCode()
+        hash = 31 * hash + invalid.hashCode()
+        hash = 31 * hash + types.hashCode()
+
+        return hash
+    }
+
+    companion object {
+        val Empty = ModuleTypes(Types(), IntArray(0), null)
+    }
 }

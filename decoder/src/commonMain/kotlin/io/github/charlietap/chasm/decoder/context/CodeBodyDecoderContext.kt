@@ -9,6 +9,7 @@ internal open class CodeBodyDecoderContext(
     final override var reader: WasmBinaryReader,
     var requiresDataCount: Boolean = false,
     final override var index: Int = 0,
+    var types: ModuleTypesBuilder = ModuleTypesBuilder(),
 ) : ReaderContext,
     VectorContext {
 

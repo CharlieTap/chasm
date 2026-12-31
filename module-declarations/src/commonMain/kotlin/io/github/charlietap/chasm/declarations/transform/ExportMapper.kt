@@ -3,23 +3,27 @@ package io.github.charlietap.chasm.declarations.transform
 import io.github.charlietap.chasm.ast.module.Export
 import io.github.charlietap.chasm.ast.module.Import
 import io.github.charlietap.chasm.ast.module.Index
+import io.github.charlietap.chasm.ast.module.ModuleTagType
 import io.github.charlietap.chasm.ast.module.toInt
 import io.github.charlietap.chasm.declarations.ModuleDeclarations
 import io.github.charlietap.chasm.embedding.shapes.ExportDefinition
 import io.github.charlietap.chasm.embedding.shapes.FunctionNameData
 import io.github.charlietap.chasm.host.ModuleIndex
-import io.github.charlietap.chasm.runtime.type.ExternalType
-import io.github.charlietap.chasm.type.FunctionType
+import io.github.charlietap.chasm.type.DefinedType
+import io.github.charlietap.chasm.type.ExternalType
 import io.github.charlietap.chasm.type.GlobalType
 import io.github.charlietap.chasm.type.MemoryType
 import io.github.charlietap.chasm.type.TableType
 import io.github.charlietap.chasm.type.TagType
-import io.github.charlietap.chasm.type.ext.functionType
+import io.github.charlietap.chasm.type.table.CanonicalTableType
+import io.github.charlietap.chasm.type.table.PublicTypes
+import io.github.charlietap.chasm.type.table.TypeWord
 
-internal typealias ExportMapper = (ModuleDeclarations, Export) -> ExportDefinition
+internal typealias ExportMapper = (ModuleDeclarations, PublicTypes, Export) -> ExportDefinition
 
 internal fun ExportMapper(
     module: ModuleDeclarations,
+    types: PublicTypes,
     input: Export,
 ): ExportDefinition {
     return when (val descriptor = input.descriptor) {
@@ -27,7 +31,7 @@ internal fun ExportMapper(
             ExportDefinition(
                 name = input.name.name,
                 index = ModuleIndex.FunctionIndex(descriptor.functionIndex.toInt()),
-                type = ExternalType.Function(exportedFunctionType(module, descriptor.functionIndex)),
+                type = ExternalType.Function(exportedFunctionType(module, types, descriptor.functionIndex)),
                 nameData = functionNameData(module, descriptor.functionIndex),
             )
         }
@@ -35,7 +39,7 @@ internal fun ExportMapper(
             ExportDefinition(
                 name = input.name.name,
                 index = ModuleIndex.GlobalIndex(descriptor.globalIndex.toInt()),
-                type = ExternalType.Global(exportedGlobalType(module, descriptor.globalIndex)),
+                type = ExternalType.Global(exportedGlobalType(module, types, descriptor.globalIndex)),
             )
         }
         is Export.Descriptor.Memory -> {
@@ -49,14 +53,14 @@ internal fun ExportMapper(
             ExportDefinition(
                 name = input.name.name,
                 index = ModuleIndex.TableIndex(descriptor.tableIndex.toInt()),
-                type = ExternalType.Table(exportedTableType(module, descriptor.tableIndex)),
+                type = ExternalType.Table(exportedTableType(module, types, descriptor.tableIndex)),
             )
         }
         is Export.Descriptor.Tag -> {
             ExportDefinition(
                 name = input.name.name,
                 index = ModuleIndex.TagIndex(descriptor.tagIndex.toInt()),
-                type = ExternalType.Tag(exportedTagType(module, descriptor.tagIndex)),
+                type = ExternalType.Tag(exportedTagType(module, types, descriptor.tagIndex)),
             )
         }
     }
@@ -64,25 +68,27 @@ internal fun ExportMapper(
 
 private fun exportedFunctionType(
     module: ModuleDeclarations,
+    types: PublicTypes,
     index: Index.FunctionIndex,
-): FunctionType {
+): DefinedType {
     val typeIndex = module.resolve<Import.Descriptor.Function, Int>(
         position = index.toInt(),
         imported = { descriptor -> descriptor.typeIndex.toInt() },
         defined = { position -> module.functionTypeIndices.getOrNull(position) },
     )
-    return typeIndex?.let { module.definedTypes.getOrNull(it)?.functionType() }
+    return typeIndex?.let { types.definedType(module.types.id(it)) }
         ?: throw NoSuchElementException("No function found for exported index ${index.idx}")
 }
 
 private fun exportedGlobalType(
     module: ModuleDeclarations,
+    types: PublicTypes,
     index: Index.GlobalIndex,
-): GlobalType = module.resolve<Import.Descriptor.Global, GlobalType>(
+): GlobalType = module.resolve<Import.Descriptor.Global, TypeWord>(
     position = index.toInt(),
     imported = { descriptor -> descriptor.type },
     defined = { position -> module.globals.getOrNull(position)?.type },
-) ?: throw NoSuchElementException("No global found for exported index ${index.idx}")
+)?.let(types::globalType) ?: throw NoSuchElementException("No global found for exported index ${index.idx}")
 
 private fun exportedMemoryType(
     module: ModuleDeclarations,
@@ -95,21 +101,25 @@ private fun exportedMemoryType(
 
 private fun exportedTableType(
     module: ModuleDeclarations,
+    types: PublicTypes,
     index: Index.TableIndex,
-): TableType = module.resolve<Import.Descriptor.Table, TableType>(
+): TableType = module.resolve<Import.Descriptor.Table, CanonicalTableType>(
     position = index.toInt(),
     imported = { descriptor -> descriptor.type },
     defined = { position -> module.tables.getOrNull(position)?.type },
-) ?: throw NoSuchElementException("No table found for exported index ${index.idx}")
+)?.let(types::tableType) ?: throw NoSuchElementException("No table found for exported index ${index.idx}")
 
 private fun exportedTagType(
     module: ModuleDeclarations,
+    types: PublicTypes,
     index: Index.TagIndex,
-): TagType = module.resolve<Import.Descriptor.Tag, TagType>(
+): TagType = module.resolve<Import.Descriptor.Tag, ModuleTagType>(
     position = index.toInt(),
     imported = { descriptor -> descriptor.type },
     defined = { position -> module.tags.getOrNull(position) },
-) ?: throw NoSuchElementException("No tag found for exported index ${index.idx}")
+)?.let { type ->
+    TagType(type.attribute, types.definedType(module.types.id(type.typeIndex.toInt())))
+} ?: throw NoSuchElementException("No tag found for exported index ${index.idx}")
 
 private inline fun <reified T : Import.Descriptor, R> ModuleDeclarations.resolve(
     position: Int,

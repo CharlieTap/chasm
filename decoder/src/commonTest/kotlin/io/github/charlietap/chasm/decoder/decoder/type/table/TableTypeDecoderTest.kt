@@ -9,14 +9,13 @@ import io.github.charlietap.chasm.decoder.reader.FakeUByteReader
 import io.github.charlietap.chasm.decoder.reader.IOErrorWasmFileReader
 import io.github.charlietap.chasm.fixture.type.addressType
 import io.github.charlietap.chasm.fixture.type.limits
-import io.github.charlietap.chasm.fixture.type.refNullReferenceType
 import io.github.charlietap.chasm.fixture.type.sharedStatus
-import io.github.charlietap.chasm.fixture.type.tableType
-import io.github.charlietap.chasm.type.AbstractHeapType
+import io.github.charlietap.chasm.fixture.type.table.abstractTypeWord
+import io.github.charlietap.chasm.fixture.type.table.canonicalTableType
 import io.github.charlietap.chasm.type.AddressType
 import io.github.charlietap.chasm.type.Limits
-import io.github.charlietap.chasm.type.ReferenceType
 import io.github.charlietap.chasm.type.SharedStatus
+import io.github.charlietap.chasm.type.table.TypeWord
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -31,8 +30,8 @@ class TableTypeDecoderTest {
         }
         val context = decoderContext(reader)
 
-        val refType = refNullReferenceType(AbstractHeapType.Func)
-        val referenceTypeDecoder: Decoder<ReferenceType> = { _context ->
+        val refType = abstractTypeWord(TypeWord.FUNC, nullable = true)
+        val referenceTypeDecoder: Decoder<TypeWord> = { _context ->
             assertEquals(context, _context)
             Ok(refType)
         }
@@ -44,7 +43,7 @@ class TableTypeDecoderTest {
             Ok(Triple(limits, status, addressType))
         }
 
-        val expected = Ok(tableType(addressType, refType, limits))
+        val expected = Ok(canonicalTableType(addressType, refType, limits))
 
         val actual = TableTypeDecoder(
             context,

@@ -5,7 +5,7 @@ import com.github.michaelbull.result.Ok
 import io.github.charlietap.chasm.decoder.error.TypeDecodeError
 import io.github.charlietap.chasm.decoder.fixture.decoderContext
 import io.github.charlietap.chasm.decoder.reader.FakeUByteReader
-import io.github.charlietap.chasm.type.VectorType
+import io.github.charlietap.chasm.fixture.type.table.v128TypeWord
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -18,7 +18,7 @@ class VectorTypeDecoderTest {
         val context = decoderContext(reader)
 
         val actual = VectorTypeDecoder(context)
-        assertEquals(Ok(VectorType.V128), actual)
+        assertEquals(Ok(v128TypeWord()), actual)
     }
 
     @Test

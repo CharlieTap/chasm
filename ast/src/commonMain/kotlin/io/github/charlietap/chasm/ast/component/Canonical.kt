@@ -3,10 +3,10 @@ package io.github.charlietap.chasm.ast.component
 import io.github.charlietap.chasm.InternalChasmApi
 import io.github.charlietap.chasm.ast.component.Index.ComponentFunctionIndex
 import io.github.charlietap.chasm.ast.component.Index.ComponentTypeIndex
+import io.github.charlietap.chasm.type.table.TypeWord
 import io.github.charlietap.chasm.ast.module.Index.FunctionIndex as ModuleFunctionIndex
 import io.github.charlietap.chasm.ast.module.Index.MemoryIndex as ModuleMemoryIndex
 import io.github.charlietap.chasm.ast.module.Index.TableIndex as ModuleTableIndex
-import io.github.charlietap.chasm.type.ValueType as CoreValueType
 
 @InternalChasmApi
 sealed interface CanonicalDefinition {
@@ -42,12 +42,12 @@ sealed interface CanonicalDefinition {
     data object TaskCancel : CanonicalDefinition
 
     data class ContextGet(
-        val type: CoreValueType,
+        val type: TypeWord,
         val index: UInt,
     ) : CanonicalDefinition
 
     data class ContextSet(
-        val type: CoreValueType,
+        val type: TypeWord,
         val index: UInt,
     ) : CanonicalDefinition
 

@@ -1,6 +1,7 @@
 package io.github.charlietap.chasm.decoder.decoder.instruction
 
 import com.github.michaelbull.result.Ok
+import io.github.charlietap.chasm.ast.instruction.BlockType
 import io.github.charlietap.chasm.ast.instruction.ControlInstruction
 import io.github.charlietap.chasm.ast.instruction.Expression
 import io.github.charlietap.chasm.ast.instruction.ParametricInstruction
@@ -11,7 +12,6 @@ import io.github.charlietap.chasm.decoder.fixture.decoderContext
 import io.github.charlietap.chasm.decoder.fixture.ioError
 import io.github.charlietap.chasm.decoder.reader.BinaryReader
 import io.github.charlietap.chasm.decoder.reader.IOErrorWasmFileReader
-import io.github.charlietap.chasm.type.BlockType
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith

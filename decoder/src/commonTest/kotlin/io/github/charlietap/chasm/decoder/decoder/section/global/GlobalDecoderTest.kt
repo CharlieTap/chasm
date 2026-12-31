@@ -8,7 +8,8 @@ import io.github.charlietap.chasm.decoder.fixture.decoderContext
 import io.github.charlietap.chasm.fixture.ast.module.globalImport
 import io.github.charlietap.chasm.fixture.ast.module.globalIndex
 import io.github.charlietap.chasm.fixture.type.globalType
-import io.github.charlietap.chasm.type.GlobalType
+import io.github.charlietap.chasm.fixture.type.table.typeWord
+import io.github.charlietap.chasm.type.table.TypeWord
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -24,8 +25,8 @@ class GlobalDecoderTest {
             ),
         )
 
-        val globalType = globalType()
-        val globalTypeDecoder: Decoder<GlobalType> = { _ ->
+        val globalType = typeWord()
+        val globalTypeDecoder: Decoder<TypeWord> = { _ ->
             Ok(globalType)
         }
 

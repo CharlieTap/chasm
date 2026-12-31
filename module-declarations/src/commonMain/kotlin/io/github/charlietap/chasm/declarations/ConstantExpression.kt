@@ -2,7 +2,7 @@ package io.github.charlietap.chasm.declarations
 
 import io.github.charlietap.chasm.InternalChasmApi
 import io.github.charlietap.chasm.ast.module.Index
-import io.github.charlietap.chasm.type.HeapType
+import io.github.charlietap.chasm.type.table.TypeWord
 
 @InternalChasmApi
 data class ConstantExpression(
@@ -50,7 +50,7 @@ sealed interface ConstantInstruction {
     ) : ConstantInstruction
 
     data class RefNull(
-        val type: HeapType,
+        val type: TypeWord,
     ) : ConstantInstruction
 
     data class RefFunc(

@@ -30,7 +30,11 @@ internal inline fun CoreModuleTypeDecoder(
         Err(ComponentTypeDecodeError.InvalidCoreType(opcode)).bind<Unit>()
     }
 
-    CoreTypeDefinition.ModuleType(vectorDecoder(context, declarationDecoder).bind().vector)
+    context.beginScope()
+    val declarations = vectorDecoder(context, declarationDecoder).bind().vector
+    context.endScope()
+
+    CoreTypeDefinition.ModuleType(declarations)
 }
 
 private const val CORE_MODULE_TYPE: UByte = 0x50u

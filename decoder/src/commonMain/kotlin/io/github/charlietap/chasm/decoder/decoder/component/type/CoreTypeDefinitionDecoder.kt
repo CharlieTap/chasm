@@ -10,7 +10,7 @@ import io.github.charlietap.chasm.decoder.decoder.Decoder
 import io.github.charlietap.chasm.decoder.decoder.type.recursive.RecursiveTypeDecoder
 import io.github.charlietap.chasm.decoder.error.ComponentTypeDecodeError
 import io.github.charlietap.chasm.decoder.error.WasmDecodeError
-import io.github.charlietap.chasm.type.RecursiveType
+import io.github.charlietap.chasm.type.table.TypeWord
 
 internal fun CoreTypeDefinitionDecoder(
     context: ComponentDecoderContext,
@@ -22,21 +22,32 @@ internal fun CoreTypeDefinitionDecoder(
 
 internal inline fun CoreTypeDefinitionDecoder(
     context: ComponentDecoderContext,
-    crossinline recursiveTypeDecoder: Decoder<RecursiveType>,
+    crossinline recursiveTypeDecoder: Decoder<Int>,
     crossinline moduleTypeDecoder: ComponentDecoder<CoreTypeDefinition.ModuleType>,
 ): Result<CoreTypeDefinition, WasmDecodeError> = binding {
     when (context.reader.peekUByte()) {
-        CORE_MODULE_TYPE -> moduleTypeDecoder(context).bind()
+        CORE_MODULE_TYPE -> {
+            val moduleType = moduleTypeDecoder(context).bind()
+            context.moduleContext.types.declare(TypeWord.UNKNOWN_ID)
+            moduleType
+        }
         PREFIXED_OPEN_SUBTYPE -> {
             context.reader.ubyte()
             val subtype = context.reader.peekUByte()
             if (subtype != OPEN_SUBTYPE) {
                 Err(ComponentTypeDecodeError.InvalidCoreType(subtype)).bind<Unit>()
             }
-            CoreTypeDefinition.DefinedType(recursiveTypeDecoder(context.moduleContext).bind())
+            definedType(context, recursiveTypeDecoder(context.moduleContext).bind())
         }
-        else -> CoreTypeDefinition.DefinedType(recursiveTypeDecoder(context.moduleContext).bind())
+        else -> definedType(context, recursiveTypeDecoder(context.moduleContext).bind())
     }
+}
+
+private fun definedType(
+    context: ComponentDecoderContext,
+    id: Int,
+): CoreTypeDefinition.DefinedType {
+    return CoreTypeDefinition.DefinedType(id, context.moduleContext.types.canonicalizer.rejection)
 }
 
 private const val PREFIXED_OPEN_SUBTYPE: UByte = 0x00u

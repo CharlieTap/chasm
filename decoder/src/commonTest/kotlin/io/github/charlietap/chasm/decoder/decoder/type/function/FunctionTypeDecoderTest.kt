@@ -1,22 +1,23 @@
 package io.github.charlietap.chasm.decoder.decoder.type.function
 
 import com.github.michaelbull.result.Ok
+import com.github.michaelbull.result.Result
 import io.github.charlietap.chasm.decoder.decoder.Decoder
+import io.github.charlietap.chasm.decoder.decoder.type.result.ResultTypeDecoder
+import io.github.charlietap.chasm.decoder.error.WasmDecodeError
 import io.github.charlietap.chasm.decoder.fixture.assertWasmDecodeError
 import io.github.charlietap.chasm.decoder.fixture.decoderContext
 import io.github.charlietap.chasm.decoder.fixture.ioError
 import io.github.charlietap.chasm.decoder.reader.IOErrorWasmFileReader
-import io.github.charlietap.chasm.fixture.type.f32ValueType
-import io.github.charlietap.chasm.fixture.type.f64ValueType
-import io.github.charlietap.chasm.fixture.type.i32ValueType
+import io.github.charlietap.chasm.fixture.type.functionRecursiveType
+import io.github.charlietap.chasm.fixture.type.functionType
 import io.github.charlietap.chasm.fixture.type.i64ValueType
 import io.github.charlietap.chasm.fixture.type.resultType
-import io.github.charlietap.chasm.type.AbstractHeapType
-import io.github.charlietap.chasm.type.FunctionType
-import io.github.charlietap.chasm.type.ReferenceType
-import io.github.charlietap.chasm.type.ResultType
-import io.github.charlietap.chasm.type.ValueType
-import io.github.charlietap.chasm.type.VectorType
+import io.github.charlietap.chasm.fixture.type.table.i64TypeWord
+import io.github.charlietap.chasm.fixture.type.table.types
+import io.github.charlietap.chasm.type.table.CompositeKind
+import io.github.charlietap.chasm.type.table.TypeCanonicalizer
+import io.github.charlietap.chasm.type.table.Types
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -27,29 +28,33 @@ class FunctionTypeDecoderTest {
 
         val context = decoderContext()
 
-        val params = listOf(
-            i32ValueType(),
-            i64ValueType(),
-            f32ValueType(),
-        )
-
-        val results = listOf(
-            f64ValueType(),
-            ValueType.Vector(VectorType.V128),
-            ValueType.Reference(ReferenceType.RefNull(AbstractHeapType.Func)),
-        )
-
-        val resultSequence = sequenceOf(params, results).iterator()
-        val resultDecoder: Decoder<ResultType> = {
-            Ok(resultType(resultSequence.next()))
+        val counts = sequenceOf(1, 2).iterator()
+        val vectorLengthDecoder: Decoder<Int> = { _context ->
+            assertEquals(context, _context)
+            Ok(counts.next())
+        }
+        val resultTypeDecoder: ResultTypeDecoder = { _context, writer, count ->
+            assertEquals(context, _context)
+            repeat(count) {
+                writer.put(i64TypeWord())
+            }
+            Ok(Unit)
         }
 
-        val expectedParams = resultType(params)
-        val expectedResults = resultType(results)
-        val expected = Ok(FunctionType(expectedParams, expectedResults))
+        val canonicalizer = TypeCanonicalizer()
+        val _ = canonicalizer.recursiveType(1) {
+            subType(CompositeKind.Function, final = true, superType = Types.NO_SUPER_TYPE)
+            assertEquals(Ok(Unit), FunctionTypeDecoder(context, this, vectorLengthDecoder, resultTypeDecoder))
+            endSubType()
+        }
 
-        val actual = FunctionTypeDecoder(context, resultDecoder)
-        assertEquals(expected, actual)
+        val functionType = functionType(
+            params = resultType(listOf(i64ValueType())),
+            results = resultType(listOf(i64ValueType(), i64ValueType())),
+        )
+        val expected = types(listOf(functionRecursiveType(functionType)))
+
+        assertEquals(expected, canonicalizer.types)
     }
 
     @Test
@@ -59,7 +64,11 @@ class FunctionTypeDecoderTest {
         val context = decoderContext(reader)
 
         assertWasmDecodeError(expected) {
-            FunctionTypeDecoder(context)
+            var actual: Result<Unit, WasmDecodeError> = Ok(Unit)
+            val _ = TypeCanonicalizer().recursiveType(1) {
+                actual = FunctionTypeDecoder(context, this)
+            }
+            actual
         }
     }
 }

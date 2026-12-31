@@ -2,24 +2,22 @@ package io.github.charlietap.chasm.decoder.integration
 
 import com.github.michaelbull.result.Ok
 import com.goncalossilva.resources.Resource
-import io.github.charlietap.chasm.ast.module.Index
-import io.github.charlietap.chasm.ast.module.Type
 import io.github.charlietap.chasm.ast.module.Version
 import io.github.charlietap.chasm.decoder.WasmModuleDecoder
 import io.github.charlietap.chasm.fake.decoder.FakeSourceReader
 import io.github.charlietap.chasm.fixture.ast.module.module
 import io.github.charlietap.chasm.fixture.config.moduleConfig
-import io.github.charlietap.chasm.fixture.type.definedType
 import io.github.charlietap.chasm.fixture.type.f32ValueType
 import io.github.charlietap.chasm.fixture.type.f64ValueType
 import io.github.charlietap.chasm.fixture.type.i32ValueType
 import io.github.charlietap.chasm.fixture.type.i64ValueType
 import io.github.charlietap.chasm.fixture.type.recursiveType
 import io.github.charlietap.chasm.fixture.type.resultType
+import io.github.charlietap.chasm.fixture.type.table.moduleTypes
+import io.github.charlietap.chasm.fixture.type.table.types
 import io.github.charlietap.chasm.type.AbstractHeapType
 import io.github.charlietap.chasm.type.CompositeType
 import io.github.charlietap.chasm.type.FunctionType
-import io.github.charlietap.chasm.type.RecursiveType
 import io.github.charlietap.chasm.type.ReferenceType
 import io.github.charlietap.chasm.type.SubType
 import io.github.charlietap.chasm.type.ValueType
@@ -56,9 +54,6 @@ class TypeModuleTest {
                 ),
             ),
         )
-        val expectedNumberType = Type(Index.TypeIndex(0u), expectedNumberTypeRecursiveType)
-        val expectedNumberDefinedType = definedType(expectedNumberTypeRecursiveType.copy(state = RecursiveType.State.CLOSED))
-
         val expectedVectorTypeFunctionType = FunctionType(
             params = resultType(
                 listOf(
@@ -75,9 +70,6 @@ class TypeModuleTest {
                 ),
             ),
         )
-        val expectedVectorType = Type(Index.TypeIndex(1u), expectedVectorTypeRecursiveType)
-        val expectedVectorDefinedType = definedType(expectedVectorTypeRecursiveType.copy(state = RecursiveType.State.CLOSED))
-
         val expectedReferenceTypeFunctionType = FunctionType(
             params = resultType(
                 listOf(
@@ -95,21 +87,15 @@ class TypeModuleTest {
                 ),
             ),
         )
-        val expectedReferenceType = Type(Index.TypeIndex(2u), expectedReferenceTypeRecursiveType)
-        val expectedReferenceDefinedType = definedType(expectedReferenceTypeRecursiveType.copy(state = RecursiveType.State.CLOSED))
-
         val expected = Ok(
             module(
                 version = Version.One,
-                types = listOf(
-                    expectedNumberType,
-                    expectedVectorType,
-                    expectedReferenceType,
-                ),
-                definedTypes = listOf(
-                    expectedNumberDefinedType,
-                    expectedVectorDefinedType,
-                    expectedReferenceDefinedType,
+                types = moduleTypes(
+                    listOf(
+                        expectedNumberTypeRecursiveType,
+                        expectedVectorTypeRecursiveType,
+                        expectedReferenceTypeRecursiveType,
+                    ),
                 ),
                 imports = emptyList(),
                 functions = emptyList(),

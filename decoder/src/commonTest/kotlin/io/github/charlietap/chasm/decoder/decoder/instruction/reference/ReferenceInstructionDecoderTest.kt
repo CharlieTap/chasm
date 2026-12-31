@@ -12,8 +12,8 @@ import io.github.charlietap.chasm.decoder.error.WasmDecodeError
 import io.github.charlietap.chasm.decoder.fixture.decoderContext
 import io.github.charlietap.chasm.decoder.reader.FakeUByteReader
 import io.github.charlietap.chasm.decoder.reader.FakeWasmBinaryReader
-import io.github.charlietap.chasm.type.AbstractHeapType
-import io.github.charlietap.chasm.type.HeapType
+import io.github.charlietap.chasm.fixture.type.table.abstractTypeWord
+import io.github.charlietap.chasm.type.table.TypeWord
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -27,11 +27,11 @@ class ReferenceInstructionDecoderTest {
             Ok(opcode)
         }
         val context = decoderContext(reader)
-        val heapTypeDecoder: CodeBodyDecoder<HeapType> = { _context ->
+        val heapTypeDecoder: CodeBodyDecoder<TypeWord> = { _context ->
             assertEquals(context, _context)
-            Ok(AbstractHeapType.Func)
+            Ok(abstractTypeWord(TypeWord.FUNC))
         }
-        val expected = Ok(ReferenceInstruction.RefNull(AbstractHeapType.Func))
+        val expected = Ok(ReferenceInstruction.RefNull(abstractTypeWord(TypeWord.FUNC, nullable = true)))
 
         val actual = ReferenceInstructionDecoder(
             context,

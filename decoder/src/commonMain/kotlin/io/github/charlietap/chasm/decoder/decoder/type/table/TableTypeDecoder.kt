@@ -9,13 +9,13 @@ import io.github.charlietap.chasm.decoder.decoder.type.reference.ReferenceTypeDe
 import io.github.charlietap.chasm.decoder.error.WasmDecodeError
 import io.github.charlietap.chasm.type.AddressType
 import io.github.charlietap.chasm.type.Limits
-import io.github.charlietap.chasm.type.ReferenceType
 import io.github.charlietap.chasm.type.SharedStatus
-import io.github.charlietap.chasm.type.TableType
+import io.github.charlietap.chasm.type.table.CanonicalTableType
+import io.github.charlietap.chasm.type.table.TypeWord
 
 internal fun TableTypeDecoder(
     context: ModuleDecoderContext,
-): Result<TableType, WasmDecodeError> = TableTypeDecoder(
+): Result<CanonicalTableType, WasmDecodeError> = TableTypeDecoder(
     context = context,
     referenceTypeDecoder = ::ReferenceTypeDecoder,
     limitsDecoder = ::LimitsDecoder,
@@ -23,10 +23,10 @@ internal fun TableTypeDecoder(
 
 internal inline fun TableTypeDecoder(
     context: ModuleDecoderContext,
-    crossinline referenceTypeDecoder: Decoder<ReferenceType>,
+    crossinline referenceTypeDecoder: Decoder<TypeWord>,
     crossinline limitsDecoder: Decoder<Triple<Limits, SharedStatus, AddressType>>,
-): Result<TableType, WasmDecodeError> = binding {
+): Result<CanonicalTableType, WasmDecodeError> = binding {
     val referenceType = referenceTypeDecoder(context).bind()
     val (limits, _, addressType) = limitsDecoder(context).bind()
-    TableType(addressType, referenceType, limits)
+    CanonicalTableType(addressType, referenceType, limits)
 }

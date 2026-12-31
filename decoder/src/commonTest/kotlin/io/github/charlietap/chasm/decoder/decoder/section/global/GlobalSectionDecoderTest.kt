@@ -9,7 +9,7 @@ import io.github.charlietap.chasm.decoder.decoder.vector.Vector
 import io.github.charlietap.chasm.decoder.decoder.vector.VectorDecoder
 import io.github.charlietap.chasm.decoder.fixture.decoderContext
 import io.github.charlietap.chasm.decoder.section.GlobalSection
-import io.github.charlietap.chasm.fixture.type.globalType
+import io.github.charlietap.chasm.fixture.type.table.typeWord
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.fail
@@ -21,7 +21,7 @@ class GlobalSectionDecoderTest {
 
         val global = Global(
             idx = Index.GlobalIndex(0u),
-            type = globalType(),
+            type = typeWord(),
             initExpression = Expression(),
         )
         val expected = Ok(GlobalSection(listOf(global)))

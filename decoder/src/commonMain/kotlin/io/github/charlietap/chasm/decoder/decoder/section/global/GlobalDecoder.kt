@@ -11,7 +11,7 @@ import io.github.charlietap.chasm.decoder.decoder.Decoder
 import io.github.charlietap.chasm.decoder.decoder.instruction.ExpressionDecoder
 import io.github.charlietap.chasm.decoder.decoder.type.global.GlobalTypeDecoder
 import io.github.charlietap.chasm.decoder.error.WasmDecodeError
-import io.github.charlietap.chasm.type.GlobalType
+import io.github.charlietap.chasm.type.table.TypeWord
 
 internal fun GlobalDecoder(
     context: ModuleDecoderContext,
@@ -23,7 +23,7 @@ internal fun GlobalDecoder(
 
 internal fun GlobalDecoder(
     context: ModuleDecoderContext,
-    globalTypeDecoder: Decoder<GlobalType>,
+    globalTypeDecoder: Decoder<TypeWord>,
     expressionDecoder: Decoder<Expression>,
 ): Result<Global, WasmDecodeError> = binding {
 

@@ -21,8 +21,7 @@ import io.github.charlietap.chasm.decoder.decoder.section.index.TypeIndexDecoder
 import io.github.charlietap.chasm.decoder.decoder.type.heap.HeapTypeDecoder
 import io.github.charlietap.chasm.decoder.error.InstructionDecodeError
 import io.github.charlietap.chasm.decoder.error.WasmDecodeError
-import io.github.charlietap.chasm.type.HeapType
-import io.github.charlietap.chasm.type.ReferenceType
+import io.github.charlietap.chasm.type.table.TypeWord
 
 internal fun GCInstructionDecoder(
     context: CodeBodyDecoderContext,
@@ -44,7 +43,7 @@ internal inline fun GCInstructionDecoder(
     crossinline elementIndexDecoder: CodeBodyDecoder<Index.ElementIndex>,
     crossinline fieldIndexDecoder: CodeBodyDecoder<Index.FieldIndex>,
     crossinline typeIndexDecoder: CodeBodyDecoder<Index.TypeIndex>,
-    crossinline heapTypeDecoder: CodeBodyDecoder<HeapType>,
+    crossinline heapTypeDecoder: CodeBodyDecoder<TypeWord>,
     crossinline labelIndexDecoder: CodeBodyDecoder<Index.LabelIndex>,
     crossinline castFlagsDecoder: CodeBodyDecoder<CastFlags>,
 ): Result<Instruction, WasmDecodeError> = binding {
@@ -141,23 +140,19 @@ internal inline fun GCInstructionDecoder(
         }
         REF_TEST -> {
             val heapType = heapTypeDecoder(context).bind()
-            val referenceType = ReferenceType.Ref(heapType)
-            ReferenceInstruction.RefTest(referenceType)
+            ReferenceInstruction.RefTest(heapType)
         }
         REF_TEST_NULL -> {
             val heapType = heapTypeDecoder(context).bind()
-            val referenceType = ReferenceType.RefNull(heapType)
-            ReferenceInstruction.RefTest(referenceType)
+            ReferenceInstruction.RefTest(heapType.nullable())
         }
         REF_CAST -> {
             val heapType = heapTypeDecoder(context).bind()
-            val referenceType = ReferenceType.Ref(heapType)
-            ReferenceInstruction.RefCast(referenceType)
+            ReferenceInstruction.RefCast(heapType)
         }
         REF_CAST_NULL -> {
             val heapType = heapTypeDecoder(context).bind()
-            val referenceType = ReferenceType.RefNull(heapType)
-            ReferenceInstruction.RefCast(referenceType)
+            ReferenceInstruction.RefCast(heapType.nullable())
         }
         BR_ON_CAST,
         BR_ON_CAST_FAIL,
@@ -167,17 +162,9 @@ internal inline fun GCInstructionDecoder(
             val srcHeapType = heapTypeDecoder(context).bind()
             val dstHeapType = heapTypeDecoder(context).bind()
 
-            val srcReferenceType = if (castFlags.src == Nullability.NON_NULL) {
-                ReferenceType.Ref(srcHeapType)
-            } else {
-                ReferenceType.RefNull(srcHeapType)
-            }
+            val srcReferenceType = if (castFlags.src == Nullability.NON_NULL) srcHeapType else srcHeapType.nullable()
 
-            val dstReferenceType = if (castFlags.dst == Nullability.NON_NULL) {
-                ReferenceType.Ref(dstHeapType)
-            } else {
-                ReferenceType.RefNull(dstHeapType)
-            }
+            val dstReferenceType = if (castFlags.dst == Nullability.NON_NULL) dstHeapType else dstHeapType.nullable()
 
             if (opcode == BR_ON_CAST) {
                 ControlInstruction.BrOnCast(labelIndex, srcReferenceType, dstReferenceType)

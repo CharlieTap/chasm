@@ -13,7 +13,7 @@ import io.github.charlietap.chasm.decoder.decoder.type.value.ValueTypeDecoder
 import io.github.charlietap.chasm.decoder.decoder.vector.CodeBodyVectorDecoder
 import io.github.charlietap.chasm.decoder.error.InstructionDecodeError
 import io.github.charlietap.chasm.decoder.error.WasmDecodeError
-import io.github.charlietap.chasm.type.ValueType
+import io.github.charlietap.chasm.type.table.TypeWord
 
 internal fun ParametricInstructionDecoder(
     context: CodeBodyDecoderContext,
@@ -26,8 +26,8 @@ internal fun ParametricInstructionDecoder(
 
 internal inline fun ParametricInstructionDecoder(
     context: CodeBodyDecoderContext,
-    crossinline vectorDecoder: CodeBodyVectorDecoder<ValueType>,
-    noinline valueTypeDecoder: CodeBodyDecoder<ValueType>,
+    crossinline vectorDecoder: CodeBodyVectorDecoder<TypeWord>,
+    noinline valueTypeDecoder: CodeBodyDecoder<TypeWord>,
 ): Result<ParametricInstruction, WasmDecodeError> = binding {
     when (val opcode = context.reader.ubyte()) {
         DROP -> {

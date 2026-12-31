@@ -100,6 +100,8 @@ internal fun WasmComponentDecoder(
         magicNumberValidator(context.reader).bind()
         val version = versionDecoder(context).bind()
         layerValidator(context).bind()
+
+        context.beginScope()
         val builder = ComponentBuilder(version)
 
         while (context.reader.exhausted().not()) {
@@ -113,7 +115,9 @@ internal fun WasmComponentDecoder(
             builder.section(section)
         }
 
-        builder.build()
+        context.endScope()
+
+        builder.build(context.moduleContext.types.canonicalizer.types)
     }
 } catch (error: WasmDecodeException) {
     Err(error.error)

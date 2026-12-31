@@ -11,6 +11,8 @@ import io.github.charlietap.chasm.fixture.ast.module.module
 import io.github.charlietap.chasm.fixture.config.moduleConfig
 import io.github.charlietap.chasm.fixture.type.limits
 import io.github.charlietap.chasm.fixture.type.memoryType
+import io.github.charlietap.chasm.fixture.type.table.types
+import io.github.charlietap.chasm.type.table.ModuleTypes
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -34,7 +36,7 @@ class MemoryModuleTest {
         val expected = Ok(
             module(
                 version = Version.One,
-                types = emptyList(),
+                types = ModuleTypes.Empty,
                 imports = emptyList(),
                 functions = emptyList(),
                 tables = emptyList(),

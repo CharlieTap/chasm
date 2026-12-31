@@ -5,7 +5,8 @@ import com.github.michaelbull.result.Ok
 import io.github.charlietap.chasm.decoder.error.TypeDecodeError
 import io.github.charlietap.chasm.decoder.fixture.decoderContext
 import io.github.charlietap.chasm.decoder.reader.FakeUByteReader
-import io.github.charlietap.chasm.type.AbstractHeapType
+import io.github.charlietap.chasm.fixture.type.table.abstractTypeWord
+import io.github.charlietap.chasm.type.table.TypeWord
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -15,18 +16,18 @@ class AbstractHeapTypeDecoderTest {
     fun `can decode an encoded abstract heap type`() {
 
         val abstractHeapTypes = mapOf(
-            HEAP_TYPE_ARRAY to AbstractHeapType.Array,
-            HEAP_TYPE_STRUCT to AbstractHeapType.Struct,
-            HEAP_TYPE_I31 to AbstractHeapType.I31,
-            HEAP_TYPE_EQ to AbstractHeapType.Eq,
-            HEAP_TYPE_ANY to AbstractHeapType.Any,
-            HEAP_TYPE_EXTERN to AbstractHeapType.Extern,
-            HEAP_TYPE_FUNC to AbstractHeapType.Func,
-            HEAP_TYPE_NONE to AbstractHeapType.None,
-            HEAP_TYPE_NO_EXTERN to AbstractHeapType.NoExtern,
-            HEAP_TYPE_NO_FUNC to AbstractHeapType.NoFunc,
-            HEAP_TYPE_EXCEPTION to AbstractHeapType.Exception,
-            HEAP_TYPE_NO_EXCEPTION to AbstractHeapType.NoException,
+            HEAP_TYPE_ARRAY to abstractTypeWord(TypeWord.ARRAY),
+            HEAP_TYPE_STRUCT to abstractTypeWord(TypeWord.STRUCT),
+            HEAP_TYPE_I31 to abstractTypeWord(TypeWord.I31),
+            HEAP_TYPE_EQ to abstractTypeWord(TypeWord.EQ),
+            HEAP_TYPE_ANY to abstractTypeWord(TypeWord.ANY),
+            HEAP_TYPE_EXTERN to abstractTypeWord(TypeWord.EXTERN),
+            HEAP_TYPE_FUNC to abstractTypeWord(TypeWord.FUNC),
+            HEAP_TYPE_NONE to abstractTypeWord(TypeWord.NONE),
+            HEAP_TYPE_NO_EXTERN to abstractTypeWord(TypeWord.NO_EXTERN),
+            HEAP_TYPE_NO_FUNC to abstractTypeWord(TypeWord.NO_FUNC),
+            HEAP_TYPE_EXCEPTION to abstractTypeWord(TypeWord.EXN),
+            HEAP_TYPE_NO_EXCEPTION to abstractTypeWord(TypeWord.NO_EXN),
         )
 
         var byte: UByte = 0u

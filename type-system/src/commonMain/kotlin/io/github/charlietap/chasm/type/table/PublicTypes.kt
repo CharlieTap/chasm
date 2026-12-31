@@ -17,6 +17,7 @@ import io.github.charlietap.chasm.type.ResultType
 import io.github.charlietap.chasm.type.StorageType
 import io.github.charlietap.chasm.type.StructType
 import io.github.charlietap.chasm.type.SubType
+import io.github.charlietap.chasm.type.TableType
 import io.github.charlietap.chasm.type.ValueType
 import io.github.charlietap.chasm.type.VectorType
 
@@ -47,6 +48,10 @@ class PublicTypes(private val types: Types) {
 
     fun globalType(word: TypeWord): GlobalType {
         return GlobalType(valueType(word.storage), mutability(word))
+    }
+
+    fun tableType(type: CanonicalTableType): TableType {
+        return TableType(type.addressType, referenceType(type.referenceType), type.limits)
     }
 
     private fun recursiveType(first: Int): RecursiveType {

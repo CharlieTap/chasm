@@ -12,8 +12,8 @@ import io.github.charlietap.chasm.decoder.decoder.vector.Vector
 import io.github.charlietap.chasm.decoder.error.InstructionDecodeError
 import io.github.charlietap.chasm.decoder.fixture.decoderContext
 import io.github.charlietap.chasm.decoder.reader.FakeUByteReader
-import io.github.charlietap.chasm.fixture.type.i32ValueType
-import io.github.charlietap.chasm.type.ValueType
+import io.github.charlietap.chasm.fixture.type.table.i32TypeWord
+import io.github.charlietap.chasm.type.table.TypeWord
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.fail
@@ -61,12 +61,12 @@ class ParametricInstructionDecoderTest {
         }
         val context = decoderContext(reader)
 
-        val valueTypeDecoder: CodeBodyDecoder<ValueType> = {
+        val valueTypeDecoder: CodeBodyDecoder<TypeWord> = {
             fail("Value type decoder should never be called")
         }
 
-        val expectedValueTypes = listOf(i32ValueType())
-        val vectorDecoder: CodeBodyVectorDecoder<ValueType> = { _, _ ->
+        val expectedValueTypes = listOf(i32TypeWord())
+        val vectorDecoder: CodeBodyVectorDecoder<TypeWord> = { _, _ ->
             Ok(Vector(expectedValueTypes))
         }
         val expected = Ok(ParametricInstruction.SelectWithType(expectedValueTypes))

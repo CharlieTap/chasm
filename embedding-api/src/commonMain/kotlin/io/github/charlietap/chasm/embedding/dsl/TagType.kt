@@ -2,6 +2,7 @@ package io.github.charlietap.chasm.embedding.dsl
 
 import io.github.charlietap.chasm.type.FunctionType
 import io.github.charlietap.chasm.type.TagType
+import io.github.charlietap.chasm.type.ext.definedType
 
 class TagTypeBuilder {
 
@@ -14,7 +15,6 @@ class TagTypeBuilder {
 
     fun build() = TagType(
         attribute,
-        0,
-        functionType,
+        functionType.definedType(),
     )
 }

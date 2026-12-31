@@ -14,14 +14,11 @@ import io.github.charlietap.chasm.decoder.decoder.type.reference.ReferenceTypeDe
 import io.github.charlietap.chasm.decoder.decoder.type.vector.VECTOR_TYPE_128
 import io.github.charlietap.chasm.decoder.error.TypeDecodeError
 import io.github.charlietap.chasm.decoder.error.WasmDecodeError
-import io.github.charlietap.chasm.type.NumberType
-import io.github.charlietap.chasm.type.ReferenceType
-import io.github.charlietap.chasm.type.ValueType
-import io.github.charlietap.chasm.type.VectorType
+import io.github.charlietap.chasm.type.table.TypeWord
 
 internal fun ValueTypeDecoder(
     context: CodeBodyDecoderContext,
-): Result<ValueType, WasmDecodeError> =
+): Result<TypeWord, WasmDecodeError> =
     ValueTypeDecoder(
         context = context,
         numberTypeDecoder = ::NumberTypeDecoder,
@@ -30,26 +27,20 @@ internal fun ValueTypeDecoder(
 
 internal inline fun ValueTypeDecoder(
     context: CodeBodyDecoderContext,
-    crossinline numberTypeDecoder: CodeBodyDecoder<NumberType>,
-    crossinline referenceTypeDecoder: CodeBodyDecoder<ReferenceType>,
-): Result<ValueType, WasmDecodeError> = binding {
+    crossinline numberTypeDecoder: CodeBodyDecoder<TypeWord>,
+    crossinline referenceTypeDecoder: CodeBodyDecoder<TypeWord>,
+): Result<TypeWord, WasmDecodeError> = binding {
     when (
         val byte = context.reader
             .peekUByte()
     ) {
-        in NUMBER_TYPE_RANGE -> {
-            val numberType = numberTypeDecoder(context).bind()
-            ValueType.Number(numberType)
-        }
+        in NUMBER_TYPE_RANGE -> numberTypeDecoder(context).bind()
         in VECTOR_TYPE_RANGE -> {
             context.reader.ubyte() // consume byte
-            ValueType.Vector(VectorType.V128)
+            TypeWord.number(TypeWord.V128)
         }
-        in REFERENCE_TYPE_RANGE -> {
-            val referenceType = referenceTypeDecoder(context).bind()
-            ValueType.Reference(referenceType)
-        }
-        else -> Err(TypeDecodeError.InvalidValueType(byte)).bind<ValueType>()
+        in REFERENCE_TYPE_RANGE -> referenceTypeDecoder(context).bind()
+        else -> Err(TypeDecodeError.InvalidValueType(byte)).bind<TypeWord>()
     }
 }
 

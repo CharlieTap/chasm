@@ -6,6 +6,7 @@ import com.github.michaelbull.result.binding
 import io.github.charlietap.chasm.ast.component.CoreExternalType
 import io.github.charlietap.chasm.ast.component.CoreModuleDeclaration
 import io.github.charlietap.chasm.ast.component.CoreTypeDefinition
+import io.github.charlietap.chasm.ast.module.toInt
 import io.github.charlietap.chasm.ast.value.NameValue
 import io.github.charlietap.chasm.decoder.context.ComponentDecoderContext
 import io.github.charlietap.chasm.decoder.decoder.ComponentDecoder
@@ -50,10 +51,10 @@ internal inline fun CoreModuleDeclarationDecoder(
             if (alias != CORE_OUTER_ALIAS) {
                 Err(ComponentTypeDecodeError.InvalidReservedByte(CORE_OUTER_ALIAS, alias)).bind<Unit>()
             }
-            CoreModuleDeclaration.OuterAlias(
-                count = context.reader.uint(),
-                typeIndex = typeIndexDecoder(context.moduleContext).bind(),
-            )
+            val count = context.reader.uint()
+            val typeIndex = typeIndexDecoder(context.moduleContext).bind()
+            context.declareOuterCoreType(count, typeIndex.toInt())
+            CoreModuleDeclaration.OuterAlias(count, typeIndex)
         }
         CORE_MODULE_DECLARATION_EXPORT -> CoreModuleDeclaration.Export(
             name = nameDecoder(context).bind(),

@@ -16,9 +16,9 @@ import io.github.charlietap.chasm.ast.component.ValueType
 import io.github.charlietap.chasm.ast.component.VariantCase
 import io.github.charlietap.chasm.ast.value.NameValue
 import io.github.charlietap.chasm.fixture.ast.value.nameValue
-import io.github.charlietap.chasm.fixture.type.i32ValueType
+import io.github.charlietap.chasm.fixture.type.table.i32TypeWord
+import io.github.charlietap.chasm.type.table.TypeWord
 import io.github.charlietap.chasm.ast.module.Index as ModuleIndex
-import io.github.charlietap.chasm.type.ValueType as CoreValueType
 
 fun componentValueType(): ValueType = boolComponentValueType()
 
@@ -213,7 +213,7 @@ fun instanceTypeDefinition(
 )
 
 fun resourceTypeDefinition(
-    representation: CoreValueType = i32ValueType(),
+    representation: TypeWord = i32TypeWord(),
     destructor: ModuleIndex.FunctionIndex? = null,
 ) = TypeDefinition.Resource(
     representation = representation,

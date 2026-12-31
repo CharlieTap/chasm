@@ -18,8 +18,8 @@ import io.github.charlietap.chasm.fixture.ast.module.fieldIndex
 import io.github.charlietap.chasm.fixture.ast.module.labelIndex
 import io.github.charlietap.chasm.fixture.ast.module.typeIndex
 import io.github.charlietap.chasm.fixture.type.heapType
-import io.github.charlietap.chasm.type.HeapType
-import io.github.charlietap.chasm.type.ReferenceType
+import io.github.charlietap.chasm.fixture.type.table.abstractTypeWord
+import io.github.charlietap.chasm.type.table.TypeWord
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -47,16 +47,16 @@ class GCInstructionDecoderTest {
             Ok(castFlags)
         }
 
-        val heapType = heapType()
-        val heapTypeDecoder: CodeBodyDecoder<HeapType> = { _context ->
+        val heapType = abstractTypeWord()
+        val heapTypeDecoder: CodeBodyDecoder<TypeWord> = { _context ->
             assertEquals(context, _context)
             Ok(heapType)
         }
 
         val expected = ControlInstruction.BrOnCast(
             labelIndex,
-            ReferenceType.RefNull(heapType),
-            ReferenceType.Ref(heapType),
+            heapType.nullable(),
+            heapType,
         )
 
         val actual = GCInstructionDecoder(
@@ -92,16 +92,16 @@ class GCInstructionDecoderTest {
             Ok(castFlags)
         }
 
-        val heapType = heapType()
-        val heapTypeDecoder: CodeBodyDecoder<HeapType> = { _context ->
+        val heapType = abstractTypeWord()
+        val heapTypeDecoder: CodeBodyDecoder<TypeWord> = { _context ->
             assertEquals(context, _context)
             Ok(heapType)
         }
 
         val expected = ControlInstruction.BrOnCastFail(
             labelIndex,
-            ReferenceType.RefNull(heapType),
-            ReferenceType.Ref(heapType),
+            heapType.nullable(),
+            heapType,
         )
 
         val actual = GCInstructionDecoder(
@@ -772,14 +772,14 @@ class GCInstructionDecoderTest {
         val reader = FakeUIntReader { Ok(opcode) }
         val context = decoderContext(reader)
 
-        val heapType = heapType()
-        val heapTypeDecoder: CodeBodyDecoder<HeapType> = { _context ->
+        val heapType = abstractTypeWord()
+        val heapTypeDecoder: CodeBodyDecoder<TypeWord> = { _context ->
             assertEquals(context, _context)
             Ok(heapType)
         }
 
         val expected = ReferenceInstruction.RefTest(
-            ReferenceType.Ref(heapType),
+            heapType,
         )
 
         val actual = GCInstructionDecoder(
@@ -803,14 +803,14 @@ class GCInstructionDecoderTest {
         val reader = FakeUIntReader { Ok(opcode) }
         val context = decoderContext(reader)
 
-        val heapType = heapType()
-        val heapTypeDecoder: CodeBodyDecoder<HeapType> = { _context ->
+        val heapType = abstractTypeWord()
+        val heapTypeDecoder: CodeBodyDecoder<TypeWord> = { _context ->
             assertEquals(context, _context)
             Ok(heapType)
         }
 
         val expected = ReferenceInstruction.RefTest(
-            ReferenceType.RefNull(heapType),
+            heapType.nullable(),
         )
 
         val actual = GCInstructionDecoder(
@@ -834,14 +834,14 @@ class GCInstructionDecoderTest {
         val reader = FakeUIntReader { Ok(opcode) }
         val context = decoderContext(reader)
 
-        val heapType = heapType()
-        val heapTypeDecoder: CodeBodyDecoder<HeapType> = { _context ->
+        val heapType = abstractTypeWord()
+        val heapTypeDecoder: CodeBodyDecoder<TypeWord> = { _context ->
             assertEquals(context, _context)
             Ok(heapType)
         }
 
         val expected = ReferenceInstruction.RefCast(
-            ReferenceType.Ref(heapType),
+            heapType,
         )
 
         val actual = GCInstructionDecoder(
@@ -865,14 +865,14 @@ class GCInstructionDecoderTest {
         val reader = FakeUIntReader { Ok(opcode) }
         val context = decoderContext(reader)
 
-        val heapType = heapType()
-        val heapTypeDecoder: CodeBodyDecoder<HeapType> = { _context ->
+        val heapType = abstractTypeWord()
+        val heapTypeDecoder: CodeBodyDecoder<TypeWord> = { _context ->
             assertEquals(context, _context)
             Ok(heapType)
         }
 
         val expected = ReferenceInstruction.RefCast(
-            ReferenceType.RefNull(heapType),
+            heapType.nullable(),
         )
 
         val actual = GCInstructionDecoder(
@@ -936,7 +936,7 @@ class GCInstructionDecoderTest {
         private val neverFieldIndexDecoder: CodeBodyDecoder<Index.FieldIndex> = { _ ->
             fail("field index decoder should not run in this scenario")
         }
-        private val neverHeapTypeDecoder: CodeBodyDecoder<HeapType> = { _ ->
+        private val neverHeapTypeDecoder: CodeBodyDecoder<TypeWord> = { _ ->
             fail("field index decoder should not run in this scenario")
         }
         private val neverLabelIndexDecoder: CodeBodyDecoder<Index.LabelIndex> = { _ ->

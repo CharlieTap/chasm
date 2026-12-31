@@ -2,10 +2,12 @@ package io.github.charlietap.chasm.ast.component
 
 import io.github.charlietap.chasm.InternalChasmApi
 import io.github.charlietap.chasm.ast.module.Module
+import io.github.charlietap.chasm.type.table.Types
 
 @InternalChasmApi
 data class Component(
     val version: Version,
+    val coreTypes: Types,
     val definitions: List<Definition>,
     val customs: List<Custom>,
 )

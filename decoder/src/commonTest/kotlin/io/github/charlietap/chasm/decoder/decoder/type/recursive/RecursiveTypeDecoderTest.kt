@@ -2,15 +2,18 @@ package io.github.charlietap.chasm.decoder.decoder.type.recursive
 
 import com.github.michaelbull.result.Ok
 import io.github.charlietap.chasm.decoder.decoder.Decoder
-import io.github.charlietap.chasm.decoder.decoder.vector.Vector
-import io.github.charlietap.chasm.decoder.decoder.vector.VectorDecoder
+import io.github.charlietap.chasm.decoder.decoder.TypeDecoder
 import io.github.charlietap.chasm.decoder.fixture.decoderContext
 import io.github.charlietap.chasm.decoder.reader.FakeUByteReader
 import io.github.charlietap.chasm.decoder.reader.FakeWasmBinaryReader
+import io.github.charlietap.chasm.fixture.type.openSubType
 import io.github.charlietap.chasm.fixture.type.recursiveType
+import io.github.charlietap.chasm.fixture.type.structCompositeType
 import io.github.charlietap.chasm.fixture.type.subType
-import io.github.charlietap.chasm.type.RecursiveType
-import io.github.charlietap.chasm.type.SubType
+import io.github.charlietap.chasm.fixture.type.table.moduleTypes
+import io.github.charlietap.chasm.type.ConcreteHeapType
+import io.github.charlietap.chasm.type.table.CompositeKind
+import io.github.charlietap.chasm.type.table.Types
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.fail
@@ -31,29 +34,29 @@ class RecursiveTypeDecoderTest {
         )
         val context = decoderContext(reader)
 
-        val subTypeDecoder: Decoder<SubType> = { _ ->
-            fail("SubTypeDecoder should not be directly called in this scenario")
-        }
-
-        val subTypes: List<SubType> = []
-        val vectorDecoder: VectorDecoder<SubType> = { _context, _decoder ->
+        val superTypes = sequenceOf(Types.NO_SUPER_TYPE, 0).iterator()
+        val subTypeDecoder: TypeDecoder = { _context, writer ->
             assertEquals(context, _context)
-            assertEquals(subTypeDecoder, _decoder)
-            Ok(Vector(subTypes))
+            writer.subType(CompositeKind.Struct, final = false, superType = superTypes.next())
+            Ok(Unit)
         }
-
-        val expected = recursiveType(
-            subTypes = subTypes,
-            state = RecursiveType.State.SYNTAX,
+        val vectorLengthDecoder: Decoder<Int> = { _context ->
+            assertEquals(context, _context)
+            Ok(2)
+        }
+        val subTypes = listOf(
+            openSubType(compositeType = structCompositeType()),
+            openSubType(listOf(ConcreteHeapType.RecursiveTypeIndex(0)), structCompositeType()),
         )
-
+        val expected = moduleTypes(listOf(recursiveType(subTypes)))
         val actual = RecursiveTypeDecoder(
             context = context,
             subTypeDecoder = subTypeDecoder,
-            vectorDecoder = vectorDecoder,
+            vectorLengthDecoder = vectorLengthDecoder,
         )
 
-        assertEquals(Ok(expected), actual)
+        assertEquals(Ok(0), actual)
+        assertEquals(expected, context.types.build())
     }
 
     @Test
@@ -67,27 +70,26 @@ class RecursiveTypeDecoderTest {
         )
         val context = decoderContext(reader)
 
-        val subType = subType()
-        val subTypeDecoder: Decoder<SubType> = { _context ->
+        val subTypeDecoder: TypeDecoder = { _context, writer ->
             assertEquals(context, _context)
-            Ok(subType)
+            writer.subType(CompositeKind.Struct, final = false, superType = Types.NO_SUPER_TYPE)
+            Ok(Unit)
         }
 
-        val vectorDecoder: VectorDecoder<SubType> = { _, _ ->
-            fail("VectorDecoder should not be called in this scenario")
+        val vectorLengthDecoder: Decoder<Int> = { _ ->
+            fail("VectorLengthDecoder should not be called in this scenario")
         }
 
-        val expected = recursiveType(
-            subTypes = listOf(subType),
-            state = RecursiveType.State.SYNTAX,
+        val expected = moduleTypes(
+            listOf(recursiveType(listOf(openSubType(compositeType = structCompositeType())))),
         )
-
         val actual = RecursiveTypeDecoder(
             context = context,
             subTypeDecoder = subTypeDecoder,
-            vectorDecoder = vectorDecoder,
+            vectorLengthDecoder = vectorLengthDecoder,
         )
 
-        assertEquals(Ok(expected), actual)
+        assertEquals(Ok(0), actual)
+        assertEquals(expected, context.types.build())
     }
 }

@@ -2,12 +2,14 @@ package io.github.charlietap.chasm.decoder.decoder.type.heap
 
 import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.Result
+import io.github.charlietap.chasm.decoder.context.ModuleTypesBuilder
 import io.github.charlietap.chasm.decoder.decoder.CodeBodyDecoder
 import io.github.charlietap.chasm.decoder.error.WasmDecodeError
 import io.github.charlietap.chasm.decoder.fixture.decoderContext
 import io.github.charlietap.chasm.decoder.reader.FakeWasmBinaryReader
-import io.github.charlietap.chasm.type.AbstractHeapType
-import io.github.charlietap.chasm.type.ConcreteHeapType
+import io.github.charlietap.chasm.fixture.type.table.abstractTypeWord
+import io.github.charlietap.chasm.fixture.type.table.concreteTypeWord
+import io.github.charlietap.chasm.type.table.TypeWord
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.fail
@@ -19,8 +21,8 @@ class HeapTypeDecoderTest {
 
         val abstractHeapTypes = ABSTRACT_HEAP_TYPE_RANGE.map(UInt::toUByte)
 
-        val abstractHeapTypeDecoder: CodeBodyDecoder<AbstractHeapType> = { _ ->
-            Ok(AbstractHeapType.Extern)
+        val abstractHeapTypeDecoder: CodeBodyDecoder<TypeWord> = { _ ->
+            Ok(abstractTypeWord(TypeWord.EXTERN))
         }
 
         abstractHeapTypes.forEach { abstractHeapTypeByte ->
@@ -39,7 +41,7 @@ class HeapTypeDecoderTest {
             val context = decoderContext(reader)
 
             val actual = HeapTypeDecoder(context, abstractHeapTypeDecoder)
-            assertEquals(Ok(AbstractHeapType.Extern), actual)
+            assertEquals(Ok(abstractTypeWord(TypeWord.EXTERN)), actual)
         }
     }
 
@@ -50,7 +52,7 @@ class HeapTypeDecoderTest {
             129u,
         ).map(UInt::toUByte)
 
-        val abstractHeapTypeDecoder: CodeBodyDecoder<AbstractHeapType> = { _ ->
+        val abstractHeapTypeDecoder: CodeBodyDecoder<TypeWord> = { _ ->
             fail("AbstractHeapTypeDecoder should not be called in this scenario")
         }
 
@@ -70,9 +72,13 @@ class HeapTypeDecoderTest {
                 fakeS33Reader = { Ok(expectedTypeIndex.toLong()) },
                 fakePeekReader = { peekReader },
             )
-            val context = decoderContext(reader)
+            val types = ModuleTypesBuilder()
+            repeat(expectedTypeIndex.toInt() + 1) { typeIndex ->
+                types.declare(typeIndex * 2)
+            }
+            val context = decoderContext(reader, types = types)
 
-            val expected = ConcreteHeapType.TypeIndex(expectedTypeIndex.toInt())
+            val expected = concreteTypeWord(expectedTypeIndex.toInt() * 2)
 
             val actual = HeapTypeDecoder(context, abstractHeapTypeDecoder)
             assertEquals(Ok(expected), actual)

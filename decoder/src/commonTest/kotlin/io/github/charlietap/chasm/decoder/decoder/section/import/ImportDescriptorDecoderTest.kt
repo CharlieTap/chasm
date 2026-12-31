@@ -2,6 +2,7 @@ package io.github.charlietap.chasm.decoder.decoder.section.import
 
 import com.github.michaelbull.result.Ok
 import io.github.charlietap.chasm.ast.module.Index
+import io.github.charlietap.chasm.ast.module.ModuleTagType
 import io.github.charlietap.chasm.decoder.decoder.Decoder
 import io.github.charlietap.chasm.decoder.fixture.assertWasmDecodeError
 import io.github.charlietap.chasm.decoder.fixture.decoderContext
@@ -11,19 +12,19 @@ import io.github.charlietap.chasm.decoder.reader.IOErrorWasmFileReader
 import io.github.charlietap.chasm.fixture.ast.module.functionImportDescriptor
 import io.github.charlietap.chasm.fixture.ast.module.globalImportDescriptor
 import io.github.charlietap.chasm.fixture.ast.module.memoryImportDescriptor
+import io.github.charlietap.chasm.fixture.ast.module.moduleTagType
 import io.github.charlietap.chasm.fixture.ast.module.tableImportDescriptor
 import io.github.charlietap.chasm.fixture.ast.module.tagImportDescriptor
 import io.github.charlietap.chasm.fixture.ast.module.typeIndex
-import io.github.charlietap.chasm.fixture.type.definedType
-import io.github.charlietap.chasm.fixture.type.functionRecursiveType
 import io.github.charlietap.chasm.fixture.type.globalType
 import io.github.charlietap.chasm.fixture.type.memoryType
+import io.github.charlietap.chasm.fixture.type.table.canonicalTableType
+import io.github.charlietap.chasm.fixture.type.table.typeWord
 import io.github.charlietap.chasm.fixture.type.tableType
 import io.github.charlietap.chasm.fixture.type.tagType
-import io.github.charlietap.chasm.type.GlobalType
 import io.github.charlietap.chasm.type.MemoryType
-import io.github.charlietap.chasm.type.TableType
-import io.github.charlietap.chasm.type.TagType
+import io.github.charlietap.chasm.type.table.CanonicalTableType
+import io.github.charlietap.chasm.type.table.TypeWord
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.fail
@@ -36,18 +37,12 @@ class ImportDescriptorDecoderTest {
         val descriptor = IMPORT_DESCRIPTOR_TYPE_FUNCTION
 
         val typeIndex = typeIndex(0u)
-        val recursiveType = functionRecursiveType()
         val expected = Ok(functionImportDescriptor(typeIndex))
 
         val reader = FakeUByteReader {
             Ok(descriptor)
         }
-        val context = decoderContext(
-            reader = reader,
-            definedTypes = mutableListOf(
-                definedType(recursiveType),
-            ),
-        )
+        val context = decoderContext(reader)
 
         val typeIndexDecoder: Decoder<Index.TypeIndex> = {
             Ok(typeIndex)
@@ -70,7 +65,7 @@ class ImportDescriptorDecoderTest {
 
         val descriptor = IMPORT_DESCRIPTOR_TYPE_TABLE
 
-        val tableType = tableType()
+        val tableType = canonicalTableType()
         val expected = Ok(tableImportDescriptor(tableType))
 
         val reader = FakeUByteReader {
@@ -78,7 +73,7 @@ class ImportDescriptorDecoderTest {
         }
         val context = decoderContext(reader)
 
-        val tableTypeDecoder: Decoder<TableType> = { _ ->
+        val tableTypeDecoder: Decoder<CanonicalTableType> = { _ ->
             Ok(tableType)
         }
 
@@ -128,7 +123,7 @@ class ImportDescriptorDecoderTest {
 
         val descriptor = IMPORT_DESCRIPTOR_TYPE_GLOBAL
 
-        val globalType = globalType()
+        val globalType = typeWord()
         val expected = Ok(globalImportDescriptor(globalType))
 
         val reader = FakeUByteReader {
@@ -136,7 +131,7 @@ class ImportDescriptorDecoderTest {
         }
         val context = decoderContext(reader)
 
-        val globalTypeDecoder: Decoder<GlobalType> = { _ ->
+        val globalTypeDecoder: Decoder<TypeWord> = { _ ->
             Ok(globalType)
         }
 
@@ -157,7 +152,7 @@ class ImportDescriptorDecoderTest {
 
         val descriptor = IMPORT_DESCRIPTOR_TYPE_TAG
 
-        val tagType = tagType()
+        val tagType = moduleTagType()
         val expected = Ok(tagImportDescriptor(tagType))
 
         val reader = FakeUByteReader {
@@ -165,7 +160,7 @@ class ImportDescriptorDecoderTest {
         }
         val context = decoderContext(reader)
 
-        val tagTypeDecoder: Decoder<TagType> = { _ ->
+        val tagTypeDecoder: Decoder<ModuleTagType> = { _ ->
             Ok(tagType)
         }
 
@@ -197,16 +192,16 @@ class ImportDescriptorDecoderTest {
         private val neverTypeIndexDecoder: Decoder<Index.TypeIndex> = {
             fail("type index decoder should not be called in this scenario")
         }
-        private val neverTableTypeDecoder: Decoder<TableType> = {
+        private val neverTableTypeDecoder: Decoder<CanonicalTableType> = {
             fail("table type decoder should not be called in this scenario")
         }
         private val neverMemoryTypeDecoder: Decoder<MemoryType> = {
             fail("memory type decoder should not be called in this scenario")
         }
-        private val neverGlobalTypeDecoder: Decoder<GlobalType> = {
+        private val neverGlobalTypeDecoder: Decoder<TypeWord> = {
             fail("global type decoder should not be called in this scenario")
         }
-        private val neverTagTypeDecoder: Decoder<TagType> = {
+        private val neverTagTypeDecoder: Decoder<ModuleTagType> = {
             fail("tag type decoder should not be called in this scenario")
         }
     }

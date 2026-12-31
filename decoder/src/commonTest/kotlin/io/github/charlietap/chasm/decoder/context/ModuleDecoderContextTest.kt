@@ -3,8 +3,8 @@ package io.github.charlietap.chasm.decoder.context
 import io.github.charlietap.chasm.decoder.fixture.decoderContext
 import io.github.charlietap.chasm.decoder.section.SectionSize
 import io.github.charlietap.chasm.decoder.section.SectionType
-import io.github.charlietap.chasm.fixture.ast.module.type
-import io.github.charlietap.chasm.fixture.type.definedType
+import io.github.charlietap.chasm.fixture.type.table.types
+import io.github.charlietap.chasm.type.table.ModuleTypes
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import io.github.charlietap.chasm.fixture.ast.module.import as moduleImport
@@ -19,8 +19,7 @@ class ModuleDecoderContextTest {
             nameSectionSize = 2u,
             sectionSize = SectionSize(3u),
             sectionType = SectionType.Type,
-            types = mutableListOf(type()),
-            definedTypes = mutableListOf(definedType()),
+            types = ModuleTypesBuilder().apply { declare(0) },
             index = 4,
         )
 
@@ -31,8 +30,7 @@ class ModuleDecoderContextTest {
         assertEquals(0u, context.nameSectionSize)
         assertEquals(SectionSize(0u), context.sectionSize)
         assertEquals(SectionType.Custom, context.sectionType)
-        assertEquals(emptyList(), context.types)
-        assertEquals(emptyList(), context.definedTypes)
+        assertEquals(ModuleTypes.Empty, context.types.build())
         assertEquals(0, context.index)
     }
 }

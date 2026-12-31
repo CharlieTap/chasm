@@ -37,15 +37,27 @@ internal fun decodeSections(
     }
 }
 
-/** Decodes the header and every section ahead of the code section. */
-private fun decodePrelude(context: ParallelDecoderContext): WasmDecodeError? = failureOf {
+/** Decodes the header and the type section, which every body refers to. */
+internal fun decodeTypes(context: ParallelDecoderContext): WasmDecodeError? = failureOf {
     binding {
         context.builder = ModuleHeaderDecoder(context.sectionContext).bind()
         context.lastSection = ModuleSectionsDecoder(
             context = context.sectionContext,
             builder = context.builder,
             previous = SectionType.Custom,
-            until = SectionType.Code,
+            accepts = { section -> section <= SectionType.Type.id },
+        ).bind()
+    }
+}
+
+/** Decodes every section between the type section and the code section. */
+private fun decodePrelude(context: ParallelDecoderContext): WasmDecodeError? = failureOf {
+    binding {
+        context.lastSection = ModuleSectionsDecoder(
+            context = context.sectionContext,
+            builder = context.builder,
+            previous = context.lastSection,
+            accepts = { section -> section != SectionType.Code.id },
         ).bind()
         if (!context.sectionReader.exhausted() && SectionType.Code.ordinal <= context.lastSection.ordinal) {
             Err(ModuleDecodeError.ModuleMalformed).bind<Unit>()

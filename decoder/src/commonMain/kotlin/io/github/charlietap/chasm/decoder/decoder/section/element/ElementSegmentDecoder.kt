@@ -16,8 +16,7 @@ import io.github.charlietap.chasm.decoder.decoder.type.reference.ReferenceTypeDe
 import io.github.charlietap.chasm.decoder.decoder.vector.VectorDecoder
 import io.github.charlietap.chasm.decoder.error.SectionDecodeError
 import io.github.charlietap.chasm.decoder.error.WasmDecodeError
-import io.github.charlietap.chasm.type.AbstractHeapType
-import io.github.charlietap.chasm.type.ReferenceType
+import io.github.charlietap.chasm.type.table.TypeWord
 
 internal fun ElementSegmentDecoder(
     context: ModuleDecoderContext,
@@ -39,7 +38,7 @@ internal inline fun ElementSegmentDecoder(
     noinline expressionDecoder: Decoder<Expression>,
     noinline functionIndexDecoder: Decoder<Index.FunctionIndex>,
     crossinline tableIndexDecoder: Decoder<Index.TableIndex>,
-    crossinline referenceTypeDecoder: Decoder<ReferenceType>,
+    crossinline referenceTypeDecoder: Decoder<TypeWord>,
     crossinline expressionVectorDecoder: VectorDecoder<Expression>,
     crossinline functionIndexVectorDecoder: VectorDecoder<Index.FunctionIndex>,
 ): Result<ElementSegment, WasmDecodeError> = binding {
@@ -57,14 +56,14 @@ internal inline fun ElementSegmentDecoder(
                 Expression(listOf(ReferenceInstruction.RefFunc(idx)))
             }
 
-            ElementSegment(elemIndexPlaceholder, ReferenceType.Ref(AbstractHeapType.Func), expressions, mode)
+            ElementSegment(elemIndexPlaceholder, TypeWord.abstract(TypeWord.FUNC, nullable = false), expressions, mode)
         }
         SEGMENT_TYPE_PASSIVE_FUNCREFS -> {
 
             val elemKind = elementKindDecoder(context).bind()
             val refType = elemKind.let { kind ->
                 when (kind) {
-                    ElementKind.FuncRef -> ReferenceType.Ref(AbstractHeapType.Func)
+                    ElementKind.FuncRef -> TypeWord.abstract(TypeWord.FUNC, nullable = false)
                 }
             }
 
@@ -87,7 +86,7 @@ internal inline fun ElementSegmentDecoder(
             val elemKind = elementKindDecoder(context).bind()
             val refType = elemKind.let { kind ->
                 when (kind) {
-                    ElementKind.FuncRef -> ReferenceType.Ref(AbstractHeapType.Func)
+                    ElementKind.FuncRef -> TypeWord.abstract(TypeWord.FUNC, nullable = false)
                 }
             }
 
@@ -103,7 +102,7 @@ internal inline fun ElementSegmentDecoder(
             val elemKind = elementKindDecoder(context).bind()
             val refType = elemKind.let { kind ->
                 when (kind) {
-                    ElementKind.FuncRef -> ReferenceType.Ref(AbstractHeapType.Func)
+                    ElementKind.FuncRef -> TypeWord.abstract(TypeWord.FUNC, nullable = false)
                 }
             }
 
@@ -123,7 +122,7 @@ internal inline fun ElementSegmentDecoder(
 
             val expressions = expressionVectorDecoder(context, expressionDecoder).bind()
 
-            ElementSegment(elemIndexPlaceholder, ReferenceType.RefNull(AbstractHeapType.Func), expressions.vector, mode)
+            ElementSegment(elemIndexPlaceholder, TypeWord.abstract(TypeWord.FUNC, nullable = true), expressions.vector, mode)
         }
         SEGMENT_TYPE_PASSIVE_MANY_EXPRESSIONS -> {
 

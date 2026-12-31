@@ -12,14 +12,12 @@ import io.github.charlietap.chasm.ast.module.Module
 import io.github.charlietap.chasm.ast.module.StartFunction
 import io.github.charlietap.chasm.ast.module.Table
 import io.github.charlietap.chasm.ast.module.Tag
-import io.github.charlietap.chasm.ast.module.Type
 import io.github.charlietap.chasm.ast.module.Version
-import io.github.charlietap.chasm.type.DefinedType
+import io.github.charlietap.chasm.type.table.ModuleTypes
 
 fun module(
     version: Version = Version.One,
-    types: List<Type> = [],
-    definedTypes: List<DefinedType> = [],
+    types: ModuleTypes = ModuleTypes.Empty,
     imports: List<Import> = [],
     functions: List<Function> = [],
     tables: List<Table> = [],
@@ -34,7 +32,6 @@ fun module(
 ) = Module(
     version = version,
     types = types,
-    definedTypes = definedTypes,
     imports = imports,
     functions = functions,
     tables = tables,

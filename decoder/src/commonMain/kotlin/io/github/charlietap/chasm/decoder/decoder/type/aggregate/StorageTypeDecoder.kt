@@ -11,13 +11,11 @@ import io.github.charlietap.chasm.decoder.decoder.type.value.VECTOR_TYPE_RANGE
 import io.github.charlietap.chasm.decoder.decoder.type.value.ValueTypeDecoder
 import io.github.charlietap.chasm.decoder.error.TypeDecodeError
 import io.github.charlietap.chasm.decoder.error.WasmDecodeError
-import io.github.charlietap.chasm.type.PackedType
-import io.github.charlietap.chasm.type.StorageType
-import io.github.charlietap.chasm.type.ValueType
+import io.github.charlietap.chasm.type.table.TypeWord
 
 internal fun StorageTypeDecoder(
     context: ModuleDecoderContext,
-): Result<StorageType, WasmDecodeError> =
+): Result<TypeWord, WasmDecodeError> =
     StorageTypeDecoder(
         context = context,
         packedTypeDecoder = ::PackedTypeDecoder,
@@ -26,9 +24,9 @@ internal fun StorageTypeDecoder(
 
 internal inline fun StorageTypeDecoder(
     context: ModuleDecoderContext,
-    crossinline packedTypeDecoder: Decoder<PackedType>,
-    crossinline valueTypeDecoder: Decoder<ValueType>,
-): Result<StorageType, WasmDecodeError> = binding {
+    crossinline packedTypeDecoder: Decoder<TypeWord>,
+    crossinline valueTypeDecoder: Decoder<TypeWord>,
+): Result<TypeWord, WasmDecodeError> = binding {
     when (
         val encoded = context.reader
             .peekUByte()
@@ -36,14 +34,8 @@ internal inline fun StorageTypeDecoder(
         in NUMBER_TYPE_RANGE,
         in VECTOR_TYPE_RANGE,
         in REFERENCE_TYPE_RANGE,
-        -> {
-            val valueType = valueTypeDecoder(context).bind()
-            StorageType.Value(valueType)
-        }
-        in PACKED_TYPE_RANGE -> {
-            val packedType = packedTypeDecoder(context).bind()
-            StorageType.Packed(packedType)
-        }
-        else -> Err(TypeDecodeError.InvalidStorageType(encoded)).bind<StorageType>()
+        -> valueTypeDecoder(context).bind()
+        in PACKED_TYPE_RANGE -> packedTypeDecoder(context).bind()
+        else -> Err(TypeDecodeError.InvalidStorageType(encoded)).bind<TypeWord>()
     }
 }

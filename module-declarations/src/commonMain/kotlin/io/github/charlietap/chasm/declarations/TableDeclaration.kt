@@ -1,10 +1,10 @@
 package io.github.charlietap.chasm.declarations
 
 import io.github.charlietap.chasm.InternalChasmApi
-import io.github.charlietap.chasm.type.TableType
+import io.github.charlietap.chasm.type.table.CanonicalTableType
 
 @InternalChasmApi
 data class TableDeclaration(
-    val type: TableType,
+    val type: CanonicalTableType,
     val initExpression: ConstantExpression,
 )

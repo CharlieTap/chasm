@@ -26,10 +26,6 @@ class RecursiveTypeWriter internal constructor(
         cursor = canonicalizer.types.end
         index = 0
         rejection = if (canonicalizer.hasRoom(subTypeCount)) null else Rejection.TooManyTypes
-
-        if (subTypeCount > depths.size) {
-            depths = IntArray(subTypeCount)
-        }
     }
 
     fun reject(reason: Rejection) {
@@ -54,6 +50,9 @@ class RecursiveTypeWriter internal constructor(
         }
         if (depth > MAX_SUB_TYPE_DEPTH) {
             reject(Rejection.SuperTypeTooDeep)
+        }
+        if (index == depths.size) {
+            depths = depths.copyOf(index * 2)
         }
         depths[index] = depth
 
@@ -86,8 +85,14 @@ class RecursiveTypeWriter internal constructor(
     }
 
     fun endSubType() {
+
         index++
-        canonicalizer.types.starts[first + index] = cursor
+
+        val types = canonicalizer.types
+        if (first + index == types.starts.size) {
+            types.starts = types.starts.copyOf(types.starts.size * 2)
+        }
+        types.starts[first + index] = cursor
     }
 
     private fun rejected(reason: Rejection): Int {

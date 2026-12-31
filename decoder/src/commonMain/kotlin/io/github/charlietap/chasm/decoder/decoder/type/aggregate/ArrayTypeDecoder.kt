@@ -5,23 +5,24 @@ import com.github.michaelbull.result.binding
 import io.github.charlietap.chasm.decoder.context.ModuleDecoderContext
 import io.github.charlietap.chasm.decoder.decoder.Decoder
 import io.github.charlietap.chasm.decoder.error.WasmDecodeError
-import io.github.charlietap.chasm.type.ArrayType
-import io.github.charlietap.chasm.type.FieldType
+import io.github.charlietap.chasm.type.table.RecursiveTypeWriter
+import io.github.charlietap.chasm.type.table.TypeWord
 
 internal fun ArrayTypeDecoder(
     context: ModuleDecoderContext,
-): Result<ArrayType, WasmDecodeError> =
+    writer: RecursiveTypeWriter,
+): Result<Unit, WasmDecodeError> =
     ArrayTypeDecoder(
         context = context,
+        writer = writer,
         fieldTypeDecoder = ::FieldTypeDecoder,
     )
 
 internal inline fun ArrayTypeDecoder(
     context: ModuleDecoderContext,
-    crossinline fieldTypeDecoder: Decoder<FieldType>,
-): Result<ArrayType, WasmDecodeError> = binding {
+    writer: RecursiveTypeWriter,
+    crossinline fieldTypeDecoder: Decoder<TypeWord>,
+): Result<Unit, WasmDecodeError> = binding {
 
-    val fieldType = fieldTypeDecoder(context).bind()
-
-    ArrayType(fieldType)
+    writer.put(fieldTypeDecoder(context).bind())
 }

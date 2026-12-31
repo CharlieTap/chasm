@@ -3,8 +3,8 @@ package io.github.charlietap.chasm.ast.component
 import io.github.charlietap.chasm.InternalChasmApi
 import io.github.charlietap.chasm.ast.component.Index.ComponentTypeIndex
 import io.github.charlietap.chasm.ast.value.NameValue
+import io.github.charlietap.chasm.type.table.TypeWord
 import io.github.charlietap.chasm.ast.module.Index.FunctionIndex as ModuleFunctionIndex
-import io.github.charlietap.chasm.type.ValueType as CoreValueType
 
 @InternalChasmApi
 sealed interface ValueType {
@@ -125,7 +125,7 @@ sealed interface TypeDefinition {
     data class Instance(val declarations: List<InstanceDeclaration>) : TypeDefinition
 
     data class Resource(
-        val representation: CoreValueType,
+        val representation: TypeWord,
         val destructor: ModuleFunctionIndex?,
     ) : TypeDefinition
 }

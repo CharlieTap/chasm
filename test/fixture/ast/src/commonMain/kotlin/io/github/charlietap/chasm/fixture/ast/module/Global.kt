@@ -4,12 +4,12 @@ import io.github.charlietap.chasm.ast.instruction.Expression
 import io.github.charlietap.chasm.ast.module.Global
 import io.github.charlietap.chasm.ast.module.Index
 import io.github.charlietap.chasm.fixture.ast.instruction.expression
-import io.github.charlietap.chasm.fixture.type.globalType
-import io.github.charlietap.chasm.type.GlobalType
+import io.github.charlietap.chasm.fixture.type.table.typeWord
+import io.github.charlietap.chasm.type.table.TypeWord
 
 fun global(
     idx: Index.GlobalIndex = Index.GlobalIndex(0u),
-    type: GlobalType = globalType(),
+    type: TypeWord = typeWord(),
     initExpression: Expression = expression(),
 ) = Global(
     idx = idx,

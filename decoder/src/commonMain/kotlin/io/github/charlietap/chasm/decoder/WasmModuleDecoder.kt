@@ -147,19 +147,19 @@ internal fun ModuleHeaderDecoder(
     ModuleBuilder(version)
 }
 
-/** Decodes sections until the input is exhausted or the next one is [until], returning the last one decoded. */
+/** Decodes sections until the input is exhausted or [accepts] turns down the next one, returning the last one decoded. */
 internal fun ModuleSectionsDecoder(
     context: ModuleDecoderContext,
     builder: ModuleBuilder,
     previous: SectionType,
-    until: SectionType? = null,
+    accepts: ((UByte) -> Boolean)? = null,
     sectionTypeDecoder: Decoder<SectionType> = ::SectionTypeDecoder,
     sectionDecoder: Decoder<Section> = ::SectionDecoder,
     scope: ScopedDecoder<Pair<SectionSize, SectionType>, Section> = ::SectionScope,
 ): Result<SectionType, WasmDecodeError> = binding {
     var previousSectionType = previous
 
-    while (context.reader.exhausted().not() && (until == null || context.reader.peekUByte() != until.id)) {
+    while (context.reader.exhausted().not() && (accepts == null || accepts(context.reader.peekUByte()))) {
         val sectionType = sectionTypeDecoder(context).bind()
         if (sectionType.ordinal <= previousSectionType.ordinal && sectionType != SectionType.Custom) {
             Err(ModuleDecodeError.ModuleMalformed).bind<Unit>()

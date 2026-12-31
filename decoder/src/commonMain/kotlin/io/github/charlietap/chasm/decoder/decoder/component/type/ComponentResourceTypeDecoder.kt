@@ -11,8 +11,8 @@ import io.github.charlietap.chasm.decoder.decoder.section.index.FunctionIndexDec
 import io.github.charlietap.chasm.decoder.decoder.type.value.ValueTypeDecoder
 import io.github.charlietap.chasm.decoder.error.ComponentTypeDecodeError
 import io.github.charlietap.chasm.decoder.error.WasmDecodeError
+import io.github.charlietap.chasm.type.table.TypeWord
 import io.github.charlietap.chasm.ast.module.Index.FunctionIndex as ModuleFunctionIndex
-import io.github.charlietap.chasm.type.ValueType as CoreValueType
 
 internal fun ComponentResourceTypeDecoder(
     context: ComponentDecoderContext,
@@ -30,7 +30,7 @@ internal fun ComponentResourceTypeDecoder(
 
 internal inline fun ComponentResourceTypeDecoder(
     context: ComponentDecoderContext,
-    crossinline valueTypeDecoder: ComponentDecoder<CoreValueType>,
+    crossinline valueTypeDecoder: ComponentDecoder<TypeWord>,
     crossinline optionalDestructorDecoder: ComponentDecoder<ModuleFunctionIndex?>,
 ): Result<TypeDefinition.Resource, WasmDecodeError> = binding {
     val opcode = context.reader.ubyte()

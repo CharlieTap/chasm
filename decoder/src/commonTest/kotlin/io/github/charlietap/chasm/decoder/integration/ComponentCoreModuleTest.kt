@@ -2,11 +2,11 @@ package io.github.charlietap.chasm.decoder.integration
 
 import com.github.michaelbull.result.fold
 import io.github.charlietap.chasm.ast.component.CoreModule
+import io.github.charlietap.chasm.ast.instruction.BlockType
 import io.github.charlietap.chasm.ast.instruction.ControlInstruction
 import io.github.charlietap.chasm.ast.instruction.Expression
 import io.github.charlietap.chasm.decoder.WasmComponentDecoder
 import io.github.charlietap.chasm.fixture.config.componentConfig
-import io.github.charlietap.chasm.type.BlockType
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.fail

@@ -6,9 +6,8 @@ import io.github.charlietap.chasm.decoder.decoder.type.heap.ABSTRACT_HEAP_TYPE_R
 import io.github.charlietap.chasm.decoder.fixture.decoderContext
 import io.github.charlietap.chasm.decoder.reader.FakeUByteReader
 import io.github.charlietap.chasm.decoder.reader.FakeWasmBinaryReader
-import io.github.charlietap.chasm.type.AbstractHeapType
-import io.github.charlietap.chasm.type.HeapType
-import io.github.charlietap.chasm.type.ReferenceType
+import io.github.charlietap.chasm.fixture.type.table.abstractTypeWord
+import io.github.charlietap.chasm.type.table.TypeWord
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.fail
@@ -27,16 +26,16 @@ class ReferenceTypeDecoderTest {
         )
         val context = decoderContext(reader)
 
-        val heapTypeDecoder: CodeBodyDecoder<HeapType> = { _context ->
+        val heapTypeDecoder: CodeBodyDecoder<TypeWord> = { _context ->
             assertEquals(context, _context)
-            Ok(AbstractHeapType.Func)
+            Ok(abstractTypeWord(TypeWord.FUNC))
         }
 
-        val abstractHeapTypeDecoder: CodeBodyDecoder<AbstractHeapType> = { _ ->
+        val abstractHeapTypeDecoder: CodeBodyDecoder<TypeWord> = { _ ->
             fail("AbstractHeapTypeDecoder should not be called in this scenario")
         }
 
-        val expected = Ok(ReferenceType.Ref(AbstractHeapType.Func))
+        val expected = Ok(abstractTypeWord(TypeWord.FUNC))
 
         val actual = ReferenceTypeDecoder(context, heapTypeDecoder, abstractHeapTypeDecoder)
 
@@ -55,16 +54,16 @@ class ReferenceTypeDecoderTest {
         )
         val context = decoderContext(reader)
 
-        val heapTypeDecoder: CodeBodyDecoder<HeapType> = { _context ->
+        val heapTypeDecoder: CodeBodyDecoder<TypeWord> = { _context ->
             assertEquals(context, _context)
-            Ok(AbstractHeapType.Func)
+            Ok(abstractTypeWord(TypeWord.FUNC))
         }
 
-        val abstractHeapTypeDecoder: CodeBodyDecoder<AbstractHeapType> = { _ ->
+        val abstractHeapTypeDecoder: CodeBodyDecoder<TypeWord> = { _ ->
             fail("AbstractHeapTypeDecoder should not be called in this scenario")
         }
 
-        val expected = Ok(ReferenceType.RefNull(AbstractHeapType.Func))
+        val expected = Ok(abstractTypeWord(TypeWord.FUNC, nullable = true))
 
         val actual = ReferenceTypeDecoder(context, heapTypeDecoder, abstractHeapTypeDecoder)
 
@@ -76,7 +75,7 @@ class ReferenceTypeDecoderTest {
 
         val abstractHeapTypeMap = ABSTRACT_HEAP_TYPE_RANGE
             .map(UInt::toUByte)
-            .associateWith { Ok(ReferenceType.RefNull(AbstractHeapType.Func)) }
+            .associateWith { Ok(abstractTypeWord(TypeWord.FUNC, nullable = true)) }
 
         var byte: UByte = 0u
         val peekReader = FakeUByteReader { Ok(byte) }
@@ -86,12 +85,12 @@ class ReferenceTypeDecoderTest {
         )
         val context = decoderContext(reader)
 
-        val heapTypeDecoder: CodeBodyDecoder<HeapType> = { _ ->
+        val heapTypeDecoder: CodeBodyDecoder<TypeWord> = { _ ->
             fail("HeapTypeDecoder should not be called in this scenario")
         }
 
-        val abstractHeapTypeDecoder: CodeBodyDecoder<AbstractHeapType> = { _ ->
-            Ok(AbstractHeapType.Func)
+        val abstractHeapTypeDecoder: CodeBodyDecoder<TypeWord> = { _ ->
+            Ok(abstractTypeWord(TypeWord.FUNC))
         }
 
         abstractHeapTypeMap.forEach { (abstractHeapTypeByte, expected) ->

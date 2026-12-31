@@ -5,7 +5,8 @@ import com.github.michaelbull.result.Ok
 import io.github.charlietap.chasm.decoder.error.TypeDecodeError
 import io.github.charlietap.chasm.decoder.fixture.decoderContext
 import io.github.charlietap.chasm.decoder.reader.FakeUByteReader
-import io.github.charlietap.chasm.type.PackedType
+import io.github.charlietap.chasm.fixture.type.table.i16TypeWord
+import io.github.charlietap.chasm.fixture.type.table.i8TypeWord
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -19,8 +20,8 @@ class PackedTypeDecoderTest {
         val context = decoderContext(reader)
 
         val packedTypes = mapOf(
-            PACKED_TYPE_I8 to PackedType.I8,
-            PACKED_TYPE_I16 to PackedType.I16,
+            PACKED_TYPE_I8 to i8TypeWord(),
+            PACKED_TYPE_I16 to i16TypeWord(),
         )
 
         packedTypes.forEach { (packedTypeByte, packedType) ->

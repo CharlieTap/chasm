@@ -10,11 +10,9 @@ import io.github.charlietap.chasm.decoder.error.TypeDecodeError
 import io.github.charlietap.chasm.decoder.fixture.decoderContext
 import io.github.charlietap.chasm.decoder.reader.FakeUByteReader
 import io.github.charlietap.chasm.decoder.reader.FakeWasmBinaryReader
-import io.github.charlietap.chasm.fixture.type.packedType
-import io.github.charlietap.chasm.fixture.type.valueType
-import io.github.charlietap.chasm.type.PackedType
-import io.github.charlietap.chasm.type.StorageType
-import io.github.charlietap.chasm.type.ValueType
+import io.github.charlietap.chasm.fixture.type.table.i8TypeWord
+import io.github.charlietap.chasm.fixture.type.table.typeWord
+import io.github.charlietap.chasm.type.table.TypeWord
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.fail
@@ -35,17 +33,17 @@ class StorageTypeDecoderTest {
         val reader = FakeWasmBinaryReader(fakePeekReader = { peekReader })
         val context = decoderContext(reader)
 
-        val packedTypeDecoder: Decoder<PackedType> = { _ ->
+        val packedTypeDecoder: Decoder<TypeWord> = { _ ->
             fail("PackedTypeDecoder should not be called in this scenario")
         }
 
-        val expectedValueType = valueType()
-        val valueTypeDecoder: Decoder<ValueType> = { _context ->
+        val expectedValueType = typeWord()
+        val valueTypeDecoder: Decoder<TypeWord> = { _context ->
             assertEquals(context, _context)
             Ok(expectedValueType)
         }
 
-        val expectedStorageType = StorageType.Value(expectedValueType)
+        val expectedStorageType = expectedValueType
 
         val actual = StorageTypeDecoder(context, packedTypeDecoder, valueTypeDecoder)
 
@@ -64,17 +62,17 @@ class StorageTypeDecoderTest {
         val reader = FakeWasmBinaryReader(fakePeekReader = { peekReader })
         val context = decoderContext(reader)
 
-        val expectedPackedType = packedType()
-        val packedTypeDecoder: Decoder<PackedType> = { _context ->
+        val expectedPackedType = i8TypeWord()
+        val packedTypeDecoder: Decoder<TypeWord> = { _context ->
             assertEquals(context, _context)
             Ok(expectedPackedType)
         }
 
-        val valueTypeDecoder: Decoder<ValueType> = { _ ->
+        val valueTypeDecoder: Decoder<TypeWord> = { _ ->
             fail("ValueTypeDecoder should not be called in this scenario")
         }
 
-        val expectedStorageType = StorageType.Packed(expectedPackedType)
+        val expectedStorageType = expectedPackedType
 
         val actual = StorageTypeDecoder(context, packedTypeDecoder, valueTypeDecoder)
 

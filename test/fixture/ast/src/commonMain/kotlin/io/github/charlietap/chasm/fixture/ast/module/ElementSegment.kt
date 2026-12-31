@@ -4,12 +4,12 @@ import io.github.charlietap.chasm.ast.instruction.Expression
 import io.github.charlietap.chasm.ast.module.ElementSegment
 import io.github.charlietap.chasm.ast.module.Index
 import io.github.charlietap.chasm.fixture.ast.instruction.expression
-import io.github.charlietap.chasm.type.AbstractHeapType
-import io.github.charlietap.chasm.type.ReferenceType
+import io.github.charlietap.chasm.fixture.type.table.abstractTypeWord
+import io.github.charlietap.chasm.type.table.TypeWord
 
 fun elementSegment(
     idx: Index.ElementIndex = Index.ElementIndex(0u),
-    type: ReferenceType = ReferenceType.RefNull(AbstractHeapType.Func),
+    type: TypeWord = abstractTypeWord(nullable = true),
     initExpressions: List<Expression> = [],
     mode: ElementSegment.Mode = elementSegmentMode(),
 ) = ElementSegment(

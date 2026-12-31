@@ -6,16 +6,16 @@ import com.github.michaelbull.result.binding
 import io.github.charlietap.chasm.decoder.context.ModuleDecoderContext
 import io.github.charlietap.chasm.decoder.error.TypeDecodeError
 import io.github.charlietap.chasm.decoder.error.WasmDecodeError
-import io.github.charlietap.chasm.type.VectorType
+import io.github.charlietap.chasm.type.table.TypeWord
 
 internal fun VectorTypeDecoder(
     context: ModuleDecoderContext,
-): Result<VectorType, WasmDecodeError> = binding {
+): Result<TypeWord, WasmDecodeError> = binding {
     val encoded = context.reader.ubyte()
     if (encoded == VECTOR_TYPE_128) {
-        VectorType.V128
+        TypeWord.number(TypeWord.V128)
     } else {
-        Err(TypeDecodeError.InvalidVectorType(encoded)).bind<VectorType>()
+        Err(TypeDecodeError.InvalidVectorType(encoded)).bind<TypeWord>()
     }
 }
 

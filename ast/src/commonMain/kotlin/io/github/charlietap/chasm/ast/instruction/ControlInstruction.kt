@@ -2,8 +2,7 @@ package io.github.charlietap.chasm.ast.instruction
 
 import io.github.charlietap.chasm.InternalChasmApi
 import io.github.charlietap.chasm.ast.module.Index
-import io.github.charlietap.chasm.type.BlockType
-import io.github.charlietap.chasm.type.ReferenceType
+import io.github.charlietap.chasm.type.table.TypeWord
 import kotlin.jvm.JvmInline
 
 @InternalChasmApi
@@ -70,14 +69,14 @@ sealed interface ControlInstruction : Instruction {
 
     data class BrOnCast(
         val labelIndex: Index.LabelIndex,
-        val srcReferenceType: ReferenceType,
-        val dstReferenceType: ReferenceType,
+        val srcReferenceType: TypeWord,
+        val dstReferenceType: TypeWord,
     ) : ControlInstruction
 
     data class BrOnCastFail(
         val labelIndex: Index.LabelIndex,
-        val srcReferenceType: ReferenceType,
-        val dstReferenceType: ReferenceType,
+        val srcReferenceType: TypeWord,
+        val dstReferenceType: TypeWord,
     ) : ControlInstruction
 
     data object Return : ControlInstruction

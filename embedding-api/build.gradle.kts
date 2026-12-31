@@ -20,7 +20,6 @@ kotlin {
         commonMain {
             dependencies {
                 api(projects.config)
-                api(projects.runtime.type)
                 api(projects.typeSystem)
             }
         }

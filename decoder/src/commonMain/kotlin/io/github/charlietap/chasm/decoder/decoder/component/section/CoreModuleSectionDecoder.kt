@@ -21,6 +21,8 @@ internal inline fun CoreModuleSectionDecoder(
     context: ComponentDecoderContext,
     crossinline moduleDecoder: Decoder<Module>,
 ): Result<ComponentSection, WasmDecodeError> = binding {
+    val coreTypes = context.moduleContext.types
     val module = moduleDecoder(context.moduleContext).bind()
+    context.moduleContext.types = coreTypes
     ComponentSection.Definitions(listOf(CoreModule(module)))
 }

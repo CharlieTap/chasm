@@ -2,7 +2,6 @@ package io.github.charlietap.chasm.decoder
 
 import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Ok
-import io.github.charlietap.chasm.ast.module.Index
 import io.github.charlietap.chasm.ast.module.Version
 import io.github.charlietap.chasm.decoder.context.scope.ScopedDecoder
 import io.github.charlietap.chasm.decoder.context.scope.SectionScope
@@ -22,9 +21,12 @@ import io.github.charlietap.chasm.decoder.section.SectionType
 import io.github.charlietap.chasm.decoder.section.TypeSection
 import io.github.charlietap.chasm.fake.decoder.FakeSourceReader
 import io.github.charlietap.chasm.fixture.ast.module.module
-import io.github.charlietap.chasm.fixture.ast.module.type
 import io.github.charlietap.chasm.fixture.config.moduleConfig
-import io.github.charlietap.chasm.fixture.type.definedType
+import io.github.charlietap.chasm.fixture.type.finalSubType
+import io.github.charlietap.chasm.fixture.type.openSubType
+import io.github.charlietap.chasm.fixture.type.recursiveType
+import io.github.charlietap.chasm.fixture.type.table.moduleTypes
+import io.github.charlietap.chasm.type.table.ModuleTypes
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -94,21 +96,16 @@ class WasmModuleDecoderTest {
         )
         val context = decoderContext(reader)
 
-        val firstType = type(idx = Index.TypeIndex(0u))
-        val secondType = type(idx = Index.TypeIndex(1u))
-        val types = sequenceOf(firstType, secondType).iterator()
-
-        val firstDefinedType = definedType(typeIndex = 0)
-        val secondDefinedType = definedType(typeIndex = 1)
-        val definedTypes = sequenceOf(firstDefinedType, secondDefinedType).iterator()
+        val firstTypes = moduleTypes(listOf(recursiveType(listOf(openSubType()))))
+        val secondTypes = moduleTypes(listOf(recursiveType(listOf(finalSubType()))))
+        val types = sequenceOf(firstTypes, secondTypes).iterator()
 
         val magicNumberValidator: MagicNumberValidator = { Ok(Unit) }
         val versionDecoder: Decoder<Version> = { Ok(Version.One) }
         val sectionTypeDecoder: Decoder<SectionType> = { Ok(SectionType.Type) }
         val sectionDecoder: Decoder<Section> = { context ->
-            context.types += types.next()
-            context.definedTypes += definedTypes.next()
-            Ok(TypeSection(context.types, context.definedTypes))
+            context.types.declare(0)
+            Ok(TypeSection(types.next()))
         }
 
         fun decode() = WasmModuleDecoder(
@@ -121,21 +118,19 @@ class WasmModuleDecoderTest {
         )
 
         val first = decode()
-        assertEquals(emptyList(), context.types)
-        assertEquals(emptyList(), context.definedTypes)
+        assertEquals(ModuleTypes.Empty, context.types.build())
 
         val second = decode()
 
         assertEquals(
-            Ok(module(types = listOf(firstType), definedTypes = listOf(firstDefinedType))),
+            Ok(module(types = firstTypes)),
             first,
         )
         assertEquals(
-            Ok(module(types = listOf(secondType), definedTypes = listOf(secondDefinedType))),
+            Ok(module(types = secondTypes)),
             second,
         )
-        assertEquals(emptyList(), context.types)
-        assertEquals(emptyList(), context.definedTypes)
+        assertEquals(ModuleTypes.Empty, context.types.build())
     }
 
     @Test
@@ -144,7 +139,7 @@ class WasmModuleDecoderTest {
         val error = WasmDecodeError.IOError(Exception())
 
         val versionDecoder: Decoder<Version> = { decoderContext ->
-            decoderContext.types += type()
+            decoderContext.types.declare(0)
             decoderContext.index = 1
             Err(error)
         }
@@ -168,7 +163,7 @@ class WasmModuleDecoderTest {
         )
 
         assertEquals(Err(error), actual)
-        assertEquals(emptyList(), context.types)
+        assertEquals(ModuleTypes.Empty, context.types.build())
         assertEquals(0, context.index)
     }
 

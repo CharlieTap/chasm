@@ -76,7 +76,7 @@ class TypeCanonicalizer(private val seed: Int = Random.nextInt()) {
 
     @PublishedApi
     internal fun begin(subTypeCount: Int): RecursiveTypeWriter {
-        reserve(subTypeCount, 0)
+        types.starts[types.size] = types.end
         writer.reset(subTypeCount)
         return writer
     }
@@ -108,6 +108,7 @@ class TypeCanonicalizer(private val seed: Int = Random.nextInt()) {
             slot = (slot + 1) and (slots.size - 1)
         }
 
+        reserve(subTypeCount, 0)
         for (id in first until first + subTypeCount) {
             types.recursiveTypeIndexes[id] = id - first
             types.subTypeCounts[id] = subTypeCount
@@ -209,9 +210,11 @@ class TypeCanonicalizer(private val seed: Int = Random.nextInt()) {
             val capacity = maxOf(count, types.subTypeCounts.size * 2)
             types.recursiveTypeIndexes = types.recursiveTypeIndexes.copyOf(capacity)
             types.subTypeCounts = types.subTypeCounts.copyOf(capacity)
-            types.starts = types.starts.copyOf(capacity + 1)
             types.superTypeStarts = types.superTypeStarts.copyOf(capacity + 1)
             hashes = hashes.copyOf(capacity)
+        }
+        if (count >= types.starts.size) {
+            types.starts = types.starts.copyOf(maxOf(count + 1, types.starts.size * 2))
         }
         if (types.end + length > types.words.size) {
             types.words = types.words.copyOf(maxOf(types.end + length, types.words.size * 2))

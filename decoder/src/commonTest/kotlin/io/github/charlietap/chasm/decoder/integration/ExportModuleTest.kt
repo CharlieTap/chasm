@@ -11,30 +11,27 @@ import io.github.charlietap.chasm.ast.module.Global
 import io.github.charlietap.chasm.ast.module.Index
 import io.github.charlietap.chasm.ast.module.Memory
 import io.github.charlietap.chasm.ast.module.Table
-import io.github.charlietap.chasm.ast.module.Type
 import io.github.charlietap.chasm.ast.module.Version
 import io.github.charlietap.chasm.ast.value.NameValue
 import io.github.charlietap.chasm.decoder.WasmModuleDecoder
 import io.github.charlietap.chasm.fake.decoder.FakeSourceReader
 import io.github.charlietap.chasm.fixture.ast.module.module
 import io.github.charlietap.chasm.fixture.config.moduleConfig
-import io.github.charlietap.chasm.fixture.type.definedType
 import io.github.charlietap.chasm.fixture.type.i32AddressType
-import io.github.charlietap.chasm.fixture.type.i32ValueType
 import io.github.charlietap.chasm.fixture.type.limits
 import io.github.charlietap.chasm.fixture.type.memoryType
 import io.github.charlietap.chasm.fixture.type.recursiveType
 import io.github.charlietap.chasm.fixture.type.resultType
-import io.github.charlietap.chasm.type.AbstractHeapType
+import io.github.charlietap.chasm.fixture.type.table.abstractTypeWord
+import io.github.charlietap.chasm.fixture.type.table.i32TypeWord
+import io.github.charlietap.chasm.fixture.type.table.moduleTypes
+import io.github.charlietap.chasm.fixture.type.table.types
 import io.github.charlietap.chasm.type.CompositeType
 import io.github.charlietap.chasm.type.FunctionType
-import io.github.charlietap.chasm.type.GlobalType
 import io.github.charlietap.chasm.type.Limits
-import io.github.charlietap.chasm.type.Mutability
-import io.github.charlietap.chasm.type.RecursiveType
-import io.github.charlietap.chasm.type.ReferenceType
 import io.github.charlietap.chasm.type.SubType
-import io.github.charlietap.chasm.type.TableType
+import io.github.charlietap.chasm.type.table.CanonicalTableType
+import io.github.charlietap.chasm.type.table.TypeWord
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -56,12 +53,6 @@ class ExportModuleTest {
             subTypes = listOf(
                 SubType.Final(emptyList(), CompositeType.Function(expectedFunctionType)),
             ),
-            state = RecursiveType.State.SYNTAX,
-        )
-
-        val expectedFunctionExportType = Type(Index.TypeIndex(0u), expectedRecursiveType)
-        val expectedDefinedType = definedType(
-            expectedRecursiveType.copy(state = RecursiveType.State.CLOSED),
         )
 
         val expectedFunction = Function(
@@ -76,11 +67,11 @@ class ExportModuleTest {
             descriptor = Export.Descriptor.Function(Index.FunctionIndex(0u)),
         )
 
-        val expectedTableType = TableType(i32AddressType(), ReferenceType.RefNull(AbstractHeapType.Func), Limits(1u))
+        val expectedTableType = CanonicalTableType(i32AddressType(), abstractTypeWord(TypeWord.FUNC, nullable = true), Limits(1u))
         val expectedTable = Table(
             idx = Index.TableIndex(0u),
             type = expectedTableType,
-            initExpression = Expression(listOf(ReferenceInstruction.RefNull(AbstractHeapType.Func))),
+            initExpression = Expression(listOf(ReferenceInstruction.RefNull(abstractTypeWord(TypeWord.FUNC, nullable = true)))),
         )
 
         val expectedTableExport = Export(
@@ -99,10 +90,7 @@ class ExportModuleTest {
             descriptor = Export.Descriptor.Memory(Index.MemoryIndex(0u)),
         )
 
-        val expectedGlobalType = GlobalType(
-            i32ValueType(),
-            Mutability.Var,
-        )
+        val expectedGlobalType = i32TypeWord().mutable()
 
         val expectedGlobal = Global(
             idx = Index.GlobalIndex(0u),
@@ -118,8 +106,7 @@ class ExportModuleTest {
         val expected = Ok(
             module(
                 version = Version.One,
-                types = listOf(expectedFunctionExportType),
-                definedTypes = listOf(expectedDefinedType),
+                types = moduleTypes(listOf(expectedRecursiveType)),
                 imports = emptyList(),
                 functions = listOf(expectedFunction),
                 tables = listOf(expectedTable),

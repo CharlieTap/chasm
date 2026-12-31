@@ -8,6 +8,7 @@ import io.github.charlietap.chasm.ast.module.Uninterpreted
 import io.github.charlietap.chasm.ast.value.NameValue
 import io.github.charlietap.chasm.decoder.decoder.Decoder
 import io.github.charlietap.chasm.decoder.fixture.decoderContext
+import io.github.charlietap.chasm.decoder.fixture.typeSection
 import io.github.charlietap.chasm.decoder.reader.FakePositionReader
 import io.github.charlietap.chasm.decoder.section.CodeSection
 import io.github.charlietap.chasm.decoder.section.CustomSection
@@ -81,7 +82,7 @@ class SectionDecoderTest {
         val sectionType = SectionType.Type
         val sectionSize = SectionSize(117u)
 
-        val expectedSection = TypeSection(emptyList(), emptyList())
+        val expectedSection = typeSection()
 
         val positions = sequenceOf(0u, sectionSize.size).iterator()
         val reader = FakePositionReader {

@@ -4,8 +4,8 @@ import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.binding
 import io.github.charlietap.chasm.ast.component.CoreExternalType
+import io.github.charlietap.chasm.ast.module.ModuleTagType
 import io.github.charlietap.chasm.decoder.context.ComponentDecoderContext
-import io.github.charlietap.chasm.decoder.decoder.ComponentDecoder
 import io.github.charlietap.chasm.decoder.decoder.Decoder
 import io.github.charlietap.chasm.decoder.decoder.section.index.TypeIndexDecoder
 import io.github.charlietap.chasm.decoder.decoder.type.global.GlobalTypeDecoder
@@ -14,10 +14,10 @@ import io.github.charlietap.chasm.decoder.decoder.type.table.TableTypeDecoder
 import io.github.charlietap.chasm.decoder.decoder.type.tag.AttributeDecoder
 import io.github.charlietap.chasm.decoder.error.SectionDecodeError
 import io.github.charlietap.chasm.decoder.error.WasmDecodeError
-import io.github.charlietap.chasm.type.GlobalType
 import io.github.charlietap.chasm.type.MemoryType
-import io.github.charlietap.chasm.type.TableType
 import io.github.charlietap.chasm.type.TagType
+import io.github.charlietap.chasm.type.table.CanonicalTableType
+import io.github.charlietap.chasm.type.table.TypeWord
 import io.github.charlietap.chasm.ast.module.Index.TypeIndex as ModuleTypeIndex
 
 internal fun CoreExternalTypeDecoder(
@@ -34,9 +34,9 @@ internal fun CoreExternalTypeDecoder(
 internal inline fun CoreExternalTypeDecoder(
     context: ComponentDecoderContext,
     crossinline typeIndexDecoder: Decoder<ModuleTypeIndex>,
-    crossinline tableTypeDecoder: Decoder<TableType>,
+    crossinline tableTypeDecoder: Decoder<CanonicalTableType>,
     crossinline memoryTypeDecoder: Decoder<MemoryType>,
-    crossinline globalTypeDecoder: Decoder<GlobalType>,
+    crossinline globalTypeDecoder: Decoder<TypeWord>,
     crossinline tagAttributeDecoder: Decoder<TagType.Attribute>,
 ): Result<CoreExternalType, WasmDecodeError> = binding {
     when (val opcode = context.reader.ubyte()) {
@@ -53,8 +53,10 @@ internal inline fun CoreExternalTypeDecoder(
             globalTypeDecoder(context.moduleContext).bind(),
         )
         EXTERNAL_TYPE_TAG -> CoreExternalType.Tag(
-            attribute = tagAttributeDecoder(context.moduleContext).bind(),
-            typeIndex = typeIndexDecoder(context.moduleContext).bind(),
+            ModuleTagType(
+                attribute = tagAttributeDecoder(context.moduleContext).bind(),
+                typeIndex = typeIndexDecoder(context.moduleContext).bind(),
+            ),
         )
         else -> Err(SectionDecodeError.UnknownImportDescriptor(opcode)).bind<CoreExternalType>()
     }

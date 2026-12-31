@@ -25,7 +25,7 @@ internal class BodyWorker(
     private val scope: ParallelTaskScope,
 ) {
     private val reader = BufferedWasmBinaryReader(context.bytes, 0, 0)
-    private val bodyContext = CodeBodyDecoderContext(context.config, reader)
+    private val bodyContext = CodeBodyDecoderContext(context.config, reader, types = context.sectionContext.types)
     private val offsets = if (context.locatesInstructions) InstructionOffsetBuffer() else null
     private var bodyObserver: DecodedBodyObserver? = null
 

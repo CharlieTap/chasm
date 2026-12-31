@@ -5,6 +5,7 @@ import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.binding
 import io.github.charlietap.chasm.ast.module.Import
 import io.github.charlietap.chasm.ast.module.Index
+import io.github.charlietap.chasm.ast.module.ModuleTagType
 import io.github.charlietap.chasm.decoder.context.ModuleDecoderContext
 import io.github.charlietap.chasm.decoder.decoder.Decoder
 import io.github.charlietap.chasm.decoder.decoder.section.index.TypeIndexDecoder
@@ -14,10 +15,9 @@ import io.github.charlietap.chasm.decoder.decoder.type.table.TableTypeDecoder
 import io.github.charlietap.chasm.decoder.decoder.type.tag.TagTypeDecoder
 import io.github.charlietap.chasm.decoder.error.SectionDecodeError
 import io.github.charlietap.chasm.decoder.error.WasmDecodeError
-import io.github.charlietap.chasm.type.GlobalType
 import io.github.charlietap.chasm.type.MemoryType
-import io.github.charlietap.chasm.type.TableType
-import io.github.charlietap.chasm.type.TagType
+import io.github.charlietap.chasm.type.table.CanonicalTableType
+import io.github.charlietap.chasm.type.table.TypeWord
 
 internal fun ImportDescriptorDecoder(
     context: ModuleDecoderContext,
@@ -33,10 +33,10 @@ internal fun ImportDescriptorDecoder(
 
 internal inline fun ImportDescriptorDecoder(
     context: ModuleDecoderContext,
-    crossinline globalTypeDecoder: Decoder<GlobalType>,
+    crossinline globalTypeDecoder: Decoder<TypeWord>,
     crossinline memTypeDecoder: Decoder<MemoryType>,
-    crossinline tableTypeDecoder: Decoder<TableType>,
-    crossinline tagTypeDecoder: Decoder<TagType>,
+    crossinline tableTypeDecoder: Decoder<CanonicalTableType>,
+    crossinline tagTypeDecoder: Decoder<ModuleTagType>,
     crossinline typeIndexDecoder: Decoder<Index.TypeIndex>,
 ): Result<Import.Descriptor, WasmDecodeError> = binding {
 

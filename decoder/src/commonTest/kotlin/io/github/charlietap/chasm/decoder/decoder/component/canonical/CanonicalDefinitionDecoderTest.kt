@@ -48,7 +48,6 @@ import io.github.charlietap.chasm.fixture.ast.component.streamDropWritableCanoni
 import io.github.charlietap.chasm.fixture.ast.component.streamNewCanonicalDefinition
 import io.github.charlietap.chasm.fixture.ast.component.streamReadCanonicalDefinition
 import io.github.charlietap.chasm.fixture.ast.component.streamWriteCanonicalDefinition
-import io.github.charlietap.chasm.fixture.ast.component.stringComponentValueType
 import io.github.charlietap.chasm.fixture.ast.component.subtaskCancelCanonicalDefinition
 import io.github.charlietap.chasm.fixture.ast.component.subtaskDropCanonicalDefinition
 import io.github.charlietap.chasm.fixture.ast.component.taskCancelCanonicalDefinition
@@ -73,14 +72,14 @@ import io.github.charlietap.chasm.fixture.ast.component.waitableSetWaitCanonical
 import io.github.charlietap.chasm.fixture.ast.module.functionIndex
 import io.github.charlietap.chasm.fixture.ast.module.memoryIndex
 import io.github.charlietap.chasm.fixture.ast.module.tableIndex
-import io.github.charlietap.chasm.fixture.type.i32ValueType
+import io.github.charlietap.chasm.fixture.type.table.i32TypeWord
+import io.github.charlietap.chasm.type.table.TypeWord
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.fail
 import io.github.charlietap.chasm.ast.module.Index.FunctionIndex as ModuleFunctionIndex
 import io.github.charlietap.chasm.ast.module.Index.MemoryIndex as ModuleMemoryIndex
 import io.github.charlietap.chasm.ast.module.Index.TableIndex as ModuleTableIndex
-import io.github.charlietap.chasm.type.ValueType as CoreValueType
 
 class CanonicalDefinitionDecoderTest {
 
@@ -92,7 +91,7 @@ class CanonicalDefinitionDecoderTest {
         val moduleMemoryIndex = memoryIndex(index = 4u)
         val moduleTableIndex = tableIndex(index = 5u)
         val options = listOf(asyncCanonicalOption())
-        val coreValueType = i32ValueType()
+        val coreValueType = i32TypeWord()
         val resultType = boolComponentValueType()
         val cases = listOf(
             bytes(0x00, 0x00) to liftCanonicalDefinition(
@@ -229,7 +228,7 @@ class CanonicalDefinitionDecoderTest {
         val moduleMemoryIndexDecoder: ComponentDecoder<ModuleMemoryIndex> = { Ok(moduleMemoryIndex) }
         val moduleTableIndexDecoder: ComponentDecoder<ModuleTableIndex> = { Ok(moduleTableIndex) }
         val optionVectorDecoder: ComponentVectorDecoder<CanonicalOption> = { _, _ -> Ok(Vector(options)) }
-        val coreValueTypeDecoder: ComponentDecoder<CoreValueType> = { Ok(coreValueType) }
+        val coreValueTypeDecoder: ComponentDecoder<TypeWord> = { Ok(coreValueType) }
         val resultListDecoder: ComponentDecoder<ValueType?> = { Ok(resultType) }
         val asyncFlagDecoder: ComponentDecoder<Boolean> = { Ok(true) }
         val cancellableFlagDecoder: ComponentDecoder<Boolean> = { Ok(true) }
@@ -366,7 +365,7 @@ class CanonicalDefinitionDecoderTest {
         val neverOptionVectorDecoder: ComponentVectorDecoder<CanonicalOption> = { _, _ ->
             fail("canonical option vector decoder should not be called")
         }
-        val neverCoreValueTypeDecoder: ComponentDecoder<CoreValueType> = {
+        val neverCoreValueTypeDecoder: ComponentDecoder<TypeWord> = {
             fail("core value type decoder should not be called")
         }
         val neverResultListDecoder: ComponentDecoder<ValueType?> = {

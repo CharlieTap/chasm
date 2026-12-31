@@ -1,17 +1,25 @@
 package io.github.charlietap.chasm.decoder.decoder.type.result
 
 import com.github.michaelbull.result.Ok
+import com.github.michaelbull.result.Result
 import io.github.charlietap.chasm.decoder.decoder.Decoder
-import io.github.charlietap.chasm.decoder.decoder.vector.Vector
-import io.github.charlietap.chasm.decoder.decoder.vector.VectorDecoder
+import io.github.charlietap.chasm.decoder.error.WasmDecodeError
 import io.github.charlietap.chasm.decoder.fixture.assertWasmDecodeError
 import io.github.charlietap.chasm.decoder.fixture.decoderContext
 import io.github.charlietap.chasm.decoder.fixture.ioError
 import io.github.charlietap.chasm.decoder.reader.IOErrorWasmFileReader
+import io.github.charlietap.chasm.fixture.type.functionRecursiveType
+import io.github.charlietap.chasm.fixture.type.functionType
 import io.github.charlietap.chasm.fixture.type.i32ValueType
 import io.github.charlietap.chasm.fixture.type.i64ValueType
 import io.github.charlietap.chasm.fixture.type.resultType
-import io.github.charlietap.chasm.type.ValueType
+import io.github.charlietap.chasm.fixture.type.table.i32TypeWord
+import io.github.charlietap.chasm.fixture.type.table.i64TypeWord
+import io.github.charlietap.chasm.fixture.type.table.types
+import io.github.charlietap.chasm.type.table.CompositeKind
+import io.github.charlietap.chasm.type.table.TypeCanonicalizer
+import io.github.charlietap.chasm.type.table.TypeWord
+import io.github.charlietap.chasm.type.table.Types
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -22,22 +30,26 @@ class ResultTypeDecoderTest {
 
         val context = decoderContext()
 
-        val subDecoder: Decoder<ValueType> = {
-            Ok(i32ValueType())
+        val valueTypes = sequenceOf(i32TypeWord(), i64TypeWord()).iterator()
+        val valueTypeDecoder: Decoder<TypeWord> = { _context ->
+            assertEquals(context, _context)
+            Ok(valueTypes.next())
         }
 
-        val valueTypes = listOf(
-            i32ValueType(),
-            i64ValueType(),
+        val canonicalizer = TypeCanonicalizer()
+        val _ = canonicalizer.recursiveType(1) {
+            subType(CompositeKind.Function, final = true, superType = Types.NO_SUPER_TYPE)
+            count(0)
+            assertEquals(Ok(Unit), ResultTypeDecoder(context, this, 2, valueTypeDecoder))
+            endSubType()
+        }
+
+        val functionType = functionType(
+            results = resultType(listOf(i32ValueType(), i64ValueType())),
         )
-        val vectorDecoder: VectorDecoder<ValueType> = { _, _ ->
-            Ok(Vector(valueTypes))
-        }
+        val expected = types(listOf(functionRecursiveType(functionType)))
 
-        val expected = Ok(resultType(valueTypes))
-
-        val actual = ResultTypeDecoder(context, vectorDecoder, subDecoder)
-        assertEquals(expected, actual)
+        assertEquals(expected, canonicalizer.types)
     }
 
     @Test
@@ -48,7 +60,11 @@ class ResultTypeDecoderTest {
         val context = decoderContext(reader)
 
         assertWasmDecodeError(expected) {
-            ResultTypeDecoder(context)
+            var actual: Result<Unit, WasmDecodeError> = Ok(Unit)
+            val _ = TypeCanonicalizer().recursiveType(1) {
+                actual = ResultTypeDecoder(context, this, 1)
+            }
+            actual
         }
     }
 }

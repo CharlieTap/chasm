@@ -4,12 +4,12 @@ import io.github.charlietap.chasm.InternalChasmApi
 import io.github.charlietap.chasm.ast.instruction.Expression
 import io.github.charlietap.chasm.ast.module.Index.ElementIndex
 import io.github.charlietap.chasm.ast.module.Index.TableIndex
-import io.github.charlietap.chasm.type.ReferenceType
+import io.github.charlietap.chasm.type.table.TypeWord
 
 @InternalChasmApi
 data class ElementSegment(
     val idx: ElementIndex,
-    val type: ReferenceType,
+    val type: TypeWord,
     val initExpressions: List<Expression>,
     val mode: Mode,
 ) {

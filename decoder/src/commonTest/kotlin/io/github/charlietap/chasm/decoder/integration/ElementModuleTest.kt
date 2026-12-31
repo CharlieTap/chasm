@@ -16,22 +16,20 @@ import io.github.charlietap.chasm.fixture.ast.module.functionIndex
 import io.github.charlietap.chasm.fixture.ast.module.module
 import io.github.charlietap.chasm.fixture.ast.module.table
 import io.github.charlietap.chasm.fixture.ast.module.tableIndex
-import io.github.charlietap.chasm.fixture.ast.module.type
 import io.github.charlietap.chasm.fixture.ast.module.typeIndex
 import io.github.charlietap.chasm.fixture.config.moduleConfig
-import io.github.charlietap.chasm.fixture.type.definedType
 import io.github.charlietap.chasm.fixture.type.finalSubType
 import io.github.charlietap.chasm.fixture.type.functionCompositeType
 import io.github.charlietap.chasm.fixture.type.i32AddressType
 import io.github.charlietap.chasm.fixture.type.recursiveType
-import io.github.charlietap.chasm.fixture.type.refNullReferenceType
 import io.github.charlietap.chasm.fixture.type.resultType
-import io.github.charlietap.chasm.fixture.type.tableType
-import io.github.charlietap.chasm.type.AbstractHeapType
+import io.github.charlietap.chasm.fixture.type.table.abstractTypeWord
+import io.github.charlietap.chasm.fixture.type.table.canonicalTableType
+import io.github.charlietap.chasm.fixture.type.table.moduleTypes
+import io.github.charlietap.chasm.fixture.type.table.types
 import io.github.charlietap.chasm.type.FunctionType
 import io.github.charlietap.chasm.type.Limits
-import io.github.charlietap.chasm.type.RecursiveType
-import io.github.charlietap.chasm.type.ReferenceType
+import io.github.charlietap.chasm.type.table.TypeWord
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -53,13 +51,7 @@ class ElementModuleTest {
             subTypes = listOf(
                 finalSubType(emptyList(), functionCompositeType(expectedFunctionType)),
             ),
-            state = RecursiveType.State.SYNTAX,
         )
-        val expectedType = type(typeIndex(0u), expectedRecursiveType)
-        val expectedDefinedType = definedType(
-            expectedRecursiveType.copy(state = RecursiveType.State.CLOSED),
-        )
-
         val expectedFunction = function(
             idx = functionIndex(0u),
             typeIndex = typeIndex(0u),
@@ -69,13 +61,13 @@ class ElementModuleTest {
 
         val table = table(
             idx = tableIndex(0u),
-            type = tableType(i32AddressType(), refNullReferenceType(AbstractHeapType.Func), Limits(1u)),
-            initExpression = expression(listOf(ReferenceInstruction.RefNull(AbstractHeapType.Func))),
+            type = canonicalTableType(i32AddressType(), abstractTypeWord(TypeWord.FUNC, nullable = true), Limits(1u)),
+            initExpression = expression(listOf(ReferenceInstruction.RefNull(abstractTypeWord(TypeWord.FUNC, nullable = true)))),
         )
 
         val elementSegment = ElementSegment(
             idx = Index.ElementIndex(0u),
-            type = ReferenceType.Ref(AbstractHeapType.Func),
+            type = abstractTypeWord(),
             initExpressions = listOf(Expression(ReferenceInstruction.RefFunc(Index.FunctionIndex(0u)))),
             mode = ElementSegment.Mode.Active(
                 tableIndex = Index.TableIndex(0u),
@@ -86,8 +78,7 @@ class ElementModuleTest {
         val expected = Ok(
             module(
                 version = Version.One,
-                types = listOf(expectedType),
-                definedTypes = listOf(expectedDefinedType),
+                types = moduleTypes(listOf(expectedRecursiveType)),
                 functions = listOf(expectedFunction),
                 tables = listOf(table),
                 elementSegments = listOf(elementSegment),

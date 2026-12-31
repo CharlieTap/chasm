@@ -2,15 +2,14 @@ package io.github.charlietap.chasm.fixture.ast.module
 
 import io.github.charlietap.chasm.ast.module.Import
 import io.github.charlietap.chasm.ast.module.Index
+import io.github.charlietap.chasm.ast.module.ModuleTagType
 import io.github.charlietap.chasm.ast.value.NameValue
-import io.github.charlietap.chasm.fixture.type.globalType
 import io.github.charlietap.chasm.fixture.type.memoryType
-import io.github.charlietap.chasm.fixture.type.tableType
-import io.github.charlietap.chasm.fixture.type.tagType
-import io.github.charlietap.chasm.type.GlobalType
+import io.github.charlietap.chasm.fixture.type.table.canonicalTableType
+import io.github.charlietap.chasm.fixture.type.table.typeWord
 import io.github.charlietap.chasm.type.MemoryType
-import io.github.charlietap.chasm.type.TableType
-import io.github.charlietap.chasm.type.TagType
+import io.github.charlietap.chasm.type.table.CanonicalTableType
+import io.github.charlietap.chasm.type.table.TypeWord
 
 fun functionImportDescriptor(
     typeIndex: Index.TypeIndex = typeIndex(),
@@ -19,13 +18,13 @@ fun functionImportDescriptor(
 )
 
 fun tableImportDescriptor(
-    type: TableType = tableType(),
+    type: CanonicalTableType = canonicalTableType(),
 ) = Import.Descriptor.Table(
     type = type,
 )
 
 fun tagImportDescriptor(
-    type: TagType = tagType(),
+    type: ModuleTagType = moduleTagType(),
 ) = Import.Descriptor.Tag(
     type = type,
 )
@@ -37,7 +36,7 @@ fun memoryImportDescriptor(
 )
 
 fun globalImportDescriptor(
-    type: GlobalType = globalType(),
+    type: TypeWord = typeWord(),
 ) = Import.Descriptor.Global(
     type = type,
 )

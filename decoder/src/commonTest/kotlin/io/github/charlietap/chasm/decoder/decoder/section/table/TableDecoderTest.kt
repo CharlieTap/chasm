@@ -13,8 +13,9 @@ import io.github.charlietap.chasm.fixture.ast.instruction.expression
 import io.github.charlietap.chasm.fixture.ast.module.table
 import io.github.charlietap.chasm.fixture.ast.module.tableImport
 import io.github.charlietap.chasm.fixture.ast.module.tableIndex
+import io.github.charlietap.chasm.fixture.type.table.canonicalTableType
 import io.github.charlietap.chasm.fixture.type.tableType
-import io.github.charlietap.chasm.type.TableType
+import io.github.charlietap.chasm.type.table.CanonicalTableType
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.fail
@@ -37,19 +38,19 @@ class TableDecoderTest {
         )
 
         val tableIndex = tableIndex(3u)
-        val tableType = tableType()
+        val tableType = canonicalTableType()
         val table = table(
             idx = tableIndex,
             type = tableType,
             initExpression = Expression(
                 listOf(
-                    ReferenceInstruction.RefNull(tableType.referenceType.heapType),
+                    ReferenceInstruction.RefNull(tableType.referenceType.nullable()),
                 ),
             ),
         )
         val expected = Ok(table)
 
-        val tableTypeDecoder: Decoder<TableType> = { _context ->
+        val tableTypeDecoder: Decoder<CanonicalTableType> = { _context ->
             assertEquals(context, _context)
             Ok(tableType)
         }
@@ -85,7 +86,7 @@ class TableDecoderTest {
         )
 
         val tableIndex = tableIndex(3u)
-        val tableType = tableType()
+        val tableType = canonicalTableType()
         val initExpression = expression()
         val table = table(
             idx = tableIndex,
@@ -94,7 +95,7 @@ class TableDecoderTest {
         )
         val expected = Ok(table)
 
-        val tableTypeDecoder: Decoder<TableType> = { _context ->
+        val tableTypeDecoder: Decoder<CanonicalTableType> = { _context ->
             assertEquals(context, _context)
             Ok(tableType)
         }

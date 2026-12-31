@@ -1,12 +1,10 @@
 package io.github.charlietap.chasm.decoder.context
 
 import io.github.charlietap.chasm.ast.module.Import
-import io.github.charlietap.chasm.ast.module.Type
 import io.github.charlietap.chasm.config.ModuleConfig
 import io.github.charlietap.chasm.decoder.reader.WasmBinaryReader
 import io.github.charlietap.chasm.decoder.section.SectionSize
 import io.github.charlietap.chasm.decoder.section.SectionType
-import io.github.charlietap.chasm.type.DefinedType
 
 internal class ModuleDecoderContext(
     config: ModuleConfig,
@@ -16,14 +14,12 @@ internal class ModuleDecoderContext(
     override var nameSectionSize: UInt = 0u,
     override var sectionSize: SectionSize = SectionSize(0u),
     override var sectionType: SectionType = SectionType.Custom,
-    override val types: MutableList<Type> = mutableListOf(),
-    override val definedTypes: MutableList<DefinedType> = mutableListOf(),
+    types: ModuleTypesBuilder = ModuleTypesBuilder(),
     index: Int = 0,
-) : CodeBodyDecoderContext(config, reader, requiresDataCount, index),
+) : CodeBodyDecoderContext(config, reader, requiresDataCount, index, types),
     ModuleContext,
     NameSectionContext,
-    SectionContext,
-    TypeContext {
+    SectionContext {
 
     internal fun reset() {
         imports = emptyList()
@@ -31,8 +27,7 @@ internal class ModuleDecoderContext(
         nameSectionSize = 0u
         sectionSize = SectionSize(0u)
         sectionType = SectionType.Custom
-        types.clear()
-        definedTypes.clear()
+        types = ModuleTypesBuilder()
         index = 0
     }
 }

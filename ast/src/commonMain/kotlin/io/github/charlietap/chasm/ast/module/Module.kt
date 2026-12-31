@@ -1,13 +1,12 @@
 package io.github.charlietap.chasm.ast.module
 
 import io.github.charlietap.chasm.InternalChasmApi
-import io.github.charlietap.chasm.type.DefinedType
+import io.github.charlietap.chasm.type.table.ModuleTypes
 
 @InternalChasmApi
 data class Module(
     val version: Version,
-    val types: List<Type>,
-    val definedTypes: List<DefinedType>,
+    val types: ModuleTypes,
     val imports: List<Import>,
     val functions: List<Function>,
     val tables: List<Table>,

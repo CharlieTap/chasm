@@ -2,6 +2,7 @@ package io.github.charlietap.chasm.decoder.decoder.instruction.control
 
 import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.binding
+import io.github.charlietap.chasm.ast.instruction.BlockType
 import io.github.charlietap.chasm.decoder.context.CodeBodyDecoderContext
 import io.github.charlietap.chasm.decoder.decoder.CodeBodyDecoder
 import io.github.charlietap.chasm.decoder.decoder.type.value.NUMBER_TYPE_RANGE
@@ -9,8 +10,7 @@ import io.github.charlietap.chasm.decoder.decoder.type.value.REFERENCE_TYPE_RANG
 import io.github.charlietap.chasm.decoder.decoder.type.value.VECTOR_TYPE_RANGE
 import io.github.charlietap.chasm.decoder.decoder.type.value.ValueTypeDecoder
 import io.github.charlietap.chasm.decoder.error.WasmDecodeError
-import io.github.charlietap.chasm.type.BlockType
-import io.github.charlietap.chasm.type.ValueType
+import io.github.charlietap.chasm.type.table.TypeWord
 
 internal fun BlockTypeDecoder(
     context: CodeBodyDecoderContext,
@@ -21,7 +21,7 @@ internal fun BlockTypeDecoder(
 
 internal inline fun BlockTypeDecoder(
     context: CodeBodyDecoderContext,
-    crossinline valueTypeDecoder: CodeBodyDecoder<ValueType>,
+    crossinline valueTypeDecoder: CodeBodyDecoder<TypeWord>,
 ): Result<BlockType, WasmDecodeError> = binding {
 
     val firstByte = context.reader
