@@ -17,14 +17,6 @@ inline fun CompositeType.structType(): StructType? {
     return (this as? CompositeType.Struct)?.structType
 }
 
-inline fun CompositeType.asArrayType(): ArrayType {
-    return (this as CompositeType.Array).arrayType
-}
-
 inline fun CompositeType.asFunctionType(): FunctionType {
     return (this as CompositeType.Function).functionType
-}
-
-inline fun CompositeType.asStructType(): StructType {
-    return (this as CompositeType.Struct).structType
 }

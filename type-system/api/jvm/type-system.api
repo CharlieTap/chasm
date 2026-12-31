@@ -1385,23 +1385,13 @@ public final class io/github/charlietap/chasm/type/component/canonical/Canonical
 
 public final class io/github/charlietap/chasm/type/ext/CompositeTypeExtKt {
 	public static final fun arrayType (Lio/github/charlietap/chasm/type/CompositeType;)Lio/github/charlietap/chasm/type/FieldType;
-	public static final fun asArrayType (Lio/github/charlietap/chasm/type/CompositeType;)Lio/github/charlietap/chasm/type/FieldType;
 	public static final fun asFunctionType (Lio/github/charlietap/chasm/type/CompositeType;)Lio/github/charlietap/chasm/type/FunctionType;
-	public static final fun asStructType (Lio/github/charlietap/chasm/type/CompositeType;)Ljava/util/List;
 	public static final fun functionType (Lio/github/charlietap/chasm/type/CompositeType;)Lio/github/charlietap/chasm/type/FunctionType;
 	public static final fun structType (Lio/github/charlietap/chasm/type/CompositeType;)Ljava/util/List;
-}
-
-public final class io/github/charlietap/chasm/type/ext/FieldTypeExtKt {
-	public static final fun bitWidth (Lio/github/charlietap/chasm/type/FieldType;)Ljava/lang/Integer;
 }
 
 public final class io/github/charlietap/chasm/type/ext/FunctionTypeExtKt {
 	public static final fun definedType (Lio/github/charlietap/chasm/type/FunctionType;)Lio/github/charlietap/chasm/type/DefinedType;
 	public static final fun recursiveType (Lio/github/charlietap/chasm/type/FunctionType;)Lio/github/charlietap/chasm/type/RecursiveType;
-}
-
-public final class io/github/charlietap/chasm/type/ext/ValueTypeExtKt {
-	public static final fun bitWidth (Lio/github/charlietap/chasm/type/ValueType;)Ljava/lang/Integer;
 }
 
