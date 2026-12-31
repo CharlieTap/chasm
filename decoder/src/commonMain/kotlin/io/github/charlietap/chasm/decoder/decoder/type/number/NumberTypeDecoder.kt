@@ -21,6 +21,4 @@ internal fun NumberTypeDecoder(
 }
 
 internal const val NUMBER_TYPE_I32: UByte = 0x7Fu
-internal const val NUMBER_TYPE_I64: UByte = 0x7Eu
-internal const val NUMBER_TYPE_F32: UByte = 0x7Du
 internal const val NUMBER_TYPE_F64: UByte = 0x7Cu

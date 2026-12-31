@@ -239,6 +239,7 @@ class Types internal constructor() {
         superTypeStarts[id + 1] = to
     }
 
+    @InternalChasmApi
     companion object {
         const val NO_TYPE = -1
         const val NO_SUPER_TYPE = -1

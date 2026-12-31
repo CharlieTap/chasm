@@ -14,7 +14,6 @@ internal class CompilerContext(
     val tableTypes: IntArray = IntArray(0),
     val tagTypes: IntArray = IntArray(0),
     val functionTypes: IntArray = IntArray(0),
-    val importedFunctionCount: Int = 0,
     val indirectCallTargets: IndirectCallTargets? = null,
 ) {
     val moduleTypes: ModuleTypes = module.types
@@ -44,7 +43,6 @@ internal fun createCompilerContext(
         tableTypes = (tables + module.tables.map { table -> table.type.referenceType.bits }).toIntArray(),
         tagTypes = IntArray(tags.size) { index -> module.types.id(tags[index].typeIndex.toInt()) },
         functionTypes = functionTypes(module),
-        importedFunctionCount = imports.count { descriptor -> descriptor is Import.Descriptor.Function },
         indirectCallTargets = indirectCallTargets,
     )
 }

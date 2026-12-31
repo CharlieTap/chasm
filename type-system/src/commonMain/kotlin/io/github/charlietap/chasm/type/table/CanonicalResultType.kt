@@ -37,6 +37,7 @@ class CanonicalResultType(private val words: IntArray) {
         return List(size) { index -> transform(this[index]) }
     }
 
+    @InternalChasmApi
     companion object {
         val Empty = CanonicalResultType(IntArray(0))
     }

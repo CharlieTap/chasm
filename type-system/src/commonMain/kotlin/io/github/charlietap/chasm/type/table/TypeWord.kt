@@ -63,6 +63,7 @@ value class TypeWord(val bits: Int) {
         return TypeWord((bits and PAYLOAD.inv()) or id)
     }
 
+    @InternalChasmApi
     companion object {
         const val REFERENCE = 1 shl 30
         const val NULLABLE = 1 shl 29

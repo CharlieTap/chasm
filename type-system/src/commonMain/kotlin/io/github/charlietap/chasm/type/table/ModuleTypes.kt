@@ -36,6 +36,7 @@ class ModuleTypes(
         return hash
     }
 
+    @InternalChasmApi
     companion object {
         val Empty = ModuleTypes(Types(), IntArray(0), null)
     }

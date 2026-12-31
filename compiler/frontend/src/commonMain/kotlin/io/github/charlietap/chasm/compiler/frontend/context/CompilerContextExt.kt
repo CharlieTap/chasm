@@ -16,10 +16,6 @@ internal fun CompilerContext.function(
     index: Index.FunctionIndex,
 ): FunctionIndex = FunctionIndex(index.toInt())
 
-internal fun CompilerContext.isDefined(
-    index: Index.FunctionIndex,
-): Boolean = index.toInt() >= importedFunctionCount
-
 internal fun CompilerContext.table(
     index: Index.TableIndex,
 ): TableIndex = TableIndex(index.toInt())
