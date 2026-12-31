@@ -64,38 +64,38 @@ internal fun ConstantExpressionEvaluator(
             is ConstantInstruction.I64Const -> stack.pushI64(instruction.value)
             is ConstantInstruction.F32Const -> stack.push(instruction.bits.toLong())
             is ConstantInstruction.F64Const -> stack.push(instruction.bits)
-            ConstantInstruction.I32Add -> {
+            is ConstantInstruction.I32Add -> {
                 val b = stack.popI32()
                 val a = stack.popI32()
                 stack.pushI32(a + b)
             }
-            ConstantInstruction.I32Sub -> {
+            is ConstantInstruction.I32Sub -> {
                 val b = stack.popI32()
                 val a = stack.popI32()
                 stack.pushI32(a - b)
             }
-            ConstantInstruction.I32Mul -> {
+            is ConstantInstruction.I32Mul -> {
                 val b = stack.popI32()
                 val a = stack.popI32()
                 stack.pushI32(a * b)
             }
-            ConstantInstruction.I64Add -> {
+            is ConstantInstruction.I64Add -> {
                 val b = stack.popI64()
                 val a = stack.popI64()
                 stack.pushI64(a + b)
             }
-            ConstantInstruction.I64Sub -> {
+            is ConstantInstruction.I64Sub -> {
                 val b = stack.popI64()
                 val a = stack.popI64()
                 stack.pushI64(a - b)
             }
-            ConstantInstruction.I64Mul -> {
+            is ConstantInstruction.I64Mul -> {
                 val b = stack.popI64()
                 val a = stack.popI64()
                 stack.pushI64(a * b)
             }
             is ConstantInstruction.V128Const -> stack.push(0L)
-            ConstantInstruction.RefNull -> stack.push(RV_NULL)
+            is ConstantInstruction.RefNull -> stack.push(RV_NULL)
             is ConstantInstruction.RefFunc -> {
                 val address = instance.functionAddress(instruction.funcIdx.toInt()).getOrElse { return Err(it) }
                 val encoded = (address.address.toLong() shl RV_SHIFT_BITS) or RV_TYPE_FUNCTION
@@ -146,12 +146,12 @@ internal fun ConstantExpressionEvaluator(
                 val rtt = instance.types.rtt(instruction.typeIndex.toInt())
                 store.heap.allocateArrayFromStack(rtt, instruction.size.toInt(), stack)
             }
-            ConstantInstruction.RefI31 -> {
+            is ConstantInstruction.RefI31 -> {
                 val value = stack.popI32()
                 val wrapped = (value.toUInt() and 0x7FFFFFFFu).toLong()
                 stack.push((wrapped shl RV_SHIFT_BITS) or RV_TYPE_I31)
             }
-            ConstantInstruction.AnyConvertExtern -> {
+            is ConstantInstruction.AnyConvertExtern -> {
                 val referenceValue = stack.pop()
                 when {
                     referenceValue.isNullableReference() -> stack.push(RV_NULL)
@@ -162,7 +162,7 @@ internal fun ConstantExpressionEvaluator(
                     else -> return Err(InvocationError.UnexpectedReferenceValue)
                 }
             }
-            ConstantInstruction.ExternConvertAny -> {
+            is ConstantInstruction.ExternConvertAny -> {
                 val referenceValue = stack.pop()
                 when {
                     referenceValue.isNullableReference() -> stack.push(RV_NULL)
