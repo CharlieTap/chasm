@@ -4,7 +4,6 @@ import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.binding
 import io.github.charlietap.chasm.ast.instruction.Expression
 import io.github.charlietap.chasm.ast.instruction.ReferenceInstruction
-import io.github.charlietap.chasm.ast.module.Import
 import io.github.charlietap.chasm.ast.module.Index
 import io.github.charlietap.chasm.ast.module.Table
 import io.github.charlietap.chasm.decoder.context.ModuleDecoderContext
@@ -32,8 +31,7 @@ internal inline fun TableDecoder(
     val opcode = context.reader
         .peekUByte()
 
-    val tableImportCount = context.imports.count { it.descriptor is Import.Descriptor.Table }
-    val index = tableImportCount + context.index
+    val index = context.importCounts.tables + context.index
     val tableIndex = Index.TableIndex(index.toUInt())
 
     when (opcode) {

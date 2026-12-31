@@ -9,7 +9,7 @@ import io.github.charlietap.chasm.decoder.section.SectionType
 internal class ModuleDecoderContext(
     config: ModuleConfig,
     reader: WasmBinaryReader,
-    override var imports: List<Import> = emptyList(),
+    imports: List<Import> = emptyList(),
     requiresDataCount: Boolean = false,
     override var nameSectionSize: UInt = 0u,
     override var sectionSize: SectionSize = SectionSize(0u),
@@ -20,6 +20,15 @@ internal class ModuleDecoderContext(
     ModuleContext,
     NameSectionContext,
     SectionContext {
+
+    override var imports: List<Import> = imports
+        set(value) {
+            field = value
+            importCounts = ImportCounts(value)
+        }
+
+    var importCounts = ImportCounts(imports)
+        private set
 
     internal fun reset() {
         imports = emptyList()
