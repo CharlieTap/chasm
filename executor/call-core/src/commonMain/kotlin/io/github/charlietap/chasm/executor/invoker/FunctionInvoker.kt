@@ -101,7 +101,7 @@ inline fun FunctionInvoker(
 }
 
 @PublishedApi
-@OptIn(UnsafeHostApi::class)
+@OptIn(UnsafeHostApi::class, InternalChasmApi::class)
 internal inline fun invokeFunction(
     config: RuntimeConfig,
     store: Store,
@@ -118,6 +118,7 @@ internal inline fun invokeFunction(
             stack.push(LongArray(values.size) { index -> values[index].toLongFromBoxed() })
             stack.reserveDepth(resultCount)
             val context = ExecutionContext(stack, store, instance, config)
+            context.heap.enterStack(stack)
             try {
                 context.withHostCallbackScope {
                     context(stack.unsafeElements(), instance, context) {
@@ -135,6 +136,8 @@ internal inline fun invokeFunction(
                 Err(InvocationError.HostFunctionError(e.reason))
             } catch (_: GuestHeapOutOfMemoryException) {
                 Err(InvocationError.GuestHeapOutOfMemory)
+            } finally {
+                context.heap.leaveStack()
             }
         }
         is FunctionInstance.WasmFunction -> binding {

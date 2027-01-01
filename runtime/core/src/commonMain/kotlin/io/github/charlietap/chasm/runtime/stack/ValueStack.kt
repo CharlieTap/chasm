@@ -564,8 +564,15 @@ class ValueStack(
         return heap.allocateException(descriptorKey, elements, sourceOffset)
     }
 
-    internal fun visitGcRoots(rootMarker: GcRootMarker) {
-        val end = sp
+    /**
+     * Visits every slot that can hold a live reference. A return leaves [sp] at the end of the callee's results, which
+     * can be below temporaries that the caller's frame uses afterwards, so this goes on for as long as a frame can be.
+     */
+    internal fun visitGcRoots(
+        rootMarker: GcRootMarker,
+        maximumFrameSlots: Int,
+    ) {
+        val end = maxOf(sp, minOf(fp.toLong() + maximumFrameSlots, elements.size.toLong()).toInt())
         var index = 0
         while (index < end) {
             rootMarker.markRoot(elements[index])

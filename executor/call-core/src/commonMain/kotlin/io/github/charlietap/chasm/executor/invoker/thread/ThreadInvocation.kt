@@ -53,23 +53,28 @@ inline fun ThreadInvocation(
         vstack.setFrameSlot(index, value.toLongFromBoxed())
     }
     initializeLocals(vstack, callStrategy, ROOT_FP)
+    context.heap.enterStack(vstack)
     try {
-        run(callStrategy.entryIp, context)
-    } catch (exception: InvocationException) {
-        Err(trap(exception, vstack)).bind()
-    } catch (_: GuestHeapOutOfMemoryException) {
-        Err(InvocationError.GuestHeapOutOfMemory).bind()
-    }
+        try {
+            run(callStrategy.entryIp, context)
+        } catch (exception: InvocationException) {
+            Err(trap(exception, vstack)).bind()
+        } catch (_: GuestHeapOutOfMemoryException) {
+            Err(InvocationError.GuestHeapOutOfMemory).bind()
+        }
 
-    if (vstack.fp != ROOT_FP || vstack.sp != results) {
-        Err(InvocationError.ProgramFinishedInconsistentState).bind<List<Long>>()
-    }
+        if (vstack.fp != ROOT_FP || vstack.sp != results) {
+            Err(InvocationError.ProgramFinishedInconsistentState).bind<List<Long>>()
+        }
 
-    if (
-        config.gcStrategy == GCStrategy.ARENA &&
-        context.heap.shouldCollectGarbage(config.gcThreshold.bytes)
-    ) {
-        garbageCollector(store, vstack).bind()
+        if (
+            config.gcStrategy == GCStrategy.ARENA &&
+            context.heap.shouldCollectGarbage(config.gcThreshold.bytes)
+        ) {
+            garbageCollector(store, vstack).bind()
+        }
+    } finally {
+        context.heap.leaveStack()
     }
 
     List(results) {

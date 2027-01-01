@@ -14,6 +14,14 @@ class Program
         var size: Int = 0
             private set
 
+        /** The most slots that any frame of this program has. */
+        var maximumFrameSlots: Int = 0
+            private set
+
+        fun registerFrame(slots: Int) {
+            maximumFrameSlots = maxOf(maximumFrameSlots, slots)
+        }
+
         private var exceptionTables: ArrayList<FunctionExceptionTable>? = null
 
         val hasExceptionHandlers: Boolean
