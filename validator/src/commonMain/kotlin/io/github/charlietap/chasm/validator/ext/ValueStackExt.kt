@@ -265,19 +265,6 @@ internal fun ModuleValidationContext.popAndReplaceValues(
     return Ok(Unit)
 }
 
-internal fun ModuleValidationContext.popValuesForward(
-    expected: List<ValueType>,
-): Result<Unit, ModuleValidatorError> {
-    var index = 0
-    while (index < expected.size) {
-        pop(expected[index]).getOrElse { error ->
-            return Err(error)
-        }
-        index++
-    }
-    return Ok(Unit)
-}
-
 internal inline fun ModuleValidationContext.unreachable() = binding {
     val label = labels.peek().bind()
     while (operands.depth() > label.operandsDepth) {
