@@ -6,8 +6,12 @@ import io.github.charlietap.chasm.InternalChasmApi
 import io.github.charlietap.chasm.config.GCStrategy
 import io.github.charlietap.chasm.config.GCThreshold
 import io.github.charlietap.chasm.config.RuntimeConfig
+import io.github.charlietap.chasm.embedding.function
+import io.github.charlietap.chasm.embedding.shapes.Import
 import io.github.charlietap.chasm.embedding.shapes.expect
 import io.github.charlietap.chasm.embedding.store
+import io.github.charlietap.chasm.fixture.type.functionType
+import io.github.charlietap.chasm.host.HostFunction
 import io.github.charlietap.chasm.integration.TestRunner
 import io.github.charlietap.chasm.integration.TestScope
 import io.github.charlietap.chasm.integration.integrationTest
@@ -81,6 +85,42 @@ class GarbageCollectionTest {
         assertReachableObjects(runner)
     }
 
+    @Test
+    fun `a collection in a nested invocation keeps what its callers hold`() = integrationTest(HELD_FIXTURE) {
+        GCStrategy.entries.forEach { strategy ->
+            val store = store()
+            var nested: () -> Unit = {}
+            val host = Import("env", "host", function(store, functionType(), HostFunction { _, _ -> nested() }))
+            val runner = runner(store, listOf(host), config(strategy, GCThreshold.KB(0)))
+            nested = {
+                runner.invoke("allocate").expect("expected nested allocation to succeed")
+                runner.gc().expect("expected nested garbage collection to succeed")
+                runner.invoke("allocate").expect("expected nested allocation to succeed")
+            }
+
+            assertEquals(
+                listOf(NumberValue.I32(42)),
+                runner.invoke("hold").expect("expected the held struct to survive"),
+                "${engine.name()} $strategy",
+            )
+        }
+    }
+
+    @Test
+    fun `a collection keeps what a frame holds after a call returns to it`() = integrationTest(HELD_FIXTURE) {
+        GCStrategy.entries.forEach { strategy ->
+            val store = store()
+            val host = Import("env", "host", function(store, functionType(), HostFunction { _, _ -> }))
+            val runner = runner(store, listOf(host), config(strategy, GCThreshold.KB(0)))
+
+            assertEquals(
+                listOf(NumberValue.I32(21)),
+                runner.invoke("hold-after-call").expect("expected both arrays to survive"),
+                "${engine.name()} $strategy",
+            )
+        }
+    }
+
     @Suppress("DEPRECATION")
     private fun config(
         strategy: GCStrategy,
@@ -120,5 +160,6 @@ class GarbageCollectionTest {
 
     private companion object {
         const val FIXTURE = "gc"
+        const val HELD_FIXTURE = "gc_held"
     }
 }

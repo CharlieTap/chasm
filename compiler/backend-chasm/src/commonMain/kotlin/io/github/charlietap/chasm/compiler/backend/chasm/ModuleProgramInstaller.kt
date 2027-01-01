@@ -39,6 +39,7 @@ internal inline fun ModuleProgramInstaller(
             val function = plan.functions[index]
             val callStrategy = (context.functions[function.index.index] as FunctionInstance.WasmFunction).callStrategy
             callStrategy.frameSlots = plan.frameSlots[index]
+            program.registerFrame(plan.frameSlots[index])
             callStrategy.localInitialization = classifyLocalInitialization(function.frame.localInitialValues())
             callStrategy.entryIp = plan.entryIps[index]
         }
