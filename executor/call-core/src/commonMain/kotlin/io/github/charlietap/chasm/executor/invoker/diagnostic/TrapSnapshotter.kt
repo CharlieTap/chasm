@@ -66,7 +66,7 @@ internal fun TrapSnapshot(
             frames.add(lookup.address(index), ip, lookup.entryIp(index), lookup.endIp(index))
             // Only the interpreter's own frame needs its memories' sizes; compiled code records the access it failed.
             if (innermost) {
-                val slotCount = minOf(strategy.frameSlots, vstack.sp - fp).coerceAtLeast(0)
+                val slotCount = minOf(strategy.frameSlots, vstack.capacity - fp).coerceAtLeast(0)
                 innermostFrameSlots = LongArray(slotCount) { slot -> vstack.getFrameSlot(fp, slot) }
                 val memories = function.module.memAddresses
                 memorySizes = LongArray(memories.size) { memoryIndex ->

@@ -266,6 +266,10 @@ class ValueStack(
         }
     }
 
+    /** How many slots exist, live or not. */
+    val capacity: Int
+        get() = elements.size
+
     /** Activates a frame after its capacity has already been reserved. */
     fun activateFrame(
         fp: Int,

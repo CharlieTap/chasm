@@ -102,6 +102,17 @@ class TrapDiagnosticsTest {
     }
 
     @Test
+    fun `an out of bounds load after a call reports its address`() = integrationTest("trap_diagnostics_after_call") {
+        val trap = tracedTrap(fixture(DIAGNOSTICS, imports = false), "load_after_call", i32(65532))
+
+        assertEquals(
+            MemoryAccessOf(MemoryAccess.Kind.READ, address = 65535, width = 4),
+            trap.memoryAccess.describe(),
+            engine.name(),
+        )
+    }
+
+    @Test
     fun `an out of bounds store reports its address and width`() = integrationTest(FIXTURE) {
         val trap = tracedTrap(fixture(DIAGNOSTICS), "store_out_of_bounds", i32(65535))
 
